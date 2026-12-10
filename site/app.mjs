@@ -1,10 +1,11 @@
 import { lessons, selectPassageSelection, passageParts, splitSentences, nextPassageSelection, importedSections } from './data.mjs';
 import { wordEdit, articleResult, typedCounts, sessionStats, activeTypingEnd } from './typing.mjs';
-import { wordPage, articleWords, practicedArticleWords, nextWordFocus } from './vocabulary.mjs';
+import { wordPage, activeArticleWord, articleWords, practicedArticleWords, nextWordFocus } from './vocabulary.mjs';
 import { readNotebook, saveNotebook, sentenceWith, addWord, removeWord, recordPractice, notebookLesson, dueWords, nextReviewTime, updateWordTranslation } from './notebook.mjs';
 import { readCustomLessons, addCustomLesson, persistLessonRemoval, persistEditedCopy, readBuiltinWords, saveBuiltinWords } from './library.mjs';
 import { editableLessonText, createEditedLessonCopy } from './lesson-edit.mjs';
 import { readHistory, saveResult } from './history.mjs';
+import { readActivity, recordActivity, activitySummary } from './activity.mjs';
 import { snapshotKey, saveSnapshot, readSnapshot, hasSnapshot, clearSnapshot, clearModeSnapshots, hasModeSnapshots, lastArticleScope, randomPassageSnapshots, wrongWordAt, comparison, bestResult, saveBest, passageId } from './practice.mjs';
 import { setupViews } from './views.mjs';
 import { sentenceAt, createSentenceInput, passageTranslations, separatorPositions, typeable } from './sentences.mjs';
@@ -94,6 +95,8 @@ function enterView(name) {
   if (name === 'notebook') renderNotebook();
   if (name === 'public') { showShelf(true); loadPublicBooks(); }
   if (name === 'shelf') renderMyShelf();
+  // Charts are drawn at the page's width, known once it is shown; leaving a run above also counted its time.
+  if (name === 'history') renderHistory();
   if (globalThis.location && globalThis.history) globalThis.history.replaceState(null, '', `#${name}`);
 }
 const showView = setupViews($, enterView, initialView, { practice:'shelf', import:'shelf' });
@@ -114,6 +117,8 @@ const PASSAGE_PAGE_SIZE = 100;
 let passageChoicePage = 0;
 let passageOnlySaved = false;
 let progressEdited = false;
+// How much of this run's typing time and correct characters the daily practice already counts.
+let activityLogged = { ms:0, chars:0 };
 let wrongWords = new Set();
 // A stopped practice can be resumed repeatedly. Remember what it already credited.
 let creditedWords = new Set(), creditedMistakes = new Set();
@@ -217,7 +222,7 @@ function saveProgress() {
     else unfinishedSavePending = false;
     return ok;
   }
-  let ok = saveSnapshot(storage, activeKey, { input, wordIndex, errors, elapsed:elapsed(), articleText, articlePassageIndex, wrongWords:[...wrongWords], creditedWords:[...creditedWords], creditedMistakes:[...creditedMistakes], retryWords });
+  let ok = saveSnapshot(storage, activeKey, { input, wordIndex, errors, elapsed:elapsed(), articleText, articlePassageIndex, wrongWords:[...wrongWords], creditedWords:[...creditedWords], creditedMistakes:[...creditedMistakes], retryWords, activityLogged });
   if (ok) try { storage?.setItem('lingtype-last-practice', JSON.stringify(activeSettings)); } catch { ok = false; }
   if (ok && !noteCurrentReading()) ok = false;
   if (!ok) setHint('hint.saveFail');
@@ -257,7 +262,7 @@ function resetClock() { clearInterval(timer); clearTimeout(saveTimer); timer = n
 function loadPractice(restore = true, initialRetry = null, initialArticle = null, initialPassageIndex = null, wordScope = null) {
   if (!keepSession) session = newSession();
   unfinishedSavePending = false;
-  resetClock(); progressEdited = false; wordIndex = 0; errors = 0; finished = false; input = ''; retryWords = initialRetry; wrongWords = new Set(); creditedWords = new Set(); creditedMistakes = new Set(); sentenceTranslations = null; paintResult = null; ++translationRun;
+  resetClock(); progressEdited = false; activityLogged = { ms:0, chars:0 }; wordIndex = 0; errors = 0; finished = false; input = ''; retryWords = initialRetry; wrongWords = new Set(); creditedWords = new Set(); creditedMistakes = new Set(); sentenceTranslations = null; paintResult = null; ++translationRun;
   const item = lesson(), sectionValue = $('section-mode').value || 'all', passageValue = $('passage-mode').value || 'full';
   activeSettings = { id:item.id, mode, section:sectionValue, passage:passageValue, ...(mode === 'word' && wordScope ? { wordScope } : {}) };
   activeKey = snapshotKey(item.id, mode, sectionValue, passageValue, mode === 'word' ? wordScope : null);
@@ -316,7 +321,7 @@ function loadPractice(restore = true, initialRetry = null, initialArticle = null
     const oldText = typeof saved.articleText === 'string' ? saved.articleText : '';
     const oldInput = typeof saved.input === 'string' ? saved.input : '';
     input = mode === 'article' && oldText && typeable(oldText) !== oldText ? typeable(oldInput).slice(0, articleText.length) : oldInput.slice(0, mode === 'word' ? oldInput.length : articleText.length);
-    wordIndex = Number.isInteger(saved.wordIndex) && saved.wordIndex >= 0 ? saved.wordIndex : 0; errors = Number.isFinite(saved.errors) && saved.errors >= 0 ? saved.errors : 0; elapsedBase = Number.isFinite(saved.elapsed) && saved.elapsed >= 0 ? saved.elapsed : 0; wrongWords = savedSet(saved.wrongWords); creditedWords = savedSet(saved.creditedWords); creditedMistakes = savedSet(saved.creditedMistakes); retryWords = Array.isArray(saved.retryWords) ? saved.retryWords : null; paused = true;
+    wordIndex = Number.isInteger(saved.wordIndex) && saved.wordIndex >= 0 ? saved.wordIndex : 0; errors = Number.isFinite(saved.errors) && saved.errors >= 0 ? saved.errors : 0; elapsedBase = Number.isFinite(saved.elapsed) && saved.elapsed >= 0 ? saved.elapsed : 0; activityLogged = { ms:Math.min(elapsedBase, Math.max(0, Number(saved.activityLogged?.ms) || 0)), chars:Math.max(0, Number(saved.activityLogged?.chars) || 0) }; wrongWords = savedSet(saved.wrongWords); creditedWords = savedSet(saved.creditedWords); creditedMistakes = savedSet(saved.creditedMistakes); retryWords = Array.isArray(saved.retryWords) ? saved.retryWords : null; paused = true;
   }
   // A notebook is regenerated as words and review scores change. Keep this
   // practice's order stable across edits and reloads.
@@ -343,7 +348,7 @@ function restart() {
   loadPractice(false, repeat, sameArticle, samePosition, activeSettings.wordScope);
 }
 function setMode(value) { if (value === mode && !finished) return; if (!mayLeave() || !saveProgress()) return; mode = value; if (mode === 'article') restoreArticleScope(lesson()); loadPractice(); }
-function updatePause() { if (!$('pause')) return; $('pause').textContent = t(paused ? 'action.resume' : 'action.pause'); $('pause').disabled = finished; if ($('finish-now')) $('finish-now').disabled = finished; if ($('edit-translation')) $('edit-translation').disabled = finished || (mode === 'word' && !currentWords()?.[wordIndex]); if ($('typing')) $('typing').disabled = paused; if ($('focus-veil')) $('focus-veil').textContent = t(paused ? 'hint.paused' : 'focus.click'); }
+function updatePause() { if (!$('pause')) return; $('pause').textContent = t(paused ? 'action.resume' : 'action.pause'); $('pause').disabled = finished; $('pause').hidden = finished; if ($('finish-now')) { $('finish-now').disabled = finished; $('finish-now').hidden = finished; } if ($('edit-translation')) $('edit-translation').disabled = finished || (mode === 'word' && !currentWords()?.[wordIndex]); if ($('typing')) $('typing').disabled = paused; if ($('focus-veil')) $('focus-veil').textContent = t(paused ? 'hint.paused' : 'focus.click'); }
 function renderPassageChoices() {
   const select = $('passage-choice'), label = $('passage-choice-label'), navigation = $('passage-navigation');
   if (!select || !label || !navigation) return;
@@ -411,7 +416,7 @@ function render() {
     updateCurrentWordTranslationStatus(item, word[0], language.value);
   } else {
     const translation = item.translations?.[language.value] || t('article.noTranslation');
-    exercise.innerHTML = `<div class="typing-stage article-stage" id="typing-stage"><div class="article-text reader" id="article-text"></div><div class="focus-veil" aria-hidden="true"><span id="focus-veil">${escapeHtml(t(paused ? 'hint.paused' : 'focus.click'))}</span></div><textarea id="typing" class="typing-overlay caret-input" aria-label="${escapeHtml(t('typing.article'))}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea></div><div id="article-translation" class="article-translation">${escapeHtml(translation)}</div><button class="btn-quiet translation-edit" id="edit-translation" type="button">${escapeHtml(t('translation.edit'))}</button><aside class="figure-panel" id="figure-panel" aria-label="${escapeHtml(t('figure.panel'))}" hidden></aside>`;
+    exercise.innerHTML = `<div class="typing-stage article-stage" id="typing-stage"><div class="article-text reader" id="article-text"></div><div class="focus-veil" aria-hidden="true"><span id="focus-veil">${escapeHtml(t(paused ? 'hint.paused' : 'focus.click'))}</span></div><textarea id="typing" class="typing-overlay caret-input" aria-label="${escapeHtml(t('typing.article'))}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea></div><div id="article-translation" class="article-translation">${escapeHtml(translation)}</div><p id="article-word-translation" class="article-word-translation"></p><button class="btn-quiet translation-edit" id="edit-translation" type="button">${escapeHtml(t('translation.edit'))}</button><aside class="figure-panel" id="figure-panel" aria-label="${escapeHtml(t('figure.panel'))}" hidden></aside>`;
     shownFigure = undefined;
     $('figure-panel')?.addEventListener?.('click', onFigurePanel);
     $('typing').value = input;
@@ -423,7 +428,7 @@ function render() {
     if (event.inputType === 'insertFromPaste' || event.inputType === 'insertFromDrop') blockPracticePaste(event);
   });
   $('typing').addEventListener('blur', () => { if (!finished) holdClock(); });
-  $('typing').addEventListener('focus', event => { const field = event.target; field.setSelectionRange?.(field.value.length, field.value.length); keepCaretInView(); });
+  $('typing').addEventListener('focus', event => { const field = event.target; field.setSelectionRange?.(field.value.length, field.value.length); keepCaretInView(); if (mode === 'article') paintArticleWord(sentenceAt(articleSentences, input.length)); });
   // In article mode the input is a small field at the caret, so clicking anywhere on the text focuses it.
   $('typing-stage')?.addEventListener('click', () => { if (finished) return; if (paused) resumePractice(); else $('typing').focus({ preventScroll:true }); });
 }
@@ -439,7 +444,8 @@ async function prepareTranslation() {
   // Show what is already known at once (a video's subtitles, earlier sessions); the rest fills in as it arrives.
   fill(); paintArticle();
   if (!missing.length) { setHint(baseHint()); return; }
-  setHint('hint.translating');
+  // The banner above already counts the book's translations; the hint keeps its typing advice then.
+  setHint($('translation-progress')?.hidden === false ? baseHint() : 'hint.translating');
   let failed = false;
   for (let offset = 0; offset < missing.length; offset += 8) {
     const batch = missing.slice(offset, offset + 8);
@@ -470,6 +476,9 @@ function startTimer() {
 function holdClock(at = performance.now()) {
   if (started === null) return;
   elapsedBase += Math.max(0, activeTypingEnd(lastKeyAt, at, IDLE_MS) - started); started = null; clearInterval(timer); timer = null;
+  // Typing that stops (idle, focus away, pause) counts for today even if the run is never finished.
+  // The saved progress remembers what was counted, so continuing later does not count it twice.
+  if (!restoringBackup && logActivity() && !finished) scheduleProgress();
   updateMetrics();
 }
 function updateMetrics() {
@@ -481,6 +490,8 @@ function updateMetrics() {
     const live = typedCounts(articleText, input, autoSeparators);
     shownTime = session.time + time;
     ({ wpm, accuracy } = sessionStats({ correct:session.correct + live.correct, total:session.total + live.total }, shownTime));
+    // Nothing typed yet is not 0% accuracy.
+    if (!session.total && !live.total) accuracy = '—';
     progress = articleText.length ? Math.round(Math.min(input.length, articleText.length) / articleText.length * 100) : 0;
   }
   else {
@@ -490,8 +501,8 @@ function updateMetrics() {
     accuracy = null; progress = words.length ? Math.round(wordIndex / words.length * 100) : 0;
   }
   $('live-time').textContent = formatTime(shownTime);
-  $('live-wpm').textContent = String(wpm);
-  $('live-accuracy').textContent = accuracy === null ? String(errors) : `${accuracy}%`;
+  $('live-wpm').textContent = String(Math.round(wpm));
+  $('live-accuracy').textContent = accuracy === null ? String(errors) : accuracy === '—' ? accuracy : `${accuracy}%`;
   $('live-accuracy-label').textContent = t(accuracy === null ? 'metric.errors' : 'metric.accuracy');
   $('live-progress').textContent = `${progress}%`;
   $('progress-bar').value = progress;
@@ -543,9 +554,44 @@ function paintArticle() {
   paintFigure(piece.start + piece.text.length);
   const whole = $('article-translation');
   whole.hidden = Boolean(sentenceTranslations?.some(Boolean)) || !whole.textContent;
-  $('progress').textContent = t('progress.sentence', { i:piece.index + 1, n:articleSentences.length });
+  paintArticleWord(piece);
+  // A text read sentence by sentence already shows "第 3／48 句" under its title.
+  const counted = readerPlaceOf(readerPart())?.unit === 'sentence';
+  $('progress').textContent = counted ? '' : t('progress.sentence', { i:piece.index + 1, n:articleSentences.length });
   placeCaret();
 }
+let articleWordHint;
+function paintArticleWord(piece) {
+  const element = $('article-word-translation');
+  const word = element && !finished ? activeArticleWord(piece.text, input.length - piece.start) : '';
+  const code = language.value;
+  if (articleWordHint?.element === element && articleWordHint?.word === word && articleWordHint?.code === code) return;
+  clearTimeout(articleWordHint?.timer);
+  articleWordHint = { element, word, code };
+  if (!element) return;
+  element.textContent = '';
+  if (!word) return;
+
+  const known = lesson().words?.find(entry => entry[0].toLowerCase() === word)?.[languageIndex()]
+    || notebook.find(entry => entry.word === word)?.translations?.[code]
+    || translationService.get(word, code);
+  const show = value => {
+    if (value) element.innerHTML = `<span><strong lang="en">${escapeHtml(word)}</strong><span>${escapeHtml(value)}</span></span>`;
+  };
+  if (known) { show(known); return; }
+  if (!input && document.activeElement !== $('typing')) {
+    articleWordHint = null;
+    return;
+  }
+
+  const hint = articleWordHint;
+  hint.timer = setTimeout(async () => {
+    if (finished || $('article-word-translation') !== element || articleWordHint !== hint) return;
+    const [value] = await translationService.translate([word], code);
+    if (!finished && $('article-word-translation') === element && articleWordHint === hint) show(value);
+  }, 300);
+}
+
 // A paper shows the figure or table that the text being typed refers to, or the last one placed before it.
 // A figure picked from the strip stays up until the text being typed reaches another figure.
 function paintFigure(position, force = false) {
@@ -632,8 +678,18 @@ function onArticle(e) {
   paintArticle(); updateMetrics();
   if (input.length >= articleText.length) completeArticle(); else scheduleProgress();
 }
+// Daily practice counts what this run added since it was last counted: a run stopped early can be continued.
+function logActivity() {
+  const time = elapsed();
+  const chars = mode === 'article' ? typedCounts(articleText, input, autoSeparators).correct : (currentWords() || []).slice(0, wordIndex).reduce((sum, word) => sum + word[0].length, 0) + input.length;
+  if (time <= activityLogged.ms && chars <= activityLogged.chars) return false;
+  recordActivity(storage, { ms:Math.max(0, time - activityLogged.ms), chars:Math.max(0, chars - activityLogged.chars) });
+  activityLogged = { ms:Math.max(time, activityLogged.ms), chars:Math.max(chars, activityLogged.chars) };
+  return true;
+}
 // An early finish scores only what was typed and keeps the place, so practice can continue from it.
 function finish(early = false, carryOn = null) {
+  logActivity();
   const notebookStored = notePractice(mode === 'word' ? currentWords().slice(0, early ? wordIndex : undefined).map(word => word[0]) : practicedArticleWords(articleText, early ? input.length : articleText.length));
   const progressStored = early ? saveProgress() : clearSnapshot(storage, activeKey);
   unfinishedSavePending = early && !progressStored;
@@ -912,7 +968,8 @@ function resumePractice() {
 }
 $('pause')?.addEventListener('click', () => {
   if (finished) return;
-  if (!paused) { elapsedBase = elapsed(); started = null; clearInterval(timer); timer = null; paused = true; if (saveProgress()) setHint('hint.paused'); }
+  // Pausing counts the typing so far for today before the progress (which remembers what was counted) is saved.
+  if (!paused) { elapsedBase = elapsed(); started = null; clearInterval(timer); timer = null; paused = true; logActivity(); if (saveProgress()) setHint('hint.paused'); }
   else { resumePractice(); return; }
   updatePause();
 });
@@ -979,12 +1036,90 @@ globalThis.document?.addEventListener?.('keydown', event => {
   if (paused) resumePractice(); else field.focus();
 });
 function renderHistory() {
+  renderActivity();
   const container = $('history-list'); if (!container) return;
   const items = readHistory(storage);
   const locale = dateLocale[language.value];
   container.innerHTML = items.length ? items.map(item => `<tr><td>${escapeHtml(item.title)}</td><td class="meta">${escapeHtml(t(item.mode === 'word' ? 'mode.word' : 'mode.article'))}</td><td class="meta">${escapeHtml(new Date(item.date).toLocaleDateString(locale))}</td><td class="num">${Number(item.wpm) || 0}</td><td class="num">${item.mode === 'article' ? `${Number(item.accuracy) || 0}%` : escapeHtml(t('history.errors', { n:Number(item.errors) || 0 }))}</td><td class="num">${formatTime(Number(item.elapsed) || 0)}</td></tr>`).join('') : `<tr class="history-empty"><td colspan="6"><strong>${escapeHtml(t('history.empty'))}</strong><span>${escapeHtml(t('history.emptyNote'))}</span><button id="history-start" class="btn primary" type="button">${escapeHtml(t('history.start'))}</button></td></tr>`;
   $('history-start')?.addEventListener('click', () => { showView('practice'); currentView = 'practice'; if (globalThis.location && globalThis.history) globalThis.history.replaceState(null, '', '#practice'); });
 }
+// Daily practice: four figures, then minutes and WPM per day for the last two weeks.
+const activityMinutes = ms => ms > 0 && ms < 60000 ? '<1' : String(Math.round(ms / 60000));
+const niceMax = value => { if (!(value > 0)) return 1; const step = 10 ** Math.floor(Math.log10(value)); return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(m => m * step).find(m => m >= value); };
+function activityDate(key, short = false) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Intl.DateTimeFormat(dateLocale[language.value], short ? { month:'numeric', day:'numeric' } : { month:'numeric', day:'numeric', weekday:'short' }).format(new Date(y, m - 1, d));
+}
+function activityTip(day) {
+  return `${activityDate(day.date)}\n${day.ms ? t('activity.tip', { minutes:activityMinutes(day.ms), wpm:day.wpm === null ? '—' : Math.round(day.wpm), runs:day.runs }) : t('activity.tipNone')}`;
+}
+// One series per chart, so no legend: the chart's title names it. Values sit in the tooltip and the table.
+function activityChart(days, { kind, value, label, title }, width) {
+  const height = 150, left = 34, right = 10, top = 18, bottom = 24, plotW = Math.max(120, width - left - right), plotH = height - top - bottom;
+  const band = plotW / days.length, base = top + plotH;
+  const values = days.map(value), known = values.filter(v => v !== null);
+  // Bars grow from zero; a line of WPM shows its change, so its scale starts near its lowest value.
+  const min = kind === 'bar' || !known.length ? 0 : Math.max(0, Math.floor(Math.min(...known) * .8 / 10) * 10);
+  const max = min + niceMax(Math.max(0, ...known) - min);
+  const y = v => base - (v - min) / (max - min) * plotH, cx = i => left + band * (i + .5);
+  const grid = [min, max].map(v => `<line class="chart-grid" x1="${left}" x2="${left + plotW}" y1="${y(v)}" y2="${y(v)}"/><text class="chart-axis" x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('');
+  const ticks = [0, 7, days.length - 1].map(i => `<text class="chart-axis" x="${cx(i)}" y="${height - 6}" text-anchor="${i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'}">${escapeHtml(i === days.length - 1 ? t('activity.todayLabel') : activityDate(days[i].date, true))}</text>`).join('');
+  let marks = '', peak = -1;
+  values.forEach((v, i) => { if (v !== null && v > 0 && (peak < 0 || v >= values[peak])) peak = i; });
+  if (kind === 'bar') {
+    const w = Math.min(24, band * .6);
+    values.forEach((v, i) => {
+      if (!(v > 0)) return;
+      const h = Math.max(2, base - y(v)), r = Math.min(4, w / 2, h), x0 = cx(i) - w / 2, x1 = x0 + w, top0 = base - h;
+      marks += `<path class="chart-bar" d="M${x0},${base}V${top0 + r}Q${x0},${top0} ${x0 + r},${top0}H${x1 - r}Q${x1},${top0} ${x1},${top0 + r}V${base}Z"/>`;
+    });
+  } else {
+    // Only days next to each other are joined: a day without practice leaves a gap, not a guessed line.
+    let path = '';
+    values.forEach((v, i) => { if (v === null) return; path += `${values[i - 1] === null || i === 0 ? 'M' : 'L'}${cx(i)},${y(v)}`; });
+    marks += `<path class="chart-line" d="${path}"/>` + values.map((v, i) => v === null ? '' : `<circle class="chart-dot" cx="${cx(i)}" cy="${y(v)}" r="4"/>`).join('');
+    // The latest value is labelled; the rest are in the tooltip and the table.
+    peak = values.findLastIndex(v => v !== null);
+  }
+  const note = peak >= 0 ? `<text class="chart-value" x="${cx(peak)}" y="${Math.max(12, y(values[peak]) - 8)}" text-anchor="middle">${escapeHtml(label(days[peak]))}</text>` : '';
+  const hits = days.map((day, i) => `<rect class="chart-hit" x="${left + band * i}" y="${top}" width="${band}" height="${plotH}" data-tip="${escapeHtml(activityTip(day))}"/>`).join('');
+  return `<figure class="chart-card"><figcaption>${escapeHtml(title)}</figcaption><svg class="chart" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(title)}">${grid}${hits}${marks}${note}${ticks}</svg></figure>`;
+}
+function renderActivity() {
+  const tiles = $('activity-tiles'), charts = $('activity-charts'); if (!tiles || !charts) return;
+  const summary = activitySummary(readActivity(storage)), { today, week, previousWeek } = summary;
+  const delta = week.wpm !== null && previousWeek.wpm !== null ? Math.round(week.wpm - previousWeek.wpm) : null;
+  const trend = week.wpm === null ? '' : delta === null ? t('activity.noPrev') : delta > 0 ? t('activity.up', { n:delta }) : delta < 0 ? t('activity.down', { n:-delta }) : t('activity.same');
+  const tile = (label, value, unit, note = '', tone = '') => `<div class="tile"><span class="tile-label">${escapeHtml(label)}</span><strong class="tile-value">${escapeHtml(value)}${unit ? `<small>${escapeHtml(unit)}</small>` : ''}</strong><span class="tile-note${tone ? ` ${tone}` : ''}">${tone ? `<span aria-hidden="true">${tone === 'up' ? '▲' : '▼'}</span> ` : ''}${escapeHtml(note)}</span></div>`;
+  tiles.innerHTML = [
+    tile(t('activity.today'), activityMinutes(today.ms), t('activity.minutesUnit'), today.runs ? t('activity.runs', { n:today.runs }) : ''),
+    tile(t('activity.streak'), String(summary.streak), t('activity.daysUnit'), summary.streak ? t(summary.active ? 'activity.started' : 'activity.keep') : ''),
+    tile(t('activity.week'), activityMinutes(week.ms), t('activity.minutesUnit')),
+    tile(t('activity.weekWpm'), week.wpm === null ? '—' : String(Math.round(week.wpm)), '', trend, delta > 0 ? 'up' : delta < 0 ? 'down' : ''),
+  ].join('');
+  const practised = summary.days.filter(day => day.ms > 0);
+  if (!practised.length) { charts.innerHTML = `<p class="muted small activity-empty">${escapeHtml(t('activity.empty'))}</p>`; return; }
+  const width = Math.max(280, Math.floor(charts.clientWidth || 640));
+  charts.innerHTML = activityChart(summary.days, { kind:'bar', value:day => day.ms / 60000, label:day => activityMinutes(day.ms), title:t('activity.minutesChart') }, width)
+    + activityChart(summary.days, { kind:'line', value:day => day.wpm, label:day => String(Math.round(day.wpm)), title:t('activity.wpmChart') }, width)
+    + `<details class="activity-table"><summary>${escapeHtml(t('activity.table'))}</summary><table class="history"><thead><tr><th>${escapeHtml(t('activity.date'))}</th><th class="num">${escapeHtml(t('activity.minutes'))}</th><th class="num">WPM</th><th class="num">${escapeHtml(t('activity.count'))}</th></tr></thead><tbody>${practised.reverse().map(day => `<tr><td>${escapeHtml(activityDate(day.date))}</td><td class="num">${activityMinutes(day.ms)}</td><td class="num">${day.wpm === null ? '—' : Math.round(day.wpm)}</td><td class="num">${day.runs}</td></tr>`).join('')}</tbody></table></details>`
+    + '<div class="chart-tip" id="activity-tip" role="tooltip" hidden></div>';
+}
+// One tooltip for both charts, placed at the pointer; it adds detail, the table has every value.
+$('activity-charts')?.addEventListener?.('pointermove', event => {
+  const tip = $('activity-tip'), target = event.target.closest?.('[data-tip]');
+  if (!tip) return;
+  if (!target) { tip.hidden = true; return; }
+  const [date, detail] = target.dataset.tip.split('\n');
+  tip.replaceChildren(Object.assign(document.createElement('strong'), { textContent:detail }), Object.assign(document.createElement('span'), { textContent:date }));
+  tip.hidden = false;
+  const box = event.currentTarget.getBoundingClientRect();
+  tip.style.left = `${Math.min(box.width - tip.offsetWidth, Math.max(0, event.clientX - box.left - tip.offsetWidth / 2))}px`;
+  tip.style.top = `${event.clientY - box.top - tip.offsetHeight - 12}px`;
+});
+$('activity-charts')?.addEventListener?.('pointerleave', () => { if ($('activity-tip')) $('activity-tip').hidden = true; });
+let activityResize;
+globalThis.addEventListener?.('resize', () => { clearTimeout(activityResize); activityResize = setTimeout(() => { if (currentView === 'history') renderActivity(); }, 150); });
 function editWordTranslation(word, previous) {
   openTranslationEditor(word, previous, text => {
   const index = languageIndex();
@@ -1012,6 +1147,9 @@ function renderNotebook() {
   const list = $('notebook-list'); if (!list) return;
   const item = notebook.length ? lessons.find(entry => entry.notebook) : null;
   if ($('notebook-count')) $('notebook-count').textContent = notebook.length ? String(notebook.length) : '';
+  // An empty notebook shows how to fill it, not buttons that cannot be used yet.
+  if ($('notebook-actions')) $('notebook-actions').hidden = !notebook.length;
+  if ($('notebook-review-note')) $('notebook-review-note').hidden = !notebook.length;
   if ($('notebook-words')) $('notebook-words').disabled = !notebook.length;
   if ($('notebook-sentences')) $('notebook-sentences').disabled = !notebook.some(entry => entry.sentences.length);
   if ($('notebook-due')) { const count = dueWords(notebook).length; $('notebook-due').disabled = !count; $('notebook-due').textContent = `${t('notebook.reviewDue')} (${count})`; }
@@ -1089,13 +1227,13 @@ $('notebook-words')?.addEventListener('click', () => practiceNotebook('word'));
 $('notebook-sentences')?.addEventListener('click', () => practiceNotebook('article'));
 $('notebook-due')?.addEventListener('click', () => practiceNotebook('word', true));
 function closeMenu() { if ($('more-menu')) $('more-menu').open = false; }
-$('delete-lesson')?.addEventListener('click', async () => {
-  closeMenu();
-  if (deletingLesson || restoringBackup || lessonEditSaving) return;
-  const item = lesson();
-  if (!item.custom || !globalThis.confirm(t('confirm.delete', { title:item.title }))) return;
+$('delete-lesson')?.addEventListener('click', () => { closeMenu(); deleteBook(lesson(), $('delete-lesson')); });
+// Removes one of the reader's own books (not a sample) after asking; true once it is gone.
+async function deleteBook(item, button) {
+  if (!item || deletingLesson || restoringBackup || lessonEditSaving) return false;
+  if (!item.custom || !globalThis.confirm(t('confirm.delete', { title:item.title }))) return false;
   deletingLesson = true;
-  const button = $('delete-lesson'); if (button) button.disabled = true;
+  if (button) button.disabled = true;
   try {
     await persistLessonRemoval(storage, lessons, item.id);
     const selectedId = lesson()?.id;
@@ -1106,9 +1244,10 @@ $('delete-lesson')?.addEventListener('click', async () => {
     forgetReading(storage, item.id);
     if (selectedId === item.id) { clearSnapshot(storage, activeKey); updateSections(); mode = 'word'; loadPractice(); }
     if (item.figures?.some(figure => figure.kind === 'page')) { pdfPages.forget(item.id); await database?.remove(pdfKey(item.id)).catch(() => {}); }
-  } catch { globalThis.alert?.(t('alert.deleteFail')); }
+    return true;
+  } catch { globalThis.alert?.(t('alert.deleteFail')); return false; }
   finally { deletingLesson = false; if (button) button.disabled = false; }
-});
+}
 // A whole novel is not sent for translation at once; the reader translates each passage as it is read.
 const PREFETCH_LIMIT = 100_000;
 function saveCustom(item, message, open = true) {
@@ -2170,6 +2309,7 @@ function renderBookPage(item) {
   if ($('book-restart')) $('book-restart').hidden = !entry || !target;
   // Books that came from the library are already shared.
   if ($('book-share')) $('book-share').hidden = Boolean(item.notebook) || BOOK_ID.test(item.publicId || '');
+  if ($('book-manage')) $('book-manage').hidden = !item.custom;
   const words = $('book-words');
   if (words) { words.hidden = !item.words?.length || Boolean(item.notebook); words.textContent = t('book.words', { n:item.words?.length || 0 }); }
   const chapters = readingChapters(item);
@@ -2204,7 +2344,9 @@ function startReading(index, section, part, restore = true, passage = part > 0 ?
 // passage left unfinished, then the next unread paragraph.
 function continueReading(index) {
   const item = lessons[index]; if (!item) return false;
-  if (activeSettings?.id === item.id && !finished) { lessonPreview?.close(); return true; }
+  // A book only loaded as one whole text, with nothing typed yet, keeps no bookmark: it starts at its next paragraph instead.
+  const untouchedWhole = mode === 'article' && !readingTracked && !input;
+  if (activeSettings?.id === item.id && !finished && !untouchedWhole) { lessonPreview?.close(); return true; }
   const entry = readReading(storage)[item.id], scope = entry?.scope;
   if (scope && readingSections(item).some(section => section.value === scope.section)) {
     if (scope.passage === 'random' && Number.isInteger(scope.start) && item.custom) return startReading(index, scope.section, scope.start, true, 'random');
@@ -2281,6 +2423,33 @@ $('lesson-preview')?.addEventListener('toggle', event => {
   const entry = readReading(storage)[item?.id], chapter = readingChapters(item)[Number(section.dataset?.chapter)];
   if (chapter) section.insertAdjacentHTML('beforeend', chapterLists(item, chapter, entry, nextUnread(item, entry)));
 }, true);
+// The reader's own books can be renamed and removed from their page; the samples cannot.
+const bookOnPage = () => lessons[Number($('preview-lesson')?.value)];
+$('book-delete')?.addEventListener('click', async () => {
+  if (await deleteBook(bookOnPage(), $('book-delete'))) $('nav-shelf')?.click();
+});
+$('book-rename')?.addEventListener('click', () => {
+  const item = bookOnPage(), dialog = $('rename-dialog');
+  if (!item?.custom || !dialog?.showModal) return;
+  $('rename-input').value = item.title; $('rename-error').textContent = '';
+  dialog.showModal(); $('rename-input').select();
+});
+$('rename-cancel')?.addEventListener('click', () => $('rename-dialog').close());
+$('rename-form')?.addEventListener('submit', event => {
+  event.preventDefault();
+  const item = bookOnPage(), title = $('rename-input').value.replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (!title) { $('rename-error').textContent = t('book.titleEmpty'); $('rename-input').focus(); return; }
+  if (!item?.custom) { $('rename-dialog').close(); return; }
+  const previous = item.title;
+  item.title = title;
+  if (!persistLibrary()) { item.title = previous; $('rename-error').textContent = t('notice.storageFail'); return; }
+  $('rename-dialog').close();
+  // The list keeps its order, so the open practice stays selected after the labels change.
+  const index = lessons.indexOf(item), selected = lessonSelect.value;
+  updateLessonOptions(); lessonSelect.value = selected;
+  lessonPreview?.open(index, true, false);
+  renderReaderHeading(); renderMyShelf();
+});
 $('book-restart')?.addEventListener('click', () => {
   const index = Number($('preview-lesson').value), first = readingSections(lessons[index])[0];
   if (first) startReading(index, first.value, 0, false);

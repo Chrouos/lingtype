@@ -41,3 +41,11 @@ export function wordPage(text, query, known = [], page = 0, limit = 20) {
   const current = Math.max(0, Math.min(page, pages - 1));
   return { words:words.slice(current * limit, (current + 1) * limit), page:current, pages };
 }
+
+export function activeArticleWord(sentence, position) {
+  for (const match of sentence.matchAll(/[a-z]+(?:['’][a-z]+)*/gi)) {
+    if (match.index > position) break;
+    if (position < match.index + match[0].length) return match[0].toLowerCase().replace('’', "'");
+  }
+  return '';
+}

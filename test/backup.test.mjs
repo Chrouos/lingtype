@@ -26,6 +26,15 @@ test('reading positions are backed up and malformed ones are rejected', async ()
   assert.throws(() => readBackup(JSON.stringify({format:'lingtype-backup', version:1, data:{'lingtype-reading':'{"a":{"section":"x","at":0}}'}})));
 });
 
+test('daily practice is backed up and malformed days are rejected', async () => {
+  const activity = JSON.stringify({ '2026-12-10':{ ms:60000, chars:300, runs:1 } });
+  const destination = memory();
+  await restoreBackup(destination, readBackup(JSON.stringify(createBackup(memory({'lingtype-activity':activity})))));
+  assert.equal(destination.getItem('lingtype-activity'), activity);
+  assert.throws(() => readBackup(JSON.stringify({format:'lingtype-backup', version:1, data:{'lingtype-activity':'{"today":{"ms":1,"chars":1,"runs":1}}'}})));
+  assert.throws(() => readBackup(JSON.stringify({format:'lingtype-backup', version:1, data:{'lingtype-activity':'[]'}})));
+});
+
 test('older backups preserve independent copies and progress for two publications', async () => {
   const a = {id:'copy-a', custom:true, title:'A story', text:'A story.', words:[], publicId:'a'.repeat(32)};
   const b = {id:'copy-b', custom:true, title:'A story', text:'A story.', words:[], publicId:'b'.repeat(32)};

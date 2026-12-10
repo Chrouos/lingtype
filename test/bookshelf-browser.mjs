@@ -35,6 +35,19 @@ try {
   assert.match(filters, /小說/); assert.match(filters, /論文/);
   await page.screenshot({ path:`${shots}/1-library.jpg` });
 
+  // "Start reading" on a short book with chapters, just added, opens its first chapter with the
+  // bookmark kept, not the whole text loaded when it was added.
+  await page.eval(() => [...document.querySelectorAll('#public-books .book')].find(node => /Mistral 7B/.test(node.textContent)).click());
+  await wait(() => document.getElementById('add-public-book'), 'paper detail');
+  await page.eval(() => document.getElementById('add-public-book').click());
+  await wait(() => document.getElementById('lesson-chooser')?.hidden === false, 'paper page');
+  await page.eval(() => document.getElementById('preview-start').click());
+  await wait(() => document.getElementById('practice-content')?.hidden === false && document.getElementById('typing'), 'first reading');
+  assert.equal(await page.eval(() => document.getElementById('section-mode').value), '0');
+  assert.match(await page.eval(() => document.getElementById('reader-crumb').textContent), /^Abstract · 第 1／\d+ (句|段)$/);
+  await page.eval(() => document.getElementById('nav-public').click());
+  await wait(() => document.getElementById('view-public')?.hidden === false && document.querySelectorAll('#public-books .book').length, 'library again');
+
   // Open a novel and put it on the shelf; its page lists the chapters.
   await page.eval(() => [...document.querySelectorAll('#public-books .book')].find(node => /Alice/.test(node.textContent)).click());
   await wait(() => document.getElementById('add-public-book'), 'book detail');
@@ -47,6 +60,7 @@ try {
   assert.ok(await page.eval(() => document.querySelectorAll('#lesson-preview .toc-section').length > 10));
   assert.match(await page.eval(() => document.querySelector('#lesson-preview .toc-section[open] summary').textContent), /Chapter I\. Down the Rabbit-Hole/);
   await page.screenshot({ path:`${shots}/2-book.jpg` });
+
 
   // Open the second chapter and start from its third paragraph.
   await page.eval(() => { const section = document.querySelectorAll('#lesson-preview .toc-section')[2]; section.open = true; });

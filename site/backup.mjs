@@ -1,6 +1,7 @@
 import { validReadingData } from './reading.mjs';
+import { validActivity } from './activity.mjs';
 
-export const BACKUP_KEYS = ['lingtype-custom-lessons','lingtype-custom-lesson','lingtype-translations','lingtype-notebook','lingtype-builtin-words','lingtype-progress','lingtype-practice-history','lingtype-best-results','lingtype-last-practice','lingtype-language','lingtype-published-keys','lingtype-public-progress','lingtype-visitor','lingtype-reader-name','lingtype-pending-comments','lingtype-reading'];
+export const BACKUP_KEYS = ['lingtype-custom-lessons','lingtype-custom-lesson','lingtype-translations','lingtype-notebook','lingtype-builtin-words','lingtype-progress','lingtype-practice-history','lingtype-best-results','lingtype-last-practice','lingtype-language','lingtype-published-keys','lingtype-public-progress','lingtype-visitor','lingtype-reader-name','lingtype-pending-comments','lingtype-reading','lingtype-activity'];
 const arrays = new Set(['lingtype-custom-lessons','lingtype-notebook','lingtype-practice-history']);
 const legacyOptional = new Set(['lingtype-visitor', 'lingtype-reader-name', 'lingtype-pending-comments']);
 export const MAX_BACKUP_BYTES = 200_000_000;
@@ -59,6 +60,7 @@ export function readBackup(json) {
     if (arrays.has(key) ? !Array.isArray(parsed) : (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))) throw new Error('Invalid backup');
     if (key === 'lingtype-custom-lessons' && parsed.some(item => !item || typeof item.id !== 'string' || typeof item.title !== 'string' || typeof item.text !== 'string' || !Array.isArray(item.words))) throw new Error('Invalid backup');
     if (key === 'lingtype-reading' && !validReadingData(parsed)) throw new Error('Invalid backup');
+    if (key === 'lingtype-activity' && !validActivity(parsed)) throw new Error('Invalid backup');
     if (key === 'lingtype-notebook' && parsed.some(item => !item || typeof item.word !== 'string' || !Array.isArray(item.sentences) || !item.translations || typeof item.translations !== 'object')) throw new Error('Invalid backup');
   }
   if (file.version >= 2) {

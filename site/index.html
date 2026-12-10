@@ -44,6 +44,10 @@
             <button id="book-words" class="btn" type="button" hidden>練習這本書的單字</button>
             <button id="book-share" class="btn" type="button" hidden><span class="icon" data-icon="share-2" aria-hidden="true"></span><span data-i18n="book.share">分享到書庫</span></button>
           </div>
+          <div id="book-manage" class="book-manage" hidden>
+            <button id="book-rename" class="btn-quiet" type="button" data-i18n="book.rename">改書名</button>
+            <button id="book-delete" class="btn-quiet danger" type="button" data-i18n="book.delete">從書櫃刪除</button>
+          </div>
           <label hidden><span data-i18n="lesson">教材</span><select id="preview-lesson"></select></label>
         </div>
       </div>
@@ -84,7 +88,7 @@
         <div class="metrics">
           <div class="metric"><span data-i18n="metric.time">時間</span><strong id="live-time">0:00</strong></div>
           <div class="metric"><span data-i18n="metric.wpm">WPM</span><strong id="live-wpm">0</strong></div>
-          <div class="metric"><span id="live-accuracy-label" data-i18n="metric.accuracy">正確率</span><strong id="live-accuracy">0%</strong></div>
+          <div class="metric"><span id="live-accuracy-label" data-i18n="metric.accuracy">正確率</span><strong id="live-accuracy">—</strong></div>
           <div class="metric"><span data-i18n="metric.progress">進度</span><strong id="live-progress">0%</strong></div>
           <span id="progress" class="counter"></span>
           <div class="actions">
@@ -173,7 +177,7 @@
   <section id="view-notebook" class="view" hidden aria-labelledby="notebook-heading">
     <div class="notebook-head">
       <h1 id="notebook-heading"><span data-i18n="notebook.title">單字本</span><span class="count" id="notebook-count"></span></h1>
-      <div class="actions">
+      <div class="actions" id="notebook-actions">
         <button class="btn primary" id="notebook-due" type="button" data-i18n="notebook.reviewDue">練習待複習</button>
         <button class="btn primary" id="notebook-words" type="button" data-i18n="notebook.practiceWords">練習單字</button>
         <button class="btn" id="notebook-sentences" type="button" data-i18n="notebook.practiceSentences">練習例句</button>
@@ -219,6 +223,12 @@
 
   <section id="view-history" class="view narrow" hidden aria-labelledby="history-heading">
     <h1 id="history-heading" data-i18n="history.title">練習紀錄</h1>
+    <section id="activity" class="activity" aria-labelledby="activity-heading">
+      <h2 id="activity-heading" class="sr-only" data-i18n="activity.title">練習量</h2>
+      <div id="activity-tiles" class="activity-tiles"></div>
+      <div id="activity-charts" class="activity-charts"></div>
+    </section>
+    <h2 class="section-title" data-i18n="history.recent">最近 10 次練習</h2>
     <div class="card table-card">
       <table class="history">
         <thead><tr><th data-i18n="history.lesson">教材</th><th data-i18n="history.mode">模式</th><th data-i18n="history.date">日期</th><th class="num" data-i18n="metric.wpm">WPM</th><th class="num" data-i18n="history.score">正確率／錯誤</th><th class="num" data-i18n="metric.time">時間</th></tr></thead>
@@ -280,6 +290,14 @@
 <dialog id="figure-dialog" aria-labelledby="figure-dialog-title">
   <div class="figure-dialog-head"><h2 id="figure-dialog-title"></h2><a id="figure-original" class="btn-quiet" target="_blank" rel="noopener noreferrer" data-i18n="figure.original">開啟原圖</a><button id="figure-close" class="btn" type="button" autofocus data-i18n="figure.close">關閉</button></div>
   <div id="figure-dialog-body" class="figure-dialog-body"></div>
+</dialog>
+<dialog id="rename-dialog" aria-labelledby="rename-dialog-title">
+  <form id="rename-form">
+    <h2 id="rename-dialog-title" data-i18n="book.rename">改書名</h2>
+    <label class="field"><span data-i18n="book.titleLabel">書名</span><input id="rename-input" maxlength="100" autocomplete="off" required></label>
+    <p id="rename-error" class="message" role="alert"></p>
+    <div class="actions"><button class="btn primary" type="submit" data-i18n="translation.save">儲存</button><button class="btn" id="rename-cancel" type="button" data-i18n="translation.cancel">取消</button></div>
+  </form>
 </dialog>
 <dialog id="translation-dialog" aria-labelledby="translation-dialog-title">
   <form id="translation-form">

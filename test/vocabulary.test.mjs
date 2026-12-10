@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { articleWords, practicedArticleWords, suggestWords, searchWords, nextWordFocus } from '../site/vocabulary.mjs';
+import { activeArticleWord, articleWords, practicedArticleWords, suggestWords, searchWords, nextWordFocus } from '../site/vocabulary.mjs';
 import { readCustomLessons, addCustomLesson } from '../site/library.mjs';
 
 test('arrow keys move the single word focus without leaving the text', () => {
@@ -38,4 +38,12 @@ test('legacy custom lesson migrates and new imports do not replace it', () => {
   const updated = addCustomLesson(existing, { id:'new', custom:true, title:'New', text:'New article', words:[] });
   assert.deepEqual(updated.map(item => item.title), ['Old', 'New']);
   assert.equal(existing.length, 1);
+});
+
+test('the article word follows the caret through contractions and separators', () => {
+  const text = "Don't, stop.";
+  assert.equal(activeArticleWord(text, 3), "don't");
+  assert.equal(activeArticleWord(text, 5), '');
+  assert.equal(activeArticleWord(text, 7), 'stop');
+  assert.equal(activeArticleWord(text, text.length), '');
 });

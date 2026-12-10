@@ -63,13 +63,15 @@ try {
   assert.equal(await page.eval(`document.activeElement.id`), 'typing');
   assert.equal(await page.eval(`document.getElementById('typing').value`), 'T');
   await type('he city was still quiet when Mia opened her window.');
-  // The caret waits on the space after the period until it is typed.
-  assert.equal(await text('progress'), '第 1 / 2 句');
+  // The caret waits on the space after the period until it is typed. A text read sentence by sentence
+  // shows its place under the title only, not again beside the buttons.
+  assert.equal(await text('reader-crumb'), '第 1／2 句');
+  assert.equal(await text('progress'), '');
   assert.equal(await page.eval(`!!document.querySelector('#article-text .sep.cursor')`), true);
   await shot('desktop-article-space');
   await type(' ');
   assert.match(await text('article-text'), /微風帶來雨的氣息/);
-  assert.equal(await text('progress'), '第 2 / 2 句');
+  assert.equal(await text('reader-crumb'), '第 2／2 句');
   assert.equal(await page.eval(`document.querySelector('#article-text .done-sentence')`), null);
   assert.match(await page.eval(`document.querySelector('#article-text .current-sentence').textContent`), /^A gentle breeze/);
   assert.match(await page.eval(`document.querySelector('#article-text .tr .now').textContent`), /^微風帶來雨的氣息/);
@@ -263,7 +265,7 @@ try {
   await click('#article-text');
   for (let i = 1; i <= 20; i++) await type(`Sentence number ${i} is here. `);
   await pause(700);
-  assert.equal(await text('progress'), '第 21 / 30 句');
+  assert.equal(await text('reader-crumb'), '第 21／30 句');
   const caret = await page.eval(`(() => { const c = document.querySelector('#article-text .cursor').getBoundingClientRect(), f = document.getElementById('typing').getBoundingClientRect(); return { top:c.top, near:Math.abs(c.top - f.top) < 4 && Math.abs(c.left - f.left) < 4, height:innerHeight }; })()`);
   assert.ok(caret.near, 'the input sits at the caret');
   assert.ok(caret.top > 0 && caret.top < caret.height, 'the page follows the caret');
@@ -281,7 +283,7 @@ try {
   await pause(100);
   assert.equal(await page.eval(`document.activeElement.id`), 'typing');
   await type('Sentence number 21 is here. ');
-  assert.equal(await text('progress'), '第 22 / 30 句');
+  assert.equal(await text('reader-crumb'), '第 22／30 句');
   // Skipping the space marks it as one mistake, and the next sentence still lines up.
   await type('Sentence number 22 is here.Sentence');
   assert.equal(await page.eval(`document.querySelectorAll('#article-text .current-sentence .incorrect').length`), 0);
