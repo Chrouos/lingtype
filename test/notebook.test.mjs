@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNotebook, saveNotebook, sentenceWith, addWord, removeWord, recordPractice, practiceOrder, notebookLesson, dueWords, nextReviewTime, updateWordTranslation } from '../site/notebook.mjs';
+import { readNotebook, saveNotebook, sentenceWith, addWord, removeWord, recordPractice, recordRecall, practiceOrder, notebookLesson, dueWords, nextReviewTime, updateWordTranslation } from '../site/notebook.mjs';
 
 test('next review time identifies the earliest future review', () => {
   const entries = [{reviewDue:5000}, {reviewDue:3000}, {reviewDue:1000}];
@@ -17,17 +17,38 @@ test('out-of-range review timestamps are treated as due rather than formatted', 
   assert.equal(nextReviewTime([{reviewDue:invalid}], 0), null);
 });
 
-test('review schedule includes new and due words and advances or resets after practice', () => {
+test('typing a word that is shown never puts its review off; a mistake brings it closer', () => {
   const day = 86400000;
-  let items = addWord([], {word:'harbour'}, 100);
-  assert.equal(dueWords(items, 100).length, 1);
+  let items = addWord([], {word:'harbour', translations:{zh:'港口'}}, 100);
   items = recordPractice(items, new Set(['harbour']), new Set(), 100);
-  assert.equal(dueWords(items, 100 + day - 1).length, 0);
-  assert.equal(dueWords(items, 100 + day).length, 1);
-  items = recordPractice(items, new Set(['harbour']), new Set(), 100 + day);
-  assert.equal(items[0].reviewIntervalDays, 3);
-  items = recordPractice(items, new Set(['harbour']), new Set(['harbour']), 100 + 4 * day);
-  assert.equal(items[0].reviewIntervalDays, 1);
+  assert.equal(items[0].practiced, 1);
+  assert.equal(dueWords(items, 100).length, 1);
+  const missed = due => recordPractice([{ ...items[0], reviewDue:due }], new Set(['harbour']), new Set(['harbour']), 200)[0].reviewDue;
+  assert.equal(missed(200 + 9 * day), 200 + day);
+  assert.equal(missed(150), 150);
+  assert.equal(missed(undefined), undefined);
+});
+
+test('a due word without a meaning cannot be asked for, so typing it puts it off by a day', () => {
+  const day = 86400000, items = recordPractice(addWord([], {word:'harbour'}, 100), new Set(['harbour']), new Set(), 100);
+  assert.equal(items[0].reviewDue, 100 + day);
+  assert.equal(recordPractice(items, new Set(['harbour']), new Set(), 200)[0].reviewDue, 100 + day);
+});
+
+test('only recall without help moves the next review further away, once each time it is due', () => {
+  const day = 86400000, start = 1000;
+  let items = addWord([], {word:'harbour'}, start), now = start;
+  for (const days of [1, 3, 7, 14, 30, 30]) {
+    items = recordRecall(items, 'harbour', false, now);
+    assert.equal(items[0].reviewDue, now + days * day);
+    // Remembered again the same evening: the date stays.
+    assert.equal(recordRecall(items, 'harbour', false, now + 60000)[0].reviewDue, now + days * day);
+    now = items[0].reviewDue;
+  }
+  assert.equal(items[0].recalled, 6);
+  items = recordRecall(items, 'harbour', true, now);
+  assert.equal(items[0].reviewDue, now + day);
+  assert.equal(items[0].recalled, 6);
 });
 
 test('finishing a previously missed word after resuming preserves its review schedule', () => {

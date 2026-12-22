@@ -17,6 +17,7 @@ export function readNotebook(storage) {
       added:Number.isFinite(entry.added) ? entry.added : 0,
       practiced:Number.isFinite(entry.practiced) && entry.practiced >= 0 ? entry.practiced : 0,
       missed:Number.isFinite(entry.missed) && entry.missed >= 0 ? entry.missed : 0,
+      recalled:Number.isFinite(entry.recalled) && entry.recalled >= 0 ? entry.recalled : 0,
       reviewDue:validReviewTime(entry.reviewDue) ? entry.reviewDue : undefined,
     }));
   } catch { return []; }
@@ -26,7 +27,7 @@ export function saveNotebook(storage, entries) {
   try { storage?.setItem(key, JSON.stringify(entries)); return true; } catch { return false; }
 }
 
-function wholeWordOffset(sentence, word) {
+export function wholeWordOffset(sentence, word) {
   if (!word) return -1;
   const pattern = new RegExp(word.replace(/’/g, "'").replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
   const normalized = sentence.replace(/’/g, "'");
@@ -72,14 +73,31 @@ export function removeWord(entries, word) {
   return entries.filter(entry => entry.word !== word.toLowerCase());
 }
 
+const DAY = 86400000, intervals = [1, 3, 7, 14, 30];
+// Typing a word that is shown says little about knowing it, so it never puts a review off. A mistake brings one closer.
+// The exception is a due word without a meaning: it cannot be asked for, so typing it is its review.
 export function recordPractice(entries, practiced, missed, now = Date.now(), previousMisses = new Set()) {
-  return entries.map(entry => practiced.has(entry.word) || missed.has(entry.word)
-    ? previousMisses.has(entry.word) && !missed.has(entry.word)
-      ? { ...entry, practiced:entry.practiced + (practiced.has(entry.word) ? 1 : 0) }
-      : { ...entry, practiced:entry.practiced + (practiced.has(entry.word) ? 1 : 0), missed:entry.missed + (missed.has(entry.word) ? 1 : 0), last:now,
-      reviewIntervalDays:missed.has(entry.word) ? 1 : ([1, 3, 7, 14, 30].find(days => days > (entry.reviewIntervalDays || 0)) || 30),
-      reviewDue:now + (missed.has(entry.word) ? 1 : ([1, 3, 7, 14, 30].find(days => days > (entry.reviewIntervalDays || 0)) || 30)) * 86400000 }
-    : entry);
+  return entries.map(entry => {
+    if (!practiced.has(entry.word) && !missed.has(entry.word)) return entry;
+    const typed = { ...entry, practiced:entry.practiced + (practiced.has(entry.word) ? 1 : 0) };
+    if (missed.has(entry.word)) return { ...typed, missed:entry.missed + 1, last:now, reviewIntervalDays:1, reviewDue:validReviewTime(entry.reviewDue) ? Math.min(entry.reviewDue, now + DAY) : undefined };
+    if (previousMisses.has(entry.word)) return typed;
+    const unaskable = !Object.values(entry.translations || {}).some(Boolean) && !(entry.reviewDue > now);
+    return { ...typed, last:now, ...(unaskable ? { reviewIntervalDays:1, reviewDue:now + DAY } : {}) };
+  });
+}
+
+// A word brought back from memory. Without help the next review moves further away, but only
+// when this one was due: twice in one evening is still one night. With help it returns tomorrow.
+export function recordRecall(entries, word, helped, now = Date.now()) {
+  return entries.map(entry => {
+    if (entry.word !== word) return entry;
+    const recalled = { ...entry, recalled:(entry.recalled || 0) + (helped ? 0 : 1), last:now };
+    if (helped) return { ...recalled, reviewIntervalDays:1, reviewDue:now + DAY };
+    if (entry.recalled && validReviewTime(entry.reviewDue) && entry.reviewDue > now) return recalled;
+    const days = entry.recalled ? intervals.find(value => value > (entry.reviewIntervalDays || 0)) || 30 : 1;
+    return { ...recalled, reviewIntervalDays:days, reviewDue:now + days * DAY };
+  });
 }
 
 export function dueWords(entries, now = Date.now()) {

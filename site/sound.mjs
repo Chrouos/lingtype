@@ -15,6 +15,15 @@ function scatter(samples, rate, random, perSecond, make) {
 }
 const grain = (length, value) => Object.defineProperty(value, 'length', { value:Math.floor(length) });
 const ambience = {
+  // The inside of a night train: a low rumble, and wheels over a joint in the rails twice every one and a half seconds.
+  train(samples, rate, random) {
+    const rumble = lowpass(rate, 120), air = lowpass(rate, 700);
+    for (let i = 0; i < samples.length; i++) { const x = random() * 2 - 1; samples[i] = rumble(x) * .75 + air(x) * .035; }
+    for (let time = 0; time < samples.length / rate - .3; time += 1.5) for (const [after, loud] of [[0, .13], [.17, .1]]) {
+      const start = Math.floor((time + after) * rate), tone = lowpass(rate, 520);
+      for (let n = 0; n < rate * .09; n++) samples[start + n] += tone(random() * 2 - 1) * loud * 4 * Math.exp(-n / rate * 55);
+    }
+  },
   rain(samples, rate, random) {
     const soft = lowpass(rate, 2600), low = lowpass(rate, 320);
     for (let i = 0; i < samples.length; i++) { const x = random() * 2 - 1; samples[i] = (x - low(x)) * .03 + soft(x) * .1; }
@@ -31,6 +40,8 @@ const ambience = {
       return grain(rate * .025, n => tone(random() * 2 - 1) * loud * Math.exp(-n / rate * 260));
     });
   },
+  // The house has a hearth.
+  house(samples, rate, random) { ambience.fire(samples, rate, random); },
   forest(samples, rate, random) {
     const wind = lowpass(rate, 420);
     for (let i = 0; i < samples.length; i++) {

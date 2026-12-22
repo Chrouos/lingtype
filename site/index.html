@@ -12,6 +12,9 @@
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="journey" aria-hidden="true"></canvas>
+<canvas id="house" aria-hidden="true"></canvas>
+<span id="house-label" class="house-label" aria-hidden="true" hidden></span>
 <a class="skip-link" href="#main-content" data-i18n="skip">跳到主要內容</a>
 <header class="bar">
   <div class="bar-inner">
@@ -41,6 +44,7 @@
           <p id="book-where" class="muted small"></p>
           <div class="preview-actions">
             <button id="preview-start" class="btn primary" type="button"><span class="icon" data-icon="play" aria-hidden="true"></span><span id="preview-start-label">繼續閱讀</span></button>
+            <button id="preview-night" class="btn" type="button" data-i18n="night.enter">夜讀</button>
             <button id="book-restart" class="btn" type="button" data-i18n="book.fromStart">從頭開始</button>
             <button id="book-words" class="btn" type="button" hidden>練習這本書的單字</button>
             <button id="book-share" class="btn" type="button" hidden><span class="icon" data-icon="share-2" aria-hidden="true"></span><span data-i18n="book.share">分享到書庫</span></button>
@@ -101,7 +105,7 @@
               <summary class="btn" data-i18n="mood.open">氛圍</summary>
               <div class="menu-list mood-list">
                 <h2 data-i18n="mood.scene">場景</h2>
-                <div class="mood-scenes" role="group" data-i18n-aria="mood.scene" aria-label="場景"><button type="button" data-mood="scene" data-value="rain" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.rain">雨夜窗邊</span></button><button type="button" data-mood="scene" data-value="fire" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.fire">壁爐旁</span></button><button type="button" data-mood="scene" data-value="forest" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.forest">螢火森林</span></button><button type="button" data-mood="scene" data-value="sea" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.sea">海邊清晨</span></button><button type="button" data-mood="scene" data-value="paper" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.paper">素紙</span></button></div>
+                <div class="mood-scenes" role="group" data-i18n-aria="mood.scene" aria-label="場景"><button type="button" data-mood="scene" data-value="house" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.house">夜讀小屋</span></button><button type="button" data-mood="scene" data-value="train" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.train">讀書列車</span></button><button type="button" data-mood="scene" data-value="rain" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.rain">雨夜窗邊</span></button><button type="button" data-mood="scene" data-value="fire" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.fire">壁爐旁</span></button><button type="button" data-mood="scene" data-value="forest" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.forest">螢火森林</span></button><button type="button" data-mood="scene" data-value="sea" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.sea">海邊清晨</span></button><button type="button" data-mood="scene" data-value="paper" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.paper">素紙</span></button></div>
                 <label class="mood-volume"><span data-i18n="mood.sceneVolume">環境音量</span><input type="range" min="0" max="100" step="5" data-volume="sceneVolume"></label>
                 <h2 data-i18n="mood.keys">打字音</h2>
                 <div class="mood-keys" role="group" data-i18n-aria="mood.keys" aria-label="打字音"><button type="button" data-mood="keys" data-value="soft" aria-pressed="false"><span data-i18n="mood.keys.soft">柔軸鍵盤</span></button><button type="button" data-mood="keys" data-value="typewriter" aria-pressed="false"><span data-i18n="mood.keys.typewriter">打字機</span></button><button type="button" data-mood="keys" data-value="bubble" aria-pressed="false"><span data-i18n="mood.keys.bubble">泡泡</span></button><button type="button" data-mood="keys" data-value="music" aria-pressed="false"><span data-i18n="mood.keys.music">音樂盒</span></button><button type="button" data-mood="keys" data-value="off" aria-pressed="false"><span data-i18n="mood.keys.off">關閉</span></button></div>
@@ -195,7 +199,7 @@
     <div class="notebook-head">
       <h1 id="notebook-heading"><span data-i18n="notebook.title">單字本</span><span class="count" id="notebook-count"></span></h1>
       <div class="actions" id="notebook-actions">
-        <button class="btn primary" id="notebook-due" type="button" data-i18n="notebook.reviewDue">練習待複習</button>
+        <button class="btn primary" id="notebook-due" type="button" data-i18n="notebook.reviewDue">靠記憶複習</button>
         <button class="btn primary" id="notebook-words" type="button" data-i18n="notebook.practiceWords">練習單字</button>
         <button class="btn" id="notebook-sentences" type="button" data-i18n="notebook.practiceSentences">練習例句</button>
       </div>
@@ -265,6 +269,15 @@
     </section>
   </section>
 </main>
+<dialog id="recall-dialog" class="recall" aria-labelledby="recall-title">
+  <form id="recall-form" autocomplete="off">
+    <h2 id="recall-title"></h2>
+    <div id="recall-body"></div>
+    <input id="recall-answer" type="text" lang="en" data-i18n-aria="night.answer" aria-label="你想起來的英文單字" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="40">
+    <p id="recall-note" class="recall-note" role="status"></p>
+    <div class="recall-foot"><button id="recall-submit" class="btn primary" type="submit"><span data-i18n="night.check">確認</span><kbd>Enter</kbd></button><button id="recall-hint" class="btn" type="button"><span data-i18n="night.hint">給點提示</span><kbd>Tab</kbd></button><button id="recall-skip" class="btn-quiet" type="button"></button></div>
+  </form>
+</dialog>
 <p id="session-toast" class="toast" role="status" hidden></p>
 <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-heading" aria-describedby="share-lead">
   <form id="public-share-form" class="form">

@@ -1,4 +1,5 @@
 // Papers: formulas sit in the text as private-use characters (drawn, never typed), and figures follow the reading position.
+import { escapeHtml } from './data.mjs';
 import { typeable } from './sentences.mjs';
 
 export const FORMULA_BASE = 0xE000;
@@ -9,7 +10,6 @@ const SAFE_VALUE = /^[\w.%#+ -]{1,40}$/;
 const IMAGE_URL = /^https:\/\/arxiv\.org\/html\/(?!.*\.\.)[\w./-]+\.(?:png|jpe?g|gif|svg|webp)$/i;
 export const safeImage = url => typeof url === 'string' && IMAGE_URL.test(url) ? url : '';
 const FORMULA_CHARS = /[-]/g;
-const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
 export function isFormula(char) {
   const code = char?.charCodeAt?.(0);

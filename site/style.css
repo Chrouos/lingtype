@@ -591,7 +591,7 @@ body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,
 /* Reading scenes: each sets the page's colours; scenes.mjs draws what moves behind the text. */
 #scene{position:fixed;inset:auto 0 0;z-index:-1;width:100%;height:100%;pointer-events:none;background:var(--sky,none)}
 :root[data-scene="paper"] #scene{display:none}
-:root:is([data-scene="rain"],[data-scene="fire"],[data-scene="forest"]){
+:root:is([data-scene="train"],[data-scene="house"],[data-scene="rain"],[data-scene="fire"],[data-scene="forest"]){
   color-scheme:dark;
   --text:#f1f3f7;--muted:#b4bccb;--faint:#8b95a8;--ghost:#6d778b;--accent:#f1f3f7;--on-accent:#12151c;
   --border:rgb(255 255 255/.12);--rule:rgb(255 255 255/.08);--control:rgb(255 255 255/.22);
@@ -632,7 +632,7 @@ body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,
 /* The companion sits at the end of the text, on the right. */
 .companion{--fur:#2b2f39;--fur-line:#2b2f39;--ink-face:#fff;--ear:#f0a3b0;position:relative;width:176px}
 @media (prefers-color-scheme:dark){.companion,.wear{--fur:#e6e9f0;--fur-line:#c3c9d6;--ink-face:#23262e}}
-:root:is([data-scene="rain"],[data-scene="fire"],[data-scene="forest"]) .companion{--fur:#e6e9f0;--fur-line:#c3c9d6;--ink-face:#23262e}
+:root:is([data-scene="train"],[data-scene="house"],[data-scene="rain"],[data-scene="fire"],[data-scene="forest"]) .companion{--fur:#e6e9f0;--fur-line:#c3c9d6;--ink-face:#23262e}
 :root[data-scene="sea"] .companion{--fur:#2b2f39;--fur-line:#2b2f39;--ink-face:#fff}
 .practice .companion{position:sticky;bottom:14px;margin:auto 0 0 auto;padding-top:48px}
 .practice:has(#result:not([hidden])) .companion{position:absolute;right:var(--edge);margin-top:-20px;padding:0;width:150px}
@@ -711,4 +711,65 @@ body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,
   .companion-hello{font-size:16px}
   .wear{width:48px}
   .metrics .actions .btn{padding:0 6px}
+}
+
+/* The reading train runs along the foot of the page; the sky above it is for the text. */
+:root[data-scene="train"]{--ground:#141630;--surface:#20234a;--raised:#2b2f5e;--muted:#b9bddf;--faint:#9196c2;--ghost:#747aa8;--hue:#ffc776;--hue-soft:rgb(255 190 105/.18);--sky:linear-gradient(#0f1129,#1c2048 62%,#3a3566)}
+#journey{position:fixed;inset:auto 0 0;z-index:-1;width:100%;height:46vh;pointer-events:none;image-rendering:pixelated;-webkit-mask:linear-gradient(transparent,#000 22%);mask:linear-gradient(transparent,#000 22%)}
+:root:not([data-scene="train"]) #journey,:root[data-scene="train"] .practice .companion .companion-cat{display:none}
+:root[data-scene="train"] #practice-content{padding-bottom:34vh}
+[data-value="train"] .swatch{background:linear-gradient(#ffc776 0 0) 22% 66%/14% 14% no-repeat,linear-gradient(#ffc776 0 0) 48% 66%/14% 14% no-repeat,linear-gradient(#2f7f86 0 0) 30% 72%/70% 34% no-repeat,linear-gradient(#141630 0 74%,#35584f 75%)}
+@media(max-width:700px){
+  #journey{height:24vh}
+  :root[data-scene="train"] :is(.companion-friends,.companion){color:var(--text)}
+  :root[data-scene="train"] #practice-content{padding-bottom:26vh}
+  :root[data-scene="train"] .practice:not(:has(#result:not([hidden]))){min-height:0}
+}
+
+/* The house read in at night stands beside the text; on a phone, under it. */
+:root[data-scene="house"]{--ground:#12142b;--surface:#1f2145;--raised:#2a2d59;--muted:#bcbfdf;--faint:#9499c4;--ghost:#7d83b0;--hue:#ffc776;--hue-soft:rgb(255 190 105/.18);--sky:linear-gradient(#0c0e22,#181a3c 60%,#26274f)}
+#house{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
+:root:not([data-scene="house"]) :is(#house,#house-label),:root[data-scene="house"] .practice .companion .companion-cat{display:none}
+.house-label{position:fixed;z-index:3;transform:translate(-50%,-130%);padding:3px 10px;border-radius:var(--radius-control);background:var(--hue);color:#241a10;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none}
+.reader .target{color:var(--hue)}
+[data-value="house"] .swatch{background:linear-gradient(#ffc776 0 0) 50% 62%/22% 26% no-repeat,linear-gradient(#7a4a3a 0 0) 50% 78%/62% 52% no-repeat,linear-gradient(#12142b 0 78%,#3f7a5c 79%)}
+.recall{width:min(620px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;margin:auto;padding:24px 28px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text)}
+.recall::backdrop{background:rgb(8 9 24/.38)}
+.recall h2{margin:0 0 14px;font-size:16px;font-weight:600}
+.recall p{margin:0}
+.recall-line{font:21px/1.75 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
+.recall-translation{margin-top:10px!important;color:var(--muted)}
+.recall-meaning{margin-top:4px!important;font-weight:600}
+#recall-answer{max-width:100%;padding:0 4px;border:0;border-bottom:2px solid var(--hue);border-radius:0;background:none;color:inherit;font:21px/1.5 Georgia,serif;outline:none}
+#recall-answer:focus-visible{background:var(--hue-soft)}
+#recall-answer[data-right]{color:var(--hue)}
+#recall-answer::placeholder{color:var(--faint);opacity:1}
+.recall-slot #recall-answer{width:100%;margin-top:14px}
+.recall-note{min-height:1.6em;margin-top:12px!important;font-size:14px;color:var(--muted)}
+.recall-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.recall-foot .btn-quiet{margin-left:auto}
+.recall-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px 20px;margin:0;padding:0;list-style:none}
+.recall-list li{display:grid;opacity:.75}
+.recall-list li[data-lit]{opacity:1;color:var(--hue)}
+.recall-list small{color:var(--muted);font-size:13px}
+.recall-end h3{margin:0 0 4px;font-size:13px;color:var(--muted)}
+.recall-end section{margin-bottom:14px}
+.recall-end section p{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:18px}
+.recall-end section small{color:var(--muted);font-size:13px}
+body:has(.recall[open]) .focus-veil{display:none!important}
+/* Buttons over a scene need a ground of their own to be read. */
+:root:is([data-scene="train"],[data-scene="house"]) #exercise .btn-quiet:not([hidden]){background:var(--surface)}
+@media(min-width:901px){
+  /* The sky is quiet behind the text. */
+  #house{-webkit-mask:linear-gradient(90deg,rgb(0 0 0/.28) 40%,#000 56%);mask:linear-gradient(90deg,rgb(0 0 0/.28) 40%,#000 56%)}
+  :root[data-scene="house"] .metrics{flex-wrap:wrap}
+  :root[data-scene="house"] .metrics>*{white-space:nowrap}
+  :root[data-scene="house"] #practice-content{max-width:none;margin:0;width:min(52vw,900px)}
+  :root[data-scene="house"] .recall{margin:auto auto 9vh max(24px,4vw)}
+}
+@media(max-width:900px){
+  #house{inset:auto 0 0;height:32vh;-webkit-mask:linear-gradient(transparent,#000 14%);mask:linear-gradient(transparent,#000 14%)}
+  :root[data-scene="house"] #practice-content{padding-bottom:32vh}
+  :root[data-scene="house"] .practice:not(:has(#result:not([hidden]))){min-height:0}
+  .recall{margin:12px auto auto;padding:18px}
 }

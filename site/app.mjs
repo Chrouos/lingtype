@@ -1,7 +1,7 @@
-import { lessons, selectPassageSelection, passageParts, splitSentences, nextPassageSelection, importedSections } from './data.mjs';
+import { lessons, selectPassageSelection, passageParts, splitSentences, nextPassageSelection, importedSections, escapeHtml } from './data.mjs';
 import { wordEdit, articleResult, typedCounts, sessionStats, activeTypingEnd } from './typing.mjs';
 import { wordPage, activeArticleWord, articleWords, practicedArticleWords, nextWordFocus } from './vocabulary.mjs';
-import { readNotebook, saveNotebook, sentenceWith, addWord, removeWord, recordPractice, notebookLesson, dueWords, nextReviewTime, updateWordTranslation } from './notebook.mjs';
+import { readNotebook, saveNotebook, sentenceWith, addWord, removeWord, recordPractice, recordRecall, notebookLesson, dueWords, nextReviewTime, updateWordTranslation } from './notebook.mjs';
 import { readCustomLessons, addCustomLesson, persistLessonRemoval, persistEditedCopy, readBuiltinWords, saveBuiltinWords } from './library.mjs';
 import { editableLessonText, createEditedLessonCopy } from './lesson-edit.mjs';
 import { readHistory, saveResult } from './history.mjs';
@@ -27,6 +27,9 @@ import { createCommentTracker } from './comment-pending.mjs';
 import { createCoverUploadQueue } from './cover-upload.mjs';
 import { mountIcons } from './icons.mjs';
 import { setupAtmosphere } from './atmosphere.mjs';
+import { createNight } from './night.mjs';
+import { glossed } from './glossary.mjs';
+import { gap as cutOut } from './recall.mjs';
 import { readCompanion, saveCompanion, feed, nextPresent, presents, goals, strokeOf } from './companion.mjs';
 import { catMarkup, catFace } from './companion-view.mjs';
 import { readReading, noteReading, forgetReading, readingSections, partOffsets, readingSpan, bookProgress, nextUnread, readingChapters, chapterPlace, bookUnit } from './reading.mjs';
@@ -88,7 +91,12 @@ mountIcons(globalThis.document);
 if (!editorLock.protected && $('lock-warning')) { $('lock-warning').textContent = t('lock.unsupported'); $('lock-warning').hidden = false; }
 if (restoreStatus && $('backup-message')) $('backup-message').textContent = t(restoreStatus);
 if (storageError && $('workspace-notice')) { $('workspace-notice').textContent = t('notice.storageFail'); $('workspace-notice').hidden = false; }
-const atmosphere = setupAtmosphere({ get:$, storage, t, returnToText:() => { if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); } });
+const atmosphere = setupAtmosphere({ get:$, storage, t, returnToText:() => { if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); }, onScene:() => { night.enter(); if (mode === 'article' && !finished && $('article-text')) paintArticle(); } });
+const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), notebook:() => notebook, language:() => language.value, meaning:wordMeaning, keep:keepRecall,
+  // Nothing is asked over a result, a pause, another page or another dialog.
+  ready:() => currentView === 'practice' && !finished && !paused && $('lesson-chooser')?.hidden !== false && !globalThis.document?.querySelector?.('dialog[open]'),
+  explain:words => translationService.translate(words, language.value).catch(() => []),
+  translation:async sentence => (await translationService.translate([sentence], language.value))[0] || '' });
 atmosphere.dress(readCompanion(storage).worn);
 // The library is the home page; a book being read opens from the shelf.
 const initialHash = globalThis.location?.hash.slice(1) || 'public';
@@ -178,6 +186,23 @@ function noteWords({ add = [], remove = [], text = articleText } = {}) {
   renderNotebook();
   return saved;
 }
+// The meaning a word is asked by, when it is known.
+function wordMeaning(word, entry = null) {
+  const code = language.value;
+  return entry?.translations?.[code] || glossed(lesson()?.title, word, code) || lesson()?.words?.find(value => value[0].toLowerCase() === word)?.[languageIndex()]
+    || notebook.find(value => value.word === word)?.translations?.[code] || translationService.get(word, code) || '';
+}
+// A word asked for from memory joins the notebook, with when to ask again. A question left open
+// says nothing about a word that is already there.
+function keepRecall(item, outcome) {
+  const added = !notebook.some(entry => entry.word === item.word);
+  if (!added && outcome === 'left') return;
+  if (added) notebook = addWord(notebook, { word:item.word, sentence:item.sentence, source:lesson().notebook ? '' : lesson().title, translations:{ [item.language]:item.meaning || '' } });
+  notebook = recordRecall(notebook, item.word, outcome !== 'alone');
+  if (!saveNotebook(storage, notebook)) setHint('result.pickStorage');
+  if (added) syncNotebookLesson();
+  renderNotebook();
+}
 function lessonLabel(item) {
   return item.custom && /^[0-9a-f]{32}$/.test(item.publicId || '')
     ? `${item.title} · ${t('public.copyLabel', { id:item.publicId.slice(0, 8) })}` : item.title;
@@ -206,7 +231,6 @@ function restoreArticleScope(item) {
 const LONG_TEXT = 12000;
 const BOOK_ID = /^[0-9a-f]{32}$/;
 const languageIndex = () => ({ zh: 1, ja: 2, ko: 3 })[language.value];
-const escapeHtml = (s) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const IDLE_MS = 6000;
 const elapsed = () => elapsedBase + (started === null ? 0 : Math.max(0, activeTypingEnd(lastKeyAt, performance.now(), IDLE_MS) - started));
 const formatTime = (ms) => { const sec = Math.floor(ms / 1000); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
@@ -548,10 +572,11 @@ function sentenceHtml(index, current) {
   if (index > current) return `<span class="s up">${richText(body, articleFormulas)}</span>${space}`;
   // Typed sentences stay plain text except for mistakes; only the current sentence is drawn per character.
   let html = '', position = sentenceStarts[index];
+  const target = index === current ? night.target(body) : '', asked = target ? cutOut(body, target)[0].length + sentenceStarts[index] : -1;
   for (const char of body) {
     const typed = position < input.length, wrong = typed && input.slice(position, position + char.length) !== char, here = position === input.length;
     const shown = isFormula(char) ? formulaHtml(articleFormulas[char.charCodeAt(0) - 0xE000]) : escapeHtml(char);
-    html += index === current || wrong ? `<span class="${typed ? (wrong && !isFormula(char) ? 'incorrect' : 'correct') : ''}${here ? ' cursor' : ''}">${shown}</span>` : shown;
+    html += index === current || wrong ? `<span class="${typed ? (wrong && !isFormula(char) ? 'incorrect' : 'correct') : ''}${here ? ' cursor' : ''}${asked >= 0 && position >= asked && position < asked + target.length ? ' target' : ''}">${shown}</span>` : shown;
     position += char.length;
   }
   return `<span class="s ${index === current ? 'current-sentence' : 'done-sentence'}">${html}</span>${space}`;
@@ -688,7 +713,9 @@ function onArticle(e) {
   atmosphere.stroke(strokeOf(articleText, previousInput, input));
   if (input.length > previousInput.length && sentenceAt(articleSentences, input.length).index > sentenceAt(articleSentences, previousInput.length).index) atmosphere.sentence();
   paintArticle(); updateMetrics();
-  if (input.length >= articleText.length) completeArticle(); else scheduleProgress();
+  const piece = sentenceAt(articleSentences, previousInput.length), ended = input.length >= articleText.length;
+  night.typed(piece, previousInput.length, input.length, ended);
+  if (ended) completeArticle(); else scheduleProgress();
 }
 // Daily practice counts what this run added since it was last counted: a run stopped early can be continued.
 function logActivity() {
@@ -784,14 +811,16 @@ function finish(early = false, carryOn = null) {
       `<button class="btn" id="${mode === 'word' ? 'replay-word' : 'again-article'}" type="button">${escapeHtml(t(mode === 'word' ? 'result.againWords' : 'result.again'))}<kbd>Shift Enter</kbd></button>`,
       missed.size ? `<button class="btn" id="retry-errors" type="button">${escapeHtml(t('result.retry', { n:missed.size }))}</button>` : '',
     ].join('');
+    const lampButton = night.size() > 2 ? `<button class="btn" id="night-round" type="button">${escapeHtml(t('night.start', { n:night.size() }))}</button>` : '';
     const pick = word => `<button type="button" class="pick-chip" data-pick="${escapeHtml(word)}">${escapeHtml(word)}</button>`;
     // Every English word in the finished passage can be tapped to add or remove it.
     const tokens = practicedText.split(/([A-Za-z]+(?:['’][A-Za-z]+)*)/).map((part, index) => index % 2 ? `<button type="button" class="pick" tabindex="${index === 1 ? 0 : -1}" aria-pressed="false" data-pick="${escapeHtml(part.toLowerCase().replace('’', "'"))}">${escapeHtml(part)}</button>` : richText(part, articleFormulas)).join('');
     const review = mode === 'article' ? `<section class="review-words" style="--i:4"><div class="review-head"><h2>${escapeHtml(t('result.pickTitle'))}</h2><span class="count" id="pick-count"></span></div><p>${escapeHtml(t('result.pickHelp'))} ${escapeHtml(t('result.keyboardHelp'))}</p>${missed.size ? `<div class="mistyped"><span>${escapeHtml(t('result.mistyped'))}</span>${[...missed].map(pick).join('')}</div>` : ''}<p class="review-text" id="review-text">${tokens}</p><button type="button" class="btn primary float-add" id="save-selected-words" hidden>${escapeHtml(t('result.pickAdd'))}</button><p id="selection-message" class="message" role="status"></p></section>` : '';
-    result.innerHTML = `<div class="result-head" style="--i:0"><h2 class="result-title">${escapeHtml(t(early ? 'result.stopped' : 'result.title'))}</h2><span class="result-goal${met && !early ? ' met' : ''}">${escapeHtml(goal)}</span></div><div class="stats" style="--i:1">${stats.map(([label, value], index) => `<div><strong${index === 0 ? ' class="headline" id="result-wpm"' : ''}>${value}</strong><span>${escapeHtml(label)}</span></div>`).join('')}</div><p class="result-comparison" style="--i:2">${escapeHtml(compare)}</p><div class="result-actions" style="--i:3">${buttons}</div>${review}`;
+    result.innerHTML = `<div class="result-head" style="--i:0"><h2 class="result-title">${escapeHtml(t(early ? 'result.stopped' : 'result.title'))}</h2><span class="result-goal${met && !early ? ' met' : ''}">${escapeHtml(goal)}</span></div><div class="stats" style="--i:1">${stats.map(([label, value], index) => `<div><strong${index === 0 ? ' class="headline" id="result-wpm"' : ''}>${value}</strong><span>${escapeHtml(label)}</span></div>`).join('')}</div><p class="result-comparison" style="--i:2">${escapeHtml(compare)}</p><div class="result-actions" style="--i:3">${buttons}${lampButton}</div>${review}`;
     $('progress').textContent = t(early ? 'result.stopped' : 'progress.done');
     const forward = () => { if (!saveProgress()) return; if (mode === 'word') setMode('article'); else continueArticle(); };
     resultKeys = early ? { next:resumeEarly, again:restart } : { next:forward, again:restart };
+    $('night-round')?.addEventListener('click', () => night.round(null, () => $('night-round')?.focus()));
     $('next-action')?.addEventListener('click', forward);
     $('resume-early')?.addEventListener('click', resumeEarly);
     $('replay-word')?.addEventListener('click', restart);
@@ -1057,7 +1086,7 @@ globalThis.visualViewport?.addEventListener('resize', () => {
 });
 // Any printable key brings focus back to the typing card, unless another text field is in use.
 globalThis.document?.addEventListener?.('keydown', event => {
-  if ($('quote-dialog')?.open || $('translation-dialog')?.open || $('figure-dialog')?.open || $('lesson-edit-dialog')?.open) return;
+  if ($('recall-dialog')?.open || $('quote-dialog')?.open || $('translation-dialog')?.open || $('figure-dialog')?.open || $('lesson-edit-dialog')?.open) return;
   if ($('lesson-chooser') && !$('lesson-chooser').hidden) return;
   if (event.key === 'Escape' && ['more-menu', 'mood-menu'].some(id => $(id)?.open)) { event.preventDefault(); closeMenu(); if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); return; }
   if (event.key === 'Escape' && currentView === 'practice' && !finished && $('typing')) { event.preventDefault(); finishEarly(); return; }
@@ -1264,7 +1293,15 @@ function practiceNotebook(practiceMode, onlyDue = false) {
 }
 $('notebook-words')?.addEventListener('click', () => practiceNotebook('word'));
 $('notebook-sentences')?.addEventListener('click', () => practiceNotebook('article'));
-$('notebook-due')?.addEventListener('click', () => practiceNotebook('word', true));
+// Words are reviewed from memory. Those without a meaning to ask by can only be typed.
+$('notebook-due')?.addEventListener('click', async () => {
+  const button = $('notebook-due'), note = $('notebook-message'); if (button.getAttribute?.('aria-busy') === 'true') return;
+  button.setAttribute?.('aria-busy', 'true'); if (note) note.textContent = t('hint.translating');
+  const asked = await night.review(dueWords(notebook), () => $('notebook-due')?.focus());
+  button.removeAttribute?.('aria-busy'); if (note) note.textContent = '';
+  // The reader may have gone to another page while the meanings came.
+  if (!asked && currentView === 'notebook') practiceNotebook('word', true);
+});
 function closeMenu() { for (const id of ['more-menu', 'mood-menu']) if ($(id)) $(id).open = false; }
 $('delete-lesson')?.addEventListener('click', () => { closeMenu(); deleteBook(lesson(), $('delete-lesson')); });
 // Removes one of the reader's own books (not a sample) after asking; true once it is gone.
@@ -2542,11 +2579,12 @@ if ($('lesson-chooser')) {
     // Opening a book's page pauses the reading in progress; it is kept as it is.
     () => { holdClock(); return saveProgress(); }, () => document.createElement('option'), lessonLabel,
     { render:renderBookPage, onBack:() => $('nav-shelf')?.click(), focus:$('preview-start') });
+  $('preview-night')?.addEventListener('click', () => { atmosphere.choose('house'); $('preview-start').click(); });
   $('choose-lesson').addEventListener('click', () => lessonPreview.open(Number(lessonSelect.value)));
   lessonPreview.open(Number(lessonSelect.value), false, false);
 }
 // The scene and its sound follow the reader itself, however it is opened or left.
-function syncReading() { atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); }
+function syncReading() { atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); night.enter(); }
 if (globalThis.MutationObserver) {
   const observer = new MutationObserver(syncReading);
   for (const id of ['view-practice', 'lesson-chooser']) if ($(id)) observer.observe($(id), { attributes:true, attributeFilter:['hidden'] });

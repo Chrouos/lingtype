@@ -45,7 +45,11 @@ try {
   assert.match(await page.eval(`document.getElementById('notebook-due').textContent`), /1/);
   assert.equal(await page.eval(`document.querySelector('[data-review-word="harbour"]').dataset.reviewState`), 'due');
   await page.eval(`document.getElementById('notebook-due').click()`);
-  await page.eval(`(() => { const input=document.getElementById('typing'); input.value='harbour'; input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  assert.equal(await page.eval(`document.getElementById('recall-dialog').open`), true);
+  await pause(500);
+  await page.eval(`(() => { const input=document.getElementById('recall-answer'); input.value='harbour'; input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  await pause(1500);
+  await page.eval(`document.getElementById('recall-skip').click()`);
   await pause(300);
   assert.equal(await page.eval(`JSON.parse(localStorage.getItem('lingtype-notebook'))[0].reviewIntervalDays`), 1);
   await page.eval(`document.getElementById('nav-notebook').click()`);

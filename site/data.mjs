@@ -132,3 +132,5 @@ export function nextPassageSelection(text, current, position = null) {
 export function nextPassage(text, current) {
   return nextPassageSelection(text, current).text;
 }
+
+export const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));

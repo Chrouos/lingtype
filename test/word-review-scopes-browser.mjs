@@ -27,7 +27,9 @@ try {
   await open();
   await page.eval(() => { window.confirm = () => true; document.getElementById('preview-start').click(); document.getElementById('nav-notebook').click(); document.getElementById('notebook-words').click(); });
   await page.send('Input.insertText', {text:'al'});
-  await page.eval(() => { document.getElementById('nav-notebook').click(); document.getElementById('notebook-due').click(); });
+  // Without a meaning a due word cannot be asked for, so it is typed.
+  await page.eval(() => { const real = window.fetch; window.fetch = (url, ...rest) => String(url).includes('/api/translate') ? Promise.reject(new Error('offline')) : real(url, ...rest); document.getElementById('nav-notebook').click(); document.getElementById('notebook-due').click(); });
+  await new Promise(resolve => setTimeout(resolve, 400));
   assert.equal(await page.eval(() => document.getElementById('word-text').textContent), 'bravo');
   await page.send('Input.insertText', {text:'br'});
   await page.eval(() => document.getElementById('pause').click());

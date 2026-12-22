@@ -1,6 +1,6 @@
 // How the reading page looks and sounds, as chosen by the reader.
 const KEY = 'lingtype-mood';
-export const scenes = ['paper', 'rain', 'fire', 'forest', 'sea'];
+export const scenes = ['paper', 'house', 'train', 'rain', 'fire', 'forest', 'sea'];
 export const keySounds = ['soft', 'typewriter', 'bubble', 'music', 'off'];
 export const defaultMood = { scene:'rain', keys:'soft', keyVolume:60, sceneVolume:40, companion:true };
 

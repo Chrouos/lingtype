@@ -6,9 +6,13 @@ import { createScene } from './scenes.mjs';
 import { createCat, catFace } from './companion-view.mjs';
 import { runAfter, isRunMilestone } from './companion.mjs';
 
-export function setupAtmosphere({ get, storage, t, returnToText = () => {} }) {
+export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onScene = () => {} }) {
   const root = globalThis.document?.documentElement, menu = get('mood-menu');
   const sound = createSound(), scene = createScene(get('scene')), cat = createCat(get('companion'));
+  const worlds = {}, stacked = {
+    house:() => import('./house.mjs').then(module => module.createHouse(get('house'))),
+    train:() => import('./journey.mjs').then(module => module.createJourney(get('journey'))),
+  };
   let mood = readMood(storage), reading = false, run = 0, friends = 0, friendsTimer;
 
   function paintMenu() {
@@ -19,13 +23,16 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {} }) {
   function apply() {
     const shown = reading ? mood.scene : 'paper';
     if (root?.dataset) root.dataset.scene = shown;
-    scene.show(shown);
+    // The scenes built from cubes have canvases of their own, and are loaded by the first reader who chooses them.
+    scene.show(shown in stacked ? 'paper' : shown);
+    if (shown in stacked) worlds[shown] ||= stacked[shown]().catch(() => null);
+    for (const [name, world] of Object.entries(worlds)) world.then(made => made?.show(reading && mood.scene === name));
     sound.setVolumes({ keys:mood.keyVolume / 100, scene:mood.sceneVolume / 100 });
     sound.setScene(reading && mood.sceneVolume && !globalThis.document?.hidden ? shown : null);
     if (get('companion')) get('companion').hidden = !mood.companion;
     paintMenu();
   }
-  function change(next) { mood = { ...mood, ...next }; saveMood(storage, mood); apply(); }
+  function change(next) { mood = { ...mood, ...next }; saveMood(storage, mood); apply(); if (next.scene) onScene(next.scene); }
 
   menu?.addEventListener?.('click', event => {
     const button = event.target.closest?.('[data-mood]');
@@ -58,6 +65,10 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {} }) {
   apply();
   return {
     pet,
+    scene:() => reading ? mood.scene : 'paper',
+    choose(name) { change({ scene:name }); },
+    house:() => reading && mood.scene === 'house' ? worlds.house : null,
+    chime(name) { sound.play(mood.keys, name); },
     setReading(value) {
       if (reading === value) return;
       reading = value; run = 0; if (!value && menu) menu.open = false;
@@ -69,6 +80,7 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {} }) {
       if (kind === 'none') return;
       sound.unlock(); sound.play(mood.keys, kind); cat.stroke(kind);
       run = runAfter(run, kind);
+      if (kind !== 'error' && kind !== 'erase') worlds.train?.then(train => train?.drive());
       if (kind !== 'error' && kind !== 'erase' && isRunMilestone(run)) { sound.play(mood.keys, 'run'); cat.pose('happy'); cat.say(t('cat.run', { n:run })); }
     },
     sentence() { sound.play(mood.keys, 'sentence'); },
