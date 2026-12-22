@@ -135,7 +135,7 @@ try {
   await setLanguage('ja');
   assert.equal(await page.eval('document.documentElement.lang'), 'ja');
   assert.equal(await text('nav-shelf'), 'マイ本棚');
-  assert.equal(await text('history-heading'), '練習記録');
+  assert.equal(await text('history-heading'), '読書ギルドの掲示板');
   assert.match(await text('history-list'), /文章/);
   await page.eval(`(location.hash = 'practice')`);
   assert.match(await text('result'), /中断しました/);
@@ -216,7 +216,7 @@ try {
 
   // Import a pasted text in Chinese UI; practice starts on it with the word picker.
   await setLanguage('zh');
-  await page.eval(`(() => { window.confirm = () => true; document.getElementById('shelf-import').click(); })()`);
+  await page.eval(`(() => { window.confirm = () => true; document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click(); })()`);
   await shot('desktop-import-zh');
   // One page holds every way in: a link, a file, or pasted text.
   assert.equal(await page.eval(`['arxiv-url', 'dropzone', 'import-text'].every(id => document.getElementById(id).getBoundingClientRect().height > 0)`), true);
@@ -256,7 +256,7 @@ try {
   await shot('desktop-imported-zh');
 
   // A long text advances one sentence at a time and the page follows the caret.
-  await page.eval(`(() => { document.getElementById('shelf-import').click(); document.getElementById('import-title').value = 'Long text'; document.getElementById('import-text').value = Array.from({length:30}, (_, i) => 'Sentence number ' + (i + 1) + ' is here.').join(' '); document.getElementById('import-form').requestSubmit(); })()`);
+  await page.eval(`(() => { document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click(); document.getElementById('import-title').value = 'Long text'; document.getElementById('import-text').value = Array.from({length:30}, (_, i) => 'Sentence number ' + (i + 1) + ' is here.').join(' '); document.getElementById('import-form').requestSubmit(); })()`);
   await pause(300);
   await page.eval(`document.getElementById('preview-start').click()`);
   assert.match(await text('article-text'), /Sentence number 1 is here\./);
@@ -292,14 +292,14 @@ try {
 
   // Files: a long text is split into parts and only the first part is drawn; subtitles become prose.
   const upload = async path => {
-    await page.eval(`(() => { window.confirm = () => true; document.getElementById('shelf-import').click(); })()`);
+    await page.eval(`(() => { window.confirm = () => true; document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click(); })()`);
     const { root } = await page.send('DOM.getDocument', { depth:1 });
     const { nodeId } = await page.send('DOM.querySelector', { nodeId:root.nodeId, selector:'#document-file' });
     await page.send('DOM.setFileInputFiles', { nodeId, files:[resolve(path)] });
     for (let i = 0; i < 40 && await page.eval(`document.getElementById('view-practice').hidden`); i++) await pause(250);
     await page.eval(`document.getElementById('preview-start').click()`);
   };
-  await page.eval(`(() => { window.confirm = () => true; document.getElementById('shelf-import').click(); })()`);
+  await page.eval(`(() => { window.confirm = () => true; document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click(); })()`);
   await shot('desktop-import-page');
   const story = Array.from({ length:120 }, (_, i) => `Paragraph ${i + 1} begins here. It carries a few calm sentences about the sea, the harbour and the boats that come home before the evening light fades away.`).join('\n\n');
   writeFileSync(`${out}/long story.txt`, story);
@@ -320,7 +320,7 @@ try {
 
   // A YouTube link brings its English subtitles, titled after the video, with a link back to it.
   if (process.env.LINGTYPE_SKIP_NETWORK !== '1') {
-    await page.eval(`(() => { document.getElementById('shelf-import').click(); document.getElementById('arxiv-url').value = 'https://www.youtube.com/watch?v=arj7oStGLkU'; document.getElementById('arxiv-form').requestSubmit(); })()`);
+    await page.eval(`(() => { document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click(); document.getElementById('arxiv-url').value = 'https://www.youtube.com/watch?v=arj7oStGLkU'; document.getElementById('arxiv-form').requestSubmit(); })()`);
     for (let i = 0; i < 120 && await page.eval(`document.getElementById('view-practice').hidden`); i++) await pause(250);
     await page.eval(`document.getElementById('preview-start').click()`);
     const title = await page.eval(`document.getElementById('lesson').selectedOptions[0].textContent`);

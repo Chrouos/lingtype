@@ -10,7 +10,7 @@ try {
   for (let i = 0; i < 100 && !(await page.eval(() => document.getElementById('lesson-chooser')?.hidden === false)); i++) await pause(100);
   await page.eval(() => {
     window.confirm = () => true;
-    document.getElementById('shelf-import').click();
+    document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click();
     const transfer = new DataTransfer();
     transfer.items.add(new File(['WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n<i>(Perhaps) &#89;ou &amp; I [both] know &lt;img src=x onerror=alert(1)&gt; &mdash; &#x1F30A;.</i>'], 'clip.vtt'));
     const input = document.getElementById('document-file');
@@ -30,7 +30,7 @@ try {
   assert.ok((await page.eval(() => document.getElementById('article-text').textContent)).includes('<img src=x onerror=alert(1)>'));
   assert.equal(await page.eval(() => document.querySelector('#article-text img')), null);
   await page.eval(() => {
-    document.getElementById('shelf-import').click();
+    document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click();
     const text = '1\n00:00:01,000 --> 00:00:03,000\n“That’s right.”';
     const bytes = new Uint8Array(2 + text.length * 2); bytes.set([0xff, 0xfe]);
     for (let i = 0; i < text.length; i++) { bytes[2 + i * 2] = text.charCodeAt(i) & 255; bytes[3 + i * 2] = text.charCodeAt(i) >> 8; }
@@ -47,7 +47,7 @@ try {
   assert.ok(!preview.includes('�'), preview);
   await page.eval(() => {
     document.getElementById('preview-start').click();
-    document.getElementById('shelf-import').click();
+    document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click();
     const text = 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello.\n\n00:00:02.000 --> 00:00:03.000\nHello.\n\n00:00:03.100 --> 00:00:04.000\nHello.';
     const transfer = new DataTransfer(); transfer.items.add(new File([text], 'repeated.vtt'));
     const input = document.getElementById('document-file'); input.files = transfer.files;

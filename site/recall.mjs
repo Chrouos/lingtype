@@ -1,7 +1,7 @@
 // What the night asks the reader to remember, and when. Typing a word that is on the
 // screen teaches the fingers; only a word brought back from memory counts as known.
 import { suggestWords } from './vocabulary.mjs';
-import { wholeWordOffset } from './notebook.mjs';
+import { dueWords, wholeWordOffset } from './notebook.mjs';
 
 // Words that name something in the house light that thing. Every other word becomes a book on the shelf.
 const things = {
@@ -17,6 +17,12 @@ export const thingFor = (word, title) => (hasPeople(title) && people.get(word)) 
 
 // Longer words that carry little meaning of their own.
 const plain = new Set('rather anything something nothing everything anyone someone everyone everybody somebody nobody almost perhaps really things thing always never quite though although however either neither whether without within towards toward himself herself itself myself themselves yourself ourselves another certain certainly another merely simply indeed instead seemed seems going getting having being making taken taking think thought thinks could would should might shall cannot others other whole people person place first second third little great several enough already often along across around behind below above under until while where which whose those these their there where every again began begin still right maybe usually suddenly looked looking talked talking telling heard meant course world moment yesterday tomorrow today wrong cried smiled wonder happened believe remember please morning evening anyhow round'.split(' '));
+
+// The words last met, as lights on the shelf. A word that is due has nearly gone out.
+export function remembered(entries, now = Date.now(), limit = 14) {
+  const due = new Set(dueWords(entries, now));
+  return [...entries].sort((a, b) => (b.last || b.added) - (a.last || a.added)).slice(0, limit).map(entry => ({ word:entry.word, level:due.has(entry) ? .16 : .8 }));
+}
 
 // Words of a sentence worth bringing back, best first: words the house can show, then those of a middling length.
 export function targetWords(sentence, { skip = new Set(), title = '' } = {}) {

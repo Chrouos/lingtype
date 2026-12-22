@@ -23,7 +23,7 @@ try {
   };
   await wait(() => document.getElementById('lesson-chooser')?.hidden === false, 'initial preview');
   await page.eval(() => {
-    document.getElementById('preview-start').click(); document.getElementById('shelf-import').click();
+    document.getElementById('preview-start').click(); document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click();
     document.getElementById('arxiv-url').value = 'https://arxiv.org/abs/2610.12345v1';
     document.getElementById('arxiv-form').requestSubmit();
   });

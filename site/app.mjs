@@ -28,8 +28,10 @@ import { createCoverUploadQueue } from './cover-upload.mjs';
 import { mountIcons } from './icons.mjs';
 import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
+import { createHome } from './home.mjs';
+import { createCompany } from './company.mjs';
 import { glossed } from './glossary.mjs';
-import { gap as cutOut } from './recall.mjs';
+import { gap as cutOut, hasPeople } from './recall.mjs';
 import { readCompanion, saveCompanion, feed, nextPresent, presents, goals, strokeOf } from './companion.mjs';
 import { catMarkup, catFace } from './companion-view.mjs';
 import { readReading, noteReading, forgetReading, readingSections, partOffsets, readingSpan, bookProgress, nextUnread, readingChapters, chapterPlace, bookUnit } from './reading.mjs';
@@ -92,14 +94,33 @@ if (!editorLock.protected && $('lock-warning')) { $('lock-warning').textContent 
 if (restoreStatus && $('backup-message')) $('backup-message').textContent = t(restoreStatus);
 if (storageError && $('workspace-notice')) { $('workspace-notice').textContent = t('notice.storageFail'); $('workspace-notice').hidden = false; }
 const atmosphere = setupAtmosphere({ get:$, storage, t, returnToText:() => { if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); }, onScene:() => { night.enter(); if (mode === 'article' && !finished && $('article-text')) paintArticle(); } });
+const visitor = readVisitor(storage);
+// The reader's figure: one digit for each of its parts. Until it is dressed it follows from the visitor's own number.
+const look = {
+  read() { let saved; try { saved = storage?.getItem('lingtype-look'); } catch { /* storage is off */ } return /^[0-7]{6}$/.test(saved || '') ? saved : [...visitor.slice(0, 6)].map(digit => parseInt(digit, 16) % 8).join(''); },
+  save(value) { try { storage?.setItem('lingtype-look', value); } catch { /* it lasts as long as the page */ } },
+};
+// The book in the reader's hands and how far into it they are, for those sitting with them.
+let carried = { bookId:null, at:0, of:0 };
+function carrying() {
+  const reading = atmosphere.reading(), place = reading && mode === 'article' ? readerPlaceOf(readerPart()) : null;
+  if (place) carried = { bookId:BOOK_ID.test(lesson().publicId || '') ? lesson().publicId : null, at:place.n, of:place.total };
+  return { ...carried, typing:Boolean(reading && started !== null && !paused && !finished) };
+}
+const company = createCompany({ visitor, name:readerName, look:look.read, carrying, changed:() => home.changed() });
+const home = createHome({ get:$, t, atmosphere, company, look, acts:{
+  page:name => $(`nav-${name}`)?.click(), book:id => openPublicBook(id), read:readOn,
+  review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
+  library(newest) { if (newest && $('public-sort').value !== 'new') { $('public-sort').value = 'new'; $('public-sort').dispatchEvent(new Event('change', { bubbles:true })); } $('nav-public').click(); },
+} });
 const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), notebook:() => notebook, language:() => language.value, meaning:wordMeaning, keep:keepRecall,
   // Nothing is asked over a result, a pause, another page or another dialog.
   ready:() => currentView === 'practice' && !finished && !paused && $('lesson-chooser')?.hidden !== false && !globalThis.document?.querySelector?.('dialog[open]'),
   explain:words => translationService.translate(words, language.value).catch(() => []),
   translation:async sentence => (await translationService.translate([sentence], language.value))[0] || '' });
 atmosphere.dress(readCompanion(storage).worn);
-// The library is the home page; a book being read opens from the shelf.
-const initialHash = globalThis.location?.hash.slice(1) || 'public';
+// A visit opens in the world; pages open over it. A book being read opens from the shelf.
+const initialHash = globalThis.location?.hash.slice(1) || 'world';
 const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : initialHash;
 let currentView = initialView;
 function enterView(name) {
@@ -107,12 +128,13 @@ function enterView(name) {
   if (name !== 'practice' && started !== null && !paused && !finished) $('pause')?.click();
   if (name === 'notebook') renderNotebook();
   if (name === 'public') { showShelf(true); loadPublicBooks(); }
-  if (name === 'shelf') renderMyShelf();
+  if (name === 'shelf' || name === 'world') renderMyShelf();
+  if (name === 'cat') renderCompanionCard();
   // Charts are drawn at the page's width, known once it is shown; leaving a run above also counted its time.
   if (name === 'history') renderHistory();
   if (globalThis.location && globalThis.history) globalThis.history.replaceState(null, '', `#${name}`);
 }
-const showView = setupViews($, enterView, initialView, { practice:'shelf', import:'shelf' });
+const showView = setupViews($, enterView, initialView, { practice:'shelf', import:'shelf' }, name => home.visit(name));
 let mode = 'article', wordIndex = 0, errors = 0, started = null, finished = false, input = '', articleText = '', articlePassageIndex = null, sentenceTranslations = null, translationRun = 0;
 let timer = null, saveTimer = null;
 let publicRun = 0;
@@ -1087,8 +1109,10 @@ globalThis.visualViewport?.addEventListener('resize', () => {
 // Any printable key brings focus back to the typing card, unless another text field is in use.
 globalThis.document?.addEventListener?.('keydown', event => {
   if ($('recall-dialog')?.open || $('quote-dialog')?.open || $('translation-dialog')?.open || $('figure-dialog')?.open || $('lesson-edit-dialog')?.open) return;
-  if ($('lesson-chooser') && !$('lesson-chooser').hidden) return;
+  if ($('lesson-chooser') && !$('lesson-chooser').hidden && event.key !== 'Escape') return;
   if (event.key === 'Escape' && ['more-menu', 'mood-menu'].some(id => $(id)?.open)) { event.preventDefault(); closeMenu(); if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); return; }
+  // Outside the text, Escape closes the page over the world.
+  if (event.key === 'Escape' && !atmosphere.reading() && (currentView !== 'world' || home.deep()) && !event.isComposing && !globalThis.document.querySelector('dialog[open]')) { event.preventDefault(); $('nav-world')?.click(); return; }
   if (event.key === 'Escape' && currentView === 'practice' && !finished && $('typing')) { event.preventDefault(); finishEarly(); return; }
   if (finished && currentView === 'practice' && event.key === 'Enter' && resultKeys && !globalThis.document.activeElement?.matches?.('input,textarea,select,button,summary,a,[contenteditable]')) {
     event.preventDefault(); (event.shiftKey ? resultKeys.again : resultKeys.next)(); return;
@@ -1104,6 +1128,7 @@ globalThis.document?.addEventListener?.('keydown', event => {
   if (paused) resumePractice(); else field.focus();
 });
 function renderHistory() {
+  renderQuests();
   renderActivity();
   const container = $('history-list'); if (!container) return;
   const items = readHistory(storage);
@@ -1164,6 +1189,7 @@ function renderActivity() {
     tile(t('activity.streak'), String(summary.streak), t('activity.daysUnit'), summary.streak ? t(summary.active ? 'activity.started' : 'activity.keep') : ''),
     tile(t('activity.week'), activityMinutes(week.ms), t('activity.minutesUnit')),
     tile(t('activity.weekWpm'), week.wpm === null ? '—' : String(Math.round(week.wpm)), '', trend, delta > 0 ? 'up' : delta < 0 ? 'down' : ''),
+    tile(t('board.known'), String(notebook.filter(entry => entry.recalled).length), t('board.words'), notebook.length ? `${t('nav.notebook')} ${notebook.length}` : ''),
   ].join('');
   const practised = summary.days.filter(day => day.ms > 0);
   if (!practised.length) { charts.innerHTML = `<p class="muted small activity-empty">${escapeHtml(t('activity.empty'))}</p>`; return; }
@@ -1294,13 +1320,26 @@ function practiceNotebook(practiceMode, onlyDue = false) {
 $('notebook-words')?.addEventListener('click', () => practiceNotebook('word'));
 $('notebook-sentences')?.addEventListener('click', () => practiceNotebook('article'));
 // Words are reviewed from memory. Those without a meaning to ask by can only be typed.
-$('notebook-due')?.addEventListener('click', async () => {
-  const button = $('notebook-due'), note = $('notebook-message'); if (button.getAttribute?.('aria-busy') === 'true') return;
+async function reviewDue(button, message, closed) {
+  const from = currentView, note = $(message); if (button.getAttribute?.('aria-busy') === 'true') return;
   button.setAttribute?.('aria-busy', 'true'); if (note) note.textContent = t('hint.translating');
-  const asked = await night.review(dueWords(notebook), () => $('notebook-due')?.focus());
+  const asked = await night.review(dueWords(notebook), closed);
   button.removeAttribute?.('aria-busy'); if (note) note.textContent = '';
   // The reader may have gone to another page while the meanings came.
-  if (!asked && currentView === 'notebook') practiceNotebook('word', true);
+  if (!asked && currentView === from) practiceNotebook('word', true);
+}
+$('notebook-due')?.addEventListener('click', event => reviewDue(event.currentTarget, 'notebook-message', () => $('notebook-due')?.focus()));
+// The chair in the house, and any seat taken elsewhere, is where a night of reading starts.
+function readOn() {
+  const recent = $('shelf-continue').querySelector('[data-continue]');
+  if (!recent) { const first = firstNight(); if (first) openPublicBook(first.id); else $('nav-shelf').click(); return; }
+  atmosphere.choose('house'); recent.click();
+}
+$('look-name')?.addEventListener('change', event => { try { storage?.setItem('lingtype-reader-name', event.target.value.trim().slice(0, 40)); } catch { /* storage is off */ } });
+$('board-quests')?.addEventListener('click', event => {
+  const button = event.target.closest?.('[data-quest]'); if (!button) return;
+  if (button.dataset.quest === 'light') reviewDue(button, 'board-message', () => { renderHistory(); $('board-quests').querySelector('button')?.focus(); });
+  else $('nav-shelf').click();
 });
 function closeMenu() { for (const id of ['more-menu', 'mood-menu']) if ($(id)) $(id).open = false; }
 $('delete-lesson')?.addEventListener('click', () => { closeMenu(); deleteBook(lesson(), $('delete-lesson')); });
@@ -1775,7 +1814,6 @@ $('arxiv-form').addEventListener('submit', async event => {
   finally { button.disabled = false; }
 });
 // The community bookshelf: shared books with covers, likes, readers, completion rates, rankings and comments.
-const visitor = readVisitor(storage);
 const commentTracker = createCommentTracker(storage);
 let shelf = cleanShelf(), shelfCategory = '', shelfPage = 1, shelfTotal = 0, shelfCategories = [], openBookId = null, shelfSearchTimer;
 let detailVersion = 0, communityRun = 0, likePending = false;
@@ -1884,6 +1922,7 @@ function renderShelf() {
   if ($('public-page')) $('public-page').textContent = t('public.page', { page:shelfPage, pages });
   if ($('public-prev')) $('public-prev').disabled = shelfPage <= 1;
   if ($('public-next')) $('public-next').disabled = shelfPage >= pages;
+  if (currentView === 'world') renderMyShelf();
 }
 function renderFilters() {
   const box = $('public-filters'); if (!box) return;
@@ -2534,8 +2573,31 @@ $('companion-card')?.addEventListener('change', event => {
   saveCompanion(storage, { ...readCompanion(storage), goal:Number(event.target.value) }); renderCompanionCard();
   $('companion-goal')?.focus();
 });
+function todayShare() {
+  const summary = activitySummary(readActivity(storage)), goal = readCompanion(storage).goal;
+  return { goal, minutes:Math.floor(summary.today.ms / 60000), share:Math.min(1, summary.today.ms / (goal * 60000)), active:summary.today.ms > 0 };
+}
+// Where a first night begins, for a reader with no book open yet.
+const firstNight = () => shelf.books.find(book => hasPeople(book.title));
+function renderHome(count, recent) {
+  if (!$('view-world')) return;
+  const due = dueWords(notebook).length;
+  const first = recent ? null : firstNight();
+  if ($('look-name')) $('look-name').value = readerName();
+  home.paint({ entries:notebook, ...todayShare(), due, books:count, title:(recent || first)?.title || '', first:Boolean(first) });
+}
+// What the board asks for today: some reading, and the words about to be forgotten.
+function renderQuests() {
+  const list = $('board-quests'); if (!list) return;
+  const { goal, minutes, share } = todayShare(), due = dueWords(notebook).length, next = nextReviewTime(notebook);
+  const quest = (title, note, done, action, label) => `<li class="quest"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(note)}</p>${done ? `<span class="stamp">${escapeHtml(t('board.done'))}</span>` : action ? `<button type="button" class="btn" data-quest="${action}">${escapeHtml(label)}</button>` : ''}</li>`;
+  list.innerHTML = quest(t('board.read', { goal }), t('board.readNote', { n:minutes }), share >= 1, 'read', t('board.go'))
+    + (due ? quest(t('board.light', { n:due }), t('notebook.reviewHelp'), false, 'light', t('board.goLight'))
+      : notebook.length ? quest(t('board.lit'), next ? t('board.litNote', { date:new Intl.DateTimeFormat(dateLocale[language.value], { dateStyle:'medium' }).format(new Date(next)) }) : '', true)
+      : quest(t('board.lit'), t('board.noWords'), false, 'read', t('board.go')));
+}
 function renderMyShelf() {
-  renderCompanionCard();
+  if (currentView === 'cat') renderCompanionCard();
   const list = $('shelf-books'); if (!list) return;
   const reading = readReading(storage);
   // Books being read come first, the latest on top; then the reader's own books, newest first; then the samples.
@@ -2543,24 +2605,35 @@ function renderMyShelf() {
   const rank = book => book.entry ? 0 : book.item.custom ? 1 : 2;
   books.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? b.entry.time.localeCompare(a.entry.time) : rank(a) === 1 ? b.index - a.index : a.index - b.index));
   if ($('shelf-count')) $('shelf-count').textContent = String(books.length);
-  list.innerHTML = books.map(({ item, index, entry }) => {
+  // The reader's own books stand first; those from the library and the short texts of the house have shelves of their own.
+  const owners = readOwnerKeys(), shelfOf = item => !item.custom ? 'samples' : item.publicId && !owners[item.publicId] ? 'borrowed' : 'own';
+  const onShelf = ({ item, index, entry }) => {
     const progress = bookProgress(item, entry);
     const status = !entry ? t('shelf.unread') : nextUnread(item, entry) ? t('shelf.progress', { n:progress.percent }) : t('shelf.finished');
     return `<li class="shelf-book"><button class="cover-button" type="button" data-lesson="${index}" tabindex="-1" aria-hidden="true">${bookCover(item)}</button><h3><button class="book" type="button" data-lesson="${index}">${escapeHtml(item.title)}</button></h3><p class="book-meta">${escapeHtml([categoryName(item.category || ''), status].filter(Boolean).join(' · '))}</p><progress max="100" value="${progress.percent}" aria-label="${escapeHtml(t('book.progressLabel'))}"></progress></li>`;
+  };
+  // An empty place on the first shelf waits for the next book of one's own.
+  const space = `<li class="shelf-book"><button id="shelf-import" class="shelf-space" type="button">${escapeHtml(t('shelf.import'))}</button></li>`;
+  list.innerHTML = ['own', 'borrowed', 'samples'].map(name => {
+    const row = books.filter(book => shelfOf(book.item) === name).map(onShelf).join('') + (name === 'own' ? space : '');
+    return row && `<li class="shelf-group"><h2>${escapeHtml(t(`shelf.${name}`))}</h2><ul class="shelf-row">${row}</ul></li>`;
   }).join('');
   const box = $('shelf-continue'); if (!box) return;
   const recent = books.find(book => book.entry && nextUnread(book.item, book.entry));
+  renderHome(books.length, recent?.item);
   box.hidden = !recent;
   box.innerHTML = recent ? `<div class="continue-cover" aria-hidden="true">${bookCover(recent.item)}</div><div class="continue-info"><p class="eyebrow">${escapeHtml(t('shelf.continue'))}</p><h2>${escapeHtml(recent.item.title)}</h2><p class="muted">${escapeHtml(t('book.next', { place:placeText(recent.item, nextUnread(recent.item, recent.entry)) }))}</p><progress max="100" value="${bookProgress(recent.item, recent.entry).percent}" aria-label="${escapeHtml(t('book.progressLabel'))}"></progress></div><button class="btn primary" type="button" data-continue="${recent.index}">${escapeHtml(t('book.continue'))}</button>` : '';
 }
 // A link or typed address can open a shared book or any page, including the reader.
 globalThis.addEventListener?.('hashchange', () => {
-  const hash = globalThis.location?.hash.slice(1) || 'public';
+  const hash = globalThis.location?.hash.slice(1) || 'world';
   const match = /^book-([0-9a-f]{32})$/.exec(hash);
   if (match) openPublicBook(match[1]);
-  else if (['public', 'shelf', 'notebook', 'history', 'practice', 'import'].includes(hash) && hash !== currentView) { showView(hash); enterView(hash); }
+  else if (['world', 'cat', 'public', 'shelf', 'notebook', 'history', 'practice', 'import'].includes(hash) && hash !== currentView) { showView(hash); enterView(hash); }
 });
-$('brand')?.addEventListener('click', event => { event.preventDefault(); $('nav-public')?.click(); });
+// Outside a page lies the world: a click there goes back to it.
+globalThis.document?.addEventListener?.('click', event => { if (currentView !== 'world' && !atmosphere.reading() && [document.documentElement, document.body, $('main-content')].includes(event.target)) $('nav-world')?.click(); });
+$('brand')?.addEventListener('click', event => { event.preventDefault(); ($('nav-world') || $('nav-public'))?.click(); });
 let lastPractice;
 try { lastPractice = JSON.parse(storage?.getItem('lingtype-last-practice') || 'null'); } catch { lastPractice = null; }
 const lastIndex = lastPractice ? lessons.findIndex(item => item.id === lastPractice.id) : -1;
@@ -2584,7 +2657,7 @@ if ($('lesson-chooser')) {
   lessonPreview.open(Number(lessonSelect.value), false, false);
 }
 // The scene and its sound follow the reader itself, however it is opened or left.
-function syncReading() { atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); night.enter(); }
+function syncReading() { atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); if (atmosphere.reading()) night.enter(); else home.light(); }
 if (globalThis.MutationObserver) {
   const observer = new MutationObserver(syncReading);
   for (const id of ['view-practice', 'lesson-chooser']) if ($(id)) observer.observe($(id), { attributes:true, attributeFilter:['hidden'] });
@@ -2657,9 +2730,12 @@ $('shelf-continue')?.addEventListener('click', event => {
   const index = Number(event.target.closest?.('[data-continue]')?.dataset.continue);
   if (Number.isInteger(index) && lessons[index]) { if (continueReading(index) !== false) showReader(); }
 });
-$('shelf-import')?.addEventListener('click', () => { showView('import'); currentView = 'import'; globalThis.history?.replaceState(null, '', '#import'); });
+$('shelf-books')?.addEventListener('click', event => {
+  if (!event.target.closest?.('#shelf-import')) return;
+  showView('import'); currentView = 'import'; globalThis.history?.replaceState(null, '', '#import'); });
 $('import-back')?.addEventListener('click', () => $('nav-shelf')?.click());
-if (initialView === 'shelf') renderMyShelf();
+if (['shelf', 'world'].includes(initialView)) renderMyShelf();
+if (initialView === 'world') loadPublicBooks();
 renderHistory();
 if (initialView === 'public') {
   const match = /^book-([0-9a-f]{32})$/.exec(initialHash);

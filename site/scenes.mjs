@@ -106,7 +106,7 @@ export function createScene(canvas) {
   const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let name = null, draw = null, frame = 0, last = 0, width = 0, height = 0;
   function size() {
-    if (!context || !drawings[name]) { draw = null; return; }
+    if (!context || !drawings[name]) { draw = null; context?.clearRect(0, 0, width, height); return; }
     const scale = Math.min(1.5, globalThis.devicePixelRatio || 1), w = width = globalThis.innerWidth, h = height = globalThis.innerHeight;
     canvas.style.height = `${h}px`;
     canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);

@@ -23,13 +23,13 @@ class PlacesTests(unittest.TestCase):
         self.now, self.homes = 1000, set()
         self.places = Places({BOOK:'A story'}.get, clock=lambda: self.now, homes=lambda code: code in self.homes)
 
-    def sit(self, who, seat, place='camp', room='', name='R', **more):
+    def sit(self, who, seat, place='library', room='', name='R', **more):
         return self.places.sync(place, who, room, seat, name, LOOK, **more)
 
-    def say(self, who, text, place='camp', room='', kind='say', after=0):
+    def say(self, who, text, place='library', room='', kind='say', after=0):
         return self.places.say(place, who, room, kind, text, after)
 
-    def seated(self, place='camp', room=''):
+    def seated(self, place='library', room=''):
         return [(p['seat'], p['name']) for p in self.places.sync(place, visitor(999), room, None, '', LOOK)['people']]
 
     def refused(self, status, action, *args, **more):
@@ -37,15 +37,15 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual(caught.exception.status, status)
 
     def test_seated_readers_see_each_other_and_what_they_read(self):
-        ann = self.sit(A, 2, name=' Ann ', book_id=BOOK, typing=True)
+        ann = self.sit(A, 2, name=' Ann ', book_id=BOOK, typing=True, at=3, of=12, status='tea')
         bob = self.sit(B, 0, name='', book_id='f' * 32)
         self.assertEqual((ann['seat'], ann['taken'], bob['seat']), (2, False, 0))
         self.assertEqual(bob['people'], [
-            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False},
-            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True}])
+            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'status':''},
+            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'status':'tea'}])
         self.assertNotEqual(ann['you'], bob['you'])
         for who in (A, B): self.assertNotIn(who, json.dumps(bob))
-        self.assertEqual(self.places.counts(), {'places':{'camp':2, 'classroom':0, 'stars':0, 'cafe':0, 'beach':0}})
+        self.assertEqual(self.places.counts(), {'places':{'library':2, 'classroom':0, 'bookstore':0, 'cafe':0, 'beach':0}})
 
     def test_a_visitor_holds_one_seat_and_a_taken_one_is_refused(self):
         self.sit(A, 0, name='A')
@@ -81,8 +81,8 @@ class PlacesTests(unittest.TestCase):
         def wander(who):
             try:
                 for step in range(60):
-                    self.sit(visitor(who), (who + step) % 6, ('camp', 'cafe')[step % 2], name=str(who))
-                    if step % 7 == 0: self.places.leave('camp', visitor(who))
+                    self.sit(visitor(who), (who + step) % 6, ('library', 'cafe')[step % 2], name=str(who))
+                    if step % 7 == 0: self.places.leave('library', visitor(who))
             except Exception as error: errors.append(error)
         threads = [threading.Thread(target=wander, args=(who,)) for who in range(8)]
         for thread in threads: thread.start()
@@ -100,7 +100,7 @@ class PlacesTests(unittest.TestCase):
         self.say(A, 'Still here')
         self.now += 1
         self.assertEqual(self.seated(), [(1, 'B')])
-        self.assertEqual(self.places.counts()['places']['camp'], 1)
+        self.assertEqual(self.places.counts()['places']['library'], 1)
         self.assertFalse(self.sit(C, 0)['taken'])
 
     def test_messages_arrive_after_the_last_one_seen(self):
@@ -140,7 +140,7 @@ class PlacesTests(unittest.TestCase):
     def test_speaking_needs_a_seat_in_that_room_and_a_pause(self):
         self.refused(409, self.say, A, 'Hi')
         self.sit(A, 0, 'cafe', ROOM)
-        for place, room in (('camp', ''), ('cafe', ''), ('cafe', 'other123'), ('beach', ROOM)): self.refused(409, self.say, A, 'Hi', place, room)
+        for place, room in (('library', ''), ('cafe', ''), ('cafe', 'other123'), ('beach', ROOM)): self.refused(409, self.say, A, 'Hi', place, room)
         self.say(A, 'Hi', 'cafe', ROOM)
         self.now += 1.4
         self.refused(429, self.say, A, 'Hi', 'cafe', ROOM)
@@ -155,16 +155,16 @@ class PlacesTests(unittest.TestCase):
     def test_goodbye_is_repeatable_and_frees_only_that_place(self):
         self.sit(A, 0, name='A')
         self.sit(A, 0, 'cafe', name='A')
-        self.assertEqual(self.places.leave('camp', A), {'left':True})
+        self.assertEqual(self.places.leave('library', A), {'left':True})
         self.assertEqual(self.seated('cafe'), [(0, 'A')], 'a late goodbye does not take the new seat')
         for _ in range(2): self.assertEqual(self.places.leave('cafe', A), {'left':True})
         self.assertEqual(self.seated('cafe'), [])
 
     def test_invalid_requests_are_rejected(self):
         self.sit(A, 0)
-        sync = dict(place='camp', visitor=A, room='', seat=0, name='', look=LOOK, book_id=None, typing=False, after=0)
+        sync = dict(place='library', visitor=A, room='', seat=0, name='', look=LOOK, book_id=None, typing=False, after=0)
         for change in ({'visitor':'bad'}, {'visitor':None}, {'room':'ABCD1234'}, {'room':'abc'}, {'room':None}, {'seat':6}, {'seat':-1}, {'seat':True}, {'seat':1.0},
-                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'012348'}, {'look':None}, {'book_id':5}, {'typing':1}, {'after':-1}, {'after':'0'}, {'after':True}):
+                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'012348'}, {'look':None}, {'book_id':5}, {'typing':1}, {'at':-1}, {'at':2, 'of':1}, {'of':True}, {'of':10 ** 9}, {'status':'dance'}, {'status':None, 'at':'1'}, {'after':-1}, {'after':'0'}, {'after':True}):
             with self.subTest(change=change), self.assertRaises(ValueError) as caught: self.places.sync(**{**sync, **change})
             self.assertNotIsInstance(caught.exception, PlaceError)
         for kind, text in (('say', ''), ('say', ' \n '), ('say', 'x' * 121), ('say', None), ('emote', 'dance'), ('emote', []), ('shout', 'Hi'), (None, 'Hi')):
@@ -178,16 +178,16 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual((state['people'][0]['name'], state['messages'][0]['text']), ('A  B', 'x y'))
 
     def test_rooms_are_limited_and_empty_ones_dropped(self):
-        for number in range(495): self.sit(visitor(number), 0, 'stars', f'{number:08d}')
+        for number in range(495): self.sit(visitor(number), 0, 'bookstore', f'{number:08d}')
         self.sit(A, 0)
-        self.refused(503, self.sit, A, 0, 'stars', 'onemore1')
+        self.refused(503, self.sit, A, 0, 'bookstore', 'onemore1')
         self.assertEqual(self.seated(), [(0, 'R')], 'a refused move keeps the seat')
-        self.say(visitor(0), 'Remember me', 'stars', '00000000')
-        self.places.leave('stars', visitor(0))
-        self.refused(503, self.sit, A, 0, 'stars', 'onemore1')
-        self.places.leave('stars', visitor(1))
-        self.sit(A, 0, 'stars', 'onemore1')
-        self.assertEqual(len(self.sit(B, None, 'stars', '00000000')['messages']), 1)
+        self.say(visitor(0), 'Remember me', 'bookstore', '00000000')
+        self.places.leave('bookstore', visitor(0))
+        self.refused(503, self.sit, A, 0, 'bookstore', 'onemore1')
+        self.places.leave('bookstore', visitor(1))
+        self.sit(A, 0, 'bookstore', 'onemore1')
+        self.assertEqual(len(self.sit(B, None, 'bookstore', '00000000')['messages']), 1)
 
     def test_home_is_only_open_under_the_code_of_a_home(self):
         self.homes.add(ROOM)
@@ -215,34 +215,34 @@ class PlacesHttpTests(HttpTestCase):
         ann = {'visitor':A, 'room':'', 'seat':0, 'name':'Ann', 'look':LOOK, 'bookId':book, 'typing':True, 'after':0, 'title':'Forged'}
         log = io.StringIO()
         with contextlib.redirect_stderr(log):
-            status, state = self.post('camp/sync', ann)
+            status, state = self.post('library/sync', ann)
             self.assertEqual((status, state['people'][0]['title']), (200, 'Night Train'))
-            self.assertEqual(self.post('camp/sync', {**ann, 'visitor':B})[1]['taken'], True)
-            self.assertEqual(json.loads(self.request('GET', '/api/places')[1])['places']['camp'], 1)
-            status, state = self.post('camp/say', {'visitor':A, 'room':'', 'after':0, 'kind':'emote', 'text':'wave'})
+            self.assertEqual(self.post('library/sync', {**ann, 'visitor':B})[1]['taken'], True)
+            self.assertEqual(json.loads(self.request('GET', '/api/places')[1])['places']['library'], 1)
+            status, state = self.post('library/say', {'visitor':A, 'room':'', 'after':0, 'kind':'emote', 'text':'wave'})
             self.assertEqual((status, state['messages'][0]['text']), (200, 'wave'))
-            self.assertEqual(self.post('camp/say', {'visitor':A, 'room':'', 'after':0, 'kind':'say', 'text':'Hi'})[0], 429)
-            self.assertEqual(self.post('camp/say', {'visitor':B, 'room':'', 'after':0, 'kind':'say', 'text':'Hi'})[0], 409)
-            for _ in range(2): self.assertEqual(self.post('camp/leave', {'visitor':A}, {'Content-Type':'text/plain;charset=UTF-8'}), (200, {'left':True}))
+            self.assertEqual(self.post('library/say', {'visitor':A, 'room':'', 'after':0, 'kind':'say', 'text':'Hi'})[0], 429)
+            self.assertEqual(self.post('library/say', {'visitor':B, 'room':'', 'after':0, 'kind':'say', 'text':'Hi'})[0], 409)
+            for _ in range(2): self.assertEqual(self.post('library/leave', {'visitor':A}, {'Content-Type':'text/plain;charset=UTF-8'}), (200, {'left':True}))
             self.request('GET', f'/api/workbooks/{book}/community?visitor={A}')
-        self.assertIn('/api/places/camp/sync', log.getvalue())
+        self.assertIn('/api/places/library/sync', log.getvalue())
         self.assertNotRegex(log.getvalue(), f'{A}|{B}')
         self.assertNotIn(A.encode(), self.path.read_bytes())
 
     def test_bad_requests_are_refused(self):
         for payload in ('[]', '{', 'null', {'visitor':A, 'look':'x'}, {'visitor':'bad'}, {'visitor':A, 'look':LOOK, 'name':'x' * 11_000}):
             with self.subTest(payload=str(payload)[:40]):
-                status, body = self.post('camp/sync', payload)
+                status, body = self.post('library/sync', payload)
                 self.assertEqual((status, set(body)), (400, {'error'}))
         self.assertEqual(self.post('moon/sync', {})[0], 404)
         self.assertEqual(self.post('home/sync', {'visitor':A, 'room':ROOM, 'look':LOOK, 'seat':0})[0], 404)
-        self.assertEqual(self.post('camp/leave', {'visitor':A}, {'Origin':'https://elsewhere.example'})[0], 403)
+        self.assertEqual(self.post('library/leave', {'visitor':A}, {'Origin':'https://elsewhere.example'})[0], 403)
 
     def test_places_have_their_own_request_limit(self):
         with patch.object(server_module, 'request_limiter', RequestLimiter(0)), patch.object(server_module, 'places_limiter', RequestLimiter(2)):
             self.assertEqual(self.request('GET', '/api/places')[0].status, 200)
-            self.assertEqual(self.post('camp/leave', {'visitor':A})[0], 200)
-            self.assertEqual(self.post('camp/leave', {'visitor':A})[0], 429)
+            self.assertEqual(self.post('library/leave', {'visitor':A})[0], 200)
+            self.assertEqual(self.post('library/leave', {'visitor':A})[0], 429)
             self.assertEqual(self.request('GET', '/api/places')[0].status, 429)
 
 

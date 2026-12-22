@@ -2,6 +2,7 @@
 // Every thing has a level from 0 (dark) to 1 (lit). The night sets goals; the room eases to them.
 import * as THREE from './vendor/three/three.mjs';
 import { cube, scatter, stack as blocks } from './cubes.mjs';
+import { GROUNDS, SEATS, bookColor, buildGround, buildReader, seatAt } from './grounds.mjs';
 
 
 const chance = scatter(11), stack = () => blocks(chance);
@@ -98,11 +99,46 @@ function company() {
 }
 
 // The hilltop the room stands on, with nothing around it but sky.
-const shore = (x, z) => ((x - 56) / 106) ** 2 + ((z - 34) / 80) ** 2;
+// Two islands: the house, and the public library a short bridge away.
+const shore = (x, z) => Math.min(((x - 56) / 106) ** 2 + ((z - 34) / 80) ** 2, ((x + 114) / 56) ** 2 + ((z + 18) / 56) ** 2);
+// The library everyone shares: steps, columns, tall windows with light behind them, and a book over the door.
+function library(s) {
+  const wall = '#d9cfc0', shade = '#b9ad9f', roof = '#3f6d78', lit = '#ffd98a';
+  s.fill(-140, -88, -4, -2, -46, -8, '#8d86a5').fill(-136, -92, -1, 24, -42, -16, (x, y) => (Math.floor(y / 4) + (x % 8 === 0 ? 1 : 0)) % 5 === 0 ? shade : wall);
+  s.fill(-139, -89, 25, 27, -45, -9, '#efe4cf').fill(-137, -91, 28, 28, -43, -11, shade);
+  for (let i = 0; i < 9; i++) s.fill(-137 + i * 2, -91 - i * 2, 29 + i, 29 + i, -43, -11, (x, y, z) => z >= -12 && i < 8 ? '#efe4cf' : roof);
+  for (const x of [-134, -125, -104, -95]) s.fill(x, x + 2, -1, 24, -12, -10, '#f4ead6').fill(x - 1, x + 3, -1, 0, -13, -9, shade).fill(x - 1, x + 3, 23, 24, -13, -9, shade);
+  s.fill(-119, -109, -1, 15, -15, -15, '#7a4a3a').fill(-118, -115, 1, 13, -15, -15, lit, true).fill(-113, -110, 1, 13, -15, -15, lit, true).fill(-120, -108, 16, 17, -15, -14, '#efe4cf');
+  for (const x of [-131, -101]) s.fill(x, x + 4, 5, 18, -15, -15, lit, true).fill(x + 2, x + 2, 5, 18, -15, -15, '#7a4a3a').fill(x, x + 4, 12, 12, -15, -15, '#7a4a3a');
+  for (const z of [-38, -29, -21]) s.fill(-91, -91, 5, 18, z, z + 3, lit, true).fill(-91, -91, 12, 12, z, z + 3, '#7a4a3a').fill(-91, -91, 4, 4, z - 1, z + 4, '#efe4cf');
+  s.fill(-119, -115, 30, 34, -10, -10, '#fff6e2').fill(-113, -109, 30, 34, -10, -10, '#fff6e2').fill(-114, -114, 29, 33, -10, -10, '#d9604f').fill(-119, -109, 29, 29, -10, -10, '#d9604f');
+  for (let i = 0; i < 3; i++) s.fill(-122, -106, -4, -3 + i, -7 - i, -5 - i, '#cfc4d6');
+  for (const x of [-132, -98]) s.fill(x - 3, x + 3, -4, 0, -5, -1, '#2f6e50').fill(x - 2, x + 2, 1, 2, -4, -2, () => pick(LEAVES));
+  for (let i = 0; i < 9; i++) s.fill(-69 + i * 3, -67 + i * 3, -3, -3, -14 + i * 3, -5 + i * 3, i % 2 ? '#a8683c' : '#8f5a38');
+}
+// A balloon tied up beside the island, to go to the other places in.
+function balloon() {
+  const s = stack();
+  s.fill(-5, 5, 0, 7, -5, 5, (x, y) => y === 7 ? '#dba768' : (x + y) % 2 ? '#a8683c' : '#8f5a38').fill(-4, 4, 2, 7, -4, 4, null);
+  for (const [x, z] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) s.fill(x, x, 8, 16, z, z, IRON);
+  for (let y = 0; y <= 30; y++) {
+    const wide = y < 13 ? 5 + y * .82 : Math.sqrt(Math.max(0, 1 - ((y - 14) / 17) ** 2)) * 16;
+    for (let x = -16; x <= 16; x++) for (let z = -16; z <= 16; z++) { const far = Math.hypot(x, z); if (far <= wide && far > wide - 2.2) s.set(x, 16 + y, z, y > 11 && y < 15 ? '#f6ecd6' : Math.floor((Math.atan2(z, x) + 3.2) * 1.91) % 2 ? '#d9604f' : '#e9b44f'); }
+  }
+  return s.build(true, AWAY);
+}
+// What can be gone up to, as boxes from corner to corner.
+const WAYS = {
+  shelf:[[0, 0, 3], [7, 43, 34]], slate:[[0, 13, 40], [3, 34, 57]], chair:[[44, 0, 46], [60, 22, 63]], fire:[[31, 0, 0], [57, 31, 9]], board:[[115, -4, 76], [137, 17, 81]],
+  me:[[25, -4, 84], [37, 19, 99]], library:[[-141, -4, -46], [-87, 38, -5]], door:[[-141, -4, -46], [-87, 38, -5]], balloon:[[-73, 4, 84], [-39, 52, 118]], 'ground:home':[[-20, -8, -14], [120, 44, 90]],
+  shelves:[[GROUNDS.bookstore.at[0] - 40, 0, GROUNDS.bookstore.at[1] - 28], [GROUNDS.bookstore.at[0] + 40, 40, GROUNDS.bookstore.at[1] - 23]],
+};
+for (const [name, { at:[x, z] }] of Object.entries(GROUNDS)) WAYS[`ground:${name}`] = [[x - 42, -8, z - 30], [x + 42, 40, z + 32]];
+for (const [name, seats] of Object.entries(SEATS)) seats.forEach((_, i) => { const [x, y, z] = seatAt(name, i); WAYS[`seat:${name}:${i}`] = [[x - 6, y - 6, z - 4], [x + 6, y + 17, z + 9]]; });
 function hill() {
   const group = new THREE.Group(), matrix = new THREE.Matrix4(), color = new THREE.Color(), grass = [], rock = [];
   const top = () => -4;
-  for (let x = -56; x <= 172; x += 4) for (let z = -48; z <= 120; z += 4) {
+  for (let x = -172; x <= 172; x += 4) for (let z = -76; z <= 120; z += 4) {
     const d = shore(x, z) + chance() * .05; if (d > 1) continue;
     const deep = 6 + (1 - d) ** .8 * 40 * (.75 + chance() * .4);
     grass.push([x, -5.5, z, 3, pick(['#3f7a5c', '#397253', '#46845f', '#356b52'])]); rock.push([x, -7 - deep / 2, z, deep, pick(['#4a4468', '#544d75', '#413b5e'])]);
@@ -122,7 +158,7 @@ function hill() {
   for (let i = 0; i < 3; i++) s.fill(60 + i, 72 + i, -4, -4, 67 + i * 9, 72 + i * 9, '#a59bb5').fill(61 + i, 71 + i, -4, -4, 73 + i * 9, 73 + i * 9, '#7d7793');
   // A ring of stones and two logs, for evenings with company.
   for (let a = 0; a < 8; a++) s.fill(16 + Math.round(Math.cos(a * .785) * 5), 17 + Math.round(Math.cos(a * .785) * 5), -4, -3, 90 + Math.round(Math.sin(a * .785) * 5), 91 + Math.round(Math.sin(a * .785) * 5), '#8d86a5');
-  s.fill(14, 18, -4, -3, 90, 91, '#6d4738').fill(15, 16, -4, -2, 88, 93, '#5a3a2e').fill(0, 4, -4, -2, 84, 96, '#7a4a3a').fill(29, 33, -4, -2, 84, 96, '#7a4a3a');
+  s.fill(14, 18, -4, -3, 90, 91, '#6d4738').fill(15, 16, -4, -2, 88, 93, '#5a3a2e').fill(0, 4, -4, -2, 84, 96, '#7a4a3a').fill(29, 33, -4, 0, 84, 96, '#7a4a3a');
   // Flower boxes along the open side of the floor.
   for (const [from, to] of [[4, 34], [80, 104]]) {
     s.fill(from, to, -4, -1, 67, 71, (x, y) => y === -1 ? CREAM : x % 4 === 0 ? '#b9a587' : CREAM).fill(from + 1, to - 1, -1, -1, 68, 70, '#4b3530');
@@ -134,7 +170,7 @@ function hill() {
   // A folding sign: tonight's book.
   s.fill(44, 53, -4, 8, 76, 76, OAK).fill(45, 52, -2, 7, 76, 76, '#27303a').fill(44, 44, -4, 0, 73, 73, OAK).fill(53, 53, -4, 0, 73, 73, OAK);
   s.fill(46, 48, 2, 5, 77, 77, '#e9b44f').fill(49, 51, 2, 5, 77, 77, '#f1e8d8').fill(46, 51, -1, -1, 77, 77, '#8dc7b8').fill(46, 50, 0, 0, 77, 77, '#8dc7b8');
-  group.add(s.build(true, AWAY)); return group;
+  library(s); group.add(s.build(true, AWAY)); return group;
 }
 
 export function createHouse(canvas) {
@@ -144,7 +180,7 @@ export function createHouse(canvas) {
   const night = new THREE.Color('#8794f0'), warm = new THREE.Color('#ffd9b4');
   const hemi = new THREE.HemisphereLight('#8794f0', '#2a2746', .5);
   const moon = new THREE.DirectionalLight('#aab8ff', .8); moon.position.set(-40, 150, 150); moon.target.position.set(56, 0, 30); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); moon.shadow.normalBias = .7;
-  Object.assign(moon.shadow.camera, { left:-190, right:190, top:150, bottom:-150, near:10, far:520 });
+  Object.assign(moon.shadow.camera, { left:-250, right:190, top:170, bottom:-150, near:10, far:560 });
   const guests = company(); let peopled = false;
   scene.add(hemi, moon, moon.target, room(), hill(), guests);
 
@@ -152,13 +188,33 @@ export function createHouse(canvas) {
   const along = (base, u, v, back = 0) => [0, 1, 2].map(i => base[i] + right[i] * u + up[i] * v - dir[i] * back);
   // The text has the left of a wide page, so the house stands to the right; on a phone it stands under the text.
   const VIEWS = { room:{ wide:296, narrow:176, at:[56, 18, 30], rise:.5 }, far:{ wide:470, narrow:250, at:[56, 30, 30], rise:.56 } };
-  const view = { ...VIEWS.room, at:[...VIEWS.room.at] }; let viewGoal = VIEWS.room, size = [0, 0];
-  function frame() {
+
+  // Where the camera can go. `size` is how much of the world must fit, across and down.
+  const SPOTS = {
+    home:{ at:[8, 26, 6], size:[330, 205], tall:226, near:[30, 24, 30] }, map:{ at:[4, 10, -8], size:[640, 390], tall:560 },
+    shelf:{ at:[6, 24, 18], size:[96, 60] }, notebook:{ at:[2, 26, 48], size:[80, 50] }, board:{ at:[126, 8, 78], size:[80, 50] }, cat:{ at:[42, -8, 40], size:[90, 56] }, me:{ at:[31, 7, 92], size:[74, 46], tall:62 },
+  };
+  for (const [name, { at:[x, z] }] of Object.entries(GROUNDS)) SPOTS[name] = { at:[x, 14, z + 2], size:[170, 112], tall:134 };
+  let spot = 'home', aside = false;
+  let viewGoal = VIEWS.room, view = null, size = [0, 0];
+  // What the camera should show: a part of the world, or the place read in beside or under a text.
+  function goal(w, h) {
+    const { at, size:[wide, high], tall, near:upright = at } = SPOTS[spot], beside = w > 900;
+    if (!aside) return { across:w > h ? Math.max(wide, high * w / h) : tall || wide * .8, left:.5, rise:w > h ? .5 : .42, at:w > h ? at : upright };
+    // Beside a text a place takes the room the house would.
+    if (GROUNDS[spot]) return { across:beside ? 300 : 140, left:beside ? .75 : .5, rise:.5, at };
+    return { across:beside ? viewGoal.wide : viewGoal.narrow, left:beside ? .73 : .5, rise:viewGoal.rise, at:viewGoal.at };
+  }
+  // Moves the camera part of the way there; k = 1 goes at once.
+  function frame(k = 0) {
     const { clientWidth:w, clientHeight:h } = canvas; if (!w || !h) return;
-    if (size[0] !== w || size[1] !== h) { renderer.setPixelRatio(1); renderer.setSize(Math.round(w / 2), Math.round(h / 2), false); size = [w, h]; }
-    const beside = w > 900, across = beside ? view.wide : view.narrow, high = across * h / w, left = beside ? .73 : .5;
-    camera.position.set(...view.at.map((value, i) => value + dir[i] * 420)); camera.lookAt(...view.at);
-    Object.assign(camera, { left:-across * left, right:across * (1 - left), top:high * view.rise, bottom:-high * (1 - view.rise), near:1, far:1400 }); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    if (size[0] !== w || size[1] !== h) { renderer.setPixelRatio(1); renderer.setSize(Math.round(w / 2), Math.round(h / 2), false); size = [w, h]; k = 1; }
+    const to = goal(w, h); view ||= { ...to, at:[...to.at] };
+    for (const key of ['across', 'left', 'rise']) view[key] += (to[key] - view[key]) * k;
+    view.at = view.at.map((value, i) => value + (to.at[i] - value) * k);
+    const { across, left, rise } = view, high = across * h / w;
+    camera.position.set(...view.at.map((value, i) => value + dir[i] * 620)); camera.lookAt(...view.at);
+    Object.assign(camera, { left:-across * left, right:across * (1 - left), top:high * rise, bottom:-high * (1 - rise), near:1, far:1800 }); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
 
   const things = {};
@@ -203,8 +259,8 @@ export function createHouse(canvas) {
   const shelfLight = lamp('#ffcf8a', 16, 24, 18, 260, 60)[0];
 
   // Small far stars for the night, and one bright star for every word the reader owns.
-  const sky = [0, 1].map(() => new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ fog:false }), 130));
-  { const matrix = new THREE.Matrix4(), color = new THREE.Color(); for (const mesh of sky) { for (let i = 0; i < 130; i++) { const size = chance() > .88 ? 1.5 : chance() > .5 ? 1 : .7; matrix.makeScale(size, size, size).setPosition(...along([56, 16, 30], (chance() - .5) * 420, -110 + chance() * 204, 330)); mesh.setMatrixAt(i, matrix); mesh.setColorAt(i, color.set(pick(['#c9d4ff', '#ffffff', '#ffe9c9', '#9fb0ff'])).multiplyScalar(.35 + chance() * .65)); } scene.add(mesh); } }
+  const sky = [0, 1].map(() => new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ fog:false }), 260));
+  { const matrix = new THREE.Matrix4(), color = new THREE.Color(); for (const mesh of sky) { for (let i = 0; i < 260; i++) { const size = chance() > .88 ? 1.5 : chance() > .5 ? 1 : .7; matrix.makeScale(size, size, size).setPosition(...along([56, 16, 30], (chance() - .5) * 900, -300 + chance() * 620, 460)); mesh.setMatrixAt(i, matrix); mesh.setColorAt(i, color.set(pick(['#c9d4ff', '#ffffff', '#ffe9c9', '#9fb0ff'])).multiplyScalar(.35 + chance() * .65)); } scene.add(mesh); } }
   const stars = [];
 
   // The cat keeps near whatever light is weakest.
@@ -215,6 +271,53 @@ export function createHouse(canvas) {
   });
   cat.children.forEach(mesh => { if (mesh.material.isMeshLambertMaterial) mesh.castShadow = true; });
   const catState = { from:[40, 0, 54], to:[40, 0, 54], t:1 }; cat.position.set(40, 0, 54);
+
+  // The other islands are built when the reader first goes out.
+  const built = new Map(), figures = new Map(), placeLamps = [0, 1].map(() => lamp('#ffd9a0', 0, 0, 0, 900, 110)[0]);
+  // Beside a text only the place read in is drawn, so nothing stands behind the words.
+  const layerOf = name => 2 + Object.keys(GROUNDS).indexOf(name), onLayer = (object, layer) => object.traverse(one => { if (one.isMesh) one.layers.set(layer); });
+  function looking() {
+    camera.layers.enableAll(); if (!aside || !GROUNDS[spot]) return;
+    camera.layers.set(0); camera.layers.enable(layerOf(spot)); if (spot === 'library') camera.layers.enable(1);
+  }
+  function open(name) {
+    for (const ground of name === 'map' ? Object.keys(GROUNDS) : GROUNDS[name] ? [name] : []) if (!built.has(ground)) { const group = buildGround(ground, AWAY); built.set(ground, group); scene.add(group); onLayer(group, layerOf(ground)); }
+    if (!GROUNDS[name]) return;
+    const { at:[x, z], lamps } = GROUNDS[name];
+    lamps.forEach(([lx, ly, lz], i) => { placeLamps[i].position.set(x + lx, ly, z + lz); placeLamps[i].intensity = 900; });
+    moon.position.set(x - 96, 150, z + 120); moon.target.position.set(x, 0, z);
+  }
+  function settle() {
+    looking();
+    if (!GROUNDS[spot]) { placeLamps.forEach(light => { light.intensity = 0; }); moon.position.set(-40, 150, 150); moon.target.position.set(56, 0, 30); }
+    if (still?.matches) draw(0, true);
+  }
+
+  const travel = balloon(); travel.position.set(-56, 4, 101); scene.add(travel);
+  let figure = null, dressed = '';
+
+  // Things that can be gone up to have a small gem over them; the one pointed at is framed and lit.
+  const gems = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ color:'#ffe08a', fog:false }), 16), frames = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ color:'#fff1c0', fog:false, depthTest:false, transparent:true }), 24);
+  gems.count = 0; gems.frustumCulled = frames.frustumCulled = frames.visible = false; scene.add(gems, frames);
+  const near = lamp('#ffe2b0', 0, 0, 0, 0, 80)[0], ray = new THREE.Ray(), turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(.785, .785, 0)), spare = new THREE.Matrix4(), size3 = new THREE.Vector3(), at3 = new THREE.Vector3();
+  let marked = [], pointed = null;
+  const boxOf = id => id === 'cat' ? [[cat.position.x - 2, 0, cat.position.z - 2], [cat.position.x + 8, 9, cat.position.z + 5]] : WAYS[id] || WAYS.chair;
+  function signs() {
+    const unit = Math.max(1.6, view.across / 150); gems.count = 0;
+    marked.forEach((id, i) => {
+      if (id === pointed || i >= 16) return;
+      const [a, b] = boxOf(id); at3.set((a[0] + b[0]) / 2, b[1] + unit * 2.2 + Math.round(Math.sin(time * 2.4 + i) * 2) * unit * .3, (a[2] + b[2]) / 2);
+      gems.setMatrixAt(gems.count++, spare.compose(at3, turn, size3.setScalar(unit)));
+    });
+    gems.instanceMatrix.needsUpdate = true; frames.visible = Boolean(pointed);
+    if (!pointed) return;
+    const [a, b] = boxOf(pointed), thick = Math.max(.7, view.across / 330), long = b.map((value, i) => Math.min((value - a[i]) * .28, thick * 9)); let n = 0;
+    for (const sx of [0, 1]) for (const sy of [0, 1]) for (const sz of [0, 1]) for (const axis of [0, 1, 2]) {
+      const corner = [sx, sy, sz].map((side, i) => side ? b[i] + 1 : a[i] - 1), scale = [thick, thick, thick]; scale[axis] = long[axis]; corner[axis] += ([sx, sy, sz][axis] ? -1 : 1) * long[axis] / 2;
+      frames.setMatrixAt(n++, spare.makeScale(...scale).setPosition(...corner));
+    }
+    frames.instanceMatrix.needsUpdate = true;
+  }
 
   let time = 0, last = 0, raf = 0, shown = false, wind = 0, lean = 0;
   function draw(dt, instant) {
@@ -232,13 +335,12 @@ export function createHouse(canvas) {
     shelfLight.intensity = 340 * Math.min(1, spines.reduce((total, _, i) => total + things[`book${i}`].level, 0) / 6);
     const glow = Math.min(1, sum / 11);
     hemi.intensity = .34 + glow * .6; hemi.color.copy(night).lerp(warm, glow * .75);
-    for (const key of ['wide', 'narrow', 'rise']) view[key] += (viewGoal[key] - view[key]) * (instant ? 1 : Math.min(1, dt * 1.1));
-    view.at = view.at.map((value, i) => value + (viewGoal.at[i] - value) * (instant ? 1 : Math.min(1, dt * 1.1)));
     sky.forEach((mesh, i) => mesh.material.color.setScalar(.7 + .3 * Math.sin(Math.floor(time * 2 + i * 1.5) * 1.3)));
     for (const star of stars) { star.t = instant ? 1 : Math.min(1, star.t + dt / 3.2); const k = star.t * star.t * (3 - 2 * star.t); star.mesh.position.set(...star.from.map((value, i) => value + (star.to[i] - value) * k)); star.mesh.scale.setScalar(1.5 + k * 2 + (star.t === 1 ? Math.round(Math.sin(time * 2 + star.to[0])) * .5 : 0)); }
     catState.t = instant ? 1 : Math.min(1, catState.t + dt * 1.6);
     cat.position.set(...catState.from.map((value, i) => value + (catState.to[i] - value) * catState.t)); cat.position.y += Math.round(Math.sin(catState.t * Math.PI) * 6);
-    frame(); renderer.render(scene, camera);
+    travel.position.y = 4 + Math.round(Math.sin(time * .9) * 3) * .5;
+    frame(instant ? 1 : Math.min(1, dt * 2.6)); if (view) signs(); renderer.render(scene, camera);
   }
   function step(now) { raf = requestAnimationFrame(step); if (now - last < 31) return; draw(Math.min(.1, (now - last) / 1000)); last = now; }
   function run() { cancelAnimationFrame(raf); if (!shown || document.hidden) return; last = performance.now(); draw(0, true); if (!still?.matches) raf = requestAnimationFrame(step); }
@@ -248,9 +350,38 @@ export function createHouse(canvas) {
     for (const mesh of [guests, face, things.eyes.glow, things.filby.glow]) mesh.visible = on;
   }
   people(false);
+  for (const child of scene.children) if (![...sky, gems, frames].includes(child)) onLayer(child, 1);
 
   return {
-    show(value) { shown = value; run(); },
+    show(value) { if (shown === value) return; shown = value; run(); },
+    // Goes to a part of the world; aside leaves room for a text.
+    go(name) { if (!SPOTS[name]) return; open(name); spot = name; settle(); },
+    stand(value) { if (aside === value) return; aside = value; settle(); },
+    // The readers in a place, each in their seat with the book they brought.
+    seat(name, readers) {
+      const here = new Map(readers.map(reader => [`${name}:${reader.seat}`, reader]));
+      for (const [key, figure] of figures) { const reader = here.get(key); if (key.startsWith(`${name}:`) && figure.look !== `${reader?.look}${reader?.title}`) { scene.remove(figure.group); figures.delete(key); } }
+      for (const [key, reader] of here) if (!figures.has(key)) { const group = buildReader(reader.look, bookColor(reader.title), AWAY); group.position.set(...seatAt(name, reader.seat)); onLayer(group, layerOf(name)); scene.add(group); figures.set(key, { group, look:`${reader.look}${reader.title}` }); }
+      if (still?.matches) draw(0, true);
+    },
+    away:() => Boolean(GROUNDS[spot]),
+    // The reader's own figure, on the log by the house.
+    me(look) { if (look === dressed) return; if (figure) scene.remove(figure); dressed = look; figure = buildReader(look, '#d9604f', AWAY); figure.position.set(31, 1, 90); onLayer(figure, 1); scene.add(figure); if (still?.matches) draw(0, true); },
+    mark(ids) { marked = ids; if (!ids.includes(pointed)) this.hover(null); },
+    hover(id) {
+      if ((id || null) === pointed) return; pointed = id || null;
+      if (pointed) { const [a, b] = boxOf(pointed); near.position.set(b[0] + 8, b[1] * .7 + 6, b[2] + 12); } near.intensity = pointed ? 500 : 0;
+      if (still?.matches) draw(0, true);
+    },
+    // What is under the pointer: the first box a line from it into the world meets.
+    pick(x, y) {
+      const area = canvas.getBoundingClientRect(), box = new THREE.Box3(), hit = new THREE.Vector3(); let best = Infinity, found = null;
+      ray.origin.set((x - area.left) / area.width * 2 - 1, 1 - (y - area.top) / area.height * 2, -1).unproject(camera); ray.direction.set(...dir).negate();
+      for (const id of marked) { const [a, b] = boxOf(id); box.min.set(...a).addScalar(-1.5); box.max.set(...b).addScalar(1.5); if (!ray.intersectBox(box, hit)) continue; const far = hit.distanceTo(ray.origin); if (far < best) { best = far; found = id; } }
+      return found;
+    },
+    foot(id) { const [a, b] = boxOf(id); return this.where([(a[0] + b[0]) / 2, a[1], b[2]]); },
+    top(id) { const [a, b] = boxOf(id); return this.where([(a[0] + b[0]) / 2, b[1] + 1, (a[2] + b[2]) / 2]); },
     // Without motion nothing eases, so every change is drawn at once.
     light(id, goal) { const one = things[id]; if (!one) return; one.goal = goal; if (goal > 0) one.met = true; if (still?.matches) draw(0, true); },
     people,
@@ -265,6 +396,6 @@ export function createHouse(canvas) {
       stars.push({ mesh, from:things[id]?.at || [56, 30, 30], to, t:0 });
     },
     // Where a thing is on the page, for its name.
-    where(id) { const p = new THREE.Vector3(...(things[id]?.at || [0, 0, 0])).project(camera), box = canvas.getBoundingClientRect(); return [box.left + (p.x + 1) / 2 * box.width, box.top + (1 - p.y) / 2 * box.height]; },
+    where(place) { frame(); const p = new THREE.Vector3(...(Array.isArray(place) ? place : things[place]?.at || [0, 0, 0])).project(camera), box = canvas.getBoundingClientRect(); return [box.left + (p.x + 1) / 2 * box.width, box.top + (1 - p.y) / 2 * box.height]; },
   };
 }

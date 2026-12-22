@@ -17,7 +17,7 @@ try {
   assert.equal(await page.eval("document.getElementById('practice-content').hidden"), false);
   await page.eval("document.getElementById('choose-lesson').click()");
   await page.eval("document.getElementById('preview-back').click()");
-  await page.eval("document.getElementById('shelf-import').click(); document.getElementById('import-title').value='Test'; document.getElementById('import-text').value='A fresh article for practice.'; document.getElementById('import-form').requestSubmit()");
+  await page.eval("document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click(); document.getElementById('import-title').value='Test'; document.getElementById('import-text').value='A fresh article for practice.'; document.getElementById('import-form').requestSubmit()");
   assert.equal(await page.eval("document.getElementById('lesson-chooser').hidden"), false);
   assert.match(await page.eval("document.getElementById('lesson-preview').textContent"), /A fresh article/);
   await page.setViewport({ width:390, height:844, mobile:true });

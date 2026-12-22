@@ -25,7 +25,7 @@ try {
 
   await page.eval(() => {
     window.confirm = () => true;
-    document.getElementById('shelf-import').click();
+    document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click();
     document.getElementById('import-title').value = 'Custom test';
     document.getElementById('import-text').value = 'The harbour is quiet.';
     document.getElementById('import-form').requestSubmit();

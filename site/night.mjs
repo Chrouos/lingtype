@@ -1,11 +1,11 @@
 // A night of reading: words light things as they are read, some sentences come back with
 // a word missing, and at the end the lamps go out and the reader lights them from memory.
 // The house may be absent (no WebGL, another scene): everything here still works in text.
-import { askable, createEchoes, gap, hasPeople, hint, judge, LAST_HINT, targetWords, thingFor } from './recall.mjs';
+import { askable, createEchoes, gap, hasPeople, hint, judge, LAST_HINT, remembered, targetWords, thingFor } from './recall.mjs';
 import { dueWords } from './notebook.mjs';
 import { escapeHtml } from './data.mjs';
 
-const FORMULA = /[\uE000-\uF8FF]/, SHELF = 28, REMEMBERED = 14, REVIEWS = 4, ROUND = 10, MET = .4;
+const FORMULA = /[\uE000-\uF8FF]/, SHELF = 28, REVIEWS = 4, ROUND = 10, MET = .4;
 
 export function createNight({ get, t, atmosphere, lesson, notebook, language, meaning, explain, translation, keep, ready, now = () => Date.now() }) {
   const dialog = get('recall-dialog'), answer = get('recall-answer');
@@ -27,6 +27,8 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     const node = get('house-label'); if (!node) return;
     clearTimeout(labelTimer);
     house(world => {
+      // Away from the house the light still goes on there, unseen.
+      if (world.away()) return;
       const [x, y] = world.where(placeOf(item.word));
       node.textContent = `${item.word}${item.meaning ? ` ${item.meaning}` : ''}`; node.style.left = `${x}px`; node.style.top = `${y}px`; node.hidden = false;
       labelTimer = setTimeout(() => { node.hidden = true; }, 2400);
@@ -42,10 +44,8 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     const current = lesson(); if (!current || book === current.id) return;
     book = current.id; title = current.title; met = new Map(); places = new Map(); levels = new Map(); recalled = 0; sentence = null;
     const entries = notebook(), due = dueWords(entries, now());
-    // What is already known stands on the shelf; a word that is due has nearly gone out.
-    for (const entry of [...entries].sort((a, b) => (b.last || b.added) - (a.last || a.added)).slice(0, REMEMBERED)) {
-      const place = `book${places.size}`; places.set(entry.word, place); levels.set(place, due.includes(entry) ? .16 : .8);
-    }
+    // What is already known stands on the shelf.
+    for (const { word, level } of remembered(entries, now())) { const place = `book${places.size}`; places.set(word, place); levels.set(place, level); }
     const reviews = due.map(asItem).filter(item => item.sentence);
     echoes = createEchoes({ reviews:reviews.filter(item => item.meaning).slice(0, REVIEWS) });
     const unexplained = reviews.filter(item => !item.meaning).slice(0, 8).map(item => item.word); if (unexplained.length) explain(unexplained);

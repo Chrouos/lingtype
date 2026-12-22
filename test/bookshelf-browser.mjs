@@ -27,7 +27,10 @@ try {
   await page.eval('localStorage.clear(); indexedDB.deleteDatabase("lingtype")');
   await page.goto(`${base}?bookshelf=${Date.now()}`, { settleMs:300 });
 
-  // Home: the library with the bundled novels and papers.
+  // The world comes first; the library is gone to.
+  assert.equal(await page.eval(() => document.getElementById('view-world').hidden), false);
+  await page.eval(() => document.getElementById('nav-public').click());
+  // The library with the bundled novels and papers.
   await wait(() => document.querySelectorAll('#public-books .shelf-book').length >= 2, 'library');
   assert.equal(await page.eval(() => document.getElementById('view-public').hidden), false);
   assert.equal(await page.eval(() => document.getElementById('nav-public').getAttribute('aria-current')), 'page');
@@ -50,7 +53,7 @@ try {
 
   // Open a novel and put it on the shelf; its page lists the chapters.
   await page.eval(() => [...document.querySelectorAll('#public-books .book')].find(node => /Alice/.test(node.textContent)).click());
-  await wait(() => document.getElementById('add-public-book'), 'book detail');
+  await wait(() => !document.getElementById('public-detail').hidden && document.getElementById('add-public-book'), 'book detail');
   assert.equal(await page.eval(() => document.getElementById('add-public-book').textContent), '加入書櫃');
   await page.eval(() => document.getElementById('add-public-book').click());
   await wait(() => document.getElementById('lesson-chooser')?.hidden === false, 'book page');
@@ -130,7 +133,7 @@ try {
 
   // The import page is reached from the shelf, and the library offers uploads with a category.
   await page.eval(() => document.getElementById('nav-shelf').click());
-  await page.eval(() => document.getElementById('shelf-import').click());
+  await page.eval(() => { document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click(); });
   assert.equal(await page.eval(() => document.getElementById('view-import').hidden), false);
   // Uploading opens a dialog over the library; the new book opens in the library and is on the shelf.
   await page.eval(() => document.getElementById('nav-public').click());

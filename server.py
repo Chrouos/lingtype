@@ -227,7 +227,7 @@ class Handler(SimpleHTTPRequestHandler):
         visitor, room, after = payload.get('visitor'), payload.get('room', ''), payload.get('after', 0)
         if action == 'leave': return self.places().leave(place, visitor)
         if action == 'say': return self.places().say(place, visitor, room, payload.get('kind'), payload.get('text'), after)
-        return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after)
+        return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after, payload.get('at', 0), payload.get('of', 0), payload.get('status', ''))
 
     def do_POST(self):
         path = urlsplit(self.path).path

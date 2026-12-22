@@ -58,7 +58,7 @@ try {
   // A book of one's own: rename it, then remove it.
   await page.eval(() => {
     document.getElementById('nav-shelf').click();
-    document.getElementById('shelf-import').click();
+    document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click();
     document.getElementById('import-title').value = 'Draft title';
     document.getElementById('import-text').value = 'A lighthouse stood on the cliff.\n\nIts keeper wrote every night.';
     document.getElementById('import-form').requestSubmit();

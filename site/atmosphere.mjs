@@ -13,22 +13,22 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     house:() => import('./house.mjs').then(module => module.createHouse(get('house'))),
     train:() => import('./journey.mjs').then(module => module.createJourney(get('journey'))),
   };
-  let mood = readMood(storage), reading = false, run = 0, friends = 0, friendsTimer;
+  let mood = readMood(storage), reading = false, place = null, run = 0, friends = 0, friendsTimer;
 
   function paintMenu() {
     for (const button of menu?.querySelectorAll?.('[data-mood]') || []) button.setAttribute('aria-pressed', String(String(mood[button.dataset.mood]) === button.dataset.value));
     for (const slider of menu?.querySelectorAll?.('[data-volume]') || []) slider.value = String(mood[slider.dataset.volume]);
   }
-  // The scene belongs to the reading page; every other page keeps the plain look and is silent.
+  // Reading has the scene the reader chose. Everywhere else is the world of the house, without its sound.
   function apply() {
-    const shown = reading ? mood.scene : 'paper';
-    if (root?.dataset) root.dataset.scene = shown;
+    const shown = reading ? mood.scene : 'house';
+    if (root?.dataset) { root.dataset.scene = shown; root.dataset.place = reading ? 'reading' : 'world'; }
     // The scenes built from cubes have canvases of their own, and are loaded by the first reader who chooses them.
     scene.show(shown in stacked ? 'paper' : shown);
     if (shown in stacked) worlds[shown] ||= stacked[shown]().catch(() => null);
-    for (const [name, world] of Object.entries(worlds)) world.then(made => made?.show(reading && mood.scene === name));
+    for (const [name, world] of Object.entries(worlds)) world.then(made => { made?.stand?.(reading); made?.show(shown === name); });
     sound.setVolumes({ keys:mood.keyVolume / 100, scene:mood.sceneVolume / 100 });
-    sound.setScene(reading && mood.sceneVolume && !globalThis.document?.hidden ? shown : null);
+    sound.setScene(reading && mood.sceneVolume && !globalThis.document?.hidden ? (shown === 'house' && place === 'beach' ? 'sea' : shown) : null);
     if (get('companion')) get('companion').hidden = !mood.companion;
     paintMenu();
   }
@@ -66,6 +66,10 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
   return {
     pet,
     scene:() => reading ? mood.scene : 'paper',
+    reading:() => reading,
+    // The place of the world the reader is in, if not the house.
+    at(name) { if (place !== name) { place = name; apply(); } },
+    world:() => worlds.house || null,
     choose(name) { change({ scene:name }); },
     house:() => reading && mood.scene === 'house' ? worlds.house : null,
     chime(name) { sound.play(mood.keys, name); },

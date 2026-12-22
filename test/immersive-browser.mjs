@@ -38,7 +38,7 @@ try {
     const play = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...args) { window.heard[this.loop ? 'loops' : 'noises']++; return play.apply(this, args); };
   });
   await wait(() => document.querySelector('#public-books .book'), 'library');
-  assert.equal(await scene(), 'paper', 'only the reader has a scene');
+  assert.equal(await page.eval(() => document.documentElement.dataset.place), 'world', 'only the reader has a scene');
   await shot('library');
 
   const title = 'The Time Machine';
@@ -60,7 +60,7 @@ try {
   });
   await click('#add-public-book');
   await wait(() => document.getElementById('lesson-chooser')?.hidden === false && !document.getElementById('book-link').hidden, 'book on the shelf');
-  assert.equal(await scene(), 'paper', 'a book\'s page is not the reader');
+  assert.equal(await page.eval(() => document.documentElement.dataset.place), 'world', 'a book\'s page is not the reader');
 
   // Another reader has the same book open.
   const friend = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -130,10 +130,10 @@ try {
   assert.equal(await page.eval(() => JSON.parse(localStorage.getItem('lingtype-companion')).worn), 'scarf');
   assert.match(await page.eval(() => document.getElementById('session-toast').textContent), /紅圍巾/);
 
-  // Leaving the reader leaves the scene; the shelf has the cat, dressed.
-  await click('#nav-shelf');
-  await wait(() => document.querySelector('#companion-card [data-present="scarf"]'), 'the cat on the shelf');
-  assert.equal(await scene(), 'paper');
+  // Leaving the reader leaves the scene; the cat is by the fire, dressed.
+  await page.eval(() => document.getElementById('nav-cat').click());
+  await wait(() => document.querySelector('#companion-card [data-present="scarf"]'), 'the cat by the fire');
+  assert.equal(await scene(), 'house');
   assert.equal(await page.eval(() => document.querySelector('[data-wear="crown"]').disabled), true);
   await shot('shelf');
   await click('[data-wear=""]');

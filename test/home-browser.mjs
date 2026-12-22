@@ -1,0 +1,96 @@
+// The world is the way in: things are gone up to with the pointer or the keyboard, and others are met at their seats.
+import assert from 'node:assert/strict';
+import { Browser } from './helpers/browser.mjs';
+const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8791/', shots = process.env.HOME_SHOTS;
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const guest = 'c'.repeat(32), guestLook = '124103';
+const place = (name, action, body) => fetch(`${base}api/places/${name}/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) }).then(response => response.json());
+const browser = await Browser.launch();
+try {
+  const page = await browser.newPage(); await page.setViewport({ width:1440, height:900 });
+  const shot = name => shots ? page.screenshot({ path:`${shots}/${name}.png` }) : null;
+  const wait = async (check, what, ...more) => { for (let i = 0; i < 80; i++) { if (await page.eval(check, ...more)) return; await pause(100); } assert.fail(what); };
+  const hash = () => page.eval(() => location.hash);
+  const name = id => page.eval(id => document.querySelector(`[data-thing="${id}"]`)?.textContent ?? null, id);
+  const go = id => page.eval(id => document.querySelector(`[data-thing="${id}"]`).click(), id);
+  const escape = () => page.send('Input.dispatchKeyEvent', { type:'keyDown', key:'Escape', windowsVirtualKeyCode:27 });
+  // Clicks the thing itself, just under its name, as a reader would.
+  async function click(id) {
+    const [x, y] = await page.eval(id => { const box = document.querySelector(`[data-thing="${id}"]`).getBoundingClientRect(); return [box.left + box.width / 2, box.bottom + 34]; }, id);
+    await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x, y });
+    assert.equal(await page.eval(() => document.querySelector('.thing.near')?.dataset.thing), id, `${id} is under the pointer`);
+    for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button:'left', clickCount:1 });
+  }
+
+  // The world is the first thing seen: no page, no row of buttons.
+  await page.goto(base, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built, 'the world is built');
+  await page.eval(() => { window.confirm = () => true; }); await pause(2200); await shot('h0-world');
+  assert.equal(await page.eval(() => [...document.querySelectorAll('main>.view')].filter(view => !view.hidden).map(view => view.id).join()), 'view-world');
+  assert.equal(await page.eval(() => [...document.querySelectorAll('.nav button')].filter(button => button.offsetWidth > 1).length), 0);
+  await wait(() => /The Time Machine/.test(document.querySelector('[data-thing="chair"]')?.textContent), 'a first book');
+
+  // Going up to the bookcase opens it; Escape and a click on the world beside it both go back.
+  await click('shelf'); await pause(500); assert.equal(await hash(), '#shelf'); await shot('h1-shelf');
+  await escape(); await pause(200); assert.equal(await hash(), '#world');
+  await go('slate'); await pause(500); assert.equal(await hash(), '#notebook');
+  for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x:60, y:500, button:'left', clickCount:1 });
+  await pause(1500); assert.equal(await hash(), '#world');
+
+  // The reader's own figure can be dressed, and stays so.
+  await go('me'); await pause(300);
+  const before = await page.eval(() => localStorage.getItem('lingtype-look'));
+  await page.eval(() => { document.querySelector('[data-part="hat"][data-step="1"]').click(); const name = document.getElementById('look-name'); name.value = 'Mina'; name.dispatchEvent(new Event('change', { bubbles:true })); });
+  const look = await page.eval(() => localStorage.getItem('lingtype-look')); assert.match(look, /^[0-7]{6}$/); assert.notEqual(look, before); await pause(900); await shot('h2-me');
+  await escape(); await pause(200); assert.equal(await page.eval(() => document.getElementById('wardrobe').hidden), true);
+
+  // A library book, begun, is the one the chair goes on with.
+  await page.eval(() => document.getElementById('nav-public').click()); await pause(700);
+  const id = await page.eval(() => { const book = [...document.querySelectorAll('#public-books .book')].find(node => node.textContent === 'The Time Machine'); book.click(); return book.dataset.bookId; }); await pause(600);
+  await page.eval(() => document.getElementById('add-public-book').click()); await pause(700);
+  await page.eval(() => document.getElementById('preview-start').click()); await pause(900); await page.eval(() => document.getElementById('typing').focus());
+  await page.send('Input.insertText', { text:'The Time Traveller' }); await pause(300);
+  await page.eval(() => document.getElementById('nav-world').click()); await pause(500);
+  assert.match(await name('chair'), /The Time Machine/);
+  assert.match(await page.eval(() => { document.getElementById('nav-shelf').click(); return document.querySelector('#shelf-books .shelf-group:nth-child(2)').textContent; }), /The Time Machine/, 'a borrowed book has its own shelf');
+  await escape(); await pause(1500);
+
+  // By balloon to the classroom, where someone is reading.
+  const other = { visitor:guest, seat:1, name:'Weena', look:guestLook, bookId:id, at:3, of:52, status:'tea' };
+  await place('classroom', 'sync', other);
+  await click('balloon'); await wait(() => /1/.test(document.querySelector('[data-thing="ground:classroom"]')?.textContent), 'the map says who is where'); await pause(2200); await shot('h3-map');
+  await click('ground:classroom'); await wait(() => document.querySelector('[data-thing="seat:classroom:1"].person'), 'the other reader'); await pause(2200);
+  assert.match(await name('seat:classroom:1'), /🍵.*Weena.*The Time Machine.*3.*52/);
+  await click('seat:classroom:4'); await wait(() => !document.getElementById('world-ring').hidden, 'seated'); await shot('h4-classroom');
+  await page.eval(() => document.querySelector('[data-status="heart"]').click()); await pause(300);
+  let mine = (await place('classroom', 'sync', other)).people.find(person => person.seat === 4);
+  assert.deepEqual([mine.name, mine.look, mine.status], ['Mina', look, 'heart']);
+  // Reading from the seat: the text comes first, and the others see how far it is. Their next page is seen here.
+  await go('seat:classroom:4'); await page.eval(() => document.querySelector('[data-read]').click()); await pause(1800); await shot('h5-reading');
+  assert.equal(await hash(), '#practice'); assert.equal(await page.eval(() => document.documentElement.dataset.scene), 'house');
+  await place('classroom', 'sync', { ...other, at:4 }); await wait(() => /4.*52/.test(document.querySelector('[data-thing="seat:classroom:1"] .tag-page')?.textContent), 'the page turns for everyone');
+  await wait(() => /1.*52/.test(document.querySelector('[data-thing="seat:classroom:4"] .tag-page')?.textContent), 'own place in the book');
+  mine = (await place('classroom', 'sync', other)).people.find(person => person.seat === 4); assert.deepEqual([mine.title, mine.at, mine.of], ['The Time Machine', 1, 52]);
+  // Back in the classroom the seat is kept; leaving frees it.
+  await page.eval(() => document.getElementById('nav-world').click()); await pause(400); assert.ok(await page.eval(() => document.querySelector('[data-thing="seat:classroom:4"].person')));
+  await escape(); await pause(400); assert.equal((await place('classroom', 'sync', other)).people.length, 1);
+  await escape(); await pause(300); assert.ok(await name('shelf')); assert.equal(await page.eval(() => document.getElementById('nav-world').hidden), true);
+
+  // A due word waits in the fire, and is brought back from memory.
+  await page.eval(() => {
+    const day = 86400000, words = [['paradox', '悖論'], ['radiance', '柔和的光輝'], ['geometry', '幾何學']];
+    localStorage.setItem('lingtype-notebook', JSON.stringify(words.map(([word, zh], i) => ({ word, translations:{ zh }, sentences:[{ text:`A sentence with ${word}.`, source:'' }], added:i + 1, practiced:1, missed:0, recalled:1, last:Date.now() - 3 * day, reviewIntervalDays:3, reviewDue:Date.now() + (i ? 2 : -1) * day }))));
+  });
+  await page.goto(`${base}?due`, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built, 'built again'); await pause(2200);
+  assert.match(await name('fire'), /1/); await click('fire'); await wait(() => document.getElementById('recall-dialog').open, 'asked'); await pause(600);
+  await page.send('Input.insertText', { text:'paradox' }); await pause(1500); await page.eval(() => document.getElementById('recall-skip').click()); await pause(300);
+  assert.equal(await page.eval(() => JSON.parse(localStorage.getItem('lingtype-notebook')).find(entry => entry.word === 'paradox').reviewIntervalDays), 7);
+  await go('board'); await pause(500); assert.equal(await page.eval(() => document.querySelectorAll('#board-quests .stamp').length), 1); await shot('h6-board');
+
+  // On a phone names do not cover each other and every page fits.
+  await page.setViewport({ width:390, height:844 }); await page.goto(`${base}?phone`, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built, 'built on a phone'); await pause(2200); await shot('h7-phone');
+  const boxes = await page.eval(() => [...document.querySelectorAll('.thing')].map(node => { const box = node.getBoundingClientRect(); return [box.left, box.top, box.right, box.bottom]; }));
+  for (const [i, a] of boxes.entries()) { assert.ok(a[0] >= 0 && a[2] <= 390 && a[1] >= 0 && a[3] <= 844, `name ${i} is on the screen`); for (const b of boxes.slice(i + 1)) assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], `name ${i} is clear`); }
+  for (const view of ['public', 'shelf', 'history', 'notebook', 'cat', 'import']) { await page.goto(`${base}?${view}#${view}`, { settleMs:500 }); assert.equal(await page.eval(() => document.documentElement.scrollWidth <= 390), true, `${view} fits a phone`); }
+  assert.deepEqual(page.consoleErrors, []);
+  console.log('home-browser: ok');
+} finally { await place('classroom', 'leave', { visitor:guest }).catch(() => {}); await browser.close(); }

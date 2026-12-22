@@ -19,7 +19,7 @@ with zipfile.ZipFile(sys.argv[1], 'w') as z:
   const page = await browser.newPage();
   await page.goto(new URL('#practice', process.env.LINGTYPE_URL || 'http://127.0.0.1:8765/').href, {settleMs:500});
   for (let i = 0; i < 100 && !(await page.eval(() => document.getElementById('lesson-chooser')?.hidden === false)); i++) await new Promise(resolve => setTimeout(resolve, 100));
-  await page.eval(() => { window.confirm = () => true; document.getElementById('shelf-import').click(); });
+  await page.eval(() => { window.confirm = () => true; document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click(); });
   const { root } = await page.send('DOM.getDocument');
   const { nodeId } = await page.send('DOM.querySelector', {nodeId:root.nodeId, selector:'#document-file'});
   await page.send('DOM.setFileInputFiles', {nodeId, files:[path]});

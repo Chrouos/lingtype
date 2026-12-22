@@ -16,6 +16,7 @@ try {
   const until = async (check, what, ms = 6000) => { for (const end = Date.now() + ms; Date.now() < end; await pause(80)) { const value = await state(); if (check(value)) return value; } assert.fail(what); };
 
   await page.goto(`${base}#public`, { settleMs:900 });
+  for (let i = 0; i < 60 && !await page.eval(() => document.querySelector('#public-books .book')); i++) await pause(100);
   await page.eval(() => [...document.querySelectorAll('#public-books .book')].find(node => node.textContent === 'The Time Machine').click()); await pause(600);
   await page.eval(() => document.getElementById('add-public-book').click()); await pause(700);
   await page.eval(() => document.getElementById('preview-night').click());

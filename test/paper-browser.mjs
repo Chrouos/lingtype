@@ -21,7 +21,7 @@ try {
   await page.eval(`document.getElementById('preview-start').click()`);
 
   // A PDF link imports the HTML version with its formulas and figures.
-  await page.eval(`(() => { window.confirm = () => true; document.getElementById('shelf-import').click(); document.getElementById('arxiv-url').value = ${JSON.stringify(process.env.LINGTYPE_ARXIV || 'https://arxiv.org/pdf/2611.05306')}; document.getElementById('arxiv-form').requestSubmit(); })()`);
+  await page.eval(`(() => { window.confirm = () => true; document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click(); document.getElementById('arxiv-url').value = ${JSON.stringify(process.env.LINGTYPE_ARXIV || 'https://arxiv.org/pdf/2611.05306')}; document.getElementById('arxiv-form').requestSubmit(); })()`);
   await until(`/25/.test(document.getElementById('arxiv-message').textContent)`);
   await page.eval(`(location.hash = 'practice')`);
   // An import opens the chooser with the new lesson; start it.
@@ -102,7 +102,7 @@ try {
 
   // An uploaded PDF shows each page beside its text (set LINGTYPE_PDF to a PDF file with at least three pages of text).
   if (process.env.LINGTYPE_PDF) {
-    await page.eval(`(() => { window.confirm = () => true; document.getElementById('shelf-import').click(); })()`);
+    await page.eval(`(() => { window.confirm = () => true; document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click(); })()`);
     const { result } = await page.send('Runtime.evaluate', { expression:`document.getElementById('document-file')` });
     await page.send('DOM.getDocument', {});
     await page.send('DOM.setFileInputFiles', { objectId:result.objectId, files:[process.env.LINGTYPE_PDF] });
