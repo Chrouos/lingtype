@@ -1974,7 +1974,7 @@ async function openPublicBook(id) {
       field.value = draft.text; name.value = draft.author; field.focus();
       if ($('public-detail-message')) $('public-detail-message').textContent = t('public.pendingReady');
     });
-    $('public-comment-list')?.addEventListener('click', event => { const comment = event.target.dataset?.removeComment; if (comment) removeComment(id, comment); });
+    $('public-comment-list')?.addEventListener('click', event => { const comment = event.target.dataset?.removeComment; if (comment) removeComment(id, comment); const reported = event.target.dataset?.reportComment; if (reported) reportComment(id, reported); });
     renderPendingComments(id);
     // Load the detail independently: a stalled read counter must not prevent
     // likes and comments from becoming usable. Refresh only the same view
@@ -2058,6 +2058,13 @@ async function loadCommunity(id) {
     }
   }
 }
+// Reported on this visit: out of sight here at once, and with the operator to judge.
+const reportedComments = new Set();
+async function reportComment(id, commentId) {
+  reportedComments.add(commentId); paintCommunity(id);
+  try { const response = await postCommunity(id, 'report', { visitor, commentId }); if (!response.ok) throw new Error(); $('public-detail-message').textContent = t('person.reported'); }
+  catch { reportedComments.delete(commentId); paintCommunity(id); $('public-detail-message').textContent = t('person.reportFail'); }
+}
 function paintCommunity(id) {
   const info = communityInfo; if (!info) return;
   const book = cleanShelf({ books:[{ id, title:'', ...info, comments:Array.isArray(info.comments) ? info.comments.length : 0 }] }).books[0];
@@ -2075,8 +2082,8 @@ function paintCommunity(id) {
   const ranking = (Array.isArray(info.ranking) ? info.ranking : []).filter(row => row && typeof row.author === 'string' && Number.isFinite(row.wpm) && Number.isFinite(row.accuracy));
   if ($('public-book-ranking')) $('public-book-ranking').innerHTML = ranking.length ? rankingHtml(ranking, false) : `<li class="rail-empty">${escapeHtml(t('public.rankingEmpty'))}</li>`;
   const owner = readOwnerKeys()[id];
-  const comments = (Array.isArray(info.comments) ? info.comments : []).filter(comment => comment && BOOK_ID.test(comment.id) && typeof comment.author === 'string' && typeof comment.text === 'string');
-  if ($('public-comment-list')) $('public-comment-list').innerHTML = comments.length ? comments.map(comment => `<li><p><b>${escapeHtml(comment.author)}</b> <small>${escapeHtml(when(comment.createdAt))}</small>${owner ? ` <button class="btn-quiet" type="button" data-remove-comment="${comment.id}">${escapeHtml(t('public.deleteComment'))}</button>` : ''}</p>${quoted(comment)}${said(comment)}</li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.commentsEmpty'))}</li>`;
+  const comments = (Array.isArray(info.comments) ? info.comments : []).filter(comment => comment && !reportedComments.has(comment.id) && BOOK_ID.test(comment.id) && typeof comment.author === 'string' && typeof comment.text === 'string');
+  if ($('public-comment-list')) $('public-comment-list').innerHTML = comments.length ? comments.map(comment => `<li><p><b>${escapeHtml(comment.author)}</b> <small>${escapeHtml(when(comment.createdAt))}</small>${owner ? ` <button class="btn-quiet" type="button" data-remove-comment="${comment.id}">${escapeHtml(t('public.deleteComment'))}</button>` : ` <button class="btn-quiet" type="button" data-report-comment="${comment.id}">${escapeHtml(t('person.report'))}</button>`}</p>${quoted(comment)}${said(comment)}</li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.commentsEmpty'))}</li>`;
 }
 async function toggleLike(id) {
   const button = $('public-like'), version = detailVersion; if (!button || !communityInfo || likePending) return;

@@ -26,6 +26,24 @@ class ServerLimitsTests(unittest.TestCase):
         self.addCleanup(lambda: (server.shutdown(), thread.join(), server.server_close()))
         return server
 
+    def test_pages_only_run_their_own_code_and_folders_are_not_listed(self):
+        server = self.start_server()
+        folder = Path(server.library.path).parent
+        (folder / 'index.html').write_text('<script type="importmap">{}</script>')
+        (folder / 'vendor').mkdir()
+        connection = http.client.HTTPConnection(*server.server_address); self.addCleanup(connection.close)
+        connection.request('GET', '/'); response = connection.getresponse(); response.read()
+        policy = response.headers['Content-Security-Policy']
+        self.assertIn("script-src 'self' 'wasm-unsafe-eval' 'sha256-RBNvo1WzZ4oRRq0W9+hknpT7T8If536DEMBg9hyq/4o='", policy)
+        self.assertIn("frame-ancestors 'none'", policy)
+        connection.request('GET', '/vendor/'); response = connection.getresponse(); response.read()
+        self.assertEqual(response.status, 404)
+
+    def test_only_a_trusted_proxy_can_name_the_reader(self):
+        handler = Handler.__new__(Handler); handler.client_address = ('10.0.0.1', 1); handler.headers = {'X-Forwarded-For':'6.6.6.6, 1.2.3.4'}
+        self.assertEqual(handler.client(), '10.0.0.1')
+        with patch.dict('os.environ', {'LINGTYPE_TRUST_PROXY':'1'}): self.assertEqual(handler.client(), '1.2.3.4')
+
     def wait_for_slots(self, server, expected):
         end = time.monotonic() + 4
         while server._slots._value != expected and time.monotonic() < end:

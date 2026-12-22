@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import server as server_module
-from places import MAX_ROOMS, PUBLIC, PlaceError, Places
+from places import MAX_ROOMS, PUBLIC, PlaceError, Places, SEATS_PER_ADDRESS
 from server import RequestLimiter
 from test_shared_reading import A, B, C, HttpTestCase, workbook
 
@@ -189,6 +189,29 @@ class PlacesTests(unittest.TestCase):
         self.sit(A, 0, 'bookstore', 'onemore1')
         self.assertEqual(len(self.sit(B, None, 'bookstore', '00000000')['messages']), 1)
 
+    def test_one_address_cannot_take_every_seat(self):
+        for number in range(SEATS_PER_ADDRESS): self.sit(visitor(number), number % 10, PUBLIC[number // 10], address='1.1.1.1')
+        self.refused(429, self.sit, A, 9, 'stars', address='1.1.1.1')
+        self.sit(visitor(0), 8, 'stars', address='1.1.1.1')
+        self.sit(A, 9, 'stars', address='2.2.2.2')
+
+    def test_words_two_addresses_object_to_are_put_away(self):
+        person = self.sit(A, 0, name='Rude', note='bad words')['you']
+        for who, seat in ((B, 1), (visitor(1), 2), (visitor(2), 3)): self.sit(who, seat)
+        self.assertEqual(self.places.report('library', B, '', person, '1.1.1.1'), (person, 'Rude：bad words'))
+        self.places.report('library', visitor(1), '', person, '1.1.1.1')
+        self.assertEqual(self.sit(A, 0, name='Rude', note='bad words')['people'][0]['note'], 'bad words', 'one address is not enough')
+        self.places.report('library', visitor(2), '', person, '2.2.2.2')
+        shown = self.sit(B, 1)['people'][0]
+        self.assertEqual((shown['name'], shown['note']), ('匿名讀者', ''))
+        self.places.leave('library', A)
+        again = self.sit(A, 0, 'cafe', name='Rude', note='again')['people'][0]
+        self.assertEqual((again['name'], again['note']), ('匿名讀者', ''), 'moving does not bring them back')
+        self.now += 3601
+        self.assertEqual(self.sit(A, 0, name='Rude', note='sorry')['people'][0]['note'], 'sorry')
+        with self.assertRaises(ValueError): self.places.report('library', A, '', self.sit(A, 0)['you'])
+        self.refused(404, self.places.report, 'library', B, '', 'f' * 16)
+
     def test_home_is_only_open_under_the_code_of_a_home(self):
         self.homes.add(ROOM)
         self.sit(A, 0, 'home', ROOM, 'A')
@@ -209,6 +232,15 @@ class PlacesHttpTests(HttpTestCase):
         response, body = self.request('POST', '/api/places/' + path, payload, headers)
         self.assertNotRegex(body, f'{A}|{B}')
         return response.status, json.loads(body) if response.headers['Content-Type'].startswith('application/json') else body
+
+    def test_note_greeting_and_report_pass_through(self):
+        def sit(who, seat, **more): return self.post('camp/sync', {'visitor':who, 'room':'', 'seat':seat, 'name':'R', 'look':LOOK, 'after':0, **more})[1]
+        bob = sit(B, 1)['you']
+        ann = sit(A, 0, note='so funny', status='wave', to=bob)
+        self.assertEqual([(p['note'], p['to']) for p in ann['people']], [('so funny', bob), ('', '')])
+        self.assertEqual(self.post('camp/report', {'visitor':B, 'person':ann['you']}), (200, {'reported':True}))
+        self.assertEqual([(r['kind'], r['id'], r['reports'], r['words']) for r in self.library.moderation_reports()], [('place', ann['you'], 1, 'R：so funny')])
+        self.assertEqual(self.post('camp/report', {'visitor':B, 'person':'f' * 16})[0], 404)
 
     def test_reading_together_over_http(self):
         book, _ = self.library.publish(workbook('Night Train'))

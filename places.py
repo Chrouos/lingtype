@@ -21,6 +21,11 @@ MAX_ROOMS = 500
 SEAT_SECONDS = 75
 MESSAGE_SECONDS = 600
 SAY_SECONDS = 1.5
+# A classroom may share one address, but one address cannot fill every seat.
+SEATS_PER_ADDRESS = 24
+# People at this many addresses have to object before someone's words are put away.
+REPORTS_TO_MUTE = 2
+MUTE_SECONDS = 3600
 
 
 class PlaceError(ValueError):
@@ -55,7 +60,9 @@ class Sitter:
     status: str
     note: str
     to: str
+    address: str
     seen: float
+    reports: set = field(default_factory=set)
 
 
 def _check_visitor(visitor):
@@ -77,6 +84,8 @@ class Places:
         self.sitters = OrderedDict()
         # Kept apart from the sitters: standing up must not reset the pause.
         self.said = {}
+        # Until when each reader's name and line stay hidden.
+        self.muted = {}
         self.lock = threading.Lock()
 
     def counts(self):
@@ -84,7 +93,7 @@ class Places:
             self._expire()
             return {'places':{place:len(self.rooms[place, ''].seats) for place in PUBLIC}}
 
-    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to=''):
+    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to='', address=''):
         """Heartbeat and poll in one: sit, move or stand up, and see the room."""
         _check_visitor(visitor)
         if seat is not None and (type(seat) is not int or not 0 <= seat < SEATS): raise ValueError('座位無效。')
@@ -106,6 +115,9 @@ class Places:
             if seat is None:
                 self._stand(visitor)
                 return self._state(place, room, visitor, after)
+            if visitor in self.muted: name, note = reader_name(''), ''
+            if address and visitor not in self.sitters and sum(one.address == address for one in self.sitters.values()) >= SEATS_PER_ADDRESS:
+                raise PlaceError('這個網路位址已有太多人坐下。', 429)
             here, sitter = self._open(place, room), self.sitters.get(visitor)
             taken = here.seats.get(seat, visitor) != visitor
             if not taken:
@@ -115,7 +127,7 @@ class Places:
                 else:
                     self._stand(visitor)
                     # A new ID in each room, so nobody can be followed between them.
-                    sitter = self.sitters[visitor] = Sitter(secrets.token_hex(8), place, here, seat, name, look, book_id, title, typing, at, of, status, note, to, now)
+                    sitter = self.sitters[visitor] = Sitter(secrets.token_hex(8), place, here, seat, name, look, book_id, title, typing, at, of, status, note, to, address, now)
                 here.seats[seat] = visitor
             if sitter:
                 sitter.name, sitter.look, sitter.book, sitter.title, sitter.typing, sitter.at, sitter.of, sitter.status, sitter.note, sitter.to, sitter.seen = name, look, book_id, title, typing, at, of, status, note, to, now
@@ -141,6 +153,25 @@ class Places:
             here.last = max(here.last + 1, int(time.time() * 1000))
             here.messages.append((now, {'n':here.last, 'id':sitter.id, 'name':sitter.name, 'kind':kind, 'text':text}))
             return self._state(place, room, visitor, after)
+
+    def report(self, place, visitor, room='', person='', address=''):
+        """Object to what someone shows; returns their sitting ID and words for the operator."""
+        _check_visitor(visitor)
+        if not isinstance(person, str) or not SITTING.fullmatch(person): raise ValueError('對象無效。')
+        self._check_room(place, room, 0)
+        with self.lock:
+            now = self._expire()
+            here = self.rooms.get((place, room))
+            found = next(((who, self.sitters[who]) for who in here.seats.values() if self.sitters[who].id == person), None) if here else None
+            if not found: raise PlaceError('這個人已經離開了。', 404)
+            who, sitter = found
+            if who == visitor: raise ValueError('對象無效。')
+            words = f'{sitter.name}：{sitter.note}'
+            sitter.reports.add(address or visitor)
+            if len(sitter.reports) >= REPORTS_TO_MUTE:
+                self.muted[who] = now + MUTE_SECONDS
+                sitter.name, sitter.note = reader_name(''), ''
+            return person, words
 
     def leave(self, place, visitor):
         _check_visitor(visitor)
@@ -170,6 +201,7 @@ class Places:
             visitor, sitter = next(iter(self.sitters.items()))
             if now - sitter.seen < SEAT_SECONDS: break
             self._stand(visitor)
+        self.muted = {who:until for who, until in self.muted.items() if until > now}
         for key, room in list(self.rooms.items()):
             while room.messages and now - room.messages[0][0] >= MESSAGE_SECONDS: room.messages.popleft()
             if room.code and not room.seats and not room.messages: del self.rooms[key]

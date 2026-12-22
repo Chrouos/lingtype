@@ -12,7 +12,9 @@ export function createCompany({ visitor, name, look, carrying, changed }) {
     clearTimeout(timer); if (!place) return;
     const mine = ++run;
     try {
-      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, to, ...carrying() }); if (!response.ok) throw new Error();
+      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, to, ...carrying() }); if (mine !== run) return;
+      if (response.status === 429) { seat = you = null; people = []; problem = 'place.busy'; changed(); timer = setTimeout(sync, 15000); return; }
+      if (!response.ok) throw new Error();
       const data = await response.json(); if (mine !== run) return;
       ({ seat, you, people } = data); problem = data.taken ? 'place.taken' : '';
     } catch {
@@ -33,6 +35,8 @@ export function createCompany({ visitor, name, look, carrying, changed }) {
     // Done towards someone, both turn to each other.
     feel(next, someone = '') { status = next; to = /^[0-9a-f]{16}$/.test(someone) ? someone : ''; people = people.map(person => person.id === you ? { ...person, status, to:someone } : person); changed(); return sync(); },
     say(text) { note = [...text.trim()].slice(0, NOTE).join(''); return sync(); },
+    // Tells the server, and puts the words away here at once.
+    report(id) { quiet.add(id); changed(); return post(place, 'report', { person:id }).catch(() => {}); },
     hush(id) { if (!quiet.delete(id)) quiet.add(id); changed(); }, hushed:id => quiet.has(id),
     get seat() { return seat; }, get you() { return you; }, get status() { return status; }, get note() { return note; }, get problem() { return problem; },
     get people() { return people.map(person => quiet.has(person.id) ? { ...person, note:'', name:'—' } : person); },

@@ -78,6 +78,9 @@ try {
   // Words one would rather not see are put away.
   await go(at(1)); await page.eval(() => document.querySelector('[data-hush]').click()); await pause(200); assert.doesNotMatch(await name(at(1)), /So good|Weena/);
   await go(at(1)); await page.eval(() => document.querySelector('[data-hush]').click());
+  // A report takes the words away here, and goes to the operator.
+  await go(at(1)); await page.eval(() => document.querySelector('[data-report]').click()); await pause(400); assert.match(await page.eval(() => document.getElementById('home-message').textContent), /檢舉/); assert.doesNotMatch(await name(at(1)), /So good|Weena/);
+  await go(at(1)); await page.eval(() => document.querySelector('[data-hush]').click());
   // Reading from the seat: the text comes first, and the others see how far it is. Their next page is seen here.
   await go(at(seat)); await page.eval(() => document.querySelector('[data-read]').click()); await pause(1800); await shot('h5-reading');
   assert.equal(await hash(), '#practice'); assert.equal(await page.eval(() => document.documentElement.dataset.scene), 'house');

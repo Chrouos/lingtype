@@ -54,6 +54,16 @@ class ModerationTests(unittest.TestCase):
                 self.assertEqual(db.execute(f'SELECT COUNT(*) FROM {table} WHERE book_id = ?', (self.book,)).fetchone()[0], 0)
             self.assertGreater(db.execute('SELECT bytes FROM content_usage').fetchone()[0], 0)
 
+    def test_reports_reach_the_operator_once_per_reader(self):
+        for who in ('a' * 32, 'a' * 32, 'b' * 32): self.library.report_comment(self.book, self.comment, who)
+        with self.assertRaises(ValueError): self.library.report_comment('f' * 32, self.comment, 'a' * 32)
+        listed = self.command('list-reports', '')
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        self.assertNotIn('\u202e', listed.stdout)
+        self.assertNotIn('a' * 32, listed.stdout)
+        [report] = json.loads(listed.stdout)
+        self.assertEqual((report['kind'], report['id'], report['reports']), ('comment', self.comment, 2))
+
     def test_changed_record_is_not_removed(self):
         record = self.library.moderation_comment(self.comment)
         with sqlite3.connect(self.library.path) as db:

@@ -18,9 +18,10 @@ def main(argv=None):
     default_dir = Path(os.environ.get('LINGTYPE_DATA_DIR', Path(__file__).resolve().parent / '.lingtype'))
     parser = argparse.ArgumentParser(description='檢視或移除公開教材、留言與小屋（僅限本機管理者）。')
     parser.add_argument('--data-dir', type=Path, default=default_dir, help='伺服器資料目錄，預設與 LINGTYPE_DATA_DIR 相同')
-    parser.add_argument('action', choices=('show-book', 'show-comment', 'list-comments', 'remove-book', 'remove-comment', 'show-home', 'remove-home'))
-    parser.add_argument('id', help='完整的 32 字元公開教材或留言 ID，或 8 字元小屋代碼')
+    parser.add_argument('action', choices=('show-book', 'show-comment', 'list-comments', 'remove-book', 'remove-comment', 'show-home', 'remove-home', 'list-reports'))
+    parser.add_argument('id', nargs='?', default='', help='完整的 32 字元公開教材或留言 ID，或 8 字元小屋代碼')
     args = parser.parse_args(argv)
+    if not args.id and args.action != 'list-reports': parser.error('需要 ID')
     path = args.data_dir / 'public.db'
     if not path.is_file():
         print(f'找不到資料庫：{path}', file=sys.stderr)
@@ -31,9 +32,10 @@ def main(argv=None):
             'book': (library.moderation_book, library.moderation_remove_book, '移除文章會同時刪除封面、留言、按讚、閱讀及練習紀錄。'),
             'comment': (library.moderation_comment, library.moderation_remove_comment, '即將移除這則留言，以及它的回覆和表情回應。'),
             'comments': (library.moderation_comments, None, ''),
+            'reports': (library.moderation_reports, None, ''),
             'home': (library.home, library.moderation_remove_home, '即將移除這間小屋，屋主的藏書不受影響。'),
         }[args.action.split('-')[1]]
-        record = show(args.id)
+        record = show(args.id) if args.id else show()
         if record is None:
             print('找不到指定資料。', file=sys.stderr)
             return 1

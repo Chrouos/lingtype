@@ -1,4 +1,6 @@
 """Serve Lingtype and retrieve arXiv HTML on the local machine."""
+import base64
+import hashlib
 import html
 import json
 import math
@@ -11,7 +13,7 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
-from functools import partial
+from functools import lru_cache, partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -143,6 +145,25 @@ def share_page(identifier, title, summary):
 """
 
 
+def content_policy(directory):
+    """Only this site's own code runs. The one inline script, the import map, is named by its hash."""
+    page = Path(directory) / 'index.html'
+    try: return _content_policy(page, page.stat().st_mtime_ns)
+    except OSError: return "default-src 'self'"
+
+
+@lru_cache(maxsize=8)
+def _content_policy(page, _changed):
+    inline = re.findall(r'<script type="importmap">(.*?)</script>', page.read_text(encoding='utf-8'), re.DOTALL)
+    hashes = ''.join(f" 'sha256-{base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()}'" for text in inline)
+    return ("default-src 'self'; "
+            f"script-src 'self' 'wasm-unsafe-eval'{hashes}; "
+            "style-src 'self' 'unsafe-inline'; "
+            # Figures of imported papers are shown from arXiv.
+            "img-src 'self' data: blob: https://arxiv.org; font-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; "
+            "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+
+
 class Handler(SimpleHTTPRequestHandler):
     def end_headers(self):
         # The page and its modules are checked with the server on every load
@@ -150,7 +171,13 @@ class Handler(SimpleHTTPRequestHandler):
         # combines the new page with modules it kept from the old version.
         if self.command in ('GET', 'HEAD') and not urlsplit(self.path).path.startswith('/api/'):
             self.send_header('Cache-Control', 'no-cache')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
+        self.send_header('Content-Security-Policy', content_policy(self.directory))
         super().end_headers()
+
+    def list_directory(self, path):
+        self.send_error(404)
 
     def log_message(self, format, *args):
         # Some addresses carry the reader's visitor ID, which is a credential in the places.
@@ -186,8 +213,16 @@ class Handler(SimpleHTTPRequestHandler):
             if not data: raise ValueError('請求內容不完整。')
             length -= len(data)
 
+    def client(self):
+        # Behind the operator's own proxy every request comes from the proxy,
+        # which adds the real address last; earlier entries can be made up.
+        if os.environ.get('LINGTYPE_TRUST_PROXY') == '1':
+            forwarded = self.headers.get('X-Forwarded-For', '').split(',')[-1].strip()
+            if forwarded: return forwarded
+        return self.client_address[0]
+
     def allowed_request(self, limiter=None):
-        if (limiter or request_limiter).allow(self.client_address[0]):
+        if (limiter or request_limiter).allow(self.client()):
             return True
         self.send_json({'error': '請求過於頻繁，請稍後再試。'}, 429)
         return False
@@ -223,17 +258,24 @@ class Handler(SimpleHTTPRequestHandler):
         return vars(server).get('places') or vars(server).setdefault('places', Places(
             lambda book: (server.library.heading(book) or (None,))[0], homes=lambda code: server.library.has_home(code)))
 
+    def _reported(self, place, visitor, room, person):
+        target, words = self.places().report(place, visitor, room, person, self.client())
+        return target, visitor, words
+
     def post_place(self, place, action, payload):
         visitor, room, after = payload.get('visitor'), payload.get('room', ''), payload.get('after', 0)
         if action == 'leave': return self.places().leave(place, visitor)
+        if action == 'report':
+            self.server.library.report('place', *self._reported(place, visitor, room, payload.get('person')))
+            return {'reported':True}
         if action == 'say': return self.places().say(place, visitor, room, payload.get('kind'), payload.get('text'), after)
-        return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after, payload.get('at', 0), payload.get('of', 0), payload.get('status', ''), payload.get('note', ''), payload.get('to', ''))
+        return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after, payload.get('at', 0), payload.get('of', 0), payload.get('status', ''), payload.get('note', ''), payload.get('to', ''), self.client())
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/(like|comments|react|attempts|read|start|presence)', path)
+        community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/(like|comments|react|report|attempts|read|start|presence)', path)
         cover = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/cover', path)
-        place = re.fullmatch(rf'/api/places/({"|".join(PLACES)})/(sync|say|leave)', path)
+        place = re.fullmatch(rf'/api/places/({"|".join(PLACES)})/(sync|say|leave|report)', path)
         if path not in ('/api/translate', '/api/workbooks', '/api/extract', '/api/homes', '/api/homes/close') and not community and not cover and not place:
             self.send_error(404)
             return
@@ -287,6 +329,9 @@ class Handler(SimpleHTTPRequestHandler):
                 if action == 'like': self.send_json({'likes':self.server.library.set_like(identifier, payload.get('visitor'), payload.get('liked'))})
                 elif action == 'comments': self.send_json({'id':self.server.library.add_comment(identifier, payload.get('author', ''), payload.get('text'), payload.get('commentId'), payload.get('quote', ''), payload.get('look', ''), payload.get('parent', ''))}, 201)
                 elif action == 'react': self.send_json(self.server.library.react(identifier, payload.get('visitor'), payload.get('commentId'), payload.get('kind'), payload.get('on')))
+                elif action == 'report':
+                    self.server.library.report_comment(identifier, payload.get('commentId'), payload.get('visitor'))
+                    self.send_json({'reported':True})
                 elif action == 'presence': self.send_json({'others':self.server.library.touch_presence(identifier, payload.get('visitor'))})
                 elif action in ('read', 'start'): self.send_json({'count':self.server.library.record_visit(identifier, payload.get('visitor'), action + 's')})
                 else:
@@ -378,7 +423,6 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(200)
             self.send_header('Content-Type', mime)
             self.send_header('Content-Length', str(len(data)))
-            self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('Cache-Control', 'no-cache')
             self.end_headers()
             self.wfile.write(data)

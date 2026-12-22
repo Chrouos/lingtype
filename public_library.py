@@ -65,6 +65,7 @@ VISITOR = re.compile(r'[0-9a-f]{32}')
 # A character's look: one digit for each part of the figure.
 LOOK = re.compile(r'[0-7]{6}')
 # What readers pass to each other to meet: a private room or a home.
+MAX_REPORTS = 2000
 CODE = re.compile(r'[a-z0-9]{8}')
 WORN = ('', 'scarf', 'glasses', 'bow', 'nightcap', 'flower', 'crown')
 # Beyond what anyone can type, so only nonsense is refused.
@@ -215,6 +216,7 @@ class PublicLibrary:
                 for event in ('insert', 'delete', 'update'): db.execute(f'DROP TRIGGER IF EXISTS usage_comments_{event}')
             db.execute('CREATE TABLE IF NOT EXISTS reactions (comment_id TEXT NOT NULL, visitor TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (comment_id, kind, visitor))')
             db.execute('CREATE TABLE IF NOT EXISTS homes (code TEXT PRIMARY KEY, owner_hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, look TEXT NOT NULL, worn TEXT NOT NULL, books TEXT NOT NULL, stats TEXT NOT NULL, updated TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS reports (kind TEXT NOT NULL, target TEXT NOT NULL, visitor TEXT NOT NULL, words TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY (kind, target, visitor))')
             db.execute('CREATE TABLE IF NOT EXISTS retired_comments (id TEXT PRIMARY KEY, book_id TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, author TEXT NOT NULL, wpm REAL NOT NULL, accuracy REAL NOT NULL, created TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS covers (book_id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL)')
@@ -457,6 +459,23 @@ class PublicLibrary:
             if not db.execute('SELECT 1 FROM books WHERE id = ?', (identifier,)).fetchone(): return None
             rows = db.execute('SELECT id, author, text, created, quote, look, parent FROM comments WHERE book_id = ? ORDER BY created DESC, id DESC', (identifier,)).fetchall()
         return [{'id':row[0], 'bookId':identifier, 'author':row[1], 'text':row[2], 'created':row[3], 'quote':row[4], 'look':row[5], 'parent':row[6]} for row in rows]
+
+    def report(self, kind, target, visitor, words):
+        """Keep what a reader objected to for the operator; only the newest reports are kept."""
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute('INSERT OR IGNORE INTO reports (kind, target, visitor, words, created) VALUES (?, ?, ?, ?, ?)', (kind, target, visitor, words, datetime.now(timezone.utc).isoformat()))
+            db.execute('DELETE FROM reports WHERE rowid IN (SELECT rowid FROM reports ORDER BY rowid DESC LIMIT -1 OFFSET ?)', (MAX_REPORTS,))
+
+    def report_comment(self, identifier, comment, visitor):
+        if not isinstance(visitor, str) or not VISITOR.fullmatch(visitor): raise ValueError('讀者資料無效。')
+        found = self.moderation_comment(comment)
+        if not found or found['bookId'] != identifier: raise ValueError('找不到這則留言。')
+        self.report('comment', comment, visitor, f"{found['author']}：{found['text'] or found['quote']}")
+
+    def moderation_reports(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute('SELECT kind, target, COUNT(*), MAX(created), words FROM reports GROUP BY kind, target ORDER BY COUNT(*) DESC, MAX(created) DESC').fetchall()
+        return [{'kind':row[0], 'id':row[1], 'reports':row[2], 'latest':row[3], 'words':row[4]} for row in rows]
 
     def moderation_remove_book(self, record):
         # Confirm the exact record displayed to the operator, within the write
