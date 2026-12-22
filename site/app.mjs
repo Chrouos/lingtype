@@ -20,12 +20,15 @@ import { requestTranslation } from './translation-request.mjs';
 import { availableLocalStorage, openLargeDatabase, createLargeStorage } from './storage.mjs';
 import { acquireEditorLock } from './editor-lock.mjs';
 import { createBackup, createBackupWithPdfs, readBackup, verifyBackup, verifyLegacyPdfCompatibility, hasUnverifiedPdfs, stageBackupRestore, applyStagedBackup, MAX_BACKUP_BYTES } from './backup.mjs';
-import { cleanShelf, typingMinutes, coverColors, readVisitor, createPublicationIdentity } from './community.mjs';
+import { cleanShelf, typingMinutes, coverColors, coverPicture, readVisitor, createPublicationIdentity } from './community.mjs';
 import { recordPublicPart, pendingPublicAttempts, drainPublicAttempts, queuePublicStart, pendingPublicStarts, drainPublicStarts, queuePublicRead, pendingPublicReads, drainPublicReads, withPublicAttemptTimeout } from './community-progress.mjs';
 import { caretScrollOffset } from './caret-viewport.mjs';
 import { createCommentTracker } from './comment-pending.mjs';
 import { createCoverUploadQueue } from './cover-upload.mjs';
 import { mountIcons } from './icons.mjs';
+import { setupAtmosphere } from './atmosphere.mjs';
+import { readCompanion, saveCompanion, feed, nextPresent, presents, goals, strokeOf } from './companion.mjs';
+import { catMarkup, catFace } from './companion-view.mjs';
 import { readReading, noteReading, forgetReading, readingSections, partOffsets, readingSpan, bookProgress, nextUnread, readingChapters, chapterPlace, bookUnit } from './reading.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -85,6 +88,8 @@ mountIcons(globalThis.document);
 if (!editorLock.protected && $('lock-warning')) { $('lock-warning').textContent = t('lock.unsupported'); $('lock-warning').hidden = false; }
 if (restoreStatus && $('backup-message')) $('backup-message').textContent = t(restoreStatus);
 if (storageError && $('workspace-notice')) { $('workspace-notice').textContent = t('notice.storageFail'); $('workspace-notice').hidden = false; }
+const atmosphere = setupAtmosphere({ get:$, storage, t, returnToText:() => { if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); } });
+atmosphere.dress(readCompanion(storage).worn);
 // The library is the home page; a book being read opens from the shelf.
 const initialHash = globalThis.location?.hash.slice(1) || 'public';
 const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : initialHash;
@@ -199,6 +204,7 @@ function restoreArticleScope(item) {
   $('passage-mode').value = item.custom || scope.passage === 'from' ? scope.passage : 'full';
 }
 const LONG_TEXT = 12000;
+const BOOK_ID = /^[0-9a-f]{32}$/;
 const languageIndex = () => ({ zh: 1, ja: 2, ko: 3 })[language.value];
 const escapeHtml = (s) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const IDLE_MS = 6000;
@@ -261,6 +267,7 @@ function mayLeave() { return finished || (!input && !wordIndex && !errors) || ty
 function resetClock() { clearInterval(timer); clearTimeout(saveTimer); timer = null; saveTimer = null; started = null; elapsedBase = 0; paused = false; }
 function loadPractice(restore = true, initialRetry = null, initialArticle = null, initialPassageIndex = null, wordScope = null) {
   if (!keepSession) session = newSession();
+  if (presence.id && presence.id !== lesson().publicId) { presence = { id:null, at:0 }; atmosphere.friends(0); }
   unfinishedSavePending = false;
   resetClock(); progressEdited = false; activityLogged = { ms:0, chars:0 }; wordIndex = 0; errors = 0; finished = false; input = ''; retryWords = initialRetry; wrongWords = new Set(); creditedWords = new Set(); creditedMistakes = new Set(); sentenceTranslations = null; paintResult = null; ++translationRun;
   const item = lesson(), sectionValue = $('section-mode').value || 'all', passageValue = $('passage-mode').value || 'full';
@@ -416,9 +423,10 @@ function render() {
     updateCurrentWordTranslationStatus(item, word[0], language.value);
   } else {
     const translation = item.translations?.[language.value] || t('article.noTranslation');
-    exercise.innerHTML = `<div class="typing-stage article-stage" id="typing-stage"><div class="article-text reader" id="article-text"></div><div class="focus-veil" aria-hidden="true"><span id="focus-veil">${escapeHtml(t(paused ? 'hint.paused' : 'focus.click'))}</span></div><textarea id="typing" class="typing-overlay caret-input" aria-label="${escapeHtml(t('typing.article'))}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea></div><div id="article-translation" class="article-translation">${escapeHtml(translation)}</div><p id="article-word-translation" class="article-word-translation"></p><button class="btn-quiet translation-edit" id="edit-translation" type="button">${escapeHtml(t('translation.edit'))}</button><aside class="figure-panel" id="figure-panel" aria-label="${escapeHtml(t('figure.panel'))}" hidden></aside>`;
+    exercise.innerHTML = `<div class="typing-stage article-stage" id="typing-stage"><div class="article-text reader" id="article-text"></div><div class="focus-veil" aria-hidden="true"><span id="focus-veil">${escapeHtml(t(paused ? 'hint.paused' : 'focus.click'))}</span></div><textarea id="typing" class="typing-overlay caret-input" aria-label="${escapeHtml(t('typing.article'))}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea></div><div id="article-translation" class="article-translation">${escapeHtml(translation)}</div><p id="article-word-translation" class="article-word-translation"></p><button class="btn-quiet translation-edit" id="edit-translation" type="button">${escapeHtml(t('translation.edit'))}</button>${BOOK_ID.test(item.publicId || '') ? `<button class="btn-quiet" id="share-quote" type="button">${escapeHtml(t('quote.open'))}</button>` : ''}<aside class="figure-panel" id="figure-panel" aria-label="${escapeHtml(t('figure.panel'))}" hidden></aside>`;
     shownFigure = undefined;
     $('figure-panel')?.addEventListener?.('click', onFigurePanel);
+    $('share-quote')?.addEventListener?.('click', shareQuote);
     $('typing').value = input;
     if (item.custom && !sentenceTranslations) $('article-translation').textContent = '';
     $('typing').addEventListener('input', onArticle); paintArticle();
@@ -470,8 +478,8 @@ function startTimer() {
   lastKeyAt = now;
   if (started !== null) return;
   started = lastKeyAt;
-  notePublicStart();
-  timer = setInterval(() => { if (performance.now() - lastKeyAt > IDLE_MS) holdClock(lastKeyAt); else updateMetrics(); }, 1000);
+  notePublicStart(); notePresence();
+  timer = setInterval(() => { if (performance.now() - lastKeyAt > IDLE_MS) holdClock(lastKeyAt); else { updateMetrics(); notePresence(); } }, 1000);
 }
 function holdClock(at = performance.now()) {
   if (started === null) return;
@@ -514,6 +522,8 @@ function onWord(e) {
   const next = e.target.value;
   if (next.trim()) startTimer();
   const state = wordEdit(currentWords()[wordIndex][0], next);
+  atmosphere.stroke(state.error ? 'error' : strokeOf(currentWords()[wordIndex][0], input, state.input));
+  if (state.complete) atmosphere.sentence();
   input = state.input;
   if (state.error) { errors++; wrongWords.add(currentWords()[wordIndex][0]); e.target.value = ''; exercise.querySelector('.error-note').textContent = t('word.wrong'); paintWord(); updateMetrics(); scheduleProgress(); return; }
   if (state.complete) { wordIndex++; input = ''; if (wordIndex === currentWords().length) return finish(); render(); updateMetrics(); scheduleProgress(); if (translatable(lesson()) || retryWords) translateWord(lesson(), currentWords()[wordIndex][0], language.value); $('typing').focus(); return; }
@@ -675,6 +685,8 @@ function onArticle(e) {
   const changedFrom = input.startsWith(previousInput) ? previousInput.length : 0;
   for (let i = changedFrom; i < input.length; i++) if (input[i] !== previousInput[i] && input[i] !== articleText[i]) { const word = wrongWordAt(articleText, i); if (word) wrongWords.add(word); }
   if (input.length) startTimer();
+  atmosphere.stroke(strokeOf(articleText, previousInput, input));
+  if (input.length > previousInput.length && sentenceAt(articleSentences, input.length).index > sentenceAt(articleSentences, previousInput.length).index) atmosphere.sentence();
   paintArticle(); updateMetrics();
   if (input.length >= articleText.length) completeArticle(); else scheduleProgress();
 }
@@ -683,10 +695,32 @@ function logActivity() {
   const time = elapsed();
   const chars = mode === 'article' ? typedCounts(articleText, input, autoSeparators).correct : (currentWords() || []).slice(0, wordIndex).reduce((sum, word) => sum + word[0].length, 0) + input.length;
   if (time <= activityLogged.ms && chars <= activityLogged.chars) return false;
-  recordActivity(storage, { ms:Math.max(0, time - activityLogged.ms), chars:Math.max(0, chars - activityLogged.chars) });
+  const ms = Math.max(0, time - activityLogged.ms), typed = Math.max(0, chars - activityLogged.chars);
+  // Read before today's record grows: a companion not yet saved starts from that record.
+  const companion = readCompanion(storage);
+  recordActivity(storage, { ms, chars:typed });
+  rewardTyping(companion, typed, ms);
   activityLogged = { ms:Math.max(time, activityLogged.ms), chars:Math.max(chars, activityLogged.chars) };
   return true;
 }
+const waitingNews = [];
+function rewardTyping(before, chars, ms) {
+  const { companion, arrived } = feed(before, chars);
+  saveCompanion(storage, companion);
+  const today = activitySummary(readActivity(storage)).today.ms, goal = companion.goal * 60000;
+  const news = [
+    ...(today >= goal && today - ms < goal ? [t('cat.goalDone')] : []),
+    ...arrived.map(({ id }) => t('cat.arrived', { present:t(`cat.present.${id}`) })),
+  ];
+  atmosphere.dress(companion.worn);
+  waitingNews.push(...news); tellNews();
+}
+// Leaving the tab also counts the typing so far; news from it waits until the reader is back.
+function tellNews() {
+  if (!waitingNews.length || globalThis.document?.hidden) return;
+  atmosphere.present(); announce(waitingNews.splice(0).join(' '), 4200);
+}
+globalThis.document?.addEventListener?.('visibilitychange', tellNews);
 // An early finish scores only what was typed and keeps the place, so practice can continue from it.
 function finish(early = false, carryOn = null) {
   logActivity();
@@ -715,6 +749,7 @@ function finish(early = false, carryOn = null) {
     keepSession = true;
     try { carryOn.run(); } finally { keepSession = false; }
     announce(t('reading.done', { place, wpm:resultStats.wpm, accuracy:resultStats.accuracy }));
+    atmosphere.finished();
     renderHistory();
     if (paused) resumePractice(); else $('typing')?.focus();
     updateMetrics();
@@ -792,6 +827,7 @@ function finish(early = false, carryOn = null) {
   };
   paintResult();
   setHint(null);
+  if (!early) atmosphere.finished();
   $('typing')?.blur?.(); result.tabIndex = -1; result.focus?.({ preventScroll:true });
   // The result opens at the top of the practice area, above the sticky row.
   globalThis.scrollTo?.({ top:0, behavior:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -833,10 +869,11 @@ function notePractice(words) {
   }
   return false;
 }
-function announce(text) {
+// News that comes together is shown together: a finished chapter can also bring a present.
+function announce(text, time = 2600) {
   const toast = $('session-toast'); if (!toast) return;
-  toast.textContent = text; toast.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
+  toast.textContent = toast.hidden === false && toast.textContent ? `${toast.textContent} ${text}` : text; toast.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; toast.textContent = ''; }, time);
 }
 function finishEarly() {
   if (finished || !$('typing')) return;
@@ -986,6 +1023,7 @@ language.addEventListener('change', () => {
   syncNotebookLesson(); renderNotebook(); renderHistory(); renderMyShelf(); updatePause(); updateMetrics();
   if (lessonPreview?.isOpen()) lessonPreview.render();
   if (currentView === 'public' && $('public-detail')?.hidden) loadPublicBooks();
+  atmosphere.friends();
   if (finished) { paintResult?.(); if (hintKey) setHint(...hintKey); return; }
   ++translationRun; sentenceTranslations = passageWithEdits(lesson());
   render(); updatePause(); if (paused) setHint('hint.paused');
@@ -1019,8 +1057,9 @@ globalThis.visualViewport?.addEventListener('resize', () => {
 });
 // Any printable key brings focus back to the typing card, unless another text field is in use.
 globalThis.document?.addEventListener?.('keydown', event => {
-  if ($('translation-dialog')?.open || $('figure-dialog')?.open || $('lesson-edit-dialog')?.open) return;
+  if ($('quote-dialog')?.open || $('translation-dialog')?.open || $('figure-dialog')?.open || $('lesson-edit-dialog')?.open) return;
   if ($('lesson-chooser') && !$('lesson-chooser').hidden) return;
+  if (event.key === 'Escape' && ['more-menu', 'mood-menu'].some(id => $(id)?.open)) { event.preventDefault(); closeMenu(); if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); return; }
   if (event.key === 'Escape' && currentView === 'practice' && !finished && $('typing')) { event.preventDefault(); finishEarly(); return; }
   if (finished && currentView === 'practice' && event.key === 'Enter' && resultKeys && !globalThis.document.activeElement?.matches?.('input,textarea,select,button,summary,a,[contenteditable]')) {
     event.preventDefault(); (event.shiftKey ? resultKeys.again : resultKeys.next)(); return;
@@ -1028,7 +1067,7 @@ globalThis.document?.addEventListener?.('keydown', event => {
   const field = $('typing');
   if (!field || finished || currentView !== 'practice' || event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
   const active = globalThis.document.activeElement;
-  if (active === field || active?.matches?.('input,textarea,select,[contenteditable]')) return;
+  if (active === field || active?.matches?.('input:not([type=range]),textarea,select,[contenteditable]')) return;
   // Space is the native activation key for focused buttons and disclosures.
   // Do not redirect it into the exercise while a keyboard user operates them.
   if (event.key === ' ' && active?.matches?.('button,summary,a,[role="button"],[role="link"]')) return;
@@ -1226,7 +1265,7 @@ function practiceNotebook(practiceMode, onlyDue = false) {
 $('notebook-words')?.addEventListener('click', () => practiceNotebook('word'));
 $('notebook-sentences')?.addEventListener('click', () => practiceNotebook('article'));
 $('notebook-due')?.addEventListener('click', () => practiceNotebook('word', true));
-function closeMenu() { if ($('more-menu')) $('more-menu').open = false; }
+function closeMenu() { for (const id of ['more-menu', 'mood-menu']) if ($(id)) $(id).open = false; }
 $('delete-lesson')?.addEventListener('click', () => { closeMenu(); deleteBook(lesson(), $('delete-lesson')); });
 // Removes one of the reader's own books (not a sample) after asking; true once it is gone.
 async function deleteBook(item, button) {
@@ -1699,10 +1738,9 @@ $('arxiv-form').addEventListener('submit', async event => {
   finally { button.disabled = false; }
 });
 // The community bookshelf: shared books with covers, likes, readers, completion rates, rankings and comments.
-const BOOK_ID = /^[0-9a-f]{32}$/;
 const visitor = readVisitor(storage);
 const commentTracker = createCommentTracker(storage);
-let shelf = { books:[], ranking:[], comments:[] }, shelfCategory = '', shelfPage = 1, shelfTotal = 0, shelfCategories = [], openBookId = null, shelfSearchTimer;
+let shelf = cleanShelf(), shelfCategory = '', shelfPage = 1, shelfTotal = 0, shelfCategories = [], openBookId = null, shelfSearchTimer;
 let detailVersion = 0, communityRun = 0, likePending = false;
 const detailIsCurrent = (id, version) => currentView === 'public' && openBookId === id && detailVersion === version;
 const coverVersions = {};
@@ -1795,7 +1833,7 @@ function showShelf(on) {
 }
 function coverHtml(book, size = '') {
   const [ink, paper] = coverColors(book.id), version = coverVersions[book.id] ? `?v=${coverVersions[book.id]}` : '';
-  return `<div class="cover${size}" style="--ink:${ink};--paper:${paper}"><span class="cover-tag">${escapeHtml(categoryName(book.category) || 'Lingtype')}</span><span class="cover-title">${escapeHtml(book.title)}</span>${book.hasCover ? `<img src="/api/workbooks/${book.id}/cover${version}" alt="" loading="lazy">` : ''}</div>`;
+  return `<div class="cover${size}" style="--ink:${ink};--paper:${paper}"><span class="cover-tag">${escapeHtml(categoryName(book.category) || 'Lingtype')}</span>${book.title.length > 45 ? '' : coverPicture(book.id)}<span class="cover-title">${escapeHtml(book.title)}</span>${book.hasCover ? `<img src="/api/workbooks/${book.id}/cover${version}" alt="" loading="lazy">` : ''}</div>`;
 }
 const rateText = book => book.completionRate === null ? t('public.rateNone') : t('public.rate', { n:book.completionRate });
 function renderShelf() {
@@ -1803,7 +1841,7 @@ function renderShelf() {
   const books = shelf.books;
   const ownerKeys = readOwnerKeys();
   message.textContent = books.length ? '' : ($('public-search')?.value.trim() || shelfCategory ? t('public.noMatch') : t('public.empty'));
-  list.innerHTML = books.map(book => `<li class="shelf-book"><button class="cover-button" type="button" data-book-id="${book.id}" tabindex="-1" aria-hidden="true">${coverHtml(book)}</button><h3><button class="book" type="button" data-book-id="${book.id}">${escapeHtml(book.title)}</button></h3><p class="book-meta">${escapeHtml([categoryName(book.category), book.authors.slice(0, 3).join(', ') + (book.authors.length > 3 ? ', …' : ''), book.words ? t('public.minutes', { n:typingMinutes(book.words) }) : ''].filter(Boolean).join(' · '))}</p><p class="book-stats"><span aria-label="${escapeHtml(t('public.likesAria', { n:book.likes }))}">♥ ${book.likes}</span><span>${escapeHtml(t('public.reads', { n:book.reads }))}</span><span>${escapeHtml(rateText(book))}</span></p>${ownerKeys[book.id] ? `<button class="btn-quiet" type="button" data-remove-book="${book.id}">${escapeHtml(t('public.remove'))}</button>` : ''}</li>`).join('');
+  list.innerHTML = books.map(book => `<li class="shelf-book"><button class="cover-button" type="button" data-book-id="${book.id}" tabindex="-1" aria-hidden="true">${coverHtml(book)}</button><h3><button class="book" type="button" data-book-id="${book.id}">${escapeHtml(book.title)}</button></h3><p class="book-meta">${escapeHtml([categoryName(book.category), book.authors.slice(0, 3).join(', ') + (book.authors.length > 3 ? ', …' : ''), book.words ? t('public.minutes', { n:typingMinutes(book.words) }) : ''].filter(Boolean).join(' · '))}</p><p class="book-stats"><span aria-label="${escapeHtml(t('public.likesAria', { n:book.likes }))}">♥ ${book.likes}</span><span>${escapeHtml(t('public.reads', { n:book.reads }))}</span><span>${escapeHtml(rateText(book))}</span>${book.readingNow ? `<span class="now-reading">${escapeHtml(t('public.readingNow', { n:book.readingNow }))}</span>` : ''}</p>${ownerKeys[book.id] ? `<button class="btn-quiet" type="button" data-remove-book="${book.id}">${escapeHtml(t('public.remove'))}</button>` : ''}</li>`).join('');
   const pages = Math.max(1, Math.ceil(shelfTotal / 24));
   if ($('public-pagination')) $('public-pagination').hidden = pages <= 1;
   if ($('public-page')) $('public-page').textContent = t('public.page', { page:shelfPage, pages });
@@ -1819,12 +1857,17 @@ function renderFilters() {
   box.innerHTML = ['', ...all].map(category => `<button type="button" class="filter" data-category="${escapeHtml(category)}" aria-pressed="${category === shelfCategory}">${escapeHtml(category ? categoryName(category) : t('public.all'))}</button>`).join('');
 }
 function rankingHtml(rows, withTitle) {
-  return rows.map((row, index) => `<li><strong>${String(index + 1).padStart(2, '0')}</strong><div><b>${escapeHtml(row.author)}</b>${withTitle ? `<button class="link" type="button" data-book-id="${row.bookId}">${escapeHtml(row.title)}</button>` : `<span>${escapeHtml(t('public.accuracy', { n:Math.round(row.accuracy) }))}</span>`}</div><span class="wpm">${Math.round(row.wpm)} WPM</span></li>`).join('');
+  return rows.map((row, index) => `<li><strong>${String(index + 1).padStart(2, '0')}</strong><div><b>${catFace(row.author)}${escapeHtml(row.author)}</b>${withTitle ? `<button class="link" type="button" data-book-id="${row.bookId}">${escapeHtml(row.title)}</button>` : `<span>${escapeHtml(t('public.accuracy', { n:Math.round(row.accuracy) }))}</span>`}</div><span class="wpm">${Math.round(row.wpm)} WPM</span></li>`).join('');
 }
 const when = date => { const value = new Date(date); return Number.isNaN(value.getTime()) ? '' : value.toLocaleDateString(dateLocale[language.value]); };
+const quoted = comment => comment.quote ? `<blockquote class="quoted" lang="en">${escapeHtml(comment.quote)}</blockquote>` : '';
+const said = comment => comment.text ? `<p class="quote">${escapeHtml(comment.text)}</p>` : '';
 function renderRail() {
+  const { week, activity } = shelf;
+  if ($('public-week-text')) $('public-week-text').textContent = week.readers || week.finished || week.comments ? t('week.text', week) : t('week.empty');
+  if ($('public-activity')) $('public-activity').innerHTML = activity.length ? activity.map(event => `<li><p>${event.kind === 'finished' ? catFace(event.author) : ''}<b>${escapeHtml(event.kind === 'finished' ? t('feed.finished', { author:event.author }) : t('feed.shared'))}</b> <button class="link" type="button" data-book-id="${event.bookId}">${escapeHtml(event.title)}</button></p><small>${escapeHtml(when(event.createdAt))}</small></li>`).join('') : `<li class="rail-empty">${escapeHtml(t('feed.empty'))}</li>`;
   if ($('public-ranking')) $('public-ranking').innerHTML = shelf.ranking.length ? rankingHtml(shelf.ranking, true) : `<li class="rail-empty">${escapeHtml(t('public.rankingEmpty'))}</li>`;
-  if ($('public-comments')) $('public-comments').innerHTML = shelf.comments.length ? shelf.comments.map(comment => `<li><p><b>${escapeHtml(comment.author)}</b> · <button class="link" type="button" data-book-id="${comment.bookId}">${escapeHtml(comment.title)}</button></p><p class="quote">${escapeHtml(comment.text)}</p><small>${escapeHtml(when(comment.createdAt))}</small></li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.recentEmpty'))}</li>`;
+  if ($('public-comments')) $('public-comments').innerHTML = shelf.comments.length ? shelf.comments.map(comment => `<li><p>${catFace(comment.author)}<b>${escapeHtml(comment.author)}</b> · <button class="link" type="button" data-book-id="${comment.bookId}">${escapeHtml(comment.title)}</button></p>${quoted(comment)}${said(comment)}<small>${escapeHtml(when(comment.createdAt))}</small></li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.recentEmpty'))}</li>`;
 }
 async function loadPublicBooks() {
   const list = $('public-books'), message = $('public-message'); if (!list || !message) return;
@@ -1832,7 +1875,7 @@ async function loadPublicBooks() {
   const run = ++publicRun;
   message.textContent = t('public.loading'); list.innerHTML = '';
   try {
-    const params = new URLSearchParams({ query:$('public-search')?.value || '', category:shelfCategory, sort:$('public-sort')?.value || 'likes', page:String(shelfPage) });
+    const params = new URLSearchParams({ query:$('public-search')?.value || '', category:shelfCategory, sort:$('public-sort')?.value || 'likes', page:String(shelfPage), visitor });
     const {response, data} = await withPublicAttemptTimeout(async signal => {
       const response = await fetch(`/api/workbooks?${params}`, {signal});
       return {response, data:await response.json()};
@@ -1854,7 +1897,7 @@ async function loadPublicBooks() {
   } catch (error) { if (run === publicRun) message.textContent = error.message === 'Community request timed out' ? t('public.loadFail') : localError(error.message, 'public.loadFail'); }
 }
 function statsText(book) {
-  return [`♥ ${book.likes}`, t('public.reads', { n:book.reads }), rateText(book), ...(book.starts ? [t('public.completed', { done:book.completions, started:book.starts })] : []), t('public.practices', { n:book.practiceCount })].join(' · ');
+  return [`♥ ${book.likes}`, t('public.reads', { n:book.reads }), rateText(book), ...(book.starts ? [t('public.completed', { done:book.completions, started:book.starts })] : []), t('public.practices', { n:book.practiceCount }), ...(book.readingNow ? [t('public.readingNow', { n:book.readingNow })] : [])].join(' · ');
 }
 async function openPublicBook(id) {
   const detail = $('public-detail'), message = $('public-message');
@@ -1875,7 +1918,7 @@ async function openPublicBook(id) {
     const book = shelf.books.find(entry => entry.id === id) || cleanShelf({ books:[{ id, title:item.title, category:typeof data.lesson?.category === 'string' ? data.lesson.category : '', authors:item.authors || [] }] }).books[0];
     const owner = readOwnerKeys()[id];
     const excerpt = item.text.length > 3000 ? `${item.text.slice(0, 3000)}…` : item.text;
-    detail.innerHTML = `<button id="public-back" class="btn-quiet back" type="button">${escapeHtml(t('public.back'))}</button><div class="detail-top"><div id="public-cover-box" class="detail-cover">${coverHtml(book, ' large')}</div><div class="detail-info"><p class="eyebrow">${escapeHtml([categoryName(book.category), item.edited ? t('lessonEdit.edited') : ''].filter(Boolean).join(' · '))}</p><h2>${escapeHtml(item.title)}</h2>${(item.source || item.authors?.length || item.license || item.sourceUrl) ? `<p class="book-meta">${escapeHtml([item.source, item.authors?.join(', '), item.license].filter(Boolean).join(' · '))}${item.sourceUrl ? `${item.source || item.authors?.length || item.license ? ' · ' : ''}<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('source.link'))}</a>` : ''}</p>` : ''}<p id="public-stats" class="detail-stats">${escapeHtml(statsText(book))}</p><p class="public-detail-text">${escapeHtml(excerpt)}</p><div class="public-detail-actions"><button id="add-public-book" class="btn primary" type="button">${escapeHtml(t(lessons.some(entry => entry.publicId === id) ? 'public.open' : 'public.add'))}</button><button id="public-like" class="btn like" type="button" aria-pressed="false" disabled>♡ ${book.likes}</button>${owner ? `<button class="btn" id="public-cover-button" type="button">${escapeHtml(t('public.cover'))}</button><input id="public-cover-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>` : ''}<span id="public-detail-message" class="message" role="status"></span></div></div></div><div class="detail-columns"><section><h3>${escapeHtml(t('public.bookRanking'))}</h3><ol id="public-book-ranking" class="rank-list"></ol></section><section><h3>${escapeHtml(t('public.comments'))}</h3><form id="public-comment-form" class="comment-form"><input id="public-name" maxlength="40" autocomplete="nickname" aria-label="${escapeHtml(t('public.name'))}" placeholder="${escapeHtml(t('public.namePlaceholder'))}"><textarea id="public-comment" maxlength="1000" rows="3" required aria-label="${escapeHtml(t('public.comment'))}" placeholder="${escapeHtml(t('public.comment'))}"></textarea><div class="form-foot"><button class="btn" type="submit">${escapeHtml(t('public.post'))}</button></div></form><div id="public-pending-comments"></div><ul id="public-comment-list" class="comment-list"></ul></section></div>`;
+    detail.innerHTML = `<button id="public-back" class="btn-quiet back" type="button">${escapeHtml(t('public.back'))}</button><div class="detail-top"><div id="public-cover-box" class="detail-cover">${coverHtml(book, ' large')}</div><div class="detail-info"><p class="eyebrow">${escapeHtml([categoryName(book.category), item.edited ? t('lessonEdit.edited') : ''].filter(Boolean).join(' · '))}</p><h2>${escapeHtml(item.title)}</h2>${(item.source || item.authors?.length || item.license || item.sourceUrl) ? `<p class="book-meta">${escapeHtml([item.source, item.authors?.join(', '), item.license].filter(Boolean).join(' · '))}${item.sourceUrl ? `${item.source || item.authors?.length || item.license ? ' · ' : ''}<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('source.link'))}</a>` : ''}</p>` : ''}<p id="public-stats" class="detail-stats">${escapeHtml(statsText(book))}</p><p class="public-detail-text">${escapeHtml(excerpt)}</p><div class="public-detail-actions"><button id="add-public-book" class="btn primary" type="button">${escapeHtml(t(lessons.some(entry => entry.publicId === id) ? 'public.open' : 'public.add'))}</button><button id="public-like" class="btn like" type="button" aria-pressed="false" disabled>♡ ${book.likes}</button><button id="public-link" class="btn" type="button">${escapeHtml(t('share.friend'))}</button>${owner ? `<button class="btn" id="public-cover-button" type="button">${escapeHtml(t('public.cover'))}</button><input id="public-cover-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>` : ''}<span id="public-detail-message" class="message" role="status"></span></div></div></div><div class="detail-columns"><section><h3>${escapeHtml(t('public.bookRanking'))}</h3><ol id="public-book-ranking" class="rank-list"></ol></section><section><h3>${escapeHtml(t('public.comments'))}</h3><form id="public-comment-form" class="comment-form"><input id="public-name" maxlength="40" autocomplete="nickname" aria-label="${escapeHtml(t('public.name'))}" placeholder="${escapeHtml(t('public.namePlaceholder'))}"><textarea id="public-comment" maxlength="1000" rows="3" required aria-label="${escapeHtml(t('public.comment'))}" placeholder="${escapeHtml(t('public.comment'))}"></textarea><div class="form-foot"><button class="btn" type="submit">${escapeHtml(t('public.post'))}</button></div></form><div id="public-pending-comments"></div><ul id="public-comment-list" class="comment-list"></ul></section></div>`;
     showShelf(false); openBookId = id; detailBook = book; communityInfo = null; message.textContent = '';
     if (opener && (document.activeElement === opener || document.activeElement === document.body)) $('public-back')?.focus();
     if ($('public-name')) $('public-name').value = readerName();
@@ -1890,6 +1933,7 @@ async function openPublicBook(id) {
       });
     });
     $('public-like')?.addEventListener('click', () => communityInfo ? toggleLike(id) : loadCommunity(id));
+    $('public-link')?.addEventListener('click', () => shareLink(id, item.title, $('public-detail-message')));
     $('public-cover-button')?.addEventListener('click', () => $('public-cover-file')?.click());
     $('public-cover-file')?.addEventListener('change', event => changeCover(id, event.target.files?.[0]));
     $('public-comment-form')?.addEventListener('submit', event => { event.preventDefault(); postComment(id); });
@@ -1905,6 +1949,7 @@ async function openPublicBook(id) {
       const pendingId = event.target.dataset?.pendingComment;
       const draft = commentTracker.pending(id).find(entry => entry.id === pendingId);
       const field = $('public-comment'), name = $('public-name');
+      if (draft?.quote) { openQuote(id, draft); return; }
       if (!draft || !field || !name) return;
       if (field.value.trim() && (field.value.trim() !== draft.text || name.value.trim() !== draft.author) && !globalThis.confirm(t('public.restoreDraftConfirm'))) return;
       field.value = draft.text; name.value = draft.author; field.focus();
@@ -1927,6 +1972,34 @@ async function openPublicBook(id) {
     }
   } catch (error) { if (run === publicRun) message.textContent = error.message === 'Community request timed out' ? t('public.loadFail') : localError(error.message, 'public.notFound'); }
 }
+// The address of a shared book. The server answers it with the book's name, which chat apps show, and opens the book.
+async function shareLink(id, title, message) {
+  const { origin, hostname } = globalThis.location, url = `${origin}/book/${id}`;
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+  // Phones have their own share sheet; elsewhere a copied link is quicker.
+  if (!local && globalThis.navigator?.share && globalThis.matchMedia?.('(pointer: coarse)').matches) {
+    try { await globalThis.navigator.share({ title, url }); return; } catch (error) { if (error.name === 'AbortError') return; }
+  }
+  let key = 'share.copied';
+  try { await globalThis.navigator.clipboard.writeText(url); } catch { key = 'share.copyFail'; }
+  if (message) message.textContent = [t(key, { url }), local ? t('share.local') : ''].filter(Boolean).join(' ');
+}
+$('book-link')?.addEventListener('click', () => { const item = bookOnPage(); shareLink(item.publicId, item.title, $('book-link-message')); });
+// While a shared book is being typed, its other readers are told, and counted.
+const PRESENCE_MS = 45000;
+let presence = { id:null, at:0 };
+function notePresence() {
+  const id = lesson()?.publicId, now = performance.now();
+  if (!BOOK_ID.test(id || '')) { if (presence.id) { presence = { id:null, at:0 }; atmosphere.friends(0); } return; }
+  if (presence.id === id && now - presence.at < PRESENCE_MS) return;
+  if (presence.id !== id) atmosphere.friends(0);
+  presence = { id, at:now };
+  // Company is a nicety: when it cannot be reached the reader is simply alone.
+  withPublicAttemptTimeout(async signal => {
+    const response = await postCommunity(id, 'presence', { visitor }, signal), data = await response.json();
+    if (presence.id === id && response.ok) atmosphere.friends(Number.isSafeInteger(data.others) && data.others > 0 ? data.others : 0);
+  }).catch(() => {});
+}
 // Practising a shared book opens the copy already in the library, or adds one that remembers where it came from.
 function practicePublicBook(id, item) {
   const index = lessons.findIndex(entry => entry.publicId === id);
@@ -1942,7 +2015,7 @@ let communityInfo = null, detailBook = null;
 function renderPendingComments(id) {
   const list = $('public-pending-comments'); if (!list) return;
   const drafts = commentTracker.pending(id);
-  list.innerHTML = drafts.length ? `<p>${escapeHtml(t('public.pendingComments'))}</p><ul>${drafts.map(draft => `<li><button type="button" class="btn-quiet" data-pending-comment="${draft.id}">${escapeHtml(draft.text)}</button> <button type="button" class="btn-quiet" data-forget-comment="${draft.id}" aria-label="${escapeHtml(t('public.forgetCommentAria', { text:draft.text.slice(0, 80) }))}">${escapeHtml(t('public.forgetComment'))}</button></li>`).join('')}</ul>` : '';
+  list.innerHTML = drafts.length ? `<p>${escapeHtml(t('public.pendingComments'))}</p><ul>${drafts.map(draft => `<li><button type="button" class="btn-quiet" data-pending-comment="${draft.id}">${escapeHtml(draft.text || draft.quote)}</button> <button type="button" class="btn-quiet" data-forget-comment="${draft.id}" aria-label="${escapeHtml(t('public.forgetCommentAria', { text:(draft.text || draft.quote).slice(0, 80) }))}">${escapeHtml(t('public.forgetComment'))}</button></li>`).join('')}</ul>` : '';
 }
 async function loadCommunity(id) {
   const version = detailVersion;
@@ -1984,7 +2057,7 @@ function paintCommunity(id) {
   if ($('public-book-ranking')) $('public-book-ranking').innerHTML = ranking.length ? rankingHtml(ranking, false) : `<li class="rail-empty">${escapeHtml(t('public.rankingEmpty'))}</li>`;
   const owner = readOwnerKeys()[id];
   const comments = (Array.isArray(info.comments) ? info.comments : []).filter(comment => comment && BOOK_ID.test(comment.id) && typeof comment.author === 'string' && typeof comment.text === 'string');
-  if ($('public-comment-list')) $('public-comment-list').innerHTML = comments.length ? comments.map(comment => `<li><p><b>${escapeHtml(comment.author)}</b> <small>${escapeHtml(when(comment.createdAt))}</small>${owner ? ` <button class="btn-quiet" type="button" data-remove-comment="${comment.id}">${escapeHtml(t('public.deleteComment'))}</button>` : ''}</p><p class="quote">${escapeHtml(comment.text)}</p></li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.commentsEmpty'))}</li>`;
+  if ($('public-comment-list')) $('public-comment-list').innerHTML = comments.length ? comments.map(comment => `<li><p>${catFace(comment.author)}<b>${escapeHtml(comment.author)}</b> <small>${escapeHtml(when(comment.createdAt))}</small>${owner ? ` <button class="btn-quiet" type="button" data-remove-comment="${comment.id}">${escapeHtml(t('public.deleteComment'))}</button>` : ''}</p>${quoted(comment)}${said(comment)}</li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.commentsEmpty'))}</li>`;
 }
 async function toggleLike(id) {
   const button = $('public-like'), version = detailVersion; if (!button || !communityInfo || likePending) return;
@@ -2011,27 +2084,17 @@ async function postComment(id) {
   const button = form?.querySelector('[type=submit]');
   if (!text || button?.disabled) return;
   if (button) button.disabled = true;
-  postingCommentCount++;
   try {
-    saveReaderName(name);
-    const commentId = commentTracker.begin(id, name, text);
+    const sent = sendComment(id, { author:name, text });
     renderPendingComments(id);
     if (!commentTracker.isPersistent() && $('public-detail-message')) $('public-detail-message').textContent = t('public.commentStorageFail');
-    const { response, data } = await withPublicAttemptTimeout(async signal => {
-      const response = await postCommunity(id, 'comments', { author:name, text, commentId }, signal);
-      return { response, data:await response.json() };
-    });
-    if (response.status === 410) {
-      commentTracker.confirm(id, commentId);
-      if (currentView === 'public' && openBookId === id) renderPendingComments(id);
-      if (detailIsCurrent(id, version) && $('public-detail-message')) $('public-detail-message').textContent = [t('public.commentRemoved'), !commentTracker.isPersistent() ? t('public.commentConfirmStorageFail') : ''].filter(Boolean).join(' ');
-      return;
-    }
-    if (!response.ok) throw Object.assign(new Error(data.error || ''), {definitive:(response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)) || response.status === 507});
-    if (data.id !== commentId) throw new Error('Comment response was not confirmed');
-    commentTracker.confirm(id, commentId);
+    const outcome = await sent;
     if (currentView === 'public' && openBookId === id) renderPendingComments(id);
     if (!detailIsCurrent(id, version)) return;
+    if (outcome === 'removed') {
+      if ($('public-detail-message')) $('public-detail-message').textContent = [t('public.commentRemoved'), !commentTracker.isPersistent() ? t('public.commentConfirmStorageFail') : ''].filter(Boolean).join(' ');
+      return;
+    }
     if (field.value === raw && ($('public-name')?.value.trim() || '') === name) field.value = '';
     if (message) {
       if (!commentTracker.isPersistent()) message.textContent = t('public.commentConfirmStorageFail');
@@ -2039,12 +2102,60 @@ async function postComment(id) {
     }
     loadCommunity(id);
   } catch (error) {
-    if (detailIsCurrent(id, version) && $('public-detail-message')) {
-      $('public-detail-message').textContent = [error.definitive ? localError(error.message, 'public.postFail') : t('public.commentUnknown'), !commentTracker.isPersistent() ? t('public.commentStorageFail') : ''].filter(Boolean).join(' ');
-    }
+    if (detailIsCurrent(id, version) && $('public-detail-message')) $('public-detail-message').textContent = commentError(error);
   }
-  finally { postingCommentCount--; if (button) button.disabled = false; }
+  finally { if (button) button.disabled = false; }
 }
+// Sends a comment, or a quoted sentence with or without one. Until the server
+// confirms it, the tracker keeps it so that sending again cannot post it twice.
+async function sendComment(id, { author, text, quote = '' }) {
+  postingCommentCount++;
+  try {
+    saveReaderName(author);
+    const commentId = commentTracker.begin(id, author, text, quote);
+    const { response, data } = await withPublicAttemptTimeout(async signal => {
+      const response = await postCommunity(id, 'comments', { author, text, commentId, ...(quote ? { quote } : {}) }, signal);
+      return { response, data:await response.json() };
+    });
+    if (response.status === 410) { commentTracker.confirm(id, commentId); return 'removed'; }
+    if (!response.ok) throw Object.assign(new Error(data.error || ''), {definitive:(response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)) || response.status === 507});
+    if (data.id !== commentId) throw new Error('Comment response was not confirmed');
+    commentTracker.confirm(id, commentId);
+    return 'sent';
+  } finally { postingCommentCount--; }
+}
+const commentError = error => [error.definitive ? localError(error.message, 'public.postFail') : t('public.commentUnknown'), !commentTracker.isPersistent() ? t('public.commentStorageFail') : ''].filter(Boolean).join(' ');
+// The sentence being typed can be shared from the text; a quote not yet confirmed can be sent again from the book's page.
+let quoting = null, quoteSending = false;
+function openQuote(id, draft) {
+  const dialog = $('quote-dialog'); if (!dialog?.showModal) return;
+  quoting = { id, quote:draft.quote };
+  $('quote-text').textContent = draft.quote; $('quote-thought').value = draft.text || ''; $('quote-name').value = draft.author ?? readerName(); $('quote-error').textContent = '';
+  dialog.showModal();
+}
+function shareQuote() {
+  const item = lesson(), sentence = sentenceAt(articleSentences, input.length).text.trim();
+  if (sentence && BOOK_ID.test(item.publicId || '')) openQuote(item.publicId, { quote:plainText(sentence, item.formulas).slice(0, 500) });
+}
+// It stays open until the answer comes, so a late answer cannot touch another quote.
+$('quote-cancel')?.addEventListener('click', () => { if (!quoteSending) $('quote-dialog').close(); });
+$('quote-dialog')?.addEventListener('cancel', event => { if (quoteSending) event.preventDefault(); });
+$('quote-dialog')?.addEventListener('close', () => { if (currentView === 'practice' && !finished && !paused) $('typing')?.focus({ preventScroll:true }); });
+$('quote-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const buttons = [...event.target.querySelectorAll('button')], { id, quote } = quoting;
+  if (quoteSending) return;
+  if (restoringBackup) { $('quote-error').textContent = t('backup.restoring'); return; }
+  quoteSending = true; for (const button of buttons) button.disabled = true;
+  $('quote-error').textContent = t('quote.sending');
+  try {
+    const outcome = await sendComment(id, { author:$('quote-name').value.trim(), text:$('quote-thought').value.trim(), quote });
+    $('quote-dialog').close();
+    announce(t(outcome === 'removed' ? 'public.commentRemoved' : 'quote.sent'));
+    if (openBookId === id) { renderPendingComments(id); loadCommunity(id); }
+  } catch (error) { $('quote-error').textContent = commentError(error); }
+  finally { quoteSending = false; for (const button of buttons) button.disabled = false; }
+});
 const deletingComments = new Set();
 async function removeComment(id, comment) {
   const version = detailVersion;
@@ -2132,6 +2243,7 @@ $('public-books')?.addEventListener('error', event => { if (event.target?.tagNam
 $('public-detail')?.addEventListener('error', event => { if (event.target?.tagName === 'IMG') event.target.remove(); }, true);
 $('public-ranking')?.addEventListener('click', openShelfBook);
 $('public-comments')?.addEventListener('click', openShelfBook);
+$('public-activity')?.addEventListener('click', openShelfBook);
 $('public-search')?.addEventListener('input', () => { clearTimeout(shelfSearchTimer); ++publicRun; shelfPage = 1; shelfSearchTimer = setTimeout(loadPublicBooks, 200); });
 $('public-sort')?.addEventListener('change', () => { clearTimeout(shelfSearchTimer); shelfPage = 1; loadPublicBooks(); });
 $('public-prev')?.addEventListener('click', () => { if (shelfPage > 1) { shelfPage--; loadPublicBooks(); } });
@@ -2309,6 +2421,8 @@ function renderBookPage(item) {
   if ($('book-restart')) $('book-restart').hidden = !entry || !target;
   // Books that came from the library are already shared.
   if ($('book-share')) $('book-share').hidden = Boolean(item.notebook) || BOOK_ID.test(item.publicId || '');
+  if ($('book-link')) $('book-link').hidden = !BOOK_ID.test(item.publicId || '');
+  if ($('book-link-message')) $('book-link-message').textContent = '';
   if ($('book-manage')) $('book-manage').hidden = !item.custom;
   const words = $('book-words');
   if (words) { words.hidden = !item.words?.length || Boolean(item.notebook); words.textContent = t('book.words', { n:item.words?.length || 0 }); }
@@ -2357,7 +2471,34 @@ function continueReading(index) {
   if (target) return startReading(index, target.section, target.index);
   return startReading(index, readingSections(item)[0].value, 0, false);
 }
+// The cat's corner of the shelf: today's reading, the next present, and what it wears.
+function renderCompanionCard() {
+  const card = $('companion-card'); if (!card) return;
+  const companion = readCompanion(storage), summary = activitySummary(readActivity(storage)), next = nextPresent(companion);
+  const minutes = Math.floor(summary.today.ms / 60000), met = summary.today.ms >= companion.goal * 60000;
+  const hello = met ? 'cat.goalDone' : summary.active ? 'cat.helloToday' : companion.chars ? 'cat.helloBack' : 'cat.helloNew';
+  const name = present => t(`cat.present.${present.id}`), number = value => value.toLocaleString(dateLocale[language.value]);
+  const option = (id, label, inside, locked) => `<button type="button" class="wear" data-wear="${id}" aria-pressed="${companion.worn === id}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"${locked ? ' disabled' : ''}>${inside}</button>`;
+  card.innerHTML = `<div class="companion" data-pose="${met ? 'happy' : 'idle'}"><button class="companion-cat" type="button" data-pet aria-label="${escapeHtml(t('cat.pet'))}">${catMarkup(companion.worn)}</button></div>
+<div class="companion-info"><p class="companion-hello">${escapeHtml(t(hello))}</p>
+<div class="companion-goal"><progress max="${companion.goal * 60000}" value="${Math.min(summary.today.ms, companion.goal * 60000)}" aria-label="${escapeHtml(t('cat.goal'))}"></progress><span>${escapeHtml([t('cat.today', { n:minutes, goal:companion.goal }), summary.streak ? t('cat.streak', { n:summary.streak }) : ''].filter(Boolean).join(' · '))}</span><label class="chip-select"><span class="sr-only">${escapeHtml(t('cat.goal'))}</span><select id="companion-goal">${goals.map(goal => `<option value="${goal}"${goal === companion.goal ? ' selected' : ''}>${escapeHtml(`${t('cat.goal')} ${t('cat.minutes', { n:goal })}`)}</option>`).join('')}</select></label></div>
+<p class="muted small">${escapeHtml(next ? t('cat.next', { n:number(next.left), present:name(next) }) : t('cat.all'))}</p>
+<div class="wardrobe" role="group" aria-label="${escapeHtml(t('cat.wardrobe'))}">${option('', t('cat.none'), catMarkup(), false)}${presents.map(present => { const locked = present.at > companion.chars; return option(present.id, locked ? t('cat.locked', { present:name(present), n:number(present.at - companion.chars) }) : name(present), catMarkup(present.id), locked); }).join('')}</div></div>`;
+}
+$('companion-card')?.addEventListener('click', event => {
+  const wear = event.target.closest?.('[data-wear]')?.dataset.wear;
+  if (event.target.closest?.('[data-pet]')) { event.target.closest('.companion').dataset.pose = 'happy'; atmosphere.pet(); return; }
+  if (wear === undefined) return;
+  saveCompanion(storage, { ...readCompanion(storage), worn:wear }); atmosphere.dress(wear); renderCompanionCard();
+  document.querySelector(`#companion-card [data-wear="${wear}"]`)?.focus();
+});
+$('companion-card')?.addEventListener('change', event => {
+  if (event.target.id !== 'companion-goal') return;
+  saveCompanion(storage, { ...readCompanion(storage), goal:Number(event.target.value) }); renderCompanionCard();
+  $('companion-goal')?.focus();
+});
 function renderMyShelf() {
+  renderCompanionCard();
   const list = $('shelf-books'); if (!list) return;
   const reading = readReading(storage);
   // Books being read come first, the latest on top; then the reader's own books, newest first; then the samples.
@@ -2404,6 +2545,13 @@ if ($('lesson-chooser')) {
   $('choose-lesson').addEventListener('click', () => lessonPreview.open(Number(lessonSelect.value)));
   lessonPreview.open(Number(lessonSelect.value), false, false);
 }
+// The scene and its sound follow the reader itself, however it is opened or left.
+function syncReading() { atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); }
+if (globalThis.MutationObserver) {
+  const observer = new MutationObserver(syncReading);
+  for (const id of ['view-practice', 'lesson-chooser']) if ($(id)) observer.observe($(id), { attributes:true, attributeFilter:['hidden'] });
+}
+syncReading();
 $('lesson-preview')?.addEventListener('click', event => {
   const more = event.target.closest?.('[data-toc-from]');
   if (more) {

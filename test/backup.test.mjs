@@ -280,3 +280,11 @@ test('legacy PDF changes between byte comparison and commit roll text back', asy
   assert.equal(await db.values.get('pdf:paper').text(), 'same');
   assert.equal(db.values.has('pending-restore'), false);
 });
+
+test('a backup carries the companion and the mood, and refuses damaged ones', () => {
+  const file = data => JSON.stringify({ format:'lingtype-backup', version:1, data });
+  const companion = JSON.stringify({ chars:900, worn:'scarf', goal:20 }), mood = JSON.stringify({ scene:'sea', keys:'music', keyVolume:50, sceneVolume:0, companion:true });
+  assert.ok(readBackup(file({ 'lingtype-companion':companion, 'lingtype-mood':mood })));
+  assert.throws(() => readBackup(file({ 'lingtype-companion':JSON.stringify({ chars:1, worn:'crown', goal:20 }) })));
+  assert.throws(() => readBackup(file({ 'lingtype-mood':JSON.stringify({ scene:'moon' }) })));
+});

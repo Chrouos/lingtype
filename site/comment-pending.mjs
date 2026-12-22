@@ -34,17 +34,17 @@ export function createCommentTracker(storage) {
       const value = read()[bookId];
       return (Array.isArray(value) ? value : value ? [value] : [])
         .filter(item => item && ID.test(item.id) && typeof item.author === 'string' && item.author.length <= 40 && typeof item.text === 'string' && item.text.length <= 1000)
-        .map(({id, author, text}) => ({id, author, text}));
+        .map(({id, author, text, quote}) => ({ id, author, text, ...(typeof quote === 'string' && quote ? { quote } : {}) }));
     },
-    begin(bookId, author, text) {
+    begin(bookId, author, text, quote = '') {
       const pending = read(), value = pending[bookId];
       // Accept the previous one-record format from browsers already using it.
       const records = (Array.isArray(value) ? value : value ? [value] : [])
         .filter(item => item && ID.test(item.id) && typeof item.author === 'string' && typeof item.text === 'string');
-      const old = records.find(item => item.author === author && item.text === text);
+      const old = records.find(item => item.author === author && item.text === text && (item.quote || '') === quote);
       if (old) return old.id;
       const id = randomId();
-      records.push({ id, author, text });
+      records.push({ id, author, text, ...(quote ? { quote } : {}) });
       pending[bookId] = records;
       write(pending);
       return id;

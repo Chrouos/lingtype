@@ -11,6 +11,7 @@
 <script type="importmap">{ "imports": { "motion": "./vendor/motion/index.mjs" } }</script>
 </head>
 <body>
+<canvas id="scene" aria-hidden="true"></canvas>
 <a class="skip-link" href="#main-content" data-i18n="skip">跳到主要內容</a>
 <header class="bar">
   <div class="bar-inner">
@@ -43,7 +44,9 @@
             <button id="book-restart" class="btn" type="button" data-i18n="book.fromStart">從頭開始</button>
             <button id="book-words" class="btn" type="button" hidden>練習這本書的單字</button>
             <button id="book-share" class="btn" type="button" hidden><span class="icon" data-icon="share-2" aria-hidden="true"></span><span data-i18n="book.share">分享到書庫</span></button>
+            <button id="book-link" class="btn" type="button" hidden><span class="icon" data-icon="share-2" aria-hidden="true"></span><span data-i18n="share.friend">分享給朋友</span></button>
           </div>
+          <p id="book-link-message" class="message" role="status"></p>
           <div id="book-manage" class="book-manage" hidden>
             <button id="book-rename" class="btn-quiet" type="button" data-i18n="book.rename">改書名</button>
             <button id="book-delete" class="btn-quiet danger" type="button" data-i18n="book.delete">從書櫃刪除</button>
@@ -58,7 +61,6 @@
     <div id="practice-content">
     <p id="workspace-notice" class="notice" role="status" hidden></p>
     <p id="translation-progress" class="notice" role="status" hidden><span id="translation-progress-text"></span> <button id="translation-retry" type="button" data-i18n="translation.retry" hidden>重試翻譯</button></p>
-    <p id="session-toast" class="toast" role="status" hidden></p>
     <div class="practice-head">
       <div class="reader-title">
         <h1 class="lesson-heading"><span id="reader-title"></span><label hidden><span data-i18n="lesson">教材</span><select id="lesson"></select></label></h1>
@@ -95,6 +97,18 @@
             <button class="btn" id="finish-now" type="button"><span data-i18n="action.finish">結束</span><kbd>Esc</kbd></button>
             <button class="btn" id="pause" type="button" data-i18n="action.pause">暫停</button>
             <button class="btn" id="restart" type="button" data-i18n="action.restart">重新開始</button>
+            <details class="menu mood" id="mood-menu">
+              <summary class="btn" data-i18n="mood.open">氛圍</summary>
+              <div class="menu-list mood-list">
+                <h2 data-i18n="mood.scene">場景</h2>
+                <div class="mood-scenes" role="group" data-i18n-aria="mood.scene" aria-label="場景"><button type="button" data-mood="scene" data-value="rain" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.rain">雨夜窗邊</span></button><button type="button" data-mood="scene" data-value="fire" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.fire">壁爐旁</span></button><button type="button" data-mood="scene" data-value="forest" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.forest">螢火森林</span></button><button type="button" data-mood="scene" data-value="sea" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.sea">海邊清晨</span></button><button type="button" data-mood="scene" data-value="paper" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.paper">素紙</span></button></div>
+                <label class="mood-volume"><span data-i18n="mood.sceneVolume">環境音量</span><input type="range" min="0" max="100" step="5" data-volume="sceneVolume"></label>
+                <h2 data-i18n="mood.keys">打字音</h2>
+                <div class="mood-keys" role="group" data-i18n-aria="mood.keys" aria-label="打字音"><button type="button" data-mood="keys" data-value="soft" aria-pressed="false"><span data-i18n="mood.keys.soft">柔軸鍵盤</span></button><button type="button" data-mood="keys" data-value="typewriter" aria-pressed="false"><span data-i18n="mood.keys.typewriter">打字機</span></button><button type="button" data-mood="keys" data-value="bubble" aria-pressed="false"><span data-i18n="mood.keys.bubble">泡泡</span></button><button type="button" data-mood="keys" data-value="music" aria-pressed="false"><span data-i18n="mood.keys.music">音樂盒</span></button><button type="button" data-mood="keys" data-value="off" aria-pressed="false"><span data-i18n="mood.keys.off">關閉</span></button></div>
+                <label class="mood-volume"><span data-i18n="mood.keyVolume">打字音量</span><input type="range" min="0" max="100" step="5" data-volume="keyVolume"></label>
+                <div class="mood-foot"><button type="button" data-mood="companion" data-value="true" aria-pressed="true" data-i18n="mood.companion">墨墨陪讀</button><button type="button" id="mood-fullscreen" data-i18n="mood.fullscreen">全螢幕</button></div>
+              </div>
+            </details>
             <details class="menu" id="more-menu">
               <summary class="btn" data-i18n="action.more">更多</summary>
               <div class="menu-list">
@@ -110,7 +124,9 @@
         <progress id="progress-bar" max="100" value="0" data-i18n-aria="metric.progress" aria-label="進度"></progress>
         <p id="hint" class="hint" aria-live="polite"></p>
       </div>
-      <div class="practice" id="practice"><div id="exercise"></div><div id="result" hidden></div></div>
+      <div class="practice" id="practice"><div id="exercise"></div><div id="result" hidden></div>
+        <div id="companion" class="companion" data-pose="idle" data-paw=""><p id="companion-friends" class="companion-friends" role="status" hidden></p><p class="companion-bubble" aria-hidden="true" hidden></p><button class="companion-cat" type="button" tabindex="-1" data-i18n-aria="cat.pet" aria-label="摸摸墨墨"></button></div>
+      </div>
     </section>
 
     <section class="panel vocab" id="lesson-vocab" hidden aria-labelledby="vocab-heading">
@@ -145,6 +161,7 @@
       <div><h1 id="shelf-heading"><span data-i18n="shelf.title">我的書櫃</span><span class="count" id="shelf-count"></span></h1><p class="muted" data-i18n="shelf.lead">從書庫加入的書和你自己匯入的文章都放在這裡，隨時拿出來接著讀。</p></div>
       <button id="shelf-import" class="btn primary" type="button"><span class="icon" data-icon="book-plus" aria-hidden="true"></span><span data-i18n="shelf.import">加入自己的書</span></button>
     </div>
+    <section id="companion-card" class="companion-card" data-i18n-aria="cat.name" aria-label="墨墨"></section>
     <div id="shelf-continue" class="continue-card" hidden></div>
     <ul id="shelf-books" class="books my-books"></ul>
   </section>
@@ -207,6 +224,8 @@
         <nav id="public-pagination" class="form-foot" data-i18n-aria="public.pagination" aria-label="書架分頁" hidden><button id="public-prev" class="btn" type="button" data-i18n="public.prev">上一頁</button><span id="public-page" role="status"></span><button id="public-next" class="btn" type="button" data-i18n="public.next">下一頁</button></nav>
       </div>
       <aside class="shelf-rail">
+        <section id="public-week" class="week" aria-labelledby="public-week-heading"><h2 id="public-week-heading" data-i18n="week.title">這週的書庫</h2><p id="public-week-text"></p></section>
+        <section><h2 data-i18n="feed.title">大家在讀什麼</h2><ul id="public-activity" class="activity-list"></ul></section>
         <section><h2 data-i18n="public.ranking">打字排行</h2><ol id="public-ranking" class="rank-list"></ol></section>
         <section><h2 data-i18n="public.recent">最近留言</h2><ul id="public-comments" class="activity-list"></ul></section>
       </aside>
@@ -246,6 +265,7 @@
     </section>
   </section>
 </main>
+<p id="session-toast" class="toast" role="status" hidden></p>
 <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-heading" aria-describedby="share-lead">
   <form id="public-share-form" class="form">
     <div class="dialog-head"><h2 id="share-heading" data-i18n="share.title">上傳書本到書庫</h2><button id="public-share-close" class="btn-quiet dialog-close" type="button" data-i18n-aria="share.close" aria-label="關閉"><span class="icon" data-icon="x" aria-hidden="true"></span></button></div>
@@ -297,6 +317,17 @@
     <label class="field"><span data-i18n="book.titleLabel">書名</span><input id="rename-input" maxlength="100" autocomplete="off" required></label>
     <p id="rename-error" class="message" role="alert"></p>
     <div class="actions"><button class="btn primary" type="submit" data-i18n="translation.save">儲存</button><button class="btn" id="rename-cancel" type="button" data-i18n="translation.cancel">取消</button></div>
+  </form>
+</dialog>
+<dialog id="quote-dialog" aria-labelledby="quote-dialog-title">
+  <form id="quote-form" class="form">
+    <h2 id="quote-dialog-title" data-i18n="quote.title">分享這一句</h2>
+    <blockquote id="quote-text" class="quoted" lang="en"></blockquote>
+    <p class="muted small" data-i18n="quote.note">會公開貼在這本書的書庫頁，讀這本書的人都看得到。</p>
+    <label class="field"><span data-i18n="quote.thought">想說的話（選填）</span><textarea id="quote-thought" rows="3" maxlength="1000"></textarea></label>
+    <label class="field"><span data-i18n="public.name">顯示名稱</span><input id="quote-name" maxlength="40" autocomplete="nickname" data-i18n-placeholder="public.namePlaceholder"></label>
+    <p id="quote-error" class="message" role="alert"></p>
+    <div class="actions"><button class="btn primary" type="submit" data-i18n="quote.send">貼到書庫</button><button class="btn" id="quote-cancel" type="button" data-i18n="translation.cancel">取消</button></div>
   </form>
 </dialog>
 <dialog id="translation-dialog" aria-labelledby="translation-dialog-title">

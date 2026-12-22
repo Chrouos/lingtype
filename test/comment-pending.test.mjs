@@ -74,3 +74,12 @@ test('the previous one-record format keeps its retry ID when another draft is se
   tracker.begin(book, 'Reader', 'New');
   assert.equal(tracker.begin(book, 'Reader', 'Old'), old);
 });
+
+test('a quoted sentence is a separate draft from the same words without it', () => {
+  const data = {}, storage = { getItem:key => data[key] ?? null, setItem(key, value) { data[key] = value; } };
+  const tracker = createCommentTracker(storage), book = 'c'.repeat(32);
+  const plain = tracker.begin(book, 'Ann', 'Lovely'), quoted = tracker.begin(book, 'Ann', 'Lovely', 'Toto barked.');
+  assert.notEqual(plain, quoted);
+  assert.equal(tracker.begin(book, 'Ann', 'Lovely', 'Toto barked.'), quoted);
+  assert.equal(tracker.pending(book).find(draft => draft.id === quoted).quote, 'Toto barked.');
+});

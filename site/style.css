@@ -587,3 +587,128 @@ body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,
 .nav button .icon{color:var(--faint)}
 .nav button[aria-current="page"] .icon{color:var(--hue)}
 .dialog-close .icon{width:18px;height:18px}
+
+/* Reading scenes: each sets the page's colours; scenes.mjs draws what moves behind the text. */
+#scene{position:fixed;inset:auto 0 0;z-index:-1;width:100%;height:100%;pointer-events:none;background:var(--sky,none)}
+:root[data-scene="paper"] #scene{display:none}
+:root:is([data-scene="rain"],[data-scene="fire"],[data-scene="forest"]){
+  color-scheme:dark;
+  --text:#f1f3f7;--muted:#b4bccb;--faint:#8b95a8;--ghost:#6d778b;--accent:#f1f3f7;--on-accent:#12151c;
+  --border:rgb(255 255 255/.12);--rule:rgb(255 255 255/.08);--control:rgb(255 255 255/.22);
+  --negative:#ff9a92;--negative-soft:rgb(255 90 80/.22);--positive:#8fdc9c;--on-hue:#12151c;
+}
+:root[data-scene="rain"]{--ground:#131a28;--surface:#1d2637;--raised:#263146;--hue:#8db8ff;--hue-soft:rgb(110 162 255/.18);--sky:linear-gradient(#0f1522,#182236 55%,#26304a)}
+:root[data-scene="fire"]{--ground:#1b1310;--surface:#2a1e19;--raised:#372820;--muted:#cdb9aa;--faint:#a48f80;--ghost:#85705f;--hue:#ffb469;--hue-soft:rgb(255 160 80/.17);--sky:linear-gradient(#150f0d,#1f1511 55%,#35200f)}
+:root[data-scene="forest"]{--ground:#0f1c1b;--surface:#182a28;--raised:#213733;--muted:#aec4ba;--faint:#84a097;--ghost:#67817a;--hue:#c3ea7c;--hue-soft:rgb(195 234 124/.15);--sky:linear-gradient(#0a1420,#10231f 60%,#18342c)}
+:root[data-scene="sea"]{
+  color-scheme:light;
+  --ground:#e6f0f3;--surface:#fbfdfd;--raised:#dce8ec;--border:#c9d8dd;--rule:#d8e4e8;--control:#a9bdc5;
+  --text:#14232b;--muted:#466069;--faint:#627b85;--ghost:#7d949d;--accent:#17323e;--on-accent:#fff;
+  --hue:#1b6480;--on-hue:#fff;--hue-soft:rgb(27 100 128/.13);--negative:#b3261e;--negative-soft:#fbdeda;--positive:#23692a;
+  --sky:linear-gradient(#cfe5ee,#e9f1ef 45%,#fbe9d2 76%);
+}
+:root:not([data-scene="paper"]) :is(.bar,.workspace-head){background:none}
+/* Text that scrolls under the sticky row stays readable on a scene. */
+:root:not([data-scene="paper"]) .workspace-head{backdrop-filter:blur(10px)}
+/* The reader fills the screen, so the word lists wait below it and the scene has room. */
+:root[data-scene] .practice:not(:has(#result:not([hidden]))){display:flex;flex-direction:column;min-height:max(300px,calc(100dvh - 330px))}
+
+.menu-list.mood-list{width:min(340px,calc(100vw - 32px));padding:14px 16px 16px;gap:10px}
+.mood-list h2{margin:4px 0 0;font-size:12px;font-weight:600;color:var(--muted)}
+.mood-scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mood-list button{border:1px solid var(--border);background:none;text-align:center;font-size:12px;padding:7px 10px;border-radius:var(--radius-control)}
+.mood-scenes button{display:grid;gap:5px;padding:4px 4px 7px}
+.mood-list button[aria-pressed="true"]{border-color:var(--hue);box-shadow:inset 0 0 0 1px var(--hue);color:var(--text);font-weight:600}
+.swatch{display:block;height:38px;border-radius:4px;border:1px solid var(--border);background:#fff}
+[data-value="rain"] .swatch{background:radial-gradient(circle at 25% 88%,#e9b278 0 5px,transparent 6px),radial-gradient(circle at 68% 80%,#86a9e6 0 6px,transparent 7px),linear-gradient(#0f1522,#2b3856)}
+[data-value="fire"] .swatch{background:radial-gradient(ellipse at 50% 115%,#ff9a45,transparent 72%),#1b1310}
+[data-value="forest"] .swatch{background:radial-gradient(circle at 30% 60%,#d8f58c 0 2px,transparent 3px),radial-gradient(circle at 70% 42%,#d8f58c 0 2px,transparent 3px),linear-gradient(#0a1420,#1f4437)}
+[data-value="sea"] .swatch{background:linear-gradient(#cfe5ee 0 55%,#6fb0c8 56% 80%,#f1dfbf 81%)}
+.mood-keys,.mood-foot{display:flex;flex-wrap:wrap;gap:6px}
+.mood-foot{margin-top:4px;padding-top:12px;border-top:1px solid var(--rule)}
+.mood-volume{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;color:var(--muted);font-size:12px}
+.mood-volume input{width:100%;accent-color:var(--hue)}
+
+/* The companion sits at the end of the text, on the right. */
+.companion{--fur:#2b2f39;--fur-line:#2b2f39;--ink-face:#fff;--ear:#f0a3b0;position:relative;width:176px}
+@media (prefers-color-scheme:dark){.companion,.wear{--fur:#e6e9f0;--fur-line:#c3c9d6;--ink-face:#23262e}}
+:root:is([data-scene="rain"],[data-scene="fire"],[data-scene="forest"]) .companion{--fur:#e6e9f0;--fur-line:#c3c9d6;--ink-face:#23262e}
+:root[data-scene="sea"] .companion{--fur:#2b2f39;--fur-line:#2b2f39;--ink-face:#fff}
+.practice .companion{position:sticky;bottom:14px;margin:auto 0 0 auto;padding-top:48px}
+.practice:has(#result:not([hidden])) .companion{position:absolute;right:var(--edge);margin-top:-20px;padding:0;width:150px}
+.practice:has(#result:not([hidden])){display:flex;flex-direction:column}
+.practice:has(#result:not([hidden])) #companion{order:-1}
+.practice:has(#result:not([hidden])) .companion-friends{display:none}
+.companion-cat{display:block;width:100%;padding:0;border:0;background:none;border-radius:var(--radius-card)}
+.cat{display:block;width:100%;height:auto;overflow:visible}
+.cat-fur{fill:var(--fur)}.cat-tail{stroke:var(--fur-line);transform-origin:166px 126px;animation:tail 3.6s ease-in-out infinite}
+.cat-ear{fill:var(--ear)}.cat-eyes{fill:var(--ink-face);transform-origin:100px 75px;animation:blink-eyes 5.2s infinite}
+.cat-shine{fill:var(--fur);animation:shine 5.2s infinite}
+.cat-cheeks{fill:#f08a9b;opacity:.55}
+.cat :is(.cat-mouth,.cat-closed,.cat-joy,.cat-whiskers){fill:none;stroke:var(--ink-face);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.cat .cat-whiskers{stroke-width:1.6;opacity:.5}
+.cat-gasp{fill:var(--ink-face)}
+.cat-keyboard path:first-child{fill:var(--surface);stroke:var(--control);stroke-width:2;stroke-linejoin:round}
+.cat-keys{stroke:var(--control);stroke-width:4;stroke-linecap:round;fill:none}
+.cat-paw{fill:var(--fur);stroke:var(--surface);stroke-width:2.5;transition:transform .07s}
+.cat-body{transform-origin:100px 140px;animation:breathe 3.4s ease-in-out infinite}
+.cat :is(.cat-closed,.cat-joy,.cat-gasp){display:none}
+.companion[data-pose="typing"] .cat-paw{transform:translateY(-9px)}
+.companion[data-paw="left"] .cat-paw.left,.companion[data-paw="right"] .cat-paw.right,.companion[data-paw="both"] .cat-paw{transform:translateY(2px)!important}
+.companion[data-pose="happy"] :is(.cat-eyes,.cat-shine){display:none}.companion[data-pose="happy"] .cat-joy{display:inline}
+.companion[data-pose="happy"] .cat-body{animation:hop .5s ease-out 3}.companion[data-pose="happy"] .cat-cheeks{opacity:.9}
+.companion[data-pose="oops"] .cat-mouth{display:none}.companion[data-pose="oops"] .cat-gasp{display:inline}
+.companion[data-pose="oops"] .cat-body{animation:shake .28s linear}
+.companion[data-pose="sleep"] :is(.cat-eyes,.cat-shine){display:none}.companion[data-pose="sleep"] .cat-closed{display:inline}
+.companion[data-pose="sleep"] .cat-body{animation-duration:5.5s}
+.practice .companion[data-pose="sleep"]::before{content:"z z z";position:absolute;right:14px;top:34px;color:var(--muted);font-size:14px;font-style:italic;letter-spacing:3px;animation:doze 3.4s ease-in-out infinite}
+@keyframes tail{50%{transform:rotate(9deg)}}
+@keyframes breathe{50%{transform:scale(1.012,.985)}}
+@keyframes blink-eyes{0%,95%,100%{transform:none}97.5%{transform:scaleY(.08)}}
+@keyframes shine{0%,95%,100%{opacity:1}96%,99%{opacity:0}}
+@keyframes hop{40%{transform:translateY(-9px) scale(.99,1.02)}80%{transform:scale(1.02,.97)}}
+@keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+@keyframes doze{50%{opacity:.35;transform:translateY(-5px)}}
+.companion-bubble{position:absolute;right:12px;top:8px;margin:0;padding:6px 12px;border-radius:14px 14px 3px 14px;background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:500;white-space:nowrap;animation:pop-in .16s ease-out both}
+.companion-friends{position:absolute;right:calc(100% + 12px);bottom:4px;display:flex;align-items:flex-end;gap:4px;margin:0;color:var(--muted);font-size:12px;white-space:nowrap}
+.companion-friends .cat-face{width:34px;height:34px}.companion-friends span{margin:0 0 6px 4px}
+.cat-face{flex:none;width:20px;height:20px;margin-right:6px;vertical-align:-5px}
+
+/* The cat's corner of the shelf */
+.companion-card{display:grid;grid-template-columns:168px minmax(0,1fr);gap:8px 28px;align-items:center;margin-bottom:12px;padding:18px 24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card)}
+.companion-card .companion{width:100%}
+.companion-hello{margin:0 0 10px;font-size:18px;font-weight:600}
+.companion-goal{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:13px;font-variant-numeric:tabular-nums}
+.companion-goal progress{flex:0 1 260px;height:8px;accent-color:var(--hue)}
+.companion-info>p.small{margin:8px 0 12px}
+.wardrobe{display:flex;flex-wrap:wrap;gap:6px}
+.wear{--fur:#2b2f39;--fur-line:#2b2f39;--ink-face:#fff;--ear:#f0a3b0;width:58px;padding:5px 6px 3px;border:1px solid var(--border);border-radius:var(--radius-control);background:none}
+.wear:hover{background:var(--raised)}
+.wear[aria-pressed="true"]{border-color:var(--hue);box-shadow:inset 0 0 0 1px var(--hue)}
+.wear:disabled{cursor:not-allowed;opacity:.5;filter:grayscale(1)}
+.wear .cat *{animation:none!important}.wear :is(.cat-keyboard,.cat-paw,.cat-tail){display:none}
+
+/* Community */
+.cover-picture{position:absolute;left:14%;right:8%;top:19%;width:78%;opacity:.42}
+.cover>.cover-title{position:relative}
+.quoted{margin:6px 0;padding:2px 0 2px 12px;border-left:2px solid var(--hue);color:var(--text);font:15px/1.6 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
+.activity-list .quoted{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
+.week p{margin:0;color:var(--muted);font-size:13px}
+.now-reading{color:var(--positive)}.now-reading::before{content:"";display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:currentColor;vertical-align:2px}
+#quote-dialog{width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:24px}
+#quote-dialog::backdrop{background:rgb(0 0 0/.45)}
+#quote-dialog :is(h2,p){margin:0}#quote-dialog h2{font-size:20px}
+#quote-text{font-size:18px;margin:0}
+#book-link-message:not(:empty){margin:10px 0 0;overflow-wrap:anywhere}
+@media (max-width:720px){
+  .practice .companion{width:120px;padding-top:40px}
+  .practice:has(#result:not([hidden])) .companion{position:relative;right:auto;order:0;margin:0 0 8px auto;width:104px}
+  :root[data-scene] .practice:not(:has(#result:not([hidden]))){min-height:max(240px,calc(100dvh - 380px))}
+  /* A blurred row would hold the menu inside itself instead of the screen. */
+  :root:not([data-scene="paper"]) .workspace-head{backdrop-filter:none;background:var(--ground)}
+  .menu-list.mood-list{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto;max-height:calc(100dvh - 32px);overflow:auto;z-index:9}
+  .companion-card{grid-template-columns:92px minmax(0,1fr);gap:8px 16px;padding:14px;align-items:start}
+  .companion-hello{font-size:16px}
+  .wear{width:48px}
+  .metrics .actions .btn{padding:0 6px}
+}

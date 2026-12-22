@@ -1,0 +1,181 @@
+// Typing sounds and the sound of each scene, made here with Web Audio so there
+// are no recordings to download or license. Nothing plays before a key is
+// pressed: browsers only allow sound after the reader has done something.
+
+// A short loop of each scene, as samples. The last second is blended into the
+// first so the loop has no audible seam.
+const LOOP_SECONDS = 12, BLEND_SECONDS = 1, LOOP_RATE = 32000;
+const lowpass = (rate, cutoff) => { const k = 1 - Math.exp(-2 * Math.PI * cutoff / rate); let y = 0; return x => y += k * (x - y); };
+// Many short sounds at random moments: raindrops, sparks.
+function scatter(samples, rate, random, perSecond, make) {
+  for (let i = 0; i < samples.length / rate * perSecond; i++) {
+    const start = Math.floor(random() * samples.length), grain = make();
+    for (let n = 0; n < grain.length; n++) samples[(start + n) % samples.length] += grain(n);
+  }
+}
+const grain = (length, value) => Object.defineProperty(value, 'length', { value:Math.floor(length) });
+const ambience = {
+  rain(samples, rate, random) {
+    const soft = lowpass(rate, 2600), low = lowpass(rate, 320);
+    for (let i = 0; i < samples.length; i++) { const x = random() * 2 - 1; samples[i] = (x - low(x)) * .03 + soft(x) * .1; }
+    scatter(samples, rate, random, 26, () => {
+      const pitch = 900 + random() * 2600, loud = .015 + random() * .05;
+      return grain(rate * .03, n => Math.sin(2 * Math.PI * pitch * n / rate) * loud * Math.exp(-n / rate * 190));
+    });
+  },
+  fire(samples, rate, random) {
+    const rumble = lowpass(rate, 170), breath = lowpass(rate, 1.2);
+    for (let i = 0; i < samples.length; i++) samples[i] = rumble(random() * 2 - 1) * (.75 + breath(random() * 2 - 1) * 14);
+    scatter(samples, rate, random, 9, () => {
+      const loud = .03 + random() ** 3 * .3, tone = lowpass(rate, 1500 + random() * 5000);
+      return grain(rate * .025, n => tone(random() * 2 - 1) * loud * Math.exp(-n / rate * 260));
+    });
+  },
+  forest(samples, rate, random) {
+    const wind = lowpass(rate, 420);
+    for (let i = 0; i < samples.length; i++) {
+      const time = i / rate; let chirps = 0;
+      // Three crickets, each with its own pitch and rhythm; whole cycles per loop keep them in step.
+      for (const [pitch, every, offset] of [[4300, 1.2, 0], [4750, 1.5, .5], [3900, 2, 1.1]]) {
+        const at = (time + offset) % every;
+        if (at < .36) chirps += Math.sin(2 * Math.PI * pitch * time) * Math.max(0, Math.sin(2 * Math.PI * 25 * at)) * Math.sin(Math.PI * at / .36) * .016;
+      }
+      samples[i] = wind(random() * 2 - 1) * (.28 + .12 * Math.sin(2 * Math.PI * time / 6)) + chirps;
+    }
+  },
+  sea(samples, rate, random) {
+    const deep = lowpass(rate, 380), foam = lowpass(rate, 2400);
+    for (let i = 0; i < samples.length; i++) {
+      // A wave rolls in every six seconds: quick to rise, slow to draw back.
+      const at = (i / rate % 6) / 6, swell = at < .3 ? Math.sin(at / .3 * Math.PI / 2) : Math.cos((at - .3) / .7 * Math.PI / 2);
+      const x = random() * 2 - 1;
+      samples[i] = deep(x) * (.18 + .4 * swell) + foam(x) * .17 * swell ** 2;
+    }
+  },
+};
+export function renderAmbience(scene, rate = LOOP_RATE, random = Math.random) {
+  if (!ambience[scene]) return null;
+  const length = LOOP_SECONDS * rate, blend = BLEND_SECONDS * rate, long = new Float32Array(length + blend);
+  ambience[scene](long, rate, random);
+  const loop = long.slice(0, length);
+  for (let i = 0; i < blend; i++) { const k = i / blend; loop[i] = long[i] * Math.sqrt(k) + long[length + i] * Math.sqrt(1 - k); }
+  return loop;
+}
+
+// The music box walks through this phrase, one note per key, in a pentatonic scale so any rhythm sounds right.
+const PHRASE = [0, 4, 7, 9, 7, 4, 2, 4, 7, 12, 9, 7, 4, 2, 0, 2, 4, 9, 12, 14, 12, 9, 7, 4];
+const semitones = (base, steps) => base * 2 ** (steps / 12);
+
+export function createSound(AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext) {
+  let context = null, keys, scene, noise, note = 0, playing = null, wanted = null, volumes = { keys:.6, scene:.4 };
+  const loops = new Map();
+
+  function open() {
+    if (!AudioContextClass) return false;
+    if (!context) {
+      try { context = new AudioContextClass({ latencyHint:'interactive' }); } catch { AudioContextClass = null; return false; }
+      const limiter = context.createDynamicsCompressor(); limiter.connect(context.destination);
+      keys = context.createGain(); keys.connect(limiter);
+      scene = context.createGain(); scene.connect(limiter);
+      setVolumes(volumes);
+      noise = context.createBuffer(1, context.sampleRate / 2, context.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    // Safari also reports "interrupted", after a call for example.
+    if (context.state !== 'running') context.resume().catch(() => {});
+    return true;
+  }
+  function envelope(at, loud, length, attack = .001) {
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(.0001, at);
+    gain.gain.exponentialRampToValueAtTime(Math.max(.0002, loud), at + attack);
+    gain.gain.exponentialRampToValueAtTime(.0001, at + attack + length);
+    gain.connect(keys);
+    return gain;
+  }
+  function tone({ from, to = from, loud, length, type = 'sine', delay = 0, attack }) {
+    const at = context.currentTime + delay, wave = context.createOscillator();
+    wave.type = type; wave.frequency.setValueAtTime(from, at);
+    if (to !== from) wave.frequency.exponentialRampToValueAtTime(to, at + length);
+    wave.connect(envelope(at, loud, length, attack)); wave.start(at); wave.stop(at + length + .05);
+  }
+  function click({ pitch, loud, length, width = 1, type = 'bandpass', delay = 0 }) {
+    const at = context.currentTime + delay, source = context.createBufferSource(), filter = context.createBiquadFilter();
+    source.buffer = noise; filter.type = type; filter.frequency.value = pitch; filter.Q.value = width;
+    source.connect(filter); filter.connect(envelope(at, loud, length));
+    source.start(at, Math.random() * .4, length + .05);
+  }
+  // No two presses of a real key sound the same.
+  const vary = (value, by = .08) => value * (1 + (Math.random() * 2 - 1) * by);
+  const chime = steps => steps.forEach((step, i) => tone({ from:semitones(659.26, step), loud:.09, length:.5, delay:i * .07, attack:.004 }));
+  const common = {
+    error() { tone({ from:170, to:110, loud:.22, length:.09, type:'triangle' }); },
+    erase() { click({ pitch:vary(900), loud:.16, length:.03 }); },
+    sentence() { chime([0, 7]); },
+    run() { chime([0, 4, 7, 12]); },
+    present() { chime([0, 4, 7, 12, 16, 19]); },
+    purr() { for (let i = 0; i < 14; i++) click({ pitch:120, loud:.5, length:.03, delay:i * .042, type:'lowpass' }); },
+  };
+  const voices = {
+    soft: { ...common,
+      key() { click({ pitch:vary(1500), loud:.5, length:.022, width:.8 }); tone({ from:vary(190), to:85, loud:.34, length:.05 }); },
+      space() { click({ pitch:vary(800), loud:.5, length:.03, width:.7 }); tone({ from:vary(125), to:60, loud:.45, length:.08 }); },
+    },
+    typewriter: { ...common,
+      key() { click({ pitch:vary(3400), loud:.7, length:.014, width:.6 }); click({ pitch:vary(1300), loud:.55, length:.03, width:4, delay:.004 }); tone({ from:vary(240), to:130, loud:.16, length:.03, type:'triangle' }); },
+      space() { click({ pitch:vary(1000), loud:.6, length:.03, width:2 }); tone({ from:vary(150), to:80, loud:.25, length:.05, type:'triangle' }); },
+      // The bell at the end of a line.
+      sentence() { for (const [ratio, loud] of [[1, .1], [2.76, .045], [5.4, .02]]) tone({ from:2093 * ratio, loud, length:1.1 / ratio ** .5, attack:.002 }); },
+    },
+    bubble: { ...common,
+      key() { const base = semitones(420, PHRASE[Math.floor(Math.random() * PHRASE.length)] / 2); tone({ from:base, to:base * 2.1, loud:.24, length:.06 }); },
+      space() { tone({ from:260, to:620, loud:.26, length:.09 }); },
+    },
+    music: { ...common,
+      key() { const pitch = semitones(523.25, PHRASE[note++ % PHRASE.length]); tone({ from:pitch, loud:.17, length:.55, attack:.003 }); tone({ from:pitch * 4, loud:.03, length:.14 }); },
+      space() { tone({ from:semitones(261.63, [0, 7, 9, 5][Math.floor(note / 8) % 4]), loud:.13, length:.8, attack:.006 }); },
+      sentence() { chime([0, 5, 9]); },
+    },
+  };
+  // Making a loop takes a moment, so it happens while the page is idle, not on a key press.
+  const later = globalThis.requestIdleCallback ?? (run => setTimeout(run, 0));
+  function prepare(name) {
+    if (loops.has(name)) return;
+    loops.set(name, null);
+    later(() => { loops.set(name, [0, 1].map(() => renderAmbience(name, LOOP_RATE))); syncScene(); });
+  }
+  function bufferOf(name) {
+    const channels = loops.get(name), buffer = context.createBuffer(2, channels[0].length, LOOP_RATE);
+    channels.forEach((samples, i) => buffer.getChannelData(i).set(samples));
+    return buffer;
+  }
+  function fade(gain, to, seconds) {
+    const now = context.currentTime;
+    gain.gain.cancelScheduledValues(now); gain.gain.setValueAtTime(gain.gain.value, now); gain.gain.linearRampToValueAtTime(to, now + seconds);
+  }
+  function syncScene() {
+    if (!context || playing?.name === (wanted || undefined)) return;
+    if (playing) { fade(playing.gain, 0, .8); playing.source.stop(context.currentTime + .9); playing = null; }
+    if (!wanted || !loops.get(wanted)) return;
+    const source = context.createBufferSource(), gain = context.createGain();
+    source.buffer = bufferOf(wanted); source.loop = true; gain.gain.value = 0;
+    source.connect(gain); gain.connect(scene); source.start();
+    playing = { name:wanted, source, gain }; fade(gain, 1, 2.5);
+  }
+  function setVolumes(next) {
+    volumes = next;
+    if (!context) return;
+    // Loudness is heard on a curve, so half way along the slider sounds like half.
+    keys.gain.value = volumes.keys ** 1.7 * 1.6; scene.gain.value = volumes.scene ** 1.7 * 1.6;
+  }
+  return {
+    // Called from a key press or click, which is what allows sound to begin.
+    unlock() { if (open()) syncScene(); },
+    play(voice, name) { if (voices[voice] && volumes.keys && open()) voices[voice][name]?.(); },
+    // The scene to hear from now on, or null for silence. It waits for unlock.
+    setScene(name) { wanted = AudioContextClass && ambience[name] ? name : null; if (wanted) prepare(wanted); syncScene(); },
+    setVolumes,
+    get scene() { return playing?.name ?? null; },
+  };
+}
