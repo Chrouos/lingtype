@@ -42,8 +42,8 @@ try {
   const [today] = Object.values(activity);
   assert.equal(Object.keys(activity).length, 1);
   assert.ok(today.ms > 0 && today.chars === 18 && today.runs === 1, JSON.stringify(today));
-  assert.match(await page.eval(() => document.getElementById('activity-tiles').textContent), /連續練習1\s*天/);
-  assert.equal(await page.eval(() => document.querySelectorAll('#activity-charts .chart').length), 2);
+  assert.match(await page.eval(() => document.getElementById('board-stats').textContent), /連續閱讀1\s*天/);
+  assert.equal(await page.eval(() => document.querySelectorAll('#board-days .on').length > 0), true);
   // Finishing the same run later adds only what was typed since.
   await page.eval(() => document.getElementById('nav-shelf').click());
   await page.eval(() => document.querySelector('[data-continue]').click());

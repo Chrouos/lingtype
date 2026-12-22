@@ -39,7 +39,7 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
   }
 
   // ---- reading
-  function enter() { if (atmosphere.scene() === 'house') { open(); furnish(); } }
+  function enter() { if (atmosphere.asks()) { open(); furnish(); } }
   function open() {
     const current = lesson(); if (!current || book === current.id) return;
     book = current.id; title = current.title; met = new Map(); places = new Map(); levels = new Map(); recalled = 0; sentence = null;
@@ -64,7 +64,7 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
   // The word of this sentence that will be asked for later; the same one each time it is painted.
   function target(text) {
     const body = text.trim();
-    if (atmosphere.scene() !== 'house') return '';
+    if (!atmosphere.asks()) return '';
     if (book !== lesson()?.id) { open(); furnish(); }
     if (!echoes) return '';
     if (sentence?.text === body) return sentence.word;
@@ -97,7 +97,7 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     const from = echoes, at = moves, translated = explained(item).translation || await translation(item.sentence);
     // The reader may have gone on, stopped or changed book while the translation came.
     if (echoes !== from) return;
-    if (moves !== at || !ready() || atmosphere.scene() !== 'house') return from.back(item);
+    if (moves !== at || !ready() || !atmosphere.asks()) return from.back(item);
     explained(item).translation = translated;
     if (!translated && !item.meaning) return;
     const [before, after] = gap(item.sentence, item.word), line = get('recall-body');
@@ -208,7 +208,7 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     // Typing moved from one place in the text to another: a word just completed lights its thing.
     typed({ text, start, end:close }, before, after, ended = false) {
       moves++;
-      if (after <= before || atmosphere.scene() !== 'house') return;
+      if (after <= before || !atmosphere.asks()) return;
       const body = text.trimEnd(), word = target(body), parts = word && gap(body, word), end = parts ? start + parts[0].length + word.length : -1;
       if (end > before && end <= after) { show(word, Math.max(MET, levels.get(placeOf(word)) || 0)); label({ word, meaning:meaning(word) }); }
       // The space after the sentence is part of it, so a question never swallows that key.

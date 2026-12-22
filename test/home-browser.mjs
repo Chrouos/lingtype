@@ -54,26 +54,42 @@ try {
   assert.match(await page.eval(() => { document.getElementById('nav-shelf').click(); return document.querySelector('#shelf-books .shelf-group:nth-child(2)').textContent; }), /The Time Machine/, 'a borrowed book has its own shelf');
   await escape(); await pause(1500);
 
-  // By balloon to the classroom, where someone is reading.
-  const other = { visitor:guest, seat:1, name:'Weena', look:guestLook, bookId:id, at:3, of:52, status:'tea' };
+  // Out on the road with the book in hand, and on foot to the classroom, where someone is reading.
+  const other = { visitor:guest, seat:1, name:'Weena', look:guestLook, bookId:id, at:3, of:52, status:'tea', note:'So good!' }, mineIn = state => state.people.find(person => person.name === 'Mina'), at = seat => `seat:classroom:${seat}`;
   await place('classroom', 'sync', other);
-  await click('balloon'); await wait(() => /1/.test(document.querySelector('[data-thing="ground:classroom"]')?.textContent), 'the map says who is where'); await pause(2200); await shot('h3-map');
-  await click('ground:classroom'); await wait(() => document.querySelector('[data-thing="seat:classroom:1"].person'), 'the other reader'); await pause(2200);
-  assert.match(await name('seat:classroom:1'), /🍵.*Weena.*The Time Machine.*3.*52/);
-  await click('seat:classroom:4'); await wait(() => !document.getElementById('world-ring').hidden, 'seated'); await shot('h4-classroom');
-  await page.eval(() => document.querySelector('[data-status="heart"]').click()); await pause(300);
-  let mine = (await place('classroom', 'sync', other)).people.find(person => person.seat === 4);
-  assert.deepEqual([mine.name, mine.look, mine.status], ['Mina', look, 'heart']);
+  await click('road'); await wait(() => /1/.test(document.querySelector('[data-thing="ground:classroom"]')?.textContent), 'the map says who is where');
+  assert.match(await page.eval(() => document.getElementById('home-message').textContent), /The Time Machine/); assert.equal(await page.eval(() => document.querySelectorAll('[data-thing^="ground:"]').length), 10); await pause(2200); await shot('h3-map');
+  await click('ground:classroom'); await pause(600); assert.equal(await page.eval(() => document.querySelectorAll('.thing').length), 0, 'on the way nothing is asked');
+  await wait(() => /Weena/.test(document.querySelector('[data-thing="seat:classroom:1"]')?.textContent), 'the other reader'); await pause(2200);
+  assert.match(await name(at(1)), /So good!.*🍵.*Weena.*The Time Machine.*3.*52/);
+  assert.ok(await page.eval(() => document.querySelectorAll('.thing.resident').length) <= 3);
+  const seat = await page.eval(() => Number([...document.querySelectorAll('.thing.seat')].at(-1).dataset.thing.split(':')[2]));
+  await click(at(seat)); await wait(() => !document.getElementById('world-ring').hidden, 'seated'); await pause(1500); await shot('h4-classroom');
+  await page.eval(() => document.querySelector('[data-status="heart"]').click()); await pause(400);
+  let mine = mineIn(await place('classroom', 'sync', other));
+  assert.deepEqual([mine.seat, mine.look, mine.status], [seat, look, 'heart']);
+  // One line for everyone to see, shown as text whatever is typed.
+  await go(at(seat)); await page.eval(() => { const field = document.querySelector('[data-note] input'); field.value = '<b>Chapter one!</b>'; field.form.requestSubmit(); }); await pause(400);
+  assert.equal(mineIn(await place('classroom', 'sync', other)).note, '<b>Chapter one!</b>'); await wait(seat => document.querySelector(`[data-thing="seat:classroom:${seat}"] .tag-note`)?.textContent === '<b>Chapter one!</b>', 'my line', seat);
+  // A greeting is for someone, and one that comes back is said out loud.
+  await go(at(1)); await page.eval(() => document.querySelector('.world-ring [data-status="wave"]').click()); await pause(400);
+  const met = await place('classroom', 'sync', other); assert.deepEqual([mineIn(met).status, mineIn(met).to], ['wave', met.you]);
+  await place('classroom', 'sync', { ...other, status:'cheer', to:mineIn(met).id }); await wait(() => /Weena.*歡呼/.test(document.getElementById('home-message').textContent), 'greeted'); await shot('h4b-greeting');
+  // Words one would rather not see are put away.
+  await go(at(1)); await page.eval(() => document.querySelector('[data-hush]').click()); await pause(200); assert.doesNotMatch(await name(at(1)), /So good|Weena/);
+  await go(at(1)); await page.eval(() => document.querySelector('[data-hush]').click());
   // Reading from the seat: the text comes first, and the others see how far it is. Their next page is seen here.
-  await go('seat:classroom:4'); await page.eval(() => document.querySelector('[data-read]').click()); await pause(1800); await shot('h5-reading');
+  await go(at(seat)); await page.eval(() => document.querySelector('[data-read]').click()); await pause(1800); await shot('h5-reading');
   assert.equal(await hash(), '#practice'); assert.equal(await page.eval(() => document.documentElement.dataset.scene), 'house');
   await place('classroom', 'sync', { ...other, at:4 }); await wait(() => /4.*52/.test(document.querySelector('[data-thing="seat:classroom:1"] .tag-page')?.textContent), 'the page turns for everyone');
-  await wait(() => /1.*52/.test(document.querySelector('[data-thing="seat:classroom:4"] .tag-page')?.textContent), 'own place in the book');
-  mine = (await place('classroom', 'sync', other)).people.find(person => person.seat === 4); assert.deepEqual([mine.title, mine.at, mine.of], ['The Time Machine', 1, 52]);
+  mine = mineIn(await place('classroom', 'sync', other)); assert.deepEqual([mine.title, mine.at, mine.of], ['The Time Machine', 1, 52]);
   // Back in the classroom the seat is kept; leaving frees it.
-  await page.eval(() => document.getElementById('nav-world').click()); await pause(400); assert.ok(await page.eval(() => document.querySelector('[data-thing="seat:classroom:4"].person')));
+  await page.eval(() => document.getElementById('nav-world').click()); await pause(400); assert.ok(await page.eval(seat => document.querySelector(`[data-thing="seat:classroom:${seat}"].person`) !== null, seat));
   await escape(); await pause(400); assert.equal((await place('classroom', 'sync', other)).people.length, 1);
   await escape(); await pause(300); assert.ok(await name('shelf')); assert.equal(await page.eval(() => document.getElementById('nav-world').hidden), true);
+  // The bookstore has its own shelf, and leaving it leads back into the store.
+  await go('road'); await pause(300); await go('ground:bookstore'); await wait(() => document.querySelector('[data-thing="shelves"]'), 'in the store'); await go('shelves'); await pause(700);
+  assert.match(await page.eval(() => document.getElementById('public-heading').textContent), /書店/); await shot('h5b-store'); await escape(); await pause(300); assert.ok(await name('shelves')); await escape(); await escape(); await pause(300);
 
   // A due word waits in the fire, and is brought back from memory.
   await page.eval(() => {

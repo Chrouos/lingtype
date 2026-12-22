@@ -1,20 +1,21 @@
 // How the reading page looks and sounds, as chosen by the reader.
 const KEY = 'lingtype-mood';
-export const scenes = ['paper', 'house', 'train', 'rain', 'fire', 'forest', 'sea'];
+export const scenes = ['house', 'train', 'paper'];
 export const keySounds = ['soft', 'typewriter', 'bubble', 'music', 'off'];
-export const defaultMood = { scene:'rain', keys:'soft', keyVolume:60, sceneVolume:40, companion:true };
+// `recall` lets sentences come back with a word missing; `sound` is the sound of the place.
+export const defaultMood = { scene:'house', recall:false, keys:'soft', keyVolume:60, sceneVolume:40, sound:true, companion:true };
 
-const volume = value => Number.isInteger(value) && value >= 0 && value <= 100;
-const valid = {
-  scene:value => scenes.includes(value), keys:value => keySounds.includes(value),
-  keyVolume:volume, sceneVolume:volume, companion:value => typeof value === 'boolean',
-};
+const volume = value => Number.isInteger(value) && value >= 0 && value <= 100, flag = value => typeof value === 'boolean';
+const valid = { scene:value => scenes.includes(value), recall:flag, keys:value => keySounds.includes(value), keyVolume:volume, sceneVolume:volume, sound:flag, companion:flag };
+// A backup made before a field existed is still a good one, and so is one that names a scene since retired.
 export function validMood(value) {
-  return Boolean(value) && typeof value === 'object' && Object.entries(valid).every(([field, check]) => check(value[field]));
+  return Boolean(value) && typeof value === 'object' && typeof value.scene === 'string' && Object.entries(valid).every(([field, check]) => field === 'scene' || value[field] === undefined && ['recall', 'sound'].includes(field) || check(value[field]));
 }
 export function readMood(storage) {
   let saved;
   try { saved = JSON.parse(storage?.getItem(KEY) || 'null'); } catch { saved = null; }
+  // The house used to ask always.
+  if (saved?.scene === 'house' && saved.recall === undefined) saved.recall = true;
   return Object.fromEntries(Object.entries(valid).map(([field, check]) => [field, check(saved?.[field]) ? saved[field] : defaultMood[field]]));
 }
 export function saveMood(storage, mood) {

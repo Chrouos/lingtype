@@ -11,7 +11,6 @@
 <script type="importmap">{ "imports": { "motion": "./vendor/motion/index.mjs" } }</script>
 </head>
 <body>
-<canvas id="scene" aria-hidden="true"></canvas>
 <canvas id="journey" aria-hidden="true"></canvas>
 <canvas id="house" aria-hidden="true"></canvas>
 <span id="house-label" class="house-label" aria-hidden="true" hidden></span>
@@ -31,6 +30,8 @@
   </div>
 </header>
 
+<p id="cat-says" class="cat-says" aria-hidden="true" hidden></p>
+<button id="sound-toggle" class="sound-toggle" type="button" aria-pressed="true" data-i18n-aria="world.sound" aria-label="環境音"></button>
 <div id="world-things" class="world-things" data-i18n-aria="world.title" role="group" aria-label="我的小屋"></div>
 <main id="main-content" tabindex="-1">
   <p id="lock-warning" class="notice" role="status" hidden></p>
@@ -48,6 +49,7 @@
           <div class="preview-actions">
             <button id="preview-start" class="btn primary" type="button"><span class="icon" data-icon="play" aria-hidden="true"></span><span id="preview-start-label">繼續閱讀</span></button>
             <button id="preview-night" class="btn" type="button" data-i18n="night.enter">夜讀</button>
+            <button id="preview-out" class="btn" type="button" data-i18n="book.out">帶出門讀</button>
             <button id="book-restart" class="btn" type="button" data-i18n="book.fromStart">從頭開始</button>
             <button id="book-words" class="btn" type="button" hidden>練習這本書的單字</button>
             <button id="book-share" class="btn" type="button" hidden><span class="icon" data-icon="share-2" aria-hidden="true"></span><span data-i18n="book.share">分享到圖書館</span></button>
@@ -108,12 +110,12 @@
               <summary class="btn" data-i18n="mood.open">氛圍</summary>
               <div class="menu-list mood-list">
                 <h2 data-i18n="mood.scene">場景</h2>
-                <div class="mood-scenes" role="group" data-i18n-aria="mood.scene" aria-label="場景"><button type="button" data-mood="scene" data-value="house" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.house">夜讀小屋</span></button><button type="button" data-mood="scene" data-value="train" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.train">讀書列車</span></button><button type="button" data-mood="scene" data-value="rain" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.rain">雨夜窗邊</span></button><button type="button" data-mood="scene" data-value="fire" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.fire">壁爐旁</span></button><button type="button" data-mood="scene" data-value="forest" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.forest">螢火森林</span></button><button type="button" data-mood="scene" data-value="sea" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.sea">海邊清晨</span></button><button type="button" data-mood="scene" data-value="paper" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.paper">素紙</span></button></div>
+                <div class="mood-scenes" role="group" data-i18n-aria="mood.scene" aria-label="場景"><button type="button" data-mood="scene" data-value="house" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.house">夜讀小屋</span></button><button type="button" data-mood="scene" data-value="train" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.train">讀書列車</span></button><button type="button" data-mood="scene" data-value="paper" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.paper">素紙</span></button></div>
                 <label class="mood-volume"><span data-i18n="mood.sceneVolume">環境音量</span><input type="range" min="0" max="100" step="5" data-volume="sceneVolume"></label>
                 <h2 data-i18n="mood.keys">打字音</h2>
                 <div class="mood-keys" role="group" data-i18n-aria="mood.keys" aria-label="打字音"><button type="button" data-mood="keys" data-value="soft" aria-pressed="false"><span data-i18n="mood.keys.soft">柔軸鍵盤</span></button><button type="button" data-mood="keys" data-value="typewriter" aria-pressed="false"><span data-i18n="mood.keys.typewriter">打字機</span></button><button type="button" data-mood="keys" data-value="bubble" aria-pressed="false"><span data-i18n="mood.keys.bubble">泡泡</span></button><button type="button" data-mood="keys" data-value="music" aria-pressed="false"><span data-i18n="mood.keys.music">音樂盒</span></button><button type="button" data-mood="keys" data-value="off" aria-pressed="false"><span data-i18n="mood.keys.off">關閉</span></button></div>
                 <label class="mood-volume"><span data-i18n="mood.keyVolume">打字音量</span><input type="range" min="0" max="100" step="5" data-volume="keyVolume"></label>
-                <div class="mood-foot"><button type="button" data-mood="companion" data-value="true" aria-pressed="true" data-i18n="mood.companion">墨墨陪讀</button><button type="button" id="mood-fullscreen" data-i18n="mood.fullscreen">全螢幕</button></div>
+                <div class="mood-foot"><button type="button" data-mood="companion" data-value="true" aria-pressed="true" data-i18n="mood.companion">墨墨陪讀</button><button type="button" data-mood="recall" data-value="true" aria-pressed="false" data-i18n="mood.recall">句子會回來問我</button><button type="button" id="mood-fullscreen" data-i18n="mood.fullscreen">全螢幕</button></div>
               </div>
             </details>
             <details class="menu" id="more-menu">
@@ -132,7 +134,7 @@
         <p id="hint" class="hint" aria-live="polite"></p>
       </div>
       <div class="practice" id="practice"><div id="exercise"></div><div id="result" hidden></div>
-        <div id="companion" class="companion" data-pose="idle" data-paw=""><p id="companion-friends" class="companion-friends" role="status" hidden></p><p class="companion-bubble" aria-hidden="true" hidden></p><button class="companion-cat" type="button" tabindex="-1" data-i18n-aria="cat.pet" aria-label="摸摸墨墨"></button></div>
+        <p id="reading-friends" class="reading-friends" role="status" hidden></p>
       </div>
     </section>
 
@@ -256,23 +258,7 @@
 
   <section id="view-history" class="view" hidden aria-labelledby="history-heading">
     <h1 id="history-heading" data-i18n="history.title">讀書公會板</h1>
-    <div class="board">
-    <h2 class="board-title" data-i18n="board.today">今日委託</h2>
-    <ul id="board-quests" class="board-quests"></ul>
-    <p id="board-message" class="message" role="status"></p>
-    <section id="activity" class="activity" aria-labelledby="activity-heading">
-      <h2 id="activity-heading" class="sr-only" data-i18n="activity.title">練習量</h2>
-      <div id="activity-tiles" class="activity-tiles"></div>
-      <div id="activity-charts" class="activity-charts"></div>
-    </section>
-    <h2 class="section-title" data-i18n="history.recent">最近 10 次練習</h2>
-    <div class="card table-card">
-      <table class="history">
-        <thead><tr><th data-i18n="history.lesson">教材</th><th data-i18n="history.mode">模式</th><th data-i18n="history.date">日期</th><th class="num" data-i18n="metric.wpm">WPM</th><th class="num" data-i18n="history.score">正確率／錯誤</th><th class="num" data-i18n="metric.time">時間</th></tr></thead>
-        <tbody id="history-list"></tbody>
-      </table>
-    </div>
-    </div>
+    <div id="board" class="board"></div>
     <section class="panel" aria-labelledby="backup-heading">
       <h2 id="backup-heading" data-i18n="backup.title">資料備份</h2>
       <p class="muted small" data-i18n="backup.note">備份包含教材、翻譯、單字本、紀錄及公開教材的下架碼，請妥善保存。</p>

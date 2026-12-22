@@ -9,11 +9,13 @@ from dataclasses import dataclass, field
 from public_library import CODE, LOOK, VISITOR, printable, reader_name
 
 
-PUBLIC = ('library', 'classroom', 'cafe', 'bookstore', 'beach')
+PUBLIC = ('library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium')
 # A home has no public room: its room code is the code of the home.
 PLACES = (*PUBLIC, 'home')
-EMOTES = ('wave', 'heart', 'laugh', 'tea', 'book', 'sleep')
-SEATS = 6
+EMOTES = ('book', 'tea', 'think', 'write', 'music', 'stretch', 'wave', 'heart', 'laugh', 'cheer', 'dance', 'sleep')
+SEATS = 10
+NOTE = 60
+SITTING = re.compile(r'[0-9a-f]{16}')
 MAX_PARTS = 1_000_000
 MAX_ROOMS = 500
 SEAT_SECONDS = 75
@@ -51,6 +53,8 @@ class Sitter:
     at: int
     of: int
     status: str
+    note: str
+    to: str
     seen: float
 
 
@@ -80,7 +84,7 @@ class Places:
             self._expire()
             return {'places':{place:len(self.rooms[place, ''].seats) for place in PUBLIC}}
 
-    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status=''):
+    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to=''):
         """Heartbeat and poll in one: sit, move or stand up, and see the room."""
         _check_visitor(visitor)
         if seat is not None and (type(seat) is not int or not 0 <= seat < SEATS): raise ValueError('座位無效。')
@@ -90,6 +94,9 @@ class Places:
         if type(typing) is not bool: raise ValueError('輸入狀態無效。')
         if type(at) is not int or type(of) is not int or not 0 <= at <= of <= MAX_PARTS: raise ValueError('閱讀進度無效。')
         if status and status not in EMOTES: raise ValueError('狀態無效。')
+        note = ' '.join(printable(note).split()) if isinstance(note, str) else None
+        if note is None or len(note) > NOTE: raise ValueError(f'一句話最多 {NOTE} 字。')
+        if not isinstance(to, str) or to and not SITTING.fullmatch(to): raise ValueError('對象無效。')
         self._check_room(place, room, after)
         # Reads the database, so it must not hold up everyone else's sync.
         title = self.titles(book_id) if book_id and VISITOR.fullmatch(book_id) else None
@@ -108,10 +115,10 @@ class Places:
                 else:
                     self._stand(visitor)
                     # A new ID in each room, so nobody can be followed between them.
-                    sitter = self.sitters[visitor] = Sitter(secrets.token_hex(8), place, here, seat, name, look, book_id, title, typing, at, of, status, now)
+                    sitter = self.sitters[visitor] = Sitter(secrets.token_hex(8), place, here, seat, name, look, book_id, title, typing, at, of, status, note, to, now)
                 here.seats[seat] = visitor
             if sitter:
-                sitter.name, sitter.look, sitter.book, sitter.title, sitter.typing, sitter.at, sitter.of, sitter.status, sitter.seen = name, look, book_id, title, typing, at, of, status, now
+                sitter.name, sitter.look, sitter.book, sitter.title, sitter.typing, sitter.at, sitter.of, sitter.status, sitter.note, sitter.to, sitter.seen = name, look, book_id, title, typing, at, of, status, note, to, now
                 self.sitters.move_to_end(visitor)
             return self._state(place, room, visitor, after, taken)
 
@@ -187,5 +194,5 @@ class Places:
         # A number above the last one is from before a restart.
         if after > room.last: after = 0
         return {'you':you.id if you else None, 'seat':you.seat if you else None, 'taken':taken,
-                'people':[{'id':p.id, 'seat':seat, 'name':p.name, 'look':p.look, 'bookId':p.book, 'title':p.title, 'typing':p.typing, 'at':p.at, 'of':p.of, 'status':p.status} for seat, p in people],
+                'people':[{'id':p.id, 'seat':seat, 'name':p.name, 'look':p.look, 'bookId':p.book, 'title':p.title, 'typing':p.typing, 'at':p.at, 'of':p.of, 'status':p.status, 'note':p.note, 'to':p.to} for seat, p in people],
                 'messages':[message for _, message in room.messages if message['n'] > after], 'last':room.last}

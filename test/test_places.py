@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import server as server_module
-from places import PlaceError, Places
+from places import MAX_ROOMS, PUBLIC, PlaceError, Places
 from server import RequestLimiter
 from test_shared_reading import A, B, C, HttpTestCase, workbook
 
@@ -37,15 +37,15 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual(caught.exception.status, status)
 
     def test_seated_readers_see_each_other_and_what_they_read(self):
-        ann = self.sit(A, 2, name=' Ann ', book_id=BOOK, typing=True, at=3, of=12, status='tea')
+        ann = self.sit(A, 2, name=' Ann ', book_id=BOOK, typing=True, at=3, of=12, status='tea', note='  so\n funny ')
         bob = self.sit(B, 0, name='', book_id='f' * 32)
         self.assertEqual((ann['seat'], ann['taken'], bob['seat']), (2, False, 0))
         self.assertEqual(bob['people'], [
-            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'status':''},
-            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'status':'tea'}])
+            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'status':'', 'note':'', 'to':''},
+            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'status':'tea', 'note':'so funny', 'to':''}])
         self.assertNotEqual(ann['you'], bob['you'])
         for who in (A, B): self.assertNotIn(who, json.dumps(bob))
-        self.assertEqual(self.places.counts(), {'places':{'library':2, 'classroom':0, 'bookstore':0, 'cafe':0, 'beach':0}})
+        self.assertEqual(self.places.counts(), {'places':{**dict.fromkeys(PUBLIC, 0), 'library':2}})
 
     def test_a_visitor_holds_one_seat_and_a_taken_one_is_refused(self):
         self.sit(A, 0, name='A')
@@ -163,11 +163,11 @@ class PlacesTests(unittest.TestCase):
     def test_invalid_requests_are_rejected(self):
         self.sit(A, 0)
         sync = dict(place='library', visitor=A, room='', seat=0, name='', look=LOOK, book_id=None, typing=False, after=0)
-        for change in ({'visitor':'bad'}, {'visitor':None}, {'room':'ABCD1234'}, {'room':'abc'}, {'room':None}, {'seat':6}, {'seat':-1}, {'seat':True}, {'seat':1.0},
-                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'012348'}, {'look':None}, {'book_id':5}, {'typing':1}, {'at':-1}, {'at':2, 'of':1}, {'of':True}, {'of':10 ** 9}, {'status':'dance'}, {'status':None, 'at':'1'}, {'after':-1}, {'after':'0'}, {'after':True}):
+        for change in ({'visitor':'bad'}, {'visitor':None}, {'room':'ABCD1234'}, {'room':'abc'}, {'room':None}, {'seat':10}, {'seat':-1}, {'seat':True}, {'seat':1.0},
+                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'012348'}, {'look':None}, {'book_id':5}, {'typing':1}, {'at':-1}, {'at':2, 'of':1}, {'of':True}, {'of':10 ** 9}, {'status':'fly'}, {'note':'x' * 61}, {'note':None}, {'to':'a'}, {'to':None}, {'status':None, 'at':'1'}, {'after':-1}, {'after':'0'}, {'after':True}):
             with self.subTest(change=change), self.assertRaises(ValueError) as caught: self.places.sync(**{**sync, **change})
             self.assertNotIsInstance(caught.exception, PlaceError)
-        for kind, text in (('say', ''), ('say', ' \n '), ('say', 'x' * 121), ('say', None), ('emote', 'dance'), ('emote', []), ('shout', 'Hi'), (None, 'Hi')):
+        for kind, text in (('say', ''), ('say', ' \n '), ('say', 'x' * 121), ('say', None), ('emote', 'fly'), ('emote', []), ('shout', 'Hi'), (None, 'Hi')):
             with self.subTest(kind=kind, text=text), self.assertRaises(ValueError): self.say(A, text, kind=kind)
         self.say(A, 'x' * 120)
 
@@ -178,7 +178,7 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual((state['people'][0]['name'], state['messages'][0]['text']), ('A  B', 'x y'))
 
     def test_rooms_are_limited_and_empty_ones_dropped(self):
-        for number in range(495): self.sit(visitor(number), 0, 'bookstore', f'{number:08d}')
+        for number in range(MAX_ROOMS - len(PUBLIC)): self.sit(visitor(number), 0, 'bookstore', f'{number:08d}')
         self.sit(A, 0)
         self.refused(503, self.sit, A, 0, 'bookstore', 'onemore1')
         self.assertEqual(self.seated(), [(0, 'R')], 'a refused move keeps the seat')

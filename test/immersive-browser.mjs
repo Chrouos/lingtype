@@ -69,35 +69,28 @@ try {
 
   await click('#preview-start');
   await wait(() => document.getElementById('typing'), 'reader');
-  assert.equal(await scene(), 'rain');
+  assert.equal(await scene(), 'house');
   const text = await page.eval(() => document.querySelector('.para .en').textContent);
   for (const key of text.slice(0, 40)) await press(key);
-  await wait(() => window.heard.loops === 1, 'the scene is heard');
+  await wait(() => window.heard.loops >= 1, 'the place is heard');
   assert.ok(await page.eval(() => window.heard.tones >= 40 && window.heard.noises >= 40), 'every key is heard');
-  await wait(() => !document.getElementById('companion-friends').hidden, 'company');
-  assert.match(await page.eval(() => document.getElementById('companion-friends').textContent), /1/);
-  assert.equal(await page.eval(() => { const box = document.querySelector('#companion .cat').getBoundingClientRect(); return box.bottom <= innerHeight && box.right <= innerWidth; }), true, 'the cat is in view');
-  await shot('rain');
+  await wait(() => !document.getElementById('reading-friends').hidden, 'company');
+  assert.match(await page.eval(() => document.getElementById('reading-friends').textContent), /1/);
+  await shot('reading');
   await press('#');
-  assert.equal(await page.eval(() => document.getElementById('companion').dataset.pose), 'oops');
   await page.send('Input.dispatchKeyEvent', { type:'keyDown', key:'Backspace', windowsVirtualKeyCode:8 });
   await page.send('Input.dispatchKeyEvent', { type:'keyUp', key:'Backspace', windowsVirtualKeyCode:8 });
   assert.equal(await page.eval(() => document.getElementById('typing').value), text.slice(0, 40), 'the mistake is corrected');
 
-  // Petting the cat keeps the keyboard on the text.
-  await click('#companion .companion-cat');
-  assert.equal(await page.eval(() => document.activeElement.id), 'typing');
-  assert.equal(await page.eval(() => document.getElementById('companion').dataset.pose), 'happy');
-
   // Scenes and sounds are chosen in the reader and typing carries on afterwards.
   await click('#mood-menu > summary');
   await shot('menu');
-  for (const name of ['fire', 'forest', 'sea', 'paper']) {
+  for (const name of ['train', 'paper', 'house']) {
     await click(`[data-mood="scene"][data-value="${name}"]`);
     assert.equal(await scene(), name);
     if (shots) { await page.eval(() => { document.getElementById('mood-menu').open = false; document.getElementById('typing').focus(); }); await sleep(350); await shot(name); await click('#mood-menu > summary'); }
   }
-  await click('[data-mood="scene"][data-value="forest"]');
+  await click('[data-mood="scene"][data-value="train"]');
   await click('[data-mood="keys"][data-value="off"]');
   await sleep(500);
   const before = await page.eval(() => window.heard.tones);
@@ -130,9 +123,9 @@ try {
   assert.equal(await page.eval(() => JSON.parse(localStorage.getItem('lingtype-companion')).worn), 'scarf');
   assert.match(await page.eval(() => document.getElementById('session-toast').textContent), /紅圍巾/);
 
-  // Leaving the reader leaves the scene; the cat is by the fire, dressed.
+  // Leaving the reader leaves the scene; the cat wears its present.
   await page.eval(() => document.getElementById('nav-cat').click());
-  await wait(() => document.querySelector('#companion-card [data-present="scarf"]'), 'the cat by the fire');
+  await wait(() => document.querySelector('#companion-card [data-wear="scarf"][aria-pressed="true"]'), 'the cat by the fire');
   assert.equal(await scene(), 'house');
   assert.equal(await page.eval(() => document.querySelector('[data-wear="crown"]').disabled), true);
   await shot('shelf');
@@ -141,7 +134,7 @@ try {
 
   await post('attempts', { visitor:friend, author:'Filby', wpm:42, accuracy:97 });
   await page.goto(`${base}?mood=${Date.now()}#public`, { settleMs:300 });
-  await wait(() => document.querySelector('#public-activity .cat-face'), 'activity');
+  await wait(() => /Filby/.test(document.getElementById('public-activity').textContent), 'activity');
   assert.match(await page.eval(() => document.getElementById('public-activity').textContent), /Filby/);
   assert.match(await page.eval(() => document.getElementById('public-comments').textContent), /Weena/);
   await shot('community');
@@ -155,7 +148,7 @@ try {
   assert.equal(await page.eval(() => document.documentElement.scrollWidth <= innerWidth), true, 'the shelf fits a phone');
   await shot('phone-shelf');
   await click('[data-continue]');
-  await wait(() => document.documentElement.dataset.scene === 'forest', 'the scene is remembered');
+  await wait(() => document.documentElement.dataset.scene === 'train', 'the scene is remembered');
   await sleep(300); await shot('phone-reader');
   assert.equal(await page.eval(() => document.documentElement.scrollWidth <= innerWidth), true, 'the reader fits a phone');
   await click('#mood-menu > summary'); await shot('phone-menu');

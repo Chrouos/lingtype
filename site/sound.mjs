@@ -14,6 +14,12 @@ function scatter(samples, rate, random, perSecond, make) {
   }
 }
 const grain = (length, value) => Object.defineProperty(value, 'length', { value:Math.floor(length) });
+// Short sounds put at one moment: a knock, a pencil stroke, a page turned, a cup.
+function knock(samples, rate, random, at, pitch, loud) { const start = Math.floor(at * rate); for (let n = 0; n < rate * .03 && start + n < samples.length; n++) samples[start + n] += Math.sin(2 * Math.PI * pitch * n / rate) * loud * Math.exp(-n / rate * 220); }
+function stroke(samples, rate, random, at, long, pitch, loud) { const start = Math.floor(at * rate), high = lowpass(rate, pitch), low = lowpass(rate, pitch / 3); for (let n = 0; n < rate * long && start + n < samples.length; n++) { const x = high(random() * 2 - 1); samples[start + n] += (x - low(x)) * loud * Math.sin(Math.PI * n / (rate * long)); } }
+function pages(samples, rate, random, every, loud) { for (let time = 1; time < samples.length / rate - 1; time += every * (.6 + random() * .8)) { stroke(samples, rate, random, time, .28, 3600, loud); stroke(samples, rate, random, time + .24, .12, 2200, loud * 1.2); } }
+function clinks(samples, rate, random, perSecond, pitches, loud) { scatter(samples, rate, random, perSecond, () => { const pitch = pitches[Math.floor(random() * pitches.length)] * (.97 + random() * .06), high = loud * (.4 + random() * .6); return grain(rate * .5, n => (Math.sin(2 * Math.PI * pitch * n / rate) + .4 * Math.sin(2 * Math.PI * pitch * 2.7 * n / rate)) * high * Math.exp(-n / rate * 14)); }); }
+export const places = ['house', 'map', 'library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium'];
 const ambience = {
   // The inside of a night train: a low rumble, and wheels over a joint in the rails twice every one and a half seconds.
   train(samples, rate, random) {
@@ -40,6 +46,36 @@ const ambience = {
       return grain(rate * .025, n => tone(random() * 2 - 1) * loud * Math.exp(-n / rate * 260));
     });
   },
+  // Voices too far off to follow, and now and then a cup set down.
+  cafe(samples, rate, random) {
+    const voices = Array.from({ length:7 }, (_, i) => ({ body:lowpass(rate, 260 + i * 70), rough:lowpass(rate, 900 + i * 160), pace:.23 + i * .11, beat:i * 1.7, talk:lowpass(rate, 5) })), room = lowpass(rate, 500);
+    for (let i = 0; i < samples.length; i++) { const time = i / rate; let sum = room(random() * 2 - 1) * .1; for (const v of voices) { const x = random() * 2 - 1, r = v.rough(x), open = Math.max(0, Math.sin(time * v.pace * 6.28 + v.beat)) * (.5 + 28 * Math.abs(v.talk(random() * 2 - 1))); sum += (r - v.body(r)) * open * .16; } samples[i] = sum; }
+    clinks(samples, rate, random, .7, [2300, 3100, 3700], .045);
+  },
+  // A clock, pencils, and the hush of a room at work.
+  classroom(samples, rate, random) {
+    const hush = lowpass(rate, 600); for (let i = 0; i < samples.length; i++) samples[i] = hush(random() * 2 - 1) * .12;
+    for (let tick = 0; tick < samples.length / rate - .1; tick++) knock(samples, rate, random, tick, tick % 2 ? 2100 : 1700, .09);
+    for (let time = .4; time < samples.length / rate - 1.4; time += 1.1 + random() * 1.4) for (let k = 0; k < 3 + random() * 4; k++) stroke(samples, rate, random, time + k * .16, .11, 3200, .09);
+  },
+  library(samples, rate, random) { const hush = lowpass(rate, 340); for (let i = 0; i < samples.length; i++) samples[i] = hush(random() * 2 - 1) * .2; pages(samples, rate, random, 4.5, .1); for (let tick = 0; tick < samples.length / rate - .1; tick += 2) knock(samples, rate, random, tick, 700, .07); },
+  bookstore(samples, rate, random) { const hush = lowpass(rate, 480); for (let i = 0; i < samples.length; i++) samples[i] = hush(random() * 2 - 1) * .16; pages(samples, rate, random, 2.4, .13); clinks(samples, rate, random, .12, [1568, 2093], .06); },
+  beach(samples, rate, random) { ambience.sea(samples, rate, random); },
+  camp(samples, rate, random) { const wood = new Float32Array(samples.length); ambience.forest(wood, rate, random); ambience.fire(samples, rate, random); for (let i = 0; i < samples.length; i++) samples[i] = samples[i] * .8 + wood[i] * .45; },
+  // High ground at night: slow wind, one far cricket.
+  stars(samples, rate, random) { const wind = lowpass(rate, 260), air = lowpass(rate, 1300); for (let i = 0; i < samples.length; i++) { const time = i / rate, x = random() * 2 - 1, gust = .55 + .45 * Math.sin(2 * Math.PI * time / 12), at = time % 1.5; samples[i] = wind(x) * .5 * gust + air(x) * .03 * gust + (at < .3 ? Math.sin(2 * Math.PI * 4100 * time) * Math.max(0, Math.sin(2 * Math.PI * 24 * at)) * Math.sin(Math.PI * at / .3) * .009 : 0); } },
+  greenhouse(samples, rate, random) {
+    const water = lowpass(rate, 1500), low = lowpass(rate, 300); for (let i = 0; i < samples.length; i++) { const x = random() * 2 - 1, w = water(x); samples[i] = (w - low(w)) * .13; }
+    scatter(samples, rate, random, 5, () => { const pitch = 700 + random() * 900, loud = .03 + random() * .04; return grain(rate * .09, n => Math.sin(2 * Math.PI * pitch * (1 + n / rate * 6) * n / rate) * loud * Math.exp(-n / rate * 45)); });
+    // Small birds, three or four notes at a time.
+    for (let time = 1; time < samples.length / rate - 2; time += 2.2 + random() * 2) { const pitch = 2600 + random() * 1500; for (let k = 0; k < 3 + random() * 2; k++) { const start = Math.floor((time + k * .15) * rate); for (let n = 0; n < rate * .09; n++) { const u = n / rate / .09; samples[start + n] += Math.sin(2 * Math.PI * (pitch + 500 * Math.sin(u * 3)) * n / rate) * Math.sin(Math.PI * u) * .028; } } }
+  },
+  aquarium(samples, rate, random) {
+    const deep = lowpass(rate, 150), soft = lowpass(rate, 420); for (let i = 0; i < samples.length; i++) { const x = random() * 2 - 1; samples[i] = deep(x) * (.6 + .2 * Math.sin(2 * Math.PI * i / rate / 6)) + soft(x) * .08; }
+    for (let time = .5; time < samples.length / rate - 1; time += .5 + random() * 1.3) for (let k = 0; k < 2 + random() * 5; k++) { const start = Math.floor((time + k * .07) * rate), pitch = 260 + random() * 420; for (let n = 0; n < rate * .06; n++) samples[start + n] += Math.sin(2 * Math.PI * pitch * (1 + n / rate * 9) * n / rate) * Math.exp(-n / rate * 60) * .06; }
+  },
+  // The road runs through the open sky.
+  map(samples, rate, random) { ambience.stars(samples, rate, random); },
   // The house has a hearth.
   house(samples, rate, random) { ambience.fire(samples, rate, random); },
   forest(samples, rate, random) {
@@ -78,8 +114,8 @@ const PHRASE = [0, 4, 7, 9, 7, 4, 2, 4, 7, 12, 9, 7, 4, 2, 0, 2, 4, 9, 12, 14, 1
 const semitones = (base, steps) => base * 2 ** (steps / 12);
 
 export function createSound(AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext) {
-  let context = null, keys, scene, noise, note = 0, playing = null, wanted = null, volumes = { keys:.6, scene:.4 };
-  const loops = new Map();
+  let context = null, keys, scene, noise, note = 0, wanted = [], volumes = { keys:.6, scene:.4 };
+  const loops = new Map(), playing = new Map();
 
   function open() {
     if (!AudioContextClass) return false;
@@ -166,13 +202,15 @@ export function createSound(AudioContextClass = globalThis.AudioContext || globa
     gain.gain.cancelScheduledValues(now); gain.gain.setValueAtTime(gain.gain.value, now); gain.gain.linearRampToValueAtTime(to, now + seconds);
   }
   function syncScene() {
-    if (!context || playing?.name === (wanted || undefined)) return;
-    if (playing) { fade(playing.gain, 0, .8); playing.source.stop(context.currentTime + .9); playing = null; }
-    if (!wanted || !loops.get(wanted)) return;
-    const source = context.createBufferSource(), gain = context.createGain();
-    source.buffer = bufferOf(wanted); source.loop = true; gain.gain.value = 0;
-    source.connect(gain); gain.connect(scene); source.start();
-    playing = { name:wanted, source, gain }; fade(gain, 1, 2.5);
+    if (!context) return;
+    for (const [name, { gain, source }] of playing) if (!wanted.includes(name)) { fade(gain, 0, .8); source.stop(context.currentTime + .9); playing.delete(name); }
+    for (const name of wanted) {
+      if (playing.has(name) || !loops.get(name)) continue;
+      const source = context.createBufferSource(), gain = context.createGain();
+      source.buffer = bufferOf(name); source.loop = true; gain.gain.value = 0;
+      source.connect(gain); gain.connect(scene); source.start();
+      playing.set(name, { source, gain }); fade(gain, 1, 2.5);
+    }
   }
   function setVolumes(next) {
     volumes = next;
@@ -184,9 +222,8 @@ export function createSound(AudioContextClass = globalThis.AudioContext || globa
     // Called from a key press or click, which is what allows sound to begin.
     unlock() { if (open()) syncScene(); },
     play(voice, name) { if (voices[voice] && volumes.keys && open()) voices[voice][name]?.(); },
-    // The scene to hear from now on, or null for silence. It waits for unlock.
-    setScene(name) { wanted = AudioContextClass && ambience[name] ? name : null; if (wanted) prepare(wanted); syncScene(); },
+    // What to hear from now on, all at once; nothing for silence. It waits for unlock.
+    setScene(names) { wanted = AudioContextClass ? names.filter(name => ambience[name]) : []; wanted.forEach(prepare); syncScene(); },
     setVolumes,
-    get scene() { return playing?.name ?? null; },
   };
 }

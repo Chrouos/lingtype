@@ -127,7 +127,7 @@ try {
 
   // Each text is recorded on its own: the finished one and the stopped one.
   await page.eval(`document.getElementById('nav-history').click()`);
-  assert.equal(await page.eval(`document.querySelectorAll('#history-list tr').length`), 2);
+  assert.equal(await page.eval(`document.querySelectorAll('#history-list li').length`), 2);
   assert.match(await text('history-list'), /A small garden.*A quieter morning.*100%/s);
   await shot('desktop-history-zh');
 

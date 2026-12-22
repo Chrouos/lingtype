@@ -1,76 +1,86 @@
-// The reading page's scene, sounds and companion, and the menu that sets them.
+// The world's scene, sounds and cat, and the menu that sets them.
 // The app reports what happened (a key, a finished sentence); this decides what is seen and heard.
 import { readMood, saveMood } from './mood.mjs';
 import { createSound } from './sound.mjs';
-import { createScene } from './scenes.mjs';
-import { createCat, catFace } from './companion-view.mjs';
 import { runAfter, isRunMilestone } from './companion.mjs';
+import { slotOf, weatherOf } from './moment.mjs';
 
 export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onScene = () => {} }) {
-  const root = globalThis.document?.documentElement, menu = get('mood-menu');
-  const sound = createSound(), scene = createScene(get('scene')), cat = createCat(get('companion'));
+  const root = globalThis.document?.documentElement, menu = get('mood-menu'), sound = createSound(), toggle = get('sound-toggle');
   const worlds = {}, stacked = {
     house:() => import('./house.mjs').then(module => module.createHouse(get('house'))),
     train:() => import('./journey.mjs').then(module => module.createJourney(get('journey'))),
   };
-  let mood = readMood(storage), reading = false, place = null, run = 0, friends = 0, friendsTimer;
+  let mood = readMood(storage), reading = false, place = null, run = 0, friends = 0, friendsTimer, bubbleTimer, worn = '';
+  const house = change => worlds.house?.then(world => world && change(world)), sky = () => weatherOf(slotOf());
 
   function paintMenu() {
     for (const button of menu?.querySelectorAll?.('[data-mood]') || []) button.setAttribute('aria-pressed', String(String(mood[button.dataset.mood]) === button.dataset.value));
     for (const slider of menu?.querySelectorAll?.('[data-volume]') || []) slider.value = String(mood[slider.dataset.volume]);
+    toggle?.setAttribute?.('aria-pressed', String(mood.sound && mood.sceneVolume > 0));
   }
-  // Reading has the scene the reader chose. Everywhere else is the world of the house, without its sound.
+  // Reading has the scene the reader chose. Everywhere else is the world itself.
   function apply() {
     const shown = reading ? mood.scene : 'house';
     if (root?.dataset) { root.dataset.scene = shown; root.dataset.place = reading ? 'reading' : 'world'; }
-    // The scenes built from cubes have canvases of their own, and are loaded by the first reader who chooses them.
-    scene.show(shown in stacked ? 'paper' : shown);
+    // The scenes have canvases of their own, and are loaded by the first reader who sees them.
     if (shown in stacked) worlds[shown] ||= stacked[shown]().catch(() => null);
     for (const [name, world] of Object.entries(worlds)) world.then(made => { made?.stand?.(reading); made?.show(shown === name); });
+    house(world => { world.weather(sky()); world.momo.show(mood.companion); world.momo.dress(worn); });
     sound.setVolumes({ keys:mood.keyVolume / 100, scene:mood.sceneVolume / 100 });
-    sound.setScene(reading && mood.sceneVolume && !globalThis.document?.hidden ? (shown === 'house' && place === 'beach' ? 'sea' : shown) : null);
-    if (get('companion')) get('companion').hidden = !mood.companion;
+    // Every place has a sound of its own, and rain is heard wherever it falls.
+    const heard = shown === 'house' ? [place || 'house', ...(sky() === 'rain' ? ['rain'] : [])] : shown === 'train' ? ['train'] : [];
+    sound.setScene(mood.sound && mood.sceneVolume && !globalThis.document?.hidden ? heard : []);
     paintMenu();
   }
-  function change(next) { mood = { ...mood, ...next }; saveMood(storage, mood); apply(); if (next.scene) onScene(next.scene); }
+  function change(next) { mood = { ...mood, ...next }; saveMood(storage, mood); apply(); if ('scene' in next || 'recall' in next) onScene(mood.scene); }
+  function say(text, time = 2600) {
+    const bubble = get('cat-says'); if (!bubble) return;
+    clearTimeout(bubbleTimer); bubble.textContent = text; bubble.hidden = !text || !mood.companion;
+    bubble.style.left = bubble.style.top = '';
+    if (root?.dataset.scene === 'house') house(world => { const [x, y] = world.top('cat'); if (x > 0 && x < innerWidth && y > 60 && y < innerHeight) { bubble.style.left = `${Math.min(innerWidth - 110, Math.max(110, x))}px`; bubble.style.top = `${y}px`; } });
+    bubbleTimer = setTimeout(() => { bubble.hidden = true; }, time);
+  }
+  const feel = (name, seconds) => house(world => world.momo.feel(name, seconds));
 
   menu?.addEventListener?.('click', event => {
     const button = event.target.closest?.('[data-mood]');
     if (!button) return;
     const { mood:field, value } = button.dataset;
-    change({ [field]:field === 'companion' ? !mood.companion : value });
+    change({ [field]:typeof mood[field] === 'boolean' ? !mood[field] : value });
     sound.unlock();
     if (field === 'keys') for (const [i, name] of ['key', 'key', 'space', 'key'].entries()) setTimeout(() => sound.play(mood.keys, name), i * 110);
   });
   menu?.addEventListener?.('input', event => {
     const field = event.target.dataset?.volume;
-    if (field) { change({ [field]:Number(event.target.value) }); sound.unlock(); }
+    if (field) { change({ [field]:Number(event.target.value), ...(field === 'sceneVolume' && Number(event.target.value) ? { sound:true } : {}) }); sound.unlock(); }
   });
   menu?.addEventListener?.('change', event => { if (event.target.dataset?.volume === 'keyVolume') sound.play(mood.keys, 'key'); });
-  // A click elsewhere closes the menu, like any other.
-  globalThis.document?.addEventListener?.('pointerdown', event => { if (menu?.open && !menu.contains(event.target)) menu.open = false; });
+  toggle?.addEventListener?.('click', () => { const on = !(mood.sound && mood.sceneVolume); change({ sound:on, ...(on && !mood.sceneVolume ? { sceneVolume:40 } : {}) }); sound.unlock(); });
+  globalThis.document?.addEventListener?.('pointerdown', event => {
+    // A click elsewhere closes the menu, like any other. The first one also lets the world be heard.
+    if (menu?.open && !menu.contains(event.target)) menu.open = false;
+  });
+  globalThis.document?.addEventListener?.('click', () => sound.unlock());
   globalThis.document?.addEventListener?.('visibilitychange', apply);
+  // The weather turns with the clock.
+  if (globalThis.document?.addEventListener) { const turn = setInterval(() => { if (!document.hidden) apply(); }, 60000); turn.unref?.(); }
   get('mood-fullscreen')?.addEventListener?.('click', async () => {
     try { await (globalThis.document.fullscreenElement ? globalThis.document.exitFullscreen() : root.requestFullscreen()); } catch { /* the browser declined */ }
     menu.open = false; returnToText();
   });
   if (get('mood-fullscreen')) get('mood-fullscreen').hidden = !globalThis.document?.fullscreenEnabled;
 
-  const petted = get('companion')?.querySelector?.('.companion-cat');
-  // Petting the cat does not take the keyboard away from the text.
-  petted?.addEventListener('pointerdown', event => event.preventDefault());
-  function pet() { sound.unlock(); sound.play(mood.keys, 'purr'); cat.pose('happy'); cat.say(t('cat.petted')); }
-  petted?.addEventListener('click', pet);
-
   apply();
   return {
-    pet,
-    scene:() => reading ? mood.scene : 'paper',
-    reading:() => reading,
+    pet() { sound.unlock(); sound.play(mood.keys, 'purr'); feel('happy', 2.6); say(t('cat.petted')); },
+    // Whether sentences read tonight come back to be remembered.
+    asks:() => reading && mood.scene === 'house' && mood.recall,
+    reading:() => reading, sky,
     // The place of the world the reader is in, if not the house.
     at(name) { if (place !== name) { place = name; apply(); } },
     world:() => worlds.house || null,
-    choose(name) { change({ scene:name }); },
+    night() { change({ scene:'house', recall:true }); },
     house:() => reading && mood.scene === 'house' ? worlds.house : null,
     chime(name) { sound.play(mood.keys, name); },
     setReading(value) {
@@ -82,24 +92,24 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     },
     stroke(kind) {
       if (kind === 'none') return;
-      sound.unlock(); sound.play(mood.keys, kind); cat.stroke(kind);
+      sound.unlock(); sound.play(mood.keys, kind);
       run = runAfter(run, kind);
-      if (kind !== 'error' && kind !== 'erase') worlds.train?.then(train => train?.drive());
-      if (kind !== 'error' && kind !== 'erase' && isRunMilestone(run)) { sound.play(mood.keys, 'run'); cat.pose('happy'); cat.say(t('cat.run', { n:run })); }
+      if (kind === 'error') { feel('oops', .9); return; }
+      if (kind === 'erase') return;
+      worlds.train?.then(train => train?.drive()); feel('type', 1.2);
+      if (isRunMilestone(run)) { sound.play(mood.keys, 'run'); feel('happy', 2.6); say(t('cat.run', { n:run })); }
     },
     sentence() { sound.play(mood.keys, 'sentence'); },
-    finished() { cat.pose('happy'); cat.say(t('cat.done')); },
-    present() { sound.play(mood.keys, 'present'); cat.pose('happy'); },
-    dress(present) { cat.dress(present); },
-    // Other readers of the same book sit beside the cat.
+    finished() { feel('happy', 3); say(t('cat.done')); },
+    present() { sound.play(mood.keys, 'present'); feel('happy', 3); },
+    dress(present) { worn = present; house(world => world.momo.dress(present)); },
+    // How many others have the same book open.
     friends(count = friends) {
       // Company is known for as long as the server counts a reader, then has to be heard of again.
       if (count !== friends || count) { clearTimeout(friendsTimer); if (count) friendsTimer = setTimeout(() => this.friends(0), 90000); }
       friends = count;
-      const box = get('companion-friends'); if (!box?.querySelector) return;
-      box.hidden = !count;
-      box.innerHTML = count ? `${Array.from({ length:Math.min(3, count) }, (_, i) => catFace(`friend ${i}`)).join('')}<span></span>` : '';
-      if (count) box.querySelector('span').textContent = t('cat.friends', { n:count });
+      const box = get('reading-friends'); if (!box) return;
+      box.hidden = !count; box.textContent = count ? t('cat.friends', { n:count }) : '';
     },
   };
 }

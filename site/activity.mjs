@@ -55,3 +55,10 @@ export function activitySummary(data, today = new Date(), span = 14) {
     previousWeek:total(Array.from({ length:7 }, (_, i) => day(-7 - i))),
   };
 }
+
+// The most days in a row there have ever been.
+export function longestStreak(data) {
+  let best = 0, run = 0, last = null;
+  for (const day of Object.keys(data).filter(key => data[key].ms > 0).sort()) { const [y, m, d] = day.split('-').map(Number); run = last !== null && dayKey(new Date(y, m - 1, d - 1)) === last ? run + 1 : 1; last = day; best = Math.max(best, run); }
+  return best;
+}

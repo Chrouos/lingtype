@@ -5,7 +5,7 @@ import { readNotebook, saveNotebook, sentenceWith, addWord, removeWord, recordPr
 import { readCustomLessons, addCustomLesson, persistLessonRemoval, persistEditedCopy, readBuiltinWords, saveBuiltinWords } from './library.mjs';
 import { editableLessonText, createEditedLessonCopy } from './lesson-edit.mjs';
 import { readHistory, saveResult } from './history.mjs';
-import { readActivity, recordActivity, activitySummary } from './activity.mjs';
+import { readActivity, recordActivity, activitySummary, longestStreak } from './activity.mjs';
 import { snapshotKey, saveSnapshot, readSnapshot, hasSnapshot, clearSnapshot, clearModeSnapshots, hasModeSnapshots, lastArticleScope, randomPassageSnapshots, wrongWordAt, comparison, bestResult, saveBest, passageId } from './practice.mjs';
 import { setupViews } from './views.mjs';
 import { sentenceAt, createSentenceInput, passageTranslations, separatorPositions, typeable } from './sentences.mjs';
@@ -32,8 +32,8 @@ import { createHome } from './home.mjs';
 import { createCompany } from './company.mjs';
 import { glossed } from './glossary.mjs';
 import { gap as cutOut, hasPeople } from './recall.mjs';
-import { readCompanion, saveCompanion, feed, nextPresent, presents, goals, strokeOf } from './companion.mjs';
-import { catMarkup, catFace } from './companion-view.mjs';
+import { readCompanion, saveCompanion, feed, presents, goals, strokeOf } from './companion.mjs';
+import { boardHtml } from './board.mjs';
 import { readReading, noteReading, forgetReading, readingSections, partOffsets, readingSpan, bookProgress, nextUnread, readingChapters, chapterPlace, bookUnit } from './reading.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -101,17 +101,20 @@ const look = {
   save(value) { try { storage?.setItem('lingtype-look', value); } catch { /* it lasts as long as the page */ } },
 };
 // The book in the reader's hands and how far into it they are, for those sitting with them.
-let carried = { bookId:null, at:0, of:0 };
+let carried = { bookId:null, at:0, of:0 }, chosen = null;
+// The bookstore shows what is new on its own shelves; the library shows everything.
+let shop = false, wantShop = false;
 function carrying() {
   const reading = atmosphere.reading(), place = reading && mode === 'article' ? readerPlaceOf(readerPart()) : null;
   if (place) carried = { bookId:BOOK_ID.test(lesson().publicId || '') ? lesson().publicId : null, at:place.n, of:place.total };
   return { ...carried, typing:Boolean(reading && started !== null && !paused && !finished) };
 }
 const company = createCompany({ visitor, name:readerName, look:look.read, carrying, changed:() => home.changed() });
-const home = createHome({ get:$, t, atmosphere, company, look, acts:{
+const home = createHome({ get:$, t, language:() => language.value, atmosphere, company, look, acts:{
   page:name => $(`nav-${name}`)?.click(), book:id => openPublicBook(id), read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
-  library(newest) { if (newest && $('public-sort').value !== 'new') { $('public-sort').value = 'new'; $('public-sort').dispatchEvent(new Event('change', { bubbles:true })); } $('nav-public').click(); },
+  library() { $('nav-public').click(); }, store() { wantShop = true; $('nav-public').click(); },
+  title(name) { const book = shelf.books.find(book => book.title === name); if (book) openPublicBook(book.id); else { $('nav-public').click(); $('public-search').value = name; $('public-search').dispatchEvent(new Event('input', { bubbles:true })); } },
 } });
 const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), notebook:() => notebook, language:() => language.value, meaning:wordMeaning, keep:keepRecall,
   // Nothing is asked over a result, a pause, another page or another dialog.
@@ -123,8 +126,16 @@ atmosphere.dress(readCompanion(storage).worn);
 const initialHash = globalThis.location?.hash.slice(1) || 'world';
 const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : initialHash;
 let currentView = initialView;
+function keepShop() {
+  if ($('view-public')?.dataset) $('view-public').dataset.shop = String(shop);
+  if ($('public-heading')) $('public-heading').textContent = t(shop ? 'place.bookstore.title' : 'public.title');
+  const sort = shop ? 'new' : 'likes'; if ($('public-sort') && (shop || shelfSort)) { $('public-sort').value = sort; $('public-sort').dispatchEvent?.(new Event('change', { bubbles:true })); } shelfSort = shop;
+}
+let shelfSort = false;
 function enterView(name) {
   currentView = name;
+  if (name === 'public') { shop = wantShop; keepShop(); }
+  wantShop = false;
   if (name !== 'practice' && started !== null && !paused && !finished) $('pause')?.click();
   if (name === 'notebook') renderNotebook();
   if (name === 'public') { showShelf(true); loadPublicBooks(); }
@@ -1128,92 +1139,17 @@ globalThis.document?.addEventListener?.('keydown', event => {
   if (paused) resumePractice(); else field.focus();
 });
 function renderHistory() {
-  renderQuests();
-  renderActivity();
-  const container = $('history-list'); if (!container) return;
-  const items = readHistory(storage);
-  const locale = dateLocale[language.value];
-  container.innerHTML = items.length ? items.map(item => `<tr><td>${escapeHtml(item.title)}</td><td class="meta">${escapeHtml(t(item.mode === 'word' ? 'mode.word' : 'mode.article'))}</td><td class="meta">${escapeHtml(new Date(item.date).toLocaleDateString(locale))}</td><td class="num">${Number(item.wpm) || 0}</td><td class="num">${item.mode === 'article' ? `${Number(item.accuracy) || 0}%` : escapeHtml(t('history.errors', { n:Number(item.errors) || 0 }))}</td><td class="num">${formatTime(Number(item.elapsed) || 0)}</td></tr>`).join('') : `<tr class="history-empty"><td colspan="6"><strong>${escapeHtml(t('history.empty'))}</strong><span>${escapeHtml(t('history.emptyNote'))}</span><button id="history-start" class="btn primary" type="button">${escapeHtml(t('history.start'))}</button></td></tr>`;
-  $('history-start')?.addEventListener('click', () => { showView('practice'); currentView = 'practice'; if (globalThis.location && globalThis.history) globalThis.history.replaceState(null, '', '#practice'); });
+  const board = $('board'); if (!board) return;
+  const locale = dateLocale[language.value], record = readActivity(storage), items = readHistory(storage), companion = readCompanion(storage);
+  const history = items.map(item => `<li><i aria-hidden="true"></i><div><b>${escapeHtml(item.title)}</b><small>${escapeHtml([new Date(item.date).toLocaleDateString(locale), t(item.mode === 'word' ? 'mode.word' : 'mode.article'), formatTime(Number(item.seconds) || 0)].join(' · '))}</small></div><span class="log-score">${Number(item.wpm) || 0}<small> WPM</small></span><span class="log-score">${item.mode === 'article' ? `${Number(item.accuracy) || 0}%` : escapeHtml(t('history.errors', { n:Number(item.errors) || 0 }))}</span></li>`).join('');
+  board.innerHTML = boardHtml({ t, number:value => value.toLocaleString(locale), name:readerName(), chars:companion.chars, bestStreak:longestStreak(record), summary:activitySummary(record), goal:companion.goal,
+    known:notebook.filter(entry => entry.recalled).length, words:notebook.length, quests:questsHtml(), history, day:activityTip, minutes:activityMinutes });
 }
-// Daily practice: four figures, then minutes and WPM per day for the last two weeks.
 const activityMinutes = ms => ms > 0 && ms < 60000 ? '<1' : String(Math.round(ms / 60000));
-const niceMax = value => { if (!(value > 0)) return 1; const step = 10 ** Math.floor(Math.log10(value)); return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(m => m * step).find(m => m >= value); };
-function activityDate(key, short = false) {
-  const [y, m, d] = key.split('-').map(Number);
-  return new Intl.DateTimeFormat(dateLocale[language.value], short ? { month:'numeric', day:'numeric' } : { month:'numeric', day:'numeric', weekday:'short' }).format(new Date(y, m - 1, d));
-}
 function activityTip(day) {
-  return `${activityDate(day.date)}\n${day.ms ? t('activity.tip', { minutes:activityMinutes(day.ms), wpm:day.wpm === null ? '—' : Math.round(day.wpm), runs:day.runs }) : t('activity.tipNone')}`;
+  const [y, m, d] = day.date.split('-').map(Number), date = new Intl.DateTimeFormat(dateLocale[language.value], { month:'numeric', day:'numeric', weekday:'short' }).format(new Date(y, m - 1, d));
+  return `${date} ${day.ms ? t('activity.tip', { minutes:activityMinutes(day.ms), wpm:day.wpm === null ? '—' : Math.round(day.wpm), runs:day.runs }) : t('activity.tipNone')}`;
 }
-// One series per chart, so no legend: the chart's title names it. Values sit in the tooltip and the table.
-function activityChart(days, { kind, value, label, title }, width) {
-  const height = 150, left = 34, right = 10, top = 18, bottom = 24, plotW = Math.max(120, width - left - right), plotH = height - top - bottom;
-  const band = plotW / days.length, base = top + plotH;
-  const values = days.map(value), known = values.filter(v => v !== null);
-  // Bars grow from zero; a line of WPM shows its change, so its scale starts near its lowest value.
-  const min = kind === 'bar' || !known.length ? 0 : Math.max(0, Math.floor(Math.min(...known) * .8 / 10) * 10);
-  const max = min + niceMax(Math.max(0, ...known) - min);
-  const y = v => base - (v - min) / (max - min) * plotH, cx = i => left + band * (i + .5);
-  const grid = [min, max].map(v => `<line class="chart-grid" x1="${left}" x2="${left + plotW}" y1="${y(v)}" y2="${y(v)}"/><text class="chart-axis" x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('');
-  const ticks = [0, 7, days.length - 1].map(i => `<text class="chart-axis" x="${cx(i)}" y="${height - 6}" text-anchor="${i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'}">${escapeHtml(i === days.length - 1 ? t('activity.todayLabel') : activityDate(days[i].date, true))}</text>`).join('');
-  let marks = '', peak = -1;
-  values.forEach((v, i) => { if (v !== null && v > 0 && (peak < 0 || v >= values[peak])) peak = i; });
-  if (kind === 'bar') {
-    const w = Math.min(24, band * .6);
-    values.forEach((v, i) => {
-      if (!(v > 0)) return;
-      const h = Math.max(2, base - y(v)), r = Math.min(4, w / 2, h), x0 = cx(i) - w / 2, x1 = x0 + w, top0 = base - h;
-      marks += `<path class="chart-bar" d="M${x0},${base}V${top0 + r}Q${x0},${top0} ${x0 + r},${top0}H${x1 - r}Q${x1},${top0} ${x1},${top0 + r}V${base}Z"/>`;
-    });
-  } else {
-    // Only days next to each other are joined: a day without practice leaves a gap, not a guessed line.
-    let path = '';
-    values.forEach((v, i) => { if (v === null) return; path += `${values[i - 1] === null || i === 0 ? 'M' : 'L'}${cx(i)},${y(v)}`; });
-    marks += `<path class="chart-line" d="${path}"/>` + values.map((v, i) => v === null ? '' : `<circle class="chart-dot" cx="${cx(i)}" cy="${y(v)}" r="4"/>`).join('');
-    // The latest value is labelled; the rest are in the tooltip and the table.
-    peak = values.findLastIndex(v => v !== null);
-  }
-  const note = peak >= 0 ? `<text class="chart-value" x="${cx(peak)}" y="${Math.max(12, y(values[peak]) - 8)}" text-anchor="middle">${escapeHtml(label(days[peak]))}</text>` : '';
-  const hits = days.map((day, i) => `<rect class="chart-hit" x="${left + band * i}" y="${top}" width="${band}" height="${plotH}" data-tip="${escapeHtml(activityTip(day))}"/>`).join('');
-  return `<figure class="chart-card"><figcaption>${escapeHtml(title)}</figcaption><svg class="chart" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(title)}">${grid}${hits}${marks}${note}${ticks}</svg></figure>`;
-}
-function renderActivity() {
-  const tiles = $('activity-tiles'), charts = $('activity-charts'); if (!tiles || !charts) return;
-  const summary = activitySummary(readActivity(storage)), { today, week, previousWeek } = summary;
-  const delta = week.wpm !== null && previousWeek.wpm !== null ? Math.round(week.wpm - previousWeek.wpm) : null;
-  const trend = week.wpm === null ? '' : delta === null ? t('activity.noPrev') : delta > 0 ? t('activity.up', { n:delta }) : delta < 0 ? t('activity.down', { n:-delta }) : t('activity.same');
-  const tile = (label, value, unit, note = '', tone = '') => `<div class="tile"><span class="tile-label">${escapeHtml(label)}</span><strong class="tile-value">${escapeHtml(value)}${unit ? `<small>${escapeHtml(unit)}</small>` : ''}</strong><span class="tile-note${tone ? ` ${tone}` : ''}">${tone ? `<span aria-hidden="true">${tone === 'up' ? '▲' : '▼'}</span> ` : ''}${escapeHtml(note)}</span></div>`;
-  tiles.innerHTML = [
-    tile(t('activity.today'), activityMinutes(today.ms), t('activity.minutesUnit'), today.runs ? t('activity.runs', { n:today.runs }) : ''),
-    tile(t('activity.streak'), String(summary.streak), t('activity.daysUnit'), summary.streak ? t(summary.active ? 'activity.started' : 'activity.keep') : ''),
-    tile(t('activity.week'), activityMinutes(week.ms), t('activity.minutesUnit')),
-    tile(t('activity.weekWpm'), week.wpm === null ? '—' : String(Math.round(week.wpm)), '', trend, delta > 0 ? 'up' : delta < 0 ? 'down' : ''),
-    tile(t('board.known'), String(notebook.filter(entry => entry.recalled).length), t('board.words'), notebook.length ? `${t('nav.notebook')} ${notebook.length}` : ''),
-  ].join('');
-  const practised = summary.days.filter(day => day.ms > 0);
-  if (!practised.length) { charts.innerHTML = `<p class="muted small activity-empty">${escapeHtml(t('activity.empty'))}</p>`; return; }
-  const width = Math.max(280, Math.floor(charts.clientWidth || 640));
-  charts.innerHTML = activityChart(summary.days, { kind:'bar', value:day => day.ms / 60000, label:day => activityMinutes(day.ms), title:t('activity.minutesChart') }, width)
-    + activityChart(summary.days, { kind:'line', value:day => day.wpm, label:day => String(Math.round(day.wpm)), title:t('activity.wpmChart') }, width)
-    + `<details class="activity-table"><summary>${escapeHtml(t('activity.table'))}</summary><table class="history"><thead><tr><th>${escapeHtml(t('activity.date'))}</th><th class="num">${escapeHtml(t('activity.minutes'))}</th><th class="num">WPM</th><th class="num">${escapeHtml(t('activity.count'))}</th></tr></thead><tbody>${practised.reverse().map(day => `<tr><td>${escapeHtml(activityDate(day.date))}</td><td class="num">${activityMinutes(day.ms)}</td><td class="num">${day.wpm === null ? '—' : Math.round(day.wpm)}</td><td class="num">${day.runs}</td></tr>`).join('')}</tbody></table></details>`
-    + '<div class="chart-tip" id="activity-tip" role="tooltip" hidden></div>';
-}
-// One tooltip for both charts, placed at the pointer; it adds detail, the table has every value.
-$('activity-charts')?.addEventListener?.('pointermove', event => {
-  const tip = $('activity-tip'), target = event.target.closest?.('[data-tip]');
-  if (!tip) return;
-  if (!target) { tip.hidden = true; return; }
-  const [date, detail] = target.dataset.tip.split('\n');
-  tip.replaceChildren(Object.assign(document.createElement('strong'), { textContent:detail }), Object.assign(document.createElement('span'), { textContent:date }));
-  tip.hidden = false;
-  const box = event.currentTarget.getBoundingClientRect();
-  tip.style.left = `${Math.min(box.width - tip.offsetWidth, Math.max(0, event.clientX - box.left - tip.offsetWidth / 2))}px`;
-  tip.style.top = `${event.clientY - box.top - tip.offsetHeight - 12}px`;
-});
-$('activity-charts')?.addEventListener?.('pointerleave', () => { if ($('activity-tip')) $('activity-tip').hidden = true; });
-let activityResize;
-globalThis.addEventListener?.('resize', () => { clearTimeout(activityResize); activityResize = setTimeout(() => { if (currentView === 'history') renderActivity(); }, 150); });
 function editWordTranslation(word, previous) {
   openTranslationEditor(word, previous, text => {
   const index = languageIndex();
@@ -1331,12 +1267,19 @@ async function reviewDue(button, message, closed) {
 $('notebook-due')?.addEventListener('click', event => reviewDue(event.currentTarget, 'notebook-message', () => $('notebook-due')?.focus()));
 // The chair in the house, and any seat taken elsewhere, is where a night of reading starts.
 function readOn() {
-  const recent = $('shelf-continue').querySelector('[data-continue]');
-  if (!recent) { const first = firstNight(); if (first) openPublicBook(first.id); else $('nav-shelf').click(); return; }
-  atmosphere.choose('house'); recent.click();
+  const taken = chosen === null ? -1 : lessons.findIndex(item => item.id === chosen), recent = taken >= 0 ? null : $('shelf-continue').querySelector('[data-continue]');
+  if (taken < 0 && !recent) { const first = firstNight(); if (first) openPublicBook(first.id); else $('nav-shelf').click(); return; }
+  atmosphere.night(); if (recent) recent.click(); else if (continueReading(taken) !== false) showReader();
+}
+// A book taken along: it is in the reader's hands from now on, and the road is open.
+function takeAlong(index) {
+  const item = lessons[index]; if (!item) return;
+  chosen = item.id; const target = nextUnread(item, readReading(storage)[item.id]), place = target && chapterPlace(item, target.section, target.index);
+  carried = { bookId:BOOK_ID.test(item.publicId || '') ? item.publicId : null, at:place?.n || 0, of:place?.total || 0 };
+  $('nav-world').click(); if (!home.away()) home.out(); else company.sync();
 }
 $('look-name')?.addEventListener('change', event => { try { storage?.setItem('lingtype-reader-name', event.target.value.trim().slice(0, 40)); } catch { /* storage is off */ } });
-$('board-quests')?.addEventListener('click', event => {
+$('board')?.addEventListener('click', event => {
   const button = event.target.closest?.('[data-quest]'); if (!button) return;
   if (button.dataset.quest === 'light') reviewDue(button, 'board-message', () => { renderHistory(); $('board-quests').querySelector('button')?.focus(); });
   else $('nav-shelf').click();
@@ -1933,7 +1876,7 @@ function renderFilters() {
   box.innerHTML = ['', ...all].map(category => `<button type="button" class="filter" data-category="${escapeHtml(category)}" aria-pressed="${category === shelfCategory}">${escapeHtml(category ? categoryName(category) : t('public.all'))}</button>`).join('');
 }
 function rankingHtml(rows, withTitle) {
-  return rows.map((row, index) => `<li><strong>${String(index + 1).padStart(2, '0')}</strong><div><b>${catFace(row.author)}${escapeHtml(row.author)}</b>${withTitle ? `<button class="link" type="button" data-book-id="${row.bookId}">${escapeHtml(row.title)}</button>` : `<span>${escapeHtml(t('public.accuracy', { n:Math.round(row.accuracy) }))}</span>`}</div><span class="wpm">${Math.round(row.wpm)} WPM</span></li>`).join('');
+  return rows.map((row, index) => `<li><strong>${String(index + 1).padStart(2, '0')}</strong><div><b>${escapeHtml(row.author)}</b>${withTitle ? `<button class="link" type="button" data-book-id="${row.bookId}">${escapeHtml(row.title)}</button>` : `<span>${escapeHtml(t('public.accuracy', { n:Math.round(row.accuracy) }))}</span>`}</div><span class="wpm">${Math.round(row.wpm)} WPM</span></li>`).join('');
 }
 const when = date => { const value = new Date(date); return Number.isNaN(value.getTime()) ? '' : value.toLocaleDateString(dateLocale[language.value]); };
 const quoted = comment => comment.quote ? `<blockquote class="quoted" lang="en">${escapeHtml(comment.quote)}</blockquote>` : '';
@@ -1941,9 +1884,9 @@ const said = comment => comment.text ? `<p class="quote">${escapeHtml(comment.te
 function renderRail() {
   const { week, activity } = shelf;
   if ($('public-week-text')) $('public-week-text').textContent = week.readers || week.finished || week.comments ? t('week.text', week) : t('week.empty');
-  if ($('public-activity')) $('public-activity').innerHTML = activity.length ? activity.map(event => `<li><p>${event.kind === 'finished' ? catFace(event.author) : ''}<b>${escapeHtml(event.kind === 'finished' ? t('feed.finished', { author:event.author }) : t('feed.shared'))}</b> <button class="link" type="button" data-book-id="${event.bookId}">${escapeHtml(event.title)}</button></p><small>${escapeHtml(when(event.createdAt))}</small></li>`).join('') : `<li class="rail-empty">${escapeHtml(t('feed.empty'))}</li>`;
+  if ($('public-activity')) $('public-activity').innerHTML = activity.length ? activity.map(event => `<li><p>${event.kind === 'finished' ? '' : ''}<b>${escapeHtml(event.kind === 'finished' ? t('feed.finished', { author:event.author }) : t('feed.shared'))}</b> <button class="link" type="button" data-book-id="${event.bookId}">${escapeHtml(event.title)}</button></p><small>${escapeHtml(when(event.createdAt))}</small></li>`).join('') : `<li class="rail-empty">${escapeHtml(t('feed.empty'))}</li>`;
   if ($('public-ranking')) $('public-ranking').innerHTML = shelf.ranking.length ? rankingHtml(shelf.ranking, true) : `<li class="rail-empty">${escapeHtml(t('public.rankingEmpty'))}</li>`;
-  if ($('public-comments')) $('public-comments').innerHTML = shelf.comments.length ? shelf.comments.map(comment => `<li><p>${catFace(comment.author)}<b>${escapeHtml(comment.author)}</b> · <button class="link" type="button" data-book-id="${comment.bookId}">${escapeHtml(comment.title)}</button></p>${quoted(comment)}${said(comment)}<small>${escapeHtml(when(comment.createdAt))}</small></li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.recentEmpty'))}</li>`;
+  if ($('public-comments')) $('public-comments').innerHTML = shelf.comments.length ? shelf.comments.map(comment => `<li><p><b>${escapeHtml(comment.author)}</b> · <button class="link" type="button" data-book-id="${comment.bookId}">${escapeHtml(comment.title)}</button></p>${quoted(comment)}${said(comment)}<small>${escapeHtml(when(comment.createdAt))}</small></li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.recentEmpty'))}</li>`;
 }
 async function loadPublicBooks() {
   const list = $('public-books'), message = $('public-message'); if (!list || !message) return;
@@ -2133,7 +2076,7 @@ function paintCommunity(id) {
   if ($('public-book-ranking')) $('public-book-ranking').innerHTML = ranking.length ? rankingHtml(ranking, false) : `<li class="rail-empty">${escapeHtml(t('public.rankingEmpty'))}</li>`;
   const owner = readOwnerKeys()[id];
   const comments = (Array.isArray(info.comments) ? info.comments : []).filter(comment => comment && BOOK_ID.test(comment.id) && typeof comment.author === 'string' && typeof comment.text === 'string');
-  if ($('public-comment-list')) $('public-comment-list').innerHTML = comments.length ? comments.map(comment => `<li><p>${catFace(comment.author)}<b>${escapeHtml(comment.author)}</b> <small>${escapeHtml(when(comment.createdAt))}</small>${owner ? ` <button class="btn-quiet" type="button" data-remove-comment="${comment.id}">${escapeHtml(t('public.deleteComment'))}</button>` : ''}</p>${quoted(comment)}${said(comment)}</li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.commentsEmpty'))}</li>`;
+  if ($('public-comment-list')) $('public-comment-list').innerHTML = comments.length ? comments.map(comment => `<li><p><b>${escapeHtml(comment.author)}</b> <small>${escapeHtml(when(comment.createdAt))}</small>${owner ? ` <button class="btn-quiet" type="button" data-remove-comment="${comment.id}">${escapeHtml(t('public.deleteComment'))}</button>` : ''}</p>${quoted(comment)}${said(comment)}</li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.commentsEmpty'))}</li>`;
 }
 async function toggleLike(id) {
   const button = $('public-like'), version = detailVersion; if (!button || !communityInfo || likePending) return;
@@ -2550,20 +2493,18 @@ function continueReading(index) {
 // The cat's corner of the shelf: today's reading, the next present, and what it wears.
 function renderCompanionCard() {
   const card = $('companion-card'); if (!card) return;
-  const companion = readCompanion(storage), summary = activitySummary(readActivity(storage)), next = nextPresent(companion);
+  const companion = readCompanion(storage), summary = activitySummary(readActivity(storage));
   const minutes = Math.floor(summary.today.ms / 60000), met = summary.today.ms >= companion.goal * 60000;
   const hello = met ? 'cat.goalDone' : summary.active ? 'cat.helloToday' : companion.chars ? 'cat.helloBack' : 'cat.helloNew';
   const name = present => t(`cat.present.${present.id}`), number = value => value.toLocaleString(dateLocale[language.value]);
-  const option = (id, label, inside, locked) => `<button type="button" class="wear" data-wear="${id}" aria-pressed="${companion.worn === id}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"${locked ? ' disabled' : ''}>${inside}</button>`;
-  card.innerHTML = `<div class="companion" data-pose="${met ? 'happy' : 'idle'}"><button class="companion-cat" type="button" data-pet aria-label="${escapeHtml(t('cat.pet'))}">${catMarkup(companion.worn)}</button></div>
-<div class="companion-info"><p class="companion-hello">${escapeHtml(t(hello))}</p>
+  const option = (id, label, note, locked) => `<button type="button" class="wear" data-wear="${id}" aria-pressed="${companion.worn === id}"${locked ? ' disabled' : ''}><b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</button>`;
+  card.innerHTML = `<div class="companion-top"><p class="companion-hello">${escapeHtml(t(hello))}</p><button type="button" class="btn" data-pet>${escapeHtml(t('cat.pet'))}</button></div>
 <div class="companion-goal"><progress max="${companion.goal * 60000}" value="${Math.min(summary.today.ms, companion.goal * 60000)}" aria-label="${escapeHtml(t('cat.goal'))}"></progress><span>${escapeHtml([t('cat.today', { n:minutes, goal:companion.goal }), summary.streak ? t('cat.streak', { n:summary.streak }) : ''].filter(Boolean).join(' · '))}</span><label class="chip-select"><span class="sr-only">${escapeHtml(t('cat.goal'))}</span><select id="companion-goal">${goals.map(goal => `<option value="${goal}"${goal === companion.goal ? ' selected' : ''}>${escapeHtml(`${t('cat.goal')} ${t('cat.minutes', { n:goal })}`)}</option>`).join('')}</select></label></div>
-<p class="muted small">${escapeHtml(next ? t('cat.next', { n:number(next.left), present:name(next) }) : t('cat.all'))}</p>
-<div class="wardrobe" role="group" aria-label="${escapeHtml(t('cat.wardrobe'))}">${option('', t('cat.none'), catMarkup(), false)}${presents.map(present => { const locked = present.at > companion.chars; return option(present.id, locked ? t('cat.locked', { present:name(present), n:number(present.at - companion.chars) }) : name(present), catMarkup(present.id), locked); }).join('')}</div></div>`;
+<div class="wardrobe" role="group" aria-label="${escapeHtml(t('cat.wardrobe'))}">${option('', t('cat.none'), '', false)}${presents.map(present => { const locked = present.at > companion.chars; return option(present.id, name(present), locked ? t('cat.left', { n:number(present.at - companion.chars) }) : '', locked); }).join('')}</div>`;
 }
 $('companion-card')?.addEventListener('click', event => {
   const wear = event.target.closest?.('[data-wear]')?.dataset.wear;
-  if (event.target.closest?.('[data-pet]')) { event.target.closest('.companion').dataset.pose = 'happy'; atmosphere.pet(); return; }
+  if (event.target.closest?.('[data-pet]')) { atmosphere.pet(); return; }
   if (wear === undefined) return;
   saveCompanion(storage, { ...readCompanion(storage), worn:wear }); atmosphere.dress(wear); renderCompanionCard();
   document.querySelector(`#companion-card [data-wear="${wear}"]`)?.focus();
@@ -2582,16 +2523,16 @@ const firstNight = () => shelf.books.find(book => hasPeople(book.title));
 function renderHome(count, recent) {
   if (!$('view-world')) return;
   const due = dueWords(notebook).length;
+  const taken = lessons.find(item => item.id === chosen); if (taken) recent = taken;
   const first = recent ? null : firstNight();
   if ($('look-name')) $('look-name').value = readerName();
   home.paint({ entries:notebook, ...todayShare(), due, books:count, title:(recent || first)?.title || '', first:Boolean(first) });
 }
 // What the board asks for today: some reading, and the words about to be forgotten.
-function renderQuests() {
-  const list = $('board-quests'); if (!list) return;
+function questsHtml() {
   const { goal, minutes, share } = todayShare(), due = dueWords(notebook).length, next = nextReviewTime(notebook);
   const quest = (title, note, done, action, label) => `<li class="quest"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(note)}</p>${done ? `<span class="stamp">${escapeHtml(t('board.done'))}</span>` : action ? `<button type="button" class="btn" data-quest="${action}">${escapeHtml(label)}</button>` : ''}</li>`;
-  list.innerHTML = quest(t('board.read', { goal }), t('board.readNote', { n:minutes }), share >= 1, 'read', t('board.go'))
+  return quest(t('board.read', { goal }), t('board.readNote', { n:minutes }), share >= 1, 'read', t('board.go'))
     + (due ? quest(t('board.light', { n:due }), t('notebook.reviewHelp'), false, 'light', t('board.goLight'))
       : notebook.length ? quest(t('board.lit'), next ? t('board.litNote', { date:new Intl.DateTimeFormat(dateLocale[language.value], { dateStyle:'medium' }).format(new Date(next)) }) : '', true)
       : quest(t('board.lit'), t('board.noWords'), false, 'read', t('board.go')));
@@ -2652,7 +2593,8 @@ if ($('lesson-chooser')) {
     // Opening a book's page pauses the reading in progress; it is kept as it is.
     () => { holdClock(); return saveProgress(); }, () => document.createElement('option'), lessonLabel,
     { render:renderBookPage, onBack:() => $('nav-shelf')?.click(), focus:$('preview-start') });
-  $('preview-night')?.addEventListener('click', () => { atmosphere.choose('house'); $('preview-start').click(); });
+  $('preview-night')?.addEventListener('click', () => { atmosphere.night(); $('preview-start').click(); });
+  $('preview-out')?.addEventListener('click', () => takeAlong(Number($('preview-lesson').value)));
   $('choose-lesson').addEventListener('click', () => lessonPreview.open(Number(lessonSelect.value)));
   lessonPreview.open(Number(lessonSelect.value), false, false);
 }
