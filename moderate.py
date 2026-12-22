@@ -16,10 +16,10 @@ from public_library import PublicLibrary
 
 def main(argv=None):
     default_dir = Path(os.environ.get('LINGTYPE_DATA_DIR', Path(__file__).resolve().parent / '.lingtype'))
-    parser = argparse.ArgumentParser(description='檢視或移除公開教材與留言（僅限本機管理者）。')
+    parser = argparse.ArgumentParser(description='檢視或移除公開教材、留言與小屋（僅限本機管理者）。')
     parser.add_argument('--data-dir', type=Path, default=default_dir, help='伺服器資料目錄，預設與 LINGTYPE_DATA_DIR 相同')
-    parser.add_argument('action', choices=('show-book', 'show-comment', 'list-comments', 'remove-book', 'remove-comment'))
-    parser.add_argument('id', help='完整的 32 字元公開教材或留言 ID')
+    parser.add_argument('action', choices=('show-book', 'show-comment', 'list-comments', 'remove-book', 'remove-comment', 'show-home', 'remove-home'))
+    parser.add_argument('id', help='完整的 32 字元公開教材或留言 ID，或 8 字元小屋代碼')
     args = parser.parse_args(argv)
     path = args.data_dir / 'public.db'
     if not path.is_file():
@@ -27,8 +27,13 @@ def main(argv=None):
         return 1
     try:
         library = PublicLibrary(path)
-        is_book = args.action.endswith('book')
-        record = library.moderation_comments(args.id) if args.action == 'list-comments' else library.moderation_book(args.id) if is_book else library.moderation_comment(args.id)
+        show, remove, warning = {
+            'book': (library.moderation_book, library.moderation_remove_book, '移除文章會同時刪除封面、留言、按讚、閱讀及練習紀錄。'),
+            'comment': (library.moderation_comment, library.moderation_remove_comment, '即將移除這則留言，以及它的回覆和表情回應。'),
+            'comments': (library.moderation_comments, None, ''),
+            'home': (library.home, library.moderation_remove_home, '即將移除這間小屋，屋主的藏書不受影響。'),
+        }[args.action.split('-')[1]]
+        record = show(args.id)
         if record is None:
             print('找不到指定資料。', file=sys.stderr)
             return 1
@@ -36,8 +41,8 @@ def main(argv=None):
         # and direction-changing format characters from untrusted content.
         rendered = json.dumps(record, ensure_ascii=False, indent=2)
         print(''.join(char.encode('unicode_escape').decode('ascii') if char != '\n' and unicodedata.category(char) in ('Cc', 'Cf', 'Zl', 'Zp') else char for char in rendered))
-        if args.action.startswith('show-') or args.action == 'list-comments': return 0
-        print('移除文章會同時刪除封面、留言、按讚、閱讀及練習紀錄。' if is_book else '即將移除這則留言。')
+        if not args.action.startswith('remove-'): return 0
+        print(warning)
         try:
             confirmed = input('輸入上方完整 ID 確認移除：').strip()
         except EOFError:
@@ -45,8 +50,7 @@ def main(argv=None):
         if confirmed != args.id:
             print('未確認，沒有移除。', file=sys.stderr)
             return 1
-        removed = library.moderation_remove_book(record) if is_book else library.moderation_remove_comment(record)
-        if not removed:
+        if not remove(record):
             print('資料已改變或不存在，請重新檢視。', file=sys.stderr)
             return 1
         print('已移除。')

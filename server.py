@@ -19,6 +19,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from arxiv_import import canonical_url, parse_article
 from importers import extract_file, fetch_article, youtube_id, youtube_transcript, PdfPageLimitError, EpubSpineError
+from places import PLACES, PlaceError, Places
 from public_library import PublicLibrary, StorageFullError, CommentRemovedError, CoverConflictError
 sys.path.insert(0, str(Path(__file__).resolve().parent / '.deps'))
 from translate import translate_sentences
@@ -47,6 +48,8 @@ class RequestLimiter:
 
 
 request_limiter = RequestLimiter()
+# Every seated reader polls each four seconds, and friends may share one address.
+places_limiter = RequestLimiter(limit=400)
 
 
 class BoundedHTTPServer(ThreadingHTTPServer):
@@ -149,6 +152,10 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header('Cache-Control', 'no-cache')
         super().end_headers()
 
+    def log_message(self, format, *args):
+        # Some addresses carry the reader's visitor ID, which is a credential in the places.
+        super().log_message('%s', re.sub(r'(visitor=)[^&\s]*', r'\1-', format % args))
+
     def handle_one_request(self):
         def expire():
             try: self.connection.shutdown(socket.SHUT_RDWR)
@@ -179,8 +186,8 @@ class Handler(SimpleHTTPRequestHandler):
             if not data: raise ValueError('請求內容不完整。')
             length -= len(data)
 
-    def allowed_request(self):
-        if request_limiter.allow(self.client_address[0]):
+    def allowed_request(self, limiter=None):
+        if (limiter or request_limiter).allow(self.client_address[0]):
             return True
         self.send_json({'error': '請求過於頻繁，請稍後再試。'}, 429)
         return False
@@ -201,19 +208,53 @@ class Handler(SimpleHTTPRequestHandler):
         parsed = urlsplit(origin)
         return parsed.scheme in ('http', 'https') and parsed.netloc == self.headers.get('Host') and not parsed.path and not parsed.query and not parsed.fragment
 
+    def read_small_json(self, length, limit):
+        if not 0 < length <= limit: raise ValueError('請求內容過大或空白。')
+        data = self.read_body(length)
+        try: payload = json.loads(data)
+        except ValueError: payload = None
+        if not isinstance(payload, dict): raise ValueError('請求內容無效。')
+        return payload
+
+    def places(self):
+        # Made on first use, so a server only needs a library. Two first
+        # requests at once still share one: setdefault keeps the earlier.
+        server = self.server
+        return vars(server).get('places') or vars(server).setdefault('places', Places(
+            lambda book: (server.library.heading(book) or (None,))[0], homes=lambda code: server.library.has_home(code)))
+
+    def post_place(self, place, action, payload):
+        visitor, room, after = payload.get('visitor'), payload.get('room', ''), payload.get('after', 0)
+        if action == 'leave': return self.places().leave(place, visitor)
+        if action == 'say': return self.places().say(place, visitor, room, payload.get('kind'), payload.get('text'), after)
+        return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after)
+
     def do_POST(self):
         path = urlsplit(self.path).path
-        community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/(like|comments|attempts|read|start|presence)', path)
+        community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/(like|comments|react|attempts|read|start|presence)', path)
         cover = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/cover', path)
-        if path not in ('/api/translate', '/api/workbooks', '/api/extract') and not community and not cover:
+        place = re.fullmatch(rf'/api/places/({"|".join(PLACES)})/(sync|say|leave)', path)
+        if path not in ('/api/translate', '/api/workbooks', '/api/extract', '/api/homes', '/api/homes/close') and not community and not cover and not place:
             self.send_error(404)
             return
         if not self.same_origin():
             self.send_error(403)
             return
-        if not self.allowed_request(): return
+        if not self.allowed_request(places_limiter if place else None): return
         try:
             length = int(self.headers.get('Content-Length', '0'))
+            if place:
+                self.send_json(self.post_place(*place.groups(), self.read_small_json(length, 10_000)))
+                return
+            if path == '/api/homes':
+                home = self.read_small_json(length, 100_000)
+                self.send_json({'code':self.server.library.save_home(home.get('ownerKey'), home.get('name', ''), home.get('look'), home.get('worn', ''), home.get('books', []), home.get('stats'))})
+                return
+            if path == '/api/homes/close':
+                code = self.server.library.close_home(self.read_small_json(length, 10_000).get('ownerKey'))
+                if code: self.places().close_home(code)
+                self.send_json({'closed':True})
+                return
             if cover:
                 # A cover arrives as the raw image; only the owner of the workbook may set it.
                 if not 0 < length <= 2_000_000:
@@ -244,7 +285,8 @@ class Handler(SimpleHTTPRequestHandler):
             if community:
                 identifier, action = community.groups()
                 if action == 'like': self.send_json({'likes':self.server.library.set_like(identifier, payload.get('visitor'), payload.get('liked'))})
-                elif action == 'comments': self.send_json({'id':self.server.library.add_comment(identifier, payload.get('author', ''), payload.get('text'), payload.get('commentId'), payload.get('quote', ''))}, 201)
+                elif action == 'comments': self.send_json({'id':self.server.library.add_comment(identifier, payload.get('author', ''), payload.get('text'), payload.get('commentId'), payload.get('quote', ''), payload.get('look', ''), payload.get('parent', ''))}, 201)
+                elif action == 'react': self.send_json(self.server.library.react(identifier, payload.get('visitor'), payload.get('commentId'), payload.get('kind'), payload.get('on')))
                 elif action == 'presence': self.send_json({'others':self.server.library.touch_presence(identifier, payload.get('visitor'))})
                 elif action in ('read', 'start'): self.send_json({'count':self.server.library.record_visit(identifier, payload.get('visitor'), action + 's')})
                 else:
@@ -257,6 +299,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             translated = translate_sentences(payload.get('sentences'), payload.get('language'))
             result, status = {'translations': translated}, 200
+        except PlaceError as error:
+            result, status = {'error': str(error)}, error.status
         except StorageFullError as error:
             result, status = {'error': str(error)}, 507
         except CommentRemovedError as error:
@@ -304,6 +348,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         request = urlsplit(self.path)
         shared = re.fullmatch(r'/book/([0-9a-f]{32})', request.path)
+        if request.path == '/api/places':
+            if self.allowed_request(places_limiter): self.send_json(self.places().counts())
+            return
         if (shared or request.path.startswith('/api/')) and not self.allowed_request(): return
         if shared:
             try: found = self.server.library.heading(shared.group(1))
@@ -342,6 +389,11 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError as error: self.send_json({'error':str(error)}, 404)
             except sqlite3.Error: self.send_json({'error':'無法讀取社群資料。'}, 500)
             return
+        home = re.fullmatch(r'/api/homes/([a-z0-9]{8})', request.path)
+        if home:
+            try: found = self.server.library.home(home.group(1))
+            except sqlite3.Error: return self.send_json({'error':'無法讀取小屋。'}, 500)
+            return self.send_json(found or {'error':'找不到這間小屋。'}, 200 if found else 404)
         if request.path == '/api/workbooks':
             try:
                 params = parse_qs(request.query, keep_blank_values=True)

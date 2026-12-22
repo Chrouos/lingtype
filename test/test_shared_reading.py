@@ -311,7 +311,7 @@ class Head(HTMLParser):
         if self.tags and self.tags[-1] == 'title' and not self.title: self.title = data
 
 
-class HttpTests(LibraryTestCase):
+class HttpTestCase(LibraryTestCase):
     def setUp(self):
         super().setUp()
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(self.path.parent)))
@@ -319,17 +319,20 @@ class HttpTests(LibraryTestCase):
         thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         thread.start()
         self.addCleanup(lambda: (self.server.shutdown(), thread.join(), self.server.server_close()))
-        limiter = patch.object(server_module, 'request_limiter', RequestLimiter())
-        limiter.start()
-        self.addCleanup(limiter.stop)
+        for name, limit in (('request_limiter', 120), ('places_limiter', 400)):
+            limiter = patch.object(server_module, name, RequestLimiter(limit))
+            limiter.start()
+            self.addCleanup(limiter.stop)
 
-    def request(self, method, path, payload=None):
+    def request(self, method, path, payload=None, headers={}):
         connection = http.client.HTTPConnection(*self.server.server_address, timeout=10)
         self.addCleanup(connection.close)
-        connection.request(method, path, json.dumps(payload) if payload is not None else None)
+        connection.request(method, path, payload if payload is None or isinstance(payload, str) else json.dumps(payload), headers)
         response = connection.getresponse()
         return response, response.read().decode()
 
+
+class HttpTests(HttpTestCase):
     def test_share_page_describes_the_book_and_opens_it(self):
         book, _ = self.library.publish(workbook('Night Train', 'A train at night. ' * 40))
         response, page = self.request('GET', f'/book/{book}')
