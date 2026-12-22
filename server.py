@@ -1,4 +1,5 @@
 """Serve Lingtype and retrieve arXiv HTML on the local machine."""
+import html
 import json
 import math
 import os
@@ -117,6 +118,28 @@ def fetch_error_message(error):
     return f'讀取 arXiv 失敗：{error}'
 
 
+def share_page(identifier, title, summary):
+    """What a chat app reads from a shared link; a browser goes on to the book."""
+    title, url = html.escape(title), f'/#book-{identifier}'
+    description = html.escape(summary if len(summary) <= 200 else summary[:199].rstrip() + '…')
+    return f"""<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} · Lingtype</title>
+<meta name="description" content="{description}">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{description}">
+<meta property="og:type" content="book">
+<meta name="twitter:card" content="summary">
+<meta http-equiv="refresh" content="0; url={url}">
+</head>
+<body><p><a href="{url}">在 Lingtype 閱讀《{title}》</a></p></body>
+</html>
+"""
+
+
 class Handler(SimpleHTTPRequestHandler):
     def end_headers(self):
         # The page and its modules are checked with the server on every load
@@ -180,7 +203,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/(like|comments|attempts|read|start)', path)
+        community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/(like|comments|attempts|read|start|presence)', path)
         cover = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/cover', path)
         if path not in ('/api/translate', '/api/workbooks', '/api/extract') and not community and not cover:
             self.send_error(404)
@@ -221,7 +244,8 @@ class Handler(SimpleHTTPRequestHandler):
             if community:
                 identifier, action = community.groups()
                 if action == 'like': self.send_json({'likes':self.server.library.set_like(identifier, payload.get('visitor'), payload.get('liked'))})
-                elif action == 'comments': self.send_json({'id':self.server.library.add_comment(identifier, payload.get('author', ''), payload.get('text'), payload.get('commentId'))}, 201)
+                elif action == 'comments': self.send_json({'id':self.server.library.add_comment(identifier, payload.get('author', ''), payload.get('text'), payload.get('commentId'), payload.get('quote', ''))}, 201)
+                elif action == 'presence': self.send_json({'others':self.server.library.touch_presence(identifier, payload.get('visitor'))})
                 elif action in ('read', 'start'): self.send_json({'count':self.server.library.record_visit(identifier, payload.get('visitor'), action + 's')})
                 else:
                     self.server.library.record_attempt(identifier, payload.get('author', ''), payload.get('wpm'), payload.get('accuracy'), payload.get('visitor', ''), payload.get('attemptId'), payload.get('completionOnly', False))
@@ -279,7 +303,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         request = urlsplit(self.path)
-        if request.path.startswith('/api/') and not self.allowed_request(): return
+        shared = re.fullmatch(r'/book/([0-9a-f]{32})', request.path)
+        if (shared or request.path.startswith('/api/')) and not self.allowed_request(): return
+        if shared:
+            try: found = self.server.library.heading(shared.group(1))
+            except sqlite3.Error: return self.send_json({'error':'無法讀取公開練習冊。'}, 500)
+            body = share_page(shared.group(1), found[0], found[1] or '').encode('utf-8') if found else b''
+            self.send_response(200 if found else 302)
+            if found: self.send_header('Content-Type', 'text/html; charset=utf-8')
+            else: self.send_header('Location', '/#public')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         cover_revision = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/cover-revision', request.path)
         if cover_revision:
             try:
@@ -310,7 +346,7 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 params = parse_qs(request.query, keep_blank_values=True)
                 page = int(params.get('page', ['1'])[0])
-                self.send_json(self.server.library.shelf(query=params.get('query', [''])[0], category=params.get('category', [''])[0], sort=params.get('sort', ['likes'])[0], page=page))
+                self.send_json(self.server.library.shelf(query=params.get('query', [''])[0], category=params.get('category', [''])[0], sort=params.get('sort', ['likes'])[0], page=page, visitor=params.get('visitor', [''])[0]))
             except ValueError: self.send_json({'error':'書架查詢無效。'}, 400)
             except sqlite3.Error: self.send_json({'error':'無法讀取公開練習冊。'}, 500)
             return
