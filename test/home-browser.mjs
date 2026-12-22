@@ -58,7 +58,7 @@ try {
   const other = { visitor:guest, seat:1, name:'Weena', look:guestLook, bookId:id, at:3, of:52, status:'tea', note:'So good!' }, mineIn = state => state.people.find(person => person.name === 'Mina'), at = seat => `seat:classroom:${seat}`;
   await place('classroom', 'sync', other);
   await click('road'); await wait(() => /1/.test(document.querySelector('[data-thing="ground:classroom"]')?.textContent), 'the map says who is where');
-  assert.match(await page.eval(() => document.getElementById('home-message').textContent), /The Time Machine/); assert.equal(await page.eval(() => document.querySelectorAll('[data-thing^="ground:"]').length), 10); await pause(2200); await shot('h3-map');
+  assert.match(await page.eval(() => document.getElementById('home-message').textContent), /The Time Machine/); assert.equal(await page.eval(() => document.querySelectorAll('[data-thing^="ground:"]').length), 11); await pause(2200); await shot('h3-map');
   await click('ground:classroom'); await pause(600); assert.equal(await page.eval(() => document.querySelectorAll('.thing').length), 0, 'on the way nothing is asked');
   await wait(() => /Weena/.test(document.querySelector('[data-thing="seat:classroom:1"]')?.textContent), 'the other reader'); await pause(2200);
   assert.match(await name(at(1)), /So good!.*🍵.*Weena.*The Time Machine.*3.*52/);
@@ -93,6 +93,21 @@ try {
   // The bookstore has its own shelf, and leaving it leads back into the store.
   await go('road'); await pause(300); await go('ground:bookstore'); await wait(() => document.querySelector('[data-thing="shelves"]'), 'in the store'); await go('shelves'); await pause(700);
   assert.match(await page.eval(() => document.getElementById('public-heading').textContent), /書店/); await shot('h5b-store'); await escape(); await pause(300); assert.ok(await name('shelves')); await escape(); await escape(); await pause(300);
+
+  // The living room: shut it is one's own; open, whoever has the link comes in and finds the library books.
+  await go('road'); await pause(300); await go('ground:parlour'); await wait(() => document.querySelector('[data-thing="door2"]'), 'in the living room'); await pause(800); await shot('h5c-parlour');
+  await go('seat:parlour:4'); await wait(() => !document.getElementById('world-ring').hidden, 'seated at home'); await escape();
+  await go('door2'); await pause(200); await page.eval(() => document.querySelector('[data-invite]').click()); await wait(() => JSON.parse(localStorage.getItem('lingtype-home') || '{}').code, 'the door is open');
+  const code = await page.eval(() => JSON.parse(localStorage.getItem('lingtype-home')).code), visiting = seat => place('home', 'sync', { visitor:guest, room:code, seat, name:'Weena', look:guestLook });
+  await go('seat:parlour:5'); await wait(() => !document.getElementById('world-ring').hidden, 'seated with the door open'); await escape();
+  assert.deepEqual((await visiting(1)).people.map(person => person.seat), [1, 5]); await wait(() => /Weena/.test(document.querySelector('[data-thing="seat:parlour:1"]')?.textContent), 'the guest is seen');
+  await go('door2'); await pause(200); await page.eval(() => document.querySelector('[data-shut]').click()); await wait(() => !JSON.parse(localStorage.getItem('lingtype-home')).code, 'the door is shut');
+  assert.equal((await fetch(`${base}api/homes/${code}`)).status, 404);
+  // Someone else's, by link.
+  const theirs = await fetch(`${base}api/homes`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ ownerKey:'k'.repeat(40), name:'Filby', look:guestLook, worn:'', books:[id], stats:{ chars:10, minutes:5, days:2 } }) }).then(response => response.json());
+  await page.eval(code => { location.hash = `home-${code}`; }, theirs.code); await wait(() => /Filby.*1/.test(document.querySelector('[data-thing="case"]')?.textContent), "a friend's shelf");
+  await go('case'); await pause(200); assert.match(await page.eval(() => document.getElementById('world-ring').textContent), /Filby.*The Time Machine/s); await shot('h5d-friend');
+  await escape(); await escape(); await escape(); await pause(300);
 
   // A due word waits in the fire, and is brought back from memory.
   await page.eval(() => {

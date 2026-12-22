@@ -4,13 +4,15 @@ export const STATUSES = { book:'📖', tea:'🍵', think:'💭', write:'✏️',
 export const NOTE = 60;
 
 export function createCompany({ visitor, name, look, carrying, changed }) {
-  let place = null, seat = null, status = 'book', note = '', to = '', people = [], you = null, problem = '', timer, run = 0;
+  let place = null, room = '', seat = null, status = 'book', note = '', to = '', people = [], you = null, problem = '', timer, run = 0;
   // People whose words the reader would rather not see, for as long as they sit there.
   const quiet = new Set();
-  const post = (where, action, body, more) => fetch(`/api/places/${where}/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor, ...body }), ...more });
+  const post = (where, action, body, more) => fetch(`/api/places/${where}/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor, room, ...body }), ...more });
   async function sync() {
     clearTimeout(timer); if (!place) return;
     const mine = ++run;
+    // A living room whose door is shut is the reader's alone.
+    if (place === 'home' && !room) { you = 'me'; people = seat === null ? [] : [{ ...carrying(), id:you, seat, name:name(), look:look(), status, note, to }]; problem = ''; changed(); return; }
     try {
       const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, to, ...carrying() }); if (mine !== run) return;
       if (response.status === 429) { seat = you = null; people = []; problem = 'place.busy'; changed(); timer = setTimeout(sync, 15000); return; }
@@ -29,7 +31,7 @@ export function createCompany({ visitor, name, look, carrying, changed }) {
   globalThis.addEventListener?.('pagehide', () => { if (seat !== null) post(place, 'leave', {}, { keepalive:true }).catch(() => {}); });
   globalThis.addEventListener?.('pageshow', event => { if (event.persisted) sync(); });
   return {
-    enter(next) { if (next === place) return; leave(); place = next; sync(); }, leave, sync,
+    enter(next, code = '') { if (next === place && code === room) return; leave(); place = next; room = code; sync(); }, leave, sync,
     sit(next) { seat = next; return sync(); },
     // What is done is seen at once; the others see it with the next answer.
     // Done towards someone, both turn to each other.

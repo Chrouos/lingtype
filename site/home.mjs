@@ -8,14 +8,14 @@ import { LANGUAGES, residentsIn, seated, slotOf } from './moment.mjs';
 import { escapeHtml } from './data.mjs';
 
 export const PLACES = ['library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium'];
-const SEATS = 10;
+const SEATS = 10, ROOMS = [...PLACES, 'parlour'];
 // Where the camera stands while a page is open.
 const BESIDE = { shelf:'shelf', import:'shelf', notebook:'notebook', history:'board', cat:'cat', public:'library' };
 const PARTS = ['hat', 'hair', 'dye', 'skin', 'top', 'legs'], ORDER = ['skin', 'hair', 'dye', 'top', 'legs', 'hat'];
 
-export function createHome({ get, t, language, atmosphere, company, acts, look }) {
-  let state = { entries:[], share:0, active:false, minutes:0, due:0, books:0, title:'' }, page = null, path = ['home'], counts = {}, world = null, painted = '', targets = [], following = 0, quiet, travelling = false, open = null, greeted = null, answering = new Map(), answerTimer;
-  const spot = () => path.at(-1), inPlace = () => PLACES.includes(spot()), box = get('world-things'), view = get('view-world'), panel = get('world-ring');
+export function createHome({ get, t, language, atmosphere, company, acts, look, parlour }) {
+  let state = { entries:[], share:0, active:false, minutes:0, due:0, books:0, title:'' }, page = null, path = ['home'], counts = {}, world = null, painted = '', targets = [], following = 0, quiet, travelling = false, open = null, greeted = null, told = '', tellTimer, answering = new Map(), answerTimer;
+  const spot = () => path.at(-1), inPlace = () => ROOMS.includes(spot()), box = get('world-things'), view = get('view-world'), panel = get('world-ring');
   const say = (key, values) => escapeHtml(t(key, values));
 
   function light() {
@@ -39,8 +39,10 @@ export function createHome({ get, t, language, atmosphere, company, acts, look }
     arrive();
   }
   function arrive() {
-    answering.clear(); greeted = null;
-    if (inPlace()) company.enter(spot()); else company.leave();
+    answering.clear(); greeted = null; told = '';
+    if (spot() === 'parlour') company.enter('home', parlour.room); else if (inPlace()) company.enter(spot()); else company.leave();
+    // Past the road, a friend's house is behind.
+    if (['home', 'map'].includes(spot())) parlour.goHome();
     if (spot() === 'map') company.counts().then(next => { counts = next; paint(); });
     ring(null); settle();
   }
@@ -56,7 +58,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, look }
 
   // ---- who is here
   function guests() {
-    const place = spot(), i = Math.max(0, LANGUAGES.indexOf(language()));
+    const place = spot(); if (!PLACES.includes(place)) return [];
+    const i = Math.max(0, LANGUAGES.indexOf(language()));
     return seated(company.people, residentsIn(place, PLACES, SEATS, slotOf())).map(one => ({ ...one, resident:true, name:one.name[i], meaning:one.means[i], ...(answering.has(one.id) ? { status:answering.get(one.id), to:company.you } : {}) }));
   }
   const everyone = () => inPlace() ? [...company.people.map(person => ({ ...person, mine:person.id === company.you })), ...guests()] : [];
@@ -64,11 +67,11 @@ export function createHome({ get, t, language, atmosphere, company, acts, look }
   function list() {
     if (travelling) return [];
     if (page !== 'world') return page === 'practice' && inPlace() ? people() : [];
-    if (spot() === 'map') return [{ id:'ground:home', name:t('world.title'), act:() => travel('home') }, ...PLACES.map(name => ({ id:`ground:${name}`, name:[t(`place.${name}`), counts[name] ? t('place.count', { n:counts[name] }) : ''].filter(Boolean).join(' · '), act:() => travel(name) }))];
+    if (spot() === 'map') return [{ id:'ground:home', name:t('world.title'), act:() => travel('home') }, ...PLACES.map(name => ({ id:`ground:${name}`, name:[t(`place.${name}`), counts[name] ? t('place.count', { n:counts[name] }) : ''].filter(Boolean).join(' · '), act:() => travel(name) })), { id:'ground:parlour', name:t(parlour.code ? 'parlour.mineOpen' : 'parlour.mine'), act:() => travel('parlour') }];
     if (inPlace()) {
       const here = people(), taken = new Set(here.map(one => one.person.seat));
       return [...here, ...Array.from({ length:SEATS }, (_, seat) => seat).filter(seat => !taken.has(seat)).map(seat => ({ id:`seat:${spot()}:${seat}`, name:t('place.sit'), seat:true, act:() => company.sit(seat).then(() => { const me = everyone().find(person => person.mine); if (me) ring(me); }) })),
-        ...(spot() === 'library' ? [{ id:'door', name:t('place.library.find'), act:acts.library }] : spot() === 'bookstore' ? [{ id:'shelves', name:t('place.bookstore.find'), act:acts.store }] : [])];
+        ...(spot() === 'library' ? [{ id:'door', name:t('place.library.find'), act:acts.library }] : spot() === 'parlour' ? parlourThings() : spot() === 'bookstore' ? [{ id:'shelves', name:t('place.bookstore.find'), act:acts.store }] : [])];
     }
     if (spot() === 'me') return [];
     return [
@@ -79,6 +82,22 @@ export function createHome({ get, t, language, atmosphere, company, acts, look }
       { id:'me', name:t('world.me'), act:() => go('me') }, { id:'library', name:t('public.title'), act:() => travel('library') }, { id:'road', name:t('world.road'), act:() => go('map') },
     ];
   }
+  function parlourThings() {
+    const host = parlour.host;
+    if (host) return [{ id:'case', name:t('parlour.books', { name:host.name, n:host.books.length }), act:() => ring({ thing:'case', html:shelfHtml(host) }) }];
+    return [{ id:'case', name:t('home.books', { n:state.books }), act:() => acts.page('shelf') }, { id:'door2', name:t(parlour.code ? 'parlour.doorOpen' : 'parlour.doorShut'), act:() => ring({ thing:'door2', html:doorHtml() }) }];
+  }
+  const shelfHtml = host => `<p class="ring-from">${say('parlour.stats', { name:host.name, minutes:host.stats?.minutes || 0, days:host.stats?.days || 0 })}</p><ul class="ring-books">${host.books.map(book => `<li><button type="button" data-book="${escapeHtml(book.id)}">${escapeHtml(book.title)}</button></li>`).join('') || `<li>${say('parlour.noBooks')}</li>`}</ul>`;
+  const doorHtml = () => `<p class="ring-from">${say(parlour.code ? 'parlour.openNote' : 'parlour.shutNote')}</p><div class="ring-row"><button type="button" class="main" data-invite>${say(parlour.code ? 'parlour.copy' : 'parlour.open')}</button>${parlour.code ? `<button type="button" data-shut>${say('parlour.close')}</button>` : ''}</div>`;
+  // Opens the door if it is shut, and hands over the link either way.
+  async function invite() {
+    ring(null);
+    try { await parlour.open(); } catch { return tell('parlour.fail'); }
+    company.enter('home', parlour.room); paint(); tell(await acts.copy(parlour.link) ? 'parlour.copied' : 'share.copyFail', { url:parlour.link });
+  }
+  async function shut() { ring(null); try { await parlour.close(); } catch { return tell('parlour.fail'); } company.enter('home', ''); paint(); tell('parlour.closed'); }
+  // Said for a while, whatever else changes meanwhile.
+  function tell(key, values) { told = t(key, values); clearTimeout(tellTimer); tellTimer = setTimeout(() => { told = ''; paint(); }, 7000); paint(); }
   const bookOf = person => person.title || (person.of ? t('place.ownBook') : '');
   function tag({ person, name }) {
     if (!person) return escapeHtml(name);
@@ -87,11 +106,12 @@ export function createHome({ get, t, language, atmosphere, company, acts, look }
   }
   function message() {
     if (page !== 'world' || travelling) return '';
+    if (told) return told;
     if (company.problem) return t(company.problem);
     if (spot() === 'map') return t(state.title ? 'world.where' : 'world.noBook', { title:state.title });
     if (spot() === 'home') return state.first ? t('world.welcome') : '';
     if (greeted) return greeted;
-    return inPlace() && company.seat === null ? t('place.pick', { place:t(`place.${spot()}`) }) : '';
+    return inPlace() && company.seat === null ? t('place.pick', { place:spot() !== 'parlour' ? t(`place.${spot()}`) : parlour.host ? t('parlour.of', { name:parlour.host.name }) : t('parlour.mine') }) : '';
   }
   // Someone turns to the reader: said once, for as long as they do.
   function greetings() {
@@ -110,7 +130,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, look }
     get('nav-world').hidden = page === 'world' && path.length === 1 && !travelling;
     get('home-message').textContent = message();
     get('wardrobe').hidden = !(page === 'world' && spot() === 'me');
-    if (open && !everyone().some(person => person.id === open.id)) ring(null);
+    if (open && !open.thing && !everyone().some(person => person.id === open.id)) ring(null);
     if (!world) return;
     world.mark(page === 'world' ? targets.filter(target => target.act).map(target => target.id) : []);
     if (inPlace() && !travelling) world.seat(spot(), everyone()); world.me(look.read(), state.title);
@@ -128,7 +148,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, look }
       node.style.left = `${Math.round(left)}px`; node.style.top = `${Math.round(foot)}px`;
     }
     if (open && !panel.hidden) {
-      const [x, y] = world.foot(`seat:${spot()}:${open.seat}`), half = panel.offsetWidth / 2 + 8;
+      const [x, y] = world.foot(open.thing || `seat:${spot()}:${open.seat}`), half = panel.offsetWidth / 2 + 8;
       panel.style.left = `${Math.max(half, Math.min(innerWidth - half, x))}px`; panel.style.top = `${Math.min(innerHeight - panel.offsetHeight - 24, y)}px`;
     }
     following = requestAnimationFrame(follow);
@@ -137,6 +157,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, look }
   // ---- beside a person: what can be done with them, or as oneself
   function ring(person) {
     open = person; if (!panel) return; panel.hidden = !person; if (!person) { panel.innerHTML = ''; return; }
+    if (person.thing) { panel.innerHTML = person.html; return follow(); }
     const button = (data, label, main) => `<button type="button" ${data}${main ? ' class="main"' : ''}>${escapeHtml(label)}</button>`, title = person.title;
     const doing = names => `<div class="ring-acts">${names.map(name => `<button type="button" data-status="${name}" aria-pressed="${person.mine && company.status === name}" aria-label="${say(`status.${name}`)}" title="${say(`status.${name}`)}">${STATUSES[name]}</button>`).join('')}</div>`;
     if (person.mine) panel.innerHTML = `<div class="ring-row">${button('data-read', state.title ? t('place.readTitle', { title:state.title }) : t('place.choose'), true)}${state.title ? button('data-swap', t('place.swap')) : ''}</div>${doing(Object.keys(STATUSES))}<form class="ring-row" data-note><input maxlength="${NOTE}" autocomplete="off" value="${escapeHtml(company.note)}" placeholder="${say('place.note')}" aria-label="${say('place.note')}"><button>${say('place.say')}</button></form>`;
@@ -146,7 +167,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, look }
   }
   // Someone out of a book answers in kind, a moment later and for a little while.
   function greet(person, status) {
-    if (company.seat === null) { get('home-message').textContent = t('person.sitFirst'); return; }
+    if (company.seat === null) return tell('person.sitFirst');
     company.feel(status, person.id);
     if (!person.resident) return;
     clearTimeout(answerTimer); setTimeout(() => { answering.set(person.id, status === 'heart' ? 'cheer' : status); paint(); }, 700); answerTimer = setTimeout(() => { answering.delete(person.id); if (company.seat !== null) company.feel('book'); }, 7000);
@@ -159,12 +180,15 @@ export function createHome({ get, t, language, atmosphere, company, acts, look }
   view?.addEventListener?.('submit', event => { if (!event.target.matches('[data-note]')) return; event.preventDefault(); company.say(event.target.querySelector('input').value); ring(null); });
   view?.addEventListener?.('click', event => {
     const on = name => event.target.closest(`[data-${name}]`), chosen = on('status'), part = on('part');
+    if (on('invite')) return invite();
+    if (on('shut')) return shut();
+    if (on('book')) return acts.book(on('book').dataset.book);
     if (chosen) { const person = open; if (person.mine) company.feel(chosen.dataset.status); else greet(person, chosen.dataset.status); return ring(null); }
     if (on('read')) { ring(null); return state.title ? acts.read() : acts.page('shelf'); }
     if (on('swap')) { ring(null); return acts.page('shelf'); }
     if (on('open')) return acts.book(open.bookId);
     if (on('open-title')) return acts.title(open.title);
-    if (on('report')) { company.report(open.id); ring(null); get('home-message').textContent = t('person.reported'); return; }
+    if (on('report')) { company.report(open.id); ring(null); return tell('person.reported'); }
     if (on('hush')) { company.hush(open.id); return ring(null); }
     if (part) { const digits = [...look.read()], i = ORDER.indexOf(part.dataset.part); digits[i] = String((Number(digits[i]) + Number(part.dataset.step) + 8) % 8); look.save(digits.join('')); return world?.me(look.read(), state.title); }
     if (event.target !== view) return;
@@ -185,6 +209,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, look }
     light, changed:paint, away:inPlace,
     // Out of the door with a book in hand.
     out() { path = ['home']; go('map'); },
+    // Straight to a friend's living room, by its link.
+    async call(code) { if (!await parlour.visit(code).catch(() => false)) return tell('parlour.gone'); path = ['home', 'map', 'parlour']; arrive(); },
     visit(name) { const again = page === 'world' && name === 'world'; page = name; if (again) back(); else { ring(null); settle(); paint(); } },
     paint(next) { state = next; dress(); light(); paint(); },
     deep:() => path.length > 1 || travelling || Boolean(open),

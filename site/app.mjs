@@ -29,6 +29,7 @@ import { mountIcons } from './icons.mjs';
 import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
 import { createHome } from './home.mjs';
+import { createParlour } from './parlour.mjs';
 import { createCompany } from './company.mjs';
 import { glossed } from './glossary.mjs';
 import { gap as cutOut, hasPeople } from './recall.mjs';
@@ -110,7 +111,13 @@ function carrying() {
   return { ...carried, typing:Boolean(reading && started !== null && !paused && !finished) };
 }
 const company = createCompany({ visitor, name:readerName, look:look.read, carrying, changed:() => home.changed() });
-const home = createHome({ get:$, t, language:() => language.value, atmosphere, company, look, acts:{
+// What friends find in the reader's living room.
+const parlour = createParlour({ storage:local, describe() {
+  const days = Object.values(readActivity(storage)).filter(day => day.ms > 0), companion = readCompanion(storage);
+  return { name:readerName(), look:look.read(), worn:companion.worn, books:[...new Set(lessons.map(item => item.publicId).filter(id => BOOK_ID.test(id || '')))].slice(0, 60), stats:{ chars:companion.chars, minutes:Math.floor(days.reduce((sum, day) => sum + day.ms, 0) / 60000), days:days.length } };
+} });
+const home = createHome({ get:$, t, language:() => language.value, atmosphere, company, look, parlour, acts:{
+  copy:text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false),
   page:name => $(`nav-${name}`)?.click(), book:id => openPublicBook(id), read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
   library() { $('nav-public').click(); }, store() { wantShop = true; $('nav-public').click(); },
@@ -124,7 +131,7 @@ const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), noteboo
 atmosphere.dress(readCompanion(storage).worn);
 // A visit opens in the world; pages open over it. A book being read opens from the shelf.
 const initialHash = globalThis.location?.hash.slice(1) || 'world';
-const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : initialHash;
+const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : /^home-[a-z0-9]{8}$/.test(initialHash) ? 'world' : initialHash;
 let currentView = initialView;
 function keepShop() {
   if ($('view-public')?.dataset) $('view-public').dataset.shop = String(shop);
@@ -1268,10 +1275,16 @@ $('notebook-due')?.addEventListener('click', event => reviewDue(event.currentTar
 // The chair in the house, and any seat taken elsewhere, is where a night of reading starts.
 function readOn() {
   const taken = chosen === null ? -1 : lessons.findIndex(item => item.id === chosen), recent = taken >= 0 ? null : $('shelf-continue').querySelector('[data-continue]');
-  if (taken < 0 && !recent) { const first = firstNight(); if (first) openPublicBook(first.id); else $('nav-shelf').click(); return; }
+  if (taken < 0 && !recent) { const first = firstNight(); if (first) readFirst(first.id); else $('nav-shelf').click(); return; }
   atmosphere.night(); if (recent) recent.click(); else if (continueReading(taken) !== false) showReader();
 }
 // A book taken along: it is in the reader's hands from now on, and the road is open.
+// The first book is put on the shelf and opened at its first line at once.
+async function readFirst(id) {
+  await openPublicBook(id); $('add-public-book')?.click();
+  const index = lessons.findIndex(item => item.publicId === id); if (index < 0) return;
+  atmosphere.night(); lessonPreview?.close(); if (continueReading(index) !== false) showReader();
+}
 function takeAlong(index) {
   const item = lessons[index]; if (!item) return;
   chosen = item.id; const target = nextUnread(item, readReading(storage)[item.id]), place = target && chapterPlace(item, target.section, target.index);
@@ -2576,7 +2589,9 @@ function renderMyShelf() {
 globalThis.addEventListener?.('hashchange', () => {
   const hash = globalThis.location?.hash.slice(1) || 'world';
   const match = /^book-([0-9a-f]{32})$/.exec(hash);
+  const friend = /^home-([a-z0-9]{8})$/.exec(hash);
   if (match) openPublicBook(match[1]);
+  else if (friend) { $('nav-world').click(); home.call(friend[1]); }
   else if (['world', 'cat', 'public', 'shelf', 'notebook', 'history', 'practice', 'import'].includes(hash) && hash !== currentView) { showView(hash); enterView(hash); }
 });
 // Outside a page lies the world: a click there goes back to it.
@@ -2685,6 +2700,7 @@ $('shelf-books')?.addEventListener('click', event => {
 $('import-back')?.addEventListener('click', () => $('nav-shelf')?.click());
 if (['shelf', 'world'].includes(initialView)) renderMyShelf();
 if (initialView === 'world') loadPublicBooks();
+if (initialHash.startsWith('home-') && initialView === 'world') home.call(initialHash.slice(5));
 renderHistory();
 if (initialView === 'public') {
   const match = /^book-([0-9a-f]{32})$/.exec(initialHash);

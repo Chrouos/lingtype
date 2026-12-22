@@ -133,6 +133,7 @@ function balloon() {
 const WAYS = {
   shelf:[[0, 0, 3], [7, 43, 34]], slate:[[0, 13, 40], [3, 34, 57]], chair:[[44, 0, 46], [60, 22, 63]], fire:[[31, 0, 0], [57, 31, 9]], board:[[115, -4, 76], [137, 17, 81]],
   me:[[25, -4, 84], [37, 19, 99]], library:[[-141, -4, -46], [-87, 38, -5]], door:[[-141, -4, -46], [-87, 38, -5]], road:[[70, -4, 88], [88, 22, 94]], 'ground:home':[[-20, -8, -14], [120, 44, 90]],
+  case:[[GROUNDS.parlour.at[0] - 58, 0, GROUNDS.parlour.at[1] - 40], [GROUNDS.parlour.at[0] - 9, 41, GROUNDS.parlour.at[1] - 35]], door2:[[GROUNDS.parlour.at[0] - 61, 0, GROUNDS.parlour.at[1] + 3], [GROUNDS.parlour.at[0] - 50, 33, GROUNDS.parlour.at[1] + 25]],
   shelves:[[GROUNDS.bookstore.at[0] - 58, 0, GROUNDS.bookstore.at[1] - 40], [GROUNDS.bookstore.at[0] + 58, 43, GROUNDS.bookstore.at[1] - 34]],
 };
 for (const [name, { at:[x, z] }] of Object.entries(GROUNDS)) WAYS[`ground:${name}`] = [[x - 62, -8, z - 42], [x + 62, 46, z + 48]];
@@ -196,7 +197,7 @@ export function createHouse(canvas) {
 
   // Where the camera can go. `size` is how much of the world must fit, across and down.
   const SPOTS = {
-    home:{ at:[8, 26, 6], size:[330, 205], tall:226, near:[30, 24, 30] }, map:{ at:[8, 10, 6], size:[850, 500], tall:830 }, road:{ at:[0, 10, 0], size:[300, 190], tall:210 },
+    home:{ at:[8, 26, 6], size:[330, 205], tall:182, near:[30, 24, 30] }, map:{ at:[8, 10, 6], size:[850, 500], tall:830 }, road:{ at:[0, 10, 0], size:[300, 190], tall:210 },
     shelf:{ at:[6, 24, 18], size:[96, 60] }, notebook:{ at:[2, 26, 48], size:[80, 50] }, board:{ at:[126, 8, 78], size:[80, 50] }, cat:{ at:[29, -6, 42], size:[78, 48] }, me:{ at:[31, 7, 92], size:[74, 46], tall:62 },
   };
   for (const [name, { at:[x, z] }] of Object.entries(GROUNDS)) SPOTS[name] = { at:[x, 13, z + 3], size:[172, 114], tall:150 };

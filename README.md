@@ -53,9 +53,13 @@ python3 server.py
 
 每個地方有十個座位。坐下後可以選十二種動作，也可以掛上一句話（最多 60 字）。同一個地方的人會看到彼此的名字、動作、那句話、正在讀的圖書館書名和讀到第幾段，約每 4 秒更新。沒有公開的書只顯示「自己的書」，不會送出書名。點別人可以對他打招呼，兩個人會轉向對方；也可以打開他正在讀的書，或隱藏他的名字和話。起身或 75 秒沒有回應後，座位會空出來。座位資料只在伺服器的記憶體中。
 
+**客廳**是自己的地方。門關著時只有自己在；點門可以打開並複製邀請連結（`/#home-代碼`），有連結的人能進來坐，看到你的名字、人物、從圖書館借的書，還有閱讀天數和分鐘。關上門，連結就失效。開門的鑰匙只存在這個瀏覽器，不在資料備份中。
+
+點別人或留言旁的「檢舉」，當時的名字和內容會留給管理者。同一個人被兩個不同網路位址檢舉後，名字和話會隱藏一小時。
+
 天氣（晴、雨、雪、花瓣、螢火蟲、流星）和各地遇到的書中人物每 20 分鐘換一次，由時間決定，所以大家看到的一樣。書中人物都標示為「書中人物」，說的是隨附公版書中的原句（`test/moment.test.mjs` 會核對），附上譯文；有真人坐下時會讓位。
 
-世界在 `site/home.mjs`（物件與互動）、`site/house.mjs`（小屋、鏡頭、走路）、`site/grounds.mjs`（其他地點和道路）、`site/people.mjs`（人物動作）、`site/cat.mjs`、`site/weather.mjs`、`site/moment.mjs`（天氣與書中人物）和 `site/company.mjs`（同座的人），座位的伺服器端在 `places.py`。
+世界在 `site/home.mjs`（物件與互動）、`site/house.mjs`（小屋、鏡頭、走路）、`site/grounds.mjs`（其他地點和道路）、`site/people.mjs`（人物動作）、`site/cat.mjs`、`site/weather.mjs`、`site/moment.mjs`（天氣與書中人物）、`site/company.mjs`（同座的人）和 `site/parlour.mjs`（客廳與邀請），座位的伺服器端在 `places.py`。
 
 ## 夜讀小屋
 
@@ -82,6 +86,18 @@ python3 server.py
 `library/` 中的練習冊會在伺服器啟動時放上圖書館：Project Gutenberg 的公版小說（《愛麗絲夢遊仙境》、《福爾摩斯冒險史》、《時光機器》、《彼得潘》、《綠野仙蹤》、《格林童話》），以及採用 CC BY 4.0 授權的 arXiv 論文（Chain-of-Thought、Mistral 7B、LLaMA、DPO、Constitutional AI）。每本書在所有伺服器上的 ID 都相同，且沒有下架碼，只能由管理者用 `moderate.py remove-book` 移除；移除後重新啟動也不會再放回。檔案內容更新後，下次啟動會取代舊文字，保留按讚、留言與排行。隨附書計入公開內容配額（約 5 MB）。設定 `LINGTYPE_LIBRARY_DIR` 可改用其他資料夾，設為空字串則不放隨附書。
 
 要重新下載或增減書目，請編輯 `build_library.py` 後執行 `PYTHONPATH=.deps python3 build_library.py`（可在後面加書名代號只重建部分書）。小說依章節切分，超過 12,000 字元的章節會在段落之間分成數部分；論文只收 CC BY 或 CC0 授權者，腳本會先檢查 arXiv 頁面上的授權。
+
+## 公開架設
+
+伺服器預設只聽本機。要給別人用，請放在提供 HTTPS 的反向代理後面。
+
+- `LINGTYPE_TRUST_PROXY=1`：從 `X-Forwarded-For` 的最後一個位址認出讀者。只有在伺服器前面有自己的代理時才能設；沒設的話，所有讀者會被當成同一個位址，一起受到次數和座位（每個位址 24 個）的限制。
+- `LINGTYPE_HOST`、`LINGTYPE_PORT`、`LINGTYPE_DATA_DIR`：監聽位址和資料目錄。請定期備份資料目錄中的 `public.db`，例如 `sqlite3 public.db ".backup copy.db"`。
+- 檢舉用 `python3 moderate.py list-reports` 查看，再用 `show-comment`、`remove-comment`、`remove-book` 或 `remove-home` 處理。伺服器只保留最新 2,000 筆檢舉。
+- 頁面帶有內容安全政策，只執行本站的程式。改動 `index.html` 的 import map 後會自動更新。
+- 座位和同時在讀的人存在記憶體中，所以只能跑一個伺服器程序。
+
+公開前要先決定翻譯來源：目前用的是非官方的 Google 翻譯用戶端和 MyMemory 免費額度，不適合正式營運。隱私與授權說明在 `site/about.html`，請補上自己的聯絡方式。
 
 ## 測試
 

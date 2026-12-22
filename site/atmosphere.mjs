@@ -29,7 +29,7 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     house(world => { world.weather(sky()); world.momo.show(mood.companion); world.momo.dress(worn); });
     sound.setVolumes({ keys:mood.keyVolume / 100, scene:mood.sceneVolume / 100 });
     // Every place has a sound of its own, and rain is heard wherever it falls.
-    const heard = shown === 'house' ? [place || 'house', ...(sky() === 'rain' ? ['rain'] : [])] : shown === 'train' ? ['train'] : [];
+    const heard = shown === 'house' ? [!place || place === 'parlour' ? 'house' : place, ...(sky() === 'rain' ? ['rain'] : [])] : shown === 'train' ? ['train'] : [];
     sound.setScene(mood.sound && mood.sceneVolume && !globalThis.document?.hidden ? heard : []);
     paintMenu();
   }

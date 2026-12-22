@@ -58,6 +58,19 @@ function bookstore(s) {
   SEATS.bookstore.forEach(([x, z], i) => armchair(s, x, z, ['#c98a4e', '#5f8f63', '#7b5ea8'][i % 3], ['#e9b44f', '#8fbf7f', '#a98ad0'][i % 3]));
   for (const x of [-36, 0, 36]) s.fill(x, x, 40, 48, -14, -14, IRON).fill(x - 3, x + 3, 36, 39, -17, -11, LIT, true).fill(x - 4, x + 4, 40, 40, -18, -10, IRON); pot(s, 54, -18, 20);
 }
+// Home, for company: a fire, the shelf guests may look through, and the front door.
+function parlour(s) {
+  floor(s, ['#a8764f', '#9d6d49', '#b27f57', '#a27250']); walls(s, 46, '#d9b98f', '#7d5a4a');
+  shelves(s, -57, -34, -39, 40); shelves(s, -33, -10, -39, 40);
+  s.fill(2, 30, 0, 26, -39, -33, (x, y) => (y + Math.floor(x / 5) % 2 * 2) % 5 === 0 ? '#8f6a5c' : '#a97e6b').fill(7, 25, 0, 15, -36, -33, null).fill(7, 25, 0, 15, -38, -37, '#3a2630').fill(0, 32, 27, 28, -39, -31, OAK).fill(6, 26, 29, 46, -39, -36, '#a97e6b');
+  s.fill(10, 22, 0, 2, -36, -34, '#6d4738').fill(12, 20, 3, 6, -36, -35, '#ff8f3f', true).fill(14, 18, 7, 9, -36, -35, '#ffd36e', true).fill(4, 6, 29, 33, -36, -34, '#5b86c4').fill(27, 29, 29, 31, -36, -34, LIT, true);
+  s.fill(38, 54, 18, 34, -39, -39, OAK).fill(40, 52, 20, 32, -38, -38, (x, y) => y < 24 ? '#4f9a5f' : y < 26 + Math.abs(x - 46) / 3 ? '#7fa8c4' : '#ffd98a');
+  // The door, ajar, with light behind it.
+  s.fill(X0, X0, 0, 32, 4, 24, CREAM).fill(X0, X0, 0, 29, 7, 21, '#ffd98a', true).fill(X0 + 1, X0 + 9, 0, 29, 6, 7, '#5f8f63').fill(X0 + 7, X0 + 8, 13, 14, 8, 8, '#e9b44f').fill(X0 + 1, X0 + 12, -1, -1, 6, 22, '#8d6a4a');
+  s.fill(-28, 30, -1, -1, -8, 30, (x, y, z) => { const d = Math.hypot((x - 1) / 29, (z - 11) / 19); return d > 1 ? null : d > .9 ? CREAM : d > .55 ? '#b5524a' : '#c96a55'; });
+  s.fill(-9, 11, 5, 6, 5, 17, '#c98a4e').fill(-7, -6, 0, 4, 7, 8, OAK).fill(8, 9, 0, 4, 7, 8, OAK).fill(-7, -6, 0, 4, 14, 15, OAK).fill(8, 9, 0, 4, 14, 15, OAK).fill(-5, 0, 7, 8, 8, 13, '#5b86c4').fill(3, 6, 7, 9, 9, 12, CREAM);
+  SEATS.parlour.forEach(([x, z], i) => armchair(s, x, z, ['#b5524a', '#5b86c4', '#c98a4e', '#5f8f63'][i % 4], ['#e08a78', '#8fb0d8', '#e9b44f', '#8fbf7f'][i % 4])); pot(s, 54, -30, 22); pot(s, -54, 38, 18);
+}
 function cafe(s) {
   floor(s, ['#c9b79c', '#bfae94', '#d2c1a6', '#c4b298']); walls(s, 44, '#e7d3b4', '#4f7f78'); pane(s, -8, 16, 36, 30, '#8fb0c8');
   // The counter with its machine, cups and cakes, under a striped awning.
@@ -148,6 +161,7 @@ export const SEATS = {
   library:[[-34, 22], [-20, 22], [-6, 22], [8, 22], [22, 22], [-27, 42], [-12, 42], [3, 42], [18, 42], [36, 30]],
   bookstore:[[-42, -18], [-20, -18], [2, -18], [42, -8], [-38, 8], [-14, 6], [12, 4], [32, 14], [-34, 32], [28, 34]],
   cafe:[[-40, 4], [-12, 4], [-4, 4], [24, 4], [36, -10], [54, -6], [-22, 32], [6, 32], [14, 32], [42, 32]],
+  parlour:[[-40, -16], [-20, -16], [38, -14], [54, 4, -.4], [-40, 14, .4], [32, 14, -.4], [-30, 36, .4], [-8, 36], [14, 36], [38, 36, -.3]],
   camp:[[-20, -12, .3], [0, -16], [20, -12, -.3], [-38, 0, .7], [38, 0, -.7], [-44, 20, 1], [44, 20, -1], [-28, 36, .8], [28, 36, -.8], [-2, 40]],
   stars:[[-50, -6], [-28, -10], [30, -10], [52, 20], [-54, 24], [-26, 22], [0, 2], [4, 32], [34, 14], [-18, 44]],
   greenhouse:[[-34, -16], [-16, -16], [2, -16], [22, -16], [44, -14], [-34, 14], [-22, 34], [24, 12], [28, 34], [44, 8]],
@@ -156,7 +170,7 @@ export const SEATS = {
 // How high a seat is above the island, and whether it is only a blanket.
 const LOW = { library:2, beach:5, camp:1, stars:-3 }, HIGH = 6;
 export const onFloor = name => name === 'stars';
-export const PLACES = ['library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium'];
+export const PLACES = ['library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium', 'parlour'];
 
 // The places lie round the house as they are seen: so far to the right, so far back.
 const yaw = .52, across = (right, back) => [Math.round(8 + right * Math.cos(yaw) - back * Math.sin(yaw)), Math.round(6 - right * Math.sin(yaw) - back * Math.cos(yaw))];
@@ -170,6 +184,7 @@ export const GROUNDS = {
   classroom:{ at:across(330, -70), build:classroom, lamps:[[-26, 36, 4, warm, 1800], [26, 36, 4, warm, 1800]], dry:true },
   cafe:{ at:across(196, -262), build:cafe, lamps:[[-22, 32, 4, warm, 1700], [26, 32, 6, warm, 1700]], dry:true },
   bookstore:{ at:across(-20, -300), build:bookstore, lamps:[[-30, 32, -2, warm, 1700], [28, 32, 0, warm, 1700]], dry:true },
+  parlour:{ at:across(-345, 14), build:parlour, lamps:[[16, 12, -24, '#ffa65a', 2200], [-24, 32, 10, warm, 1700]], dry:true },
   beach:{ at:across(-240, -232), build:beach, lamps:[[2, 14, 32, '#ffa65a', 1500], [0, 34, 6, warm, 900]], ground:SAND, sea:true },
 };
 export const ROOM = [X0, X1, Z0, Z1];
