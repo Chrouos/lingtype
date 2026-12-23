@@ -1,0 +1,45 @@
+// A book lies closed, opens at the reader's page, and is read from the page it is open at.
+import assert from 'node:assert/strict';
+import { Browser } from './helpers/browser.mjs';
+const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8765/', shots = process.env.BOOK_SHOTS;
+const browser = await Browser.launch(), pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+try {
+  const page = await browser.newPage(); await page.setViewport({ width:1200, height:800, mobile:false });
+  const wait = async (check, what) => { for (let i = 0; i < 100; i++) { if (await page.eval(check)) return; await pause(100); } throw new Error(`Timed out: ${what}`); };
+  const press = id => page.eval(name => document.getElementById(name).click(), id);
+  const shown = () => page.eval(() => [...document.querySelectorAll('#lesson-chooser :is(.btn,.book-front,.leaf,.book-list)')].filter(node => node.offsetParent && !(node.closest('.menu-list'))).map(node => node.id || node.className));
+  const shot = async name => { if (shots) { await pause(600); await page.screenshot({ path:`${shots}/book-${name}.png` }); } };
+  await page.goto(base, { settleMs:800 });
+  await press('nav-public'); await wait(() => [...document.querySelectorAll('#public-books .book')].some(node => /Alice/.test(node.textContent)), 'library');
+  await page.eval(() => [...document.querySelectorAll('#public-books .book')].find(node => /Alice/.test(node.textContent)).click());
+  await wait(() => document.getElementById('add-public-book'), 'book'); await press('add-public-book');
+  await wait(() => document.getElementById('lesson-chooser')?.hidden === false, 'on the shelf');
+  assert.deepEqual(await shown(), ['book-open'], 'only the cover asks for anything'); await shot('closed');
+
+  await press('book-open'); assert.deepEqual(await shown(), ['leaf-left', 'leaf-right', 'preview-start']); await shot('open');
+  assert.equal(await page.eval(() => document.getElementById('leaf-back').disabled), true);
+  const foot = () => page.eval(() => Math.round(document.getElementById('leaf-on').getBoundingClientRect().top)), low = await foot();
+  await press('leaf-on'); await press('leaf-on'); assert.equal(await foot(), low, 'the book keeps its size as it is turned');
+  assert.deepEqual(await shown(), ['leaf-left', 'leaf-right', 'book-here'], 'elsewhere one reads from there'); await shot('further');
+  const first = await page.eval(() => document.querySelector('#leaf-left p').textContent);
+  await press('book-here'); await wait(() => document.getElementById('practice-content')?.hidden === false, 'reading');
+  assert.ok((await page.eval(() => document.getElementById('article-text').textContent)).startsWith(first.slice(0, 30)), 'the reading begins with the page');
+
+  // Looked up from the text it is open at its contents; turned to the front it can be started over.
+  await page.eval(() => document.getElementById('typing').focus());
+  for (const char of first.slice(0, 12)) await page.send('Input.dispatchKeyEvent', { type:'keyDown', key:char, text:char });
+  await press('choose-lesson'); assert.deepEqual(await shown(), ['book-list']); await shot('contents');
+  await press('book-contents'); assert.deepEqual(await shown(), ['leaf-left', 'leaf-right', 'preview-start'], 'open where one was');
+  await press('leaf-first'); assert.deepEqual(await shown(), ['leaf-left', 'leaf-right', 'book-restart']); await shot('front');
+  await page.eval(() => { document.getElementById('book-menu').open = true; }); await shot('menu');
+  await press('book-shut'); assert.deepEqual(await shown(), ['book-open']);
+  assert.equal(await page.eval(() => document.getElementById('book-menu').open), false, 'the rest is put away again');
+  for (const [width, height, mobile] of [[390, 800, true], [1200, 640, false]]) {
+    await page.setViewport({ width, height, mobile }); await press('book-open'); await pause(300); await shot(`open-${width}-${height}`);
+    assert.ok(await page.eval(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
+    assert.ok(await page.eval(() => { const view = document.getElementById('view-practice'); return view.scrollHeight <= view.clientHeight + 1; }), 'the open book fits its window');
+    await press('book-shut'); await pause(300); await shot(`closed-${width}-${height}`);
+    assert.ok(await page.eval(() => { const box = document.querySelector('.book-tools').getBoundingClientRect(); return box.bottom <= innerHeight; }), 'the signs under the cover are in the window');
+  }
+  console.log('book browser checks passed');
+} finally { await browser.close(); }

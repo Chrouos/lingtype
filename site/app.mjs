@@ -29,6 +29,7 @@ import { mountIcons } from './icons.mjs';
 import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
 import { createHome } from './home.mjs';
+import { createLeaves } from './leaves.mjs';
 import { createAsk } from './ask.mjs';
 import { createParlour } from './parlour.mjs';
 import { createCast } from './cast.mjs';
@@ -1161,7 +1162,7 @@ globalThis.visualViewport?.addEventListener('resize', () => {
 globalThis.document?.addEventListener?.('keydown', event => {
   if ($('ask-dialog')?.open || $('recall-dialog')?.open || $('quote-dialog')?.open || $('translation-dialog')?.open || $('figure-dialog')?.open || $('lesson-edit-dialog')?.open) return;
   if ($('lesson-chooser') && !$('lesson-chooser').hidden && event.key !== 'Escape') return;
-  if (event.key === 'Escape' && ['more-menu', 'mood-menu'].some(id => $(id)?.open)) { event.preventDefault(); closeMenu(); if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); return; }
+  if (event.key === 'Escape' && ['more-menu', 'mood-menu', 'book-menu'].some(id => $(id)?.open)) { event.preventDefault(); closeMenu(); if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); return; }
   // Outside the text, Escape closes the page over the world.
   if (event.key === 'Escape' && !atmosphere.reading() && (currentView !== 'world' || home.deep()) && !event.isComposing && !globalThis.document.querySelector('dialog[open]')) { event.preventDefault(); $('nav-world')?.click(); return; }
   if (event.key === 'Escape' && currentView === 'practice' && !finished && $('typing')) { event.preventDefault(); finishEarly(); return; }
@@ -1330,7 +1331,7 @@ $('board')?.addEventListener('click', event => {
   if (button.dataset.quest === 'light') reviewDue(button, 'board-message', () => { renderHistory(); $('board-quests').querySelector('button')?.focus(); });
   else $('nav-shelf').click();
 });
-function closeMenu() { for (const id of ['more-menu', 'mood-menu']) if ($(id)) $(id).open = false; }
+function closeMenu() { for (const id of ['more-menu', 'mood-menu', 'book-menu']) if ($(id)) $(id).open = false; }
 $('delete-lesson')?.addEventListener('click', () => { closeMenu(); deleteBook(lesson(), $('delete-lesson')); });
 // Removes one of the reader's own books (not a sample) after asking; true once it is gone.
 async function deleteBook(item, button) {
@@ -2476,6 +2477,8 @@ function placeText(item, target) {
 function chapterLists(item, chapter, entry, target) {
   return chapter.parts.map(part => `<ol class="toc-parts">${tocParts(item, part, entry, target)}</ol>`).join('');
 }
+const leaves = createLeaves({ get:$, t, plain:(text, item) => plainText(text, item.formulas) });
+for (const slot of globalThis.document?.querySelectorAll?.('[data-picture]') || []) slot.innerHTML = picture(slot.dataset.picture);
 function renderBookPage(item) {
   if (!item || !$('lesson-preview')) return;
   const entry = readReading(storage)[item.id], progress = bookProgress(item, entry), target = nextUnread(item, entry), sections = readingSections(item);
@@ -2496,8 +2499,7 @@ function renderBookPage(item) {
   if ($('book-where')) $('book-where').textContent = !entry ? t('book.notStarted') : target ? t('book.next', { place:placeText(item, target) }) : t('book.finished');
   const startLabel = $('preview-start-label') || $('preview-start');
   if (startLabel) startLabel.textContent = t(!entry ? 'book.start' : target ? 'book.continue' : 'book.again');
-  // A finished book starts again from the main button.
-  if ($('book-restart')) $('book-restart').hidden = !entry || !target;
+  leaves.lay(item, target, Boolean(entry), $('lesson-chooser')?.hidden !== false || currentView !== 'practice');
   // Books that came from the library are already shared.
   if ($('book-share')) $('book-share').hidden = Boolean(item.notebook) || BOOK_ID.test(item.publicId || '');
   if ($('book-link')) $('book-link').hidden = !BOOK_ID.test(item.publicId || '');
@@ -2655,10 +2657,12 @@ if ($('lesson-chooser')) {
   lessonPreview = setupLessonPreview({ select:$('preview-lesson'), start:$('preview-start'), back:$('preview-back'), preview:$('lesson-preview'), chooser:$('lesson-chooser'), practice:$('practice-content'), returnFocus:$('choose-lesson') }, () => lessons, continueReading,
     // Opening a book's page pauses the reading in progress; it is kept as it is.
     () => { holdClock(); return saveProgress(); }, () => document.createElement('option'), lessonLabel,
-    { render:renderBookPage, onBack:() => $('nav-shelf')?.click(), focus:$('preview-start') });
+    { render:renderBookPage, onBack:() => $('nav-shelf')?.click(), focus:$('book-open') || $('preview-start') });
   $('preview-night')?.addEventListener('click', () => { atmosphere.night(); $('preview-start').click(); });
   $('preview-out')?.addEventListener('click', () => takeAlong(Number($('preview-lesson').value)));
-  $('choose-lesson').addEventListener('click', () => lessonPreview.open(Number(lessonSelect.value)));
+  $('book-here')?.addEventListener('click', () => { const place = leaves.place; if (place) startReading(Number($('preview-lesson').value), place.section, place.index); });
+  // From the text one looks something up, so the book is open at its contents.
+  $('choose-lesson').addEventListener('click', () => { if (lessonPreview.open(Number(lessonSelect.value)) !== false) leaves.show('contents'); });
   lessonPreview.open(Number(lessonSelect.value), false, false);
 }
 // The scene and its sound follow the reader itself, however it is opened or left.

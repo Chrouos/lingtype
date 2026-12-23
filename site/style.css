@@ -786,7 +786,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 
 /* Names in the world: they follow what they name */
 .thing{position:absolute;transform:translate(-50%,calc(-100% - 12px));max-width:min(280px,46vw);padding:2px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:rgb(18 16 40/.8);color:#fff1cf;font:inherit;font-size:13px;line-height:1.5;transition:opacity .25s;pointer-events:none}
-.thing.seat,.world-things[data-quiet] .thing:not(.person,.way){opacity:0}
+.thing.seat,.world-things[data-quiet] .thing:not(.person){opacity:0}
 .thing.person{display:grid;justify-items:center;max-width:170px;overflow:visible;font-size:12px;line-height:1.4;text-align:center}
 .thing.person>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tag-book,.tag-page{color:#c9c4e8;font-size:11px}
@@ -797,7 +797,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 .thing:is(.near,:focus-visible) .tag-note{white-space:normal;overflow:visible}
 :root[data-place="reading"] .thing{padding:1px 5px;font-size:11px}
 :root[data-place="reading"] .thing.resident{display:none}
-@media(hover:none){.world-things[data-quiet] .thing:not(.seat){opacity:1}.thing{padding:1px 5px;font-size:11px}}
+@media(hover:none){.thing{padding:1px 5px;font-size:11px}}
 @media(max-width:700px){.thing.person{max-width:104px;font-size:11px}.thing.person .tag-book{display:none}}
 
 /* What can be done from a seat, or beside someone */
@@ -979,3 +979,47 @@ main:has(#world-ring:not([hidden])){position:relative;z-index:3}
 .ask-row button:active{translate:0 2px}
 .ask-row button:focus-visible{outline:3px solid #fff6e0;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.ask[open]{animation:none}}
+
+/* A book in the hand: the cover, two pages, or what is in it. */
+.book-page:not([data-leaf="closed"])>.book-front,.book-page:not([data-leaf="open"])>:is(.leaf,.leaf-foot),.book-page:not([data-leaf="contents"])>:is(.book-list,.detail-info),.book-page[data-leaf="closed"] #book-shut{display:none}
+.book-page{position:relative}
+.book-front{display:block;margin:0 auto;padding:0;border:0;background:none;cursor:pointer;transition:translate .15s steps(3)}
+.book-front:is(:hover,:focus-visible){translate:0 -8px}
+.book-front:focus-visible{outline:3px solid #ffcf5c;outline-offset:8px}
+.book-front .detail-cover{display:block;width:min(270px,64vw)}
+.book-front .cover.large .cover-title{font-size:24px}
+.leaf{position:relative;height:min(440px,calc(100dvh - 340px));min-height:150px;padding:6px 4px 34px;overflow:auto;font:17px/1.75 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
+.leaf h2{margin:18px 0 22px;font:600 19px/1.4 Georgia,"Noto Serif TC",serif;text-align:center}
+.leaf p{margin:0 0 12px}
+.leaf p.here{padding-left:14px;box-shadow:inset 4px 0 0 #d9604f}
+.leaf-number{display:block;color:var(--faint);font-size:12px;text-align:center}
+.leaf.turned{animation:turned .24s steps(4)}
+@keyframes turned{from{opacity:.2;transform:scaleX(.9)}}
+.leaf-foot{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:16px}
+.leaf-turn{width:44px;height:40px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}
+.leaf-turn:hover:not(:disabled){color:var(--hue)}
+.leaf-turn:disabled{opacity:.25;cursor:default}
+.book-tools{display:flex;justify-content:center;gap:14px;margin-top:22px}
+.book-tools :is(button,summary):not(.menu-list *){position:relative;display:grid;place-items:center;width:44px;height:40px;padding:0;border:0;border-radius:0;background:var(--night);cursor:pointer;box-shadow:0 0 0 2px #f0d9a4,0 0 0 4px #0c0918}
+.book-tools :is(button,summary):not(.menu-list *):is(:hover,:focus-visible){background:#3a3164}
+.book-tools .pixels{width:24px}
+.book-tools :is(button,summary):not(.menu-list *)::after{content:attr(aria-label);position:absolute;top:calc(100% + 8px);left:50%;translate:-50%;padding:1px 8px;background:rgb(18 16 40/.9);color:#fff1cf;font-size:12px;white-space:nowrap;opacity:0;pointer-events:none}
+.book-tools :is(button,summary):not(.menu-list *):is(:hover,:focus-visible)::after{opacity:1}
+@media(hover:none){.book-tools{margin-bottom:26px}.book-tools :is(button,summary):not(.menu-list *)::after{opacity:1}}
+.book-tools .menu-list{top:auto;right:50%;bottom:calc(100% + 10px);translate:50%;padding:8px;border:0;border-radius:0;background:var(--night);box-shadow:var(--frame)}
+.book-tools .menu-list button{min-height:38px;border-radius:0;color:#fff1cf;font-size:14px;white-space:nowrap}
+.book-tools .menu-list button:hover{background:#3a3164}
+.book-tools .menu-list .danger{color:#ff9a92}
+.book-tools .book-manage{display:grid;margin:4px 0 0;padding:4px 0 0;border-top:2px solid #3a3164}.book-tools .book-manage[hidden]{display:none}
+:root[data-place="world"] .book-page:not([hidden]){min-height:0}
+:root[data-place="world"] main>#view-practice:has(>.book-page[data-leaf="closed"]:not([hidden])),:root[data-place="world"] main>#view-practice:has(.book-page[data-leaf="closed"]:not([hidden])){width:340px;max-width:calc(100% - 32px);max-height:none;overflow:visible;background:none!important;box-shadow:none}
+.book-page[data-leaf="closed"]:not([hidden]){display:block!important}
+@media(min-width:861px){
+  :root[data-place="world"] .book-page>:is(.leaf,.leaf-foot,.book-tools,.detail-info,.book-list,.message){grid-column:auto}
+  :root[data-place="world"] .book-page>#leaf-left,:root[data-place="world"] .book-page>.detail-info{grid-column:1;grid-row:1}
+  :root[data-place="world"] .book-page>#leaf-right,:root[data-place="world"] .book-page>.book-list{grid-column:2;grid-row:1}
+  :root[data-place="world"] .book-page>:is(.leaf-foot,.book-tools,.message){grid-column:1/-1}
+  .book-page>.book-list{max-height:min(520px,calc(100dvh - 260px));overflow:auto}
+}
+@media(max-width:860px){#leaf-right{display:none}}
+@media(prefers-reduced-motion:reduce){.leaf.turned{animation:none}.book-front{transition:none}}
