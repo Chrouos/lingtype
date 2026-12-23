@@ -9,28 +9,33 @@ node --test test/*.test.mjs
 PYTHONPATH=.deps python3 -m unittest discover -s test -p 'test_*.py'
 ```
 
-瀏覽器測試是 `test/` 中檔名有 `browser` 的 `.mjs` 檔，需要 Node.js 22 以上和 Chrome 或 Chromium。各檔預設的連接埠不同，所以請指定 `LINGTYPE_URL`。先用獨立的資料目錄啟動伺服器：
+瀏覽器測試需要 Node.js 22 以上和 Chrome 或 Chromium。執行全部：
 
 ```sh
-LINGTYPE_PORT=8766 LINGTYPE_DATA_DIR=/tmp/lingtype-test python3 server.py
+node test/run-checks.mjs
 ```
 
-再於另一個終端機執行測試：
+它會並行執行 `test/` 中檔名有 `browser` 的 `.mjs` 檔，每個檔案各用一個全新的伺服器和資料目錄。加上部分檔名就只跑符合的測試，例如 `node test/run-checks.mjs notebook epub`。用 `--jobs=2` 可以調整並行數。失敗時會顯示紀錄檔的位置。
+
+要對著正在執行的伺服器單獨跑一個測試時，請指定網址：
 
 ```sh
-LINGTYPE_URL=http://127.0.0.1:8766/ LINGTYPE_SKIP_NETWORK=1 node test/browser-e2e.mjs
+LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 ```
+
+部分測試會分享書和留言，所以請不要對著正式的伺服器執行。
 
 測試使用暫存的瀏覽器資料，不會動到你自己的。截圖存在 `.taste-skill/`。
 
 | 變數 | 用途 |
 |---|---|
-| `LINGTYPE_SKIP_NETWORK` | 設為 `1` 時，`browser-e2e.mjs` 略過 YouTube 匯入 |
+| `LINGTYPE_SKIP_NETWORK` | 設為 `1` 時，`browser-e2e.mjs` 略過 YouTube 匯入。`run-checks.mjs` 預設為 `1` |
+| `PYTHON` | 指定 `run-checks.mjs` 啟動伺服器用的 Python。預設會找安裝 `.deps` 的那個版本 |
 | `CHROME_PATH` | Chrome 不在一般安裝位置時，指定執行檔 |
 | `LINGTYPE_SHOTS`、`HOME_SHOTS`、`NIGHT_SHOTS` | 指定部分測試的截圖資料夾 |
 | `LINGTYPE_ARXIV`、`LINGTYPE_PDF` | `paper-browser.mjs` 使用的論文和 PDF |
 
-`community-browser.mjs` 會把最短的書打完，所以伺服器上要先有至少兩本短書，且至少一本有排行成績。
+推送到 `main` 和開 PR 時，`.github/workflows/test.yml` 會在 GitHub 上執行全部測試。
 
 ## 程式結構
 
