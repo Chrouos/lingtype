@@ -1107,6 +1107,7 @@ main:has(#world-ring:not([hidden])){position:relative;z-index:3}
 @media(hover:none){
   .signs :is(button,summary):not(.menu-list *)::after{width:62px;padding:1px 3px;font-size:11px;line-height:1.25;text-align:center;white-space:normal}
   .book-tools{gap:22px;margin-bottom:42px}
+  .leaf{height:min(440px,calc(100dvh - 364px))}
 }
 /* A phone on its side has width to spare and no height. */
 @media(max-height:520px){
