@@ -28,7 +28,6 @@ export function cleanShelf(data) {
   };
 }
 
-export const sorts =['likes', 'reads', 'completion', 'new'];
 export function shelfBooks(books, { query = '', category = '', sort = 'likes' } = {}) {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const chosen = books.filter(book => (!category || book.category === category) && words.every(word => `${book.title} ${book.summary} ${book.category}`.toLowerCase().includes(word)));
