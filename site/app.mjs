@@ -31,7 +31,8 @@ import { createNight } from './night.mjs';
 import { createHome } from './home.mjs';
 import { createParlour } from './parlour.mjs';
 import { createCast } from './cast.mjs';
-import { createPurse, LOOK } from './purse.mjs';
+import { createPurse, LOOK, ROOM, WARES } from './purse.mjs';
+import { firstPaint } from './decor.mjs';
 import { createShop } from './shop.mjs';
 import { picture } from './pixels.mjs';
 import { createCompany } from './company.mjs';
@@ -106,7 +107,7 @@ const look = {
   save(value) { try { storage?.setItem('lingtype-look', value); } catch { /* it lasts as long as the page */ } },
 };
 // Coins for reading and sharing. What is earned while typing is told once the reader is back in the world.
-const purse = createPurse({ storage:local, chars:readCompanion(storage).chars, today:dayKey });
+const purse = createPurse({ storage:local, chars:readCompanion(storage).chars, today:dayKey, paint:firstPaint(visitor) });
 let earned = 0;
 const petName = () => t(`ware.${purse.pet}`);
 function paintPurse() { const box = $('purse'); if (box) box.innerHTML = `${picture('coin')}<b>${purse.coins.toLocaleString(dateLocale[language.value])}</b>`; }
@@ -114,7 +115,11 @@ function reward(kind, id) {
   const coins = purse.reward(kind, id); if (!coins) return;
   paintPurse(); waitingNews.push(t(`coins.${kind}`, { n:coins })); tellNews();
 }
-const shopkeeper = createShop({ get:$, t, number:value => value.toLocaleString(dateLocale[language.value]), purse, look, atmosphere, changed:() => { paintPurse(); home.moved(); } });
+const shopkeeper = createShop({ get:$, t, number:value => value.toLocaleString(dateLocale[language.value]), purse, look, atmosphere, changed:() => { paintPurse(); home.moved(); tidied(); } });
+// What friends see follows a little after the last change, while the door is open.
+let tidying;
+function tidied() { clearTimeout(tidying); if (parlour.code) tidying = setTimeout(() => { if (parlour.code) parlour.open().catch(() => {}); }, 1500); }
+function redecorated() { atmosphere.keep({ pet:purse.pet, room:purse.room }); tidied(); }
 // The book in the reader's hands and how far into it they are, for those sitting with them.
 let carried = { bookId:null, at:0, of:0 }, chosen = null;
 // The bookstore shows what is new on its own shelves; the library shows everything.
@@ -128,7 +133,7 @@ const company = createCompany({ visitor, name:readerName, look:look.read, carryi
 // What friends find in the reader's living room.
 const parlour = createParlour({ storage:local, describe() {
   const days = Object.values(readActivity(storage)).filter(day => day.ms > 0), companion = readCompanion(storage);
-  return { name:readerName(), look:look.read(), worn:companion.worn, books:[...new Set(lessons.map(item => item.publicId).filter(id => BOOK_ID.test(id || '')))].slice(0, 60), stats:{ chars:companion.chars, minutes:Math.floor(days.reduce((sum, day) => sum + day.ms, 0) / 60000), days:days.length } };
+  return { name:readerName(), look:look.read(), worn:companion.worn, room:{ pet:purse.pet, ...purse.room }, books:[...new Set(lessons.map(item => item.publicId).filter(id => BOOK_ID.test(id || '')))].slice(0, 60), stats:{ chars:companion.chars, minutes:Math.floor(days.reduce((sum, day) => sum + day.ms, 0) / 60000), days:days.length } };
 } });
 // A character recommends a book from the library: one the reader shared, or one on their shelf.
 const cast = createCast({ get:$, t, storage:local, look, visitor, changed:() => home.changed(), books() {
@@ -137,6 +142,9 @@ const cast = createCast({ get:$, t, storage:local, look, visitor, changed:() => 
 } });
 const home = createHome({ get:$, t, language:() => language.value, atmosphere, company, cast, parlour, acts:{
   petName, choices:purse.choices, trying:() => shopkeeper.look(), shopSpot:() => shopkeeper.spot(),
+  room:() => purse.room, owned:() => WARES.filter(({ id, kind }) => ROOM.includes(kind) && purse.owns(id)),
+  paint(value, wall) { purse.paint(value, wall); redecorated(); }, use(id) { purse.use(id); redecorated(); },
+  furniture() { $('nav-shop')?.click(); shopkeeper.open('furniture'); },
   copy:text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false),
   page:name => $(`nav-${name}`)?.click(), book:id => openPublicBook(id), read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),

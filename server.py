@@ -297,7 +297,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             if path == '/api/homes':
                 home = self.read_small_json(length, 100_000)
-                self.send_json({'code':self.server.library.save_home(home.get('ownerKey'), home.get('name', ''), home.get('look'), home.get('worn', ''), home.get('books', []), home.get('stats'))})
+                self.send_json({'code':self.server.library.save_home(home.get('ownerKey'), home.get('name', ''), home.get('look'), home.get('worn', ''), home.get('books', []), home.get('stats'), home.get('room'))})
                 return
             if path == '/api/characters':
                 made = self.read_small_json(length, 10_000)

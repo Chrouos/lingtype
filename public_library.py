@@ -82,6 +82,10 @@ VISITOR = re.compile(r'[0-9a-f]{32}')
 # A character's look: one digit for each part of the figure.
 # One digit for each part; tops and hats also have four from the shop (site/purse.mjs).
 LOOK = re.compile(r'[0-7]{3}[0-9ab][0-7][0-9ab]')
+# A reader's pet and how their room is done up, as in site/decor.mjs and site/purse.mjs.
+ROOM = {part:re.compile(allowed) for part, allowed in {
+    'pet':'cat|shiba|rabbit|fox|penguin|owl', 'chairs':'chairs(-(forest|navy|honey))?', 'rug':'rug(-(ocean|moss|stars))?',
+    'wall':'wall(-(rose|sage|dusk))?', 'corner':'corner(-(globe|tank|gramophone))?', 'paint':'[0-9a][0-5][0-4][0-5]'}.items()}
 # What readers pass to each other to meet: a private room or a home.
 MAX_REPORTS = 2000
 CODE = re.compile(r'[a-z0-9]{8}')
@@ -201,7 +205,7 @@ def _usage_expression(table, row):
         'starts': ('book_id', 'visitor', 'created'),
         'comments': ('id', 'book_id', 'author', 'text', 'created', 'quote', 'look', 'parent'),
         'reactions': ('comment_id', 'visitor', 'kind'),
-        'homes': ('code', 'owner_hash', 'name', 'look', 'worn', 'books', 'stats', 'updated'),
+        'homes': ('code', 'owner_hash', 'name', 'look', 'worn', 'books', 'stats', 'updated', 'room'),
         'characters': ('id', 'owner_hash', 'name', 'look', 'line', 'does', 'book', 'updated'),
         'retired_comments': ('id', 'book_id'),
         'attempts': ('id', 'book_id', 'author', 'created', 'visitor'),
@@ -250,6 +254,10 @@ class PublicLibrary:
                 for event in ('insert', 'delete', 'update'): db.execute(f'DROP TRIGGER IF EXISTS usage_comments_{event}')
             db.execute('CREATE TABLE IF NOT EXISTS reactions (comment_id TEXT NOT NULL, visitor TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (comment_id, kind, visitor))')
             db.execute('CREATE TABLE IF NOT EXISTS homes (code TEXT PRIMARY KEY, owner_hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, look TEXT NOT NULL, worn TEXT NOT NULL, books TEXT NOT NULL, stats TEXT NOT NULL, updated TEXT NOT NULL)')
+            if 'room' not in {row[1] for row in db.execute('PRAGMA table_info(homes)')}:
+                db.execute("ALTER TABLE homes ADD COLUMN room TEXT NOT NULL DEFAULT ''")
+                # Created again below, counting the new column.
+                for event in ('insert', 'delete', 'update'): db.execute(f'DROP TRIGGER IF EXISTS usage_homes_{event}')
             # Every character with out = 1 may be the one its maker sends into the world.
             db.execute('CREATE TABLE IF NOT EXISTS characters (id TEXT PRIMARY KEY, owner_hash TEXT NOT NULL, name TEXT NOT NULL, look TEXT NOT NULL, line TEXT NOT NULL, does TEXT NOT NULL, book TEXT NOT NULL, out INTEGER NOT NULL, updated TEXT NOT NULL)')
             db.execute('CREATE INDEX IF NOT EXISTS characters_owner ON characters (owner_hash)')
@@ -606,22 +614,26 @@ class PublicLibrary:
                 db.execute('INSERT INTO reactions (comment_id, visitor, kind) VALUES (?, ?, ?)', reaction)
             return self._reactions(db, [comment_id], visitor)[comment_id]
 
-    def save_home(self, owner_key, name, look, worn, books, stats):
+    def save_home(self, owner_key, name, look, worn, books, stats, room=None):
         """Open a reader's home, or update it; returns the code others visit it by."""
         owner_hash, name = _home_owner(owner_key), reader_name(name)
         if not isinstance(look, str) or not LOOK.fullmatch(look) or worn not in WORN: raise ValueError('人物外觀無效。')
         if not isinstance(books, list) or any(not isinstance(book, str) for book in books): raise ValueError('藏書資料無效。')
         if not isinstance(stats, dict) or any(type(stats.get(key)) is not int or not 0 <= stats[key] <= most for key, most in HOME_STATS.items()):
             raise ValueError('閱讀紀錄無效。')
+        # Pages from before rooms could be done up send none.
+        if room is not None and (not isinstance(room, dict) or set(room) != set(ROOM) or any(not isinstance(room[part], str) or not allowed.fullmatch(room[part]) for part, allowed in ROOM.items())):
+            raise ValueError('小屋布置無效。')
+        room = json.dumps({part:room[part] for part in ROOM}) if room else ''
         stats = json.dumps({key:stats[key] for key in HOME_STATS})
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN IMMEDIATE')
             books = json.dumps([row[0] for row in db.execute('SELECT b.id FROM json_each(?) wanted JOIN books b ON b.id = wanted.value ORDER BY wanted.key LIMIT 60', (json.dumps(list(dict.fromkeys(books))),))])
             code, used = db.execute(f'SELECT code, {_usage_expression("homes", "homes")} FROM homes WHERE owner_hash = ?', (owner_hash,)).fetchone() or (None, 0)
             code = code or ''.join(secrets.choice('abcdefghijklmnopqrstuvwxyz0123456789') for _ in range(8))
-            row = (code, owner_hash, name, look, worn, books, stats, datetime.now(timezone.utc).isoformat())
+            row = (code, owner_hash, name, look, worn, books, stats, datetime.now(timezone.utc).isoformat(), room)
             _check_capacity(db, self.max_bytes, sum(map(_bytes, row)) + 64 - used)
-            db.execute('INSERT INTO homes (code, owner_hash, name, look, worn, books, stats, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_hash) DO UPDATE SET name = excluded.name, look = excluded.look, worn = excluded.worn, books = excluded.books, stats = excluded.stats, updated = excluded.updated', row)
+            db.execute('INSERT INTO homes (code, owner_hash, name, look, worn, books, stats, updated, room) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_hash) DO UPDATE SET name = excluded.name, look = excluded.look, worn = excluded.worn, books = excluded.books, stats = excluded.stats, updated = excluded.updated, room = excluded.room', row)
         return code
 
     def has_home(self, code):
@@ -631,12 +643,12 @@ class PublicLibrary:
     def home(self, code):
         if not isinstance(code, str) or not CODE.fullmatch(code): raise ValueError('小屋代碼無效。')
         with closing(sqlite3.connect(self.path)) as db:
-            row = db.execute('SELECT name, look, worn, books, stats, updated FROM homes WHERE code = ?', (code,)).fetchone()
+            row = db.execute('SELECT name, look, worn, books, stats, updated, room FROM homes WHERE code = ?', (code,)).fetchone()
             if not row: return None
             books = db.execute("SELECT b.id, b.title, b.authors, b.category, EXISTS (SELECT 1 FROM covers WHERE book_id = b.id) FROM json_each(?) kept JOIN books b ON b.id = kept.value ORDER BY kept.key", (row[3],)).fetchall()
         return {'code':code, 'name':row[0], 'look':row[1], 'worn':row[2],
                 'books':[{'id':b[0], 'title':b[1], 'authors':json.loads(b[2] or '[]'), 'category':b[3] or '', 'hasCover':bool(b[4])} for b in books],
-                'stats':json.loads(row[4]), 'updatedAt':row[5]}
+                'stats':json.loads(row[4]), 'updatedAt':row[5], 'room':json.loads(row[6]) if row[6] else None}
 
     def close_home(self, owner_key):
         """Remove a reader's home; returns the code it had, or None when there was none."""

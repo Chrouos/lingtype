@@ -29,7 +29,7 @@ try {
   await page.send('Input.insertText', {text:'al'});
   // Without a meaning a due word cannot be asked for, so it is typed.
   await page.eval(() => { const real = window.fetch; window.fetch = (url, ...rest) => String(url).includes('/api/translate') ? Promise.reject(new Error('offline')) : real(url, ...rest); document.getElementById('nav-notebook').click(); document.getElementById('notebook-due').click(); });
-  await new Promise(resolve => setTimeout(resolve, 400));
+  for (let i = 0; i < 100 && await page.eval(() => document.getElementById('word-text').textContent) !== 'bravo'; i++) await sleep(100);
   assert.equal(await page.eval(() => document.getElementById('word-text').textContent), 'bravo');
   await page.send('Input.insertText', {text:'br'});
   await page.eval(() => document.getElementById('pause').click());

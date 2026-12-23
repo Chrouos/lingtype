@@ -9,6 +9,33 @@ export function outline(root) {
   const turn = new THREE.Quaternion(), shells = root.userData.shells ||= (() => { const list = []; root.traverse(one => { if (one.userData.away) list.push(one); }); return list; })();
   for (const shell of shells) shell.position.copy(shell.userData.away).applyQuaternion(shell.parent.getWorldQuaternion(turn).invert());
 }
+// The weather as it lies on whatever stands in the open: snow that settles, rain that wets and gathers in puddles, fallen petals.
+// `dry` boxes, seen from above, are rooms.
+const DRY = 6, sky = { lying:{ value:new THREE.Vector3() }, beat:{ value:0 }, dry:{ value:new Float32Array(DRY * 4) } };
+export const climate = {
+  dry(boxes) { sky.dry.value.set(boxes.slice(0, DRY).flat()); },
+  lie(snow, wet, petals, time) { sky.lying.value.set(snow, wet, petals); sky.beat.value = time % 1000; },
+};
+function lies(shader) {
+  Object.assign(shader.uniforms, sky);
+  shader.vertexShader = `varying vec3 vAt; varying float vTop;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+    vAt = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz; vTop = normal.y;`);
+  shader.fragmentShader = `varying vec3 vAt; varying float vTop; uniform vec3 lying; uniform float beat; uniform vec4 dry[${DRY}];
+    float speck(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    float patchy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + 1.), f.x), f.y); }
+    ${shader.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
+    if (lying.x + lying.y + lying.z > .001) {
+      float open = 1.; for (int i = 0; i < ${DRY}; i++) if (vAt.x > dry[i].x + .6 && vAt.x < dry[i].y + .6 && vAt.z > dry[i].z + .6 && vAt.z < dry[i].w + .6 && vAt.y < 45.) open = 0.;
+      vec2 cell = floor(vAt.xz); float grain = speck(cell), wide = patchy(cell / 13.), top = step(.5, vTop) * open;
+      diffuseColor.rgb *= 1. - .26 * lying.y * open;
+      float pool = top * step(vAt.y, -2.) * lying.y * step(.7, wide + grain * .05);
+      vec2 around = floor(cell / 9.); float drop = fract(beat * .8 + speck(around + 7.)), ring = abs(distance(cell, around * 9. + 4.) - drop * 5.);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .29, .5) + .22 * step(ring, .6) * (1. - drop), pool * .75);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .86, .97), top * step(grain * .35 + wide * .6, lying.x * .72) * .92);
+      diffuseColor.rgb = mix(diffuseColor.rgb, grain > .985 ? vec3(1., .66, .74) : vec3(1., .38, .54), top * step(1. - .075 * lying.z * wide, grain));
+    }`);
+}
+export function weathered(material) { material.onBeforeCompile = lies; return material; }
 // Cubes by their place on a grid. Only those that can be seen are kept.
 export function stack(chance) {
   const cells = new Map(), key = (x, y, z) => `${x},${y},${z}`;
@@ -21,7 +48,7 @@ export function stack(chance) {
       const group = new THREE.Group(), matrix = new THREE.Matrix4(), color = new THREE.Color();
       for (const lit of [false, true]) {
         const list = seen.filter(cell => cell[4] === lit); if (!list.length) continue;
-        const mesh = new THREE.InstancedMesh(cube, lit ? new THREE.MeshBasicMaterial({ fog:false }) : new THREE.MeshLambertMaterial(), list.length);
+        const mesh = new THREE.InstancedMesh(cube, lit ? new THREE.MeshBasicMaterial({ fog:false }) : fixed ? weathered(new THREE.MeshLambertMaterial()) : new THREE.MeshLambertMaterial(), list.length);
         // A little unevenness from cube to cube keeps large surfaces from looking like plastic.
         list.forEach(([x, y, z, hex], i) => { mesh.setMatrixAt(i, matrix.makeTranslation(x, y, z)); mesh.setColorAt(i, color.set(hex).multiplyScalar(lit ? 1 : .93 + chance() * .14)); });
         mesh.castShadow = mesh.receiveShadow = !lit && shadow; group.add(mesh);
