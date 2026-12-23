@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-place="world" data-scene="house">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,7 +19,7 @@
   <div class="bar-inner">
     <a class="brand" href="#world" id="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3" width="22" height="18" rx="5"/><rect class="brand-caret" x="10.5" y="7.5" width="3" height="9" rx="1"/></svg><span>Lingtype</span></a>
     <nav class="nav" data-i18n-aria="nav.label" aria-label="主要功能">
-      <button id="nav-world" type="button"><span class="icon" data-icon="arrow-left" aria-hidden="true"></span><span data-i18n="nav.world">返回</span></button>
+      <button id="nav-world" type="button" hidden><span class="icon" data-icon="arrow-left" aria-hidden="true"></span><span data-i18n="nav.world">返回</span></button>
       <button id="nav-cat" type="button" data-i18n="cat.name">寵物</button>
       <button id="nav-shop" type="button" data-i18n="shop.title">商城</button>
       <button id="nav-public" type="button" aria-current="page"><span class="icon" data-icon="library" aria-hidden="true"></span><span data-i18n="nav.public">圖書館</span></button>
@@ -38,7 +38,7 @@
 <div id="world-things" class="world-things" data-i18n-aria="world.title" role="group" aria-label="我的小屋"></div>
 <main id="main-content" tabindex="-1">
   <p id="lock-warning" class="notice" role="status" hidden></p>
-  <div id="view-practice" class="view">
+  <div id="view-practice" class="view" hidden>
     <section id="lesson-chooser" class="book-page" hidden aria-labelledby="choose-heading">
       <button id="preview-back" class="btn-quiet back" type="button"><span class="icon" data-icon="arrow-left" aria-hidden="true"></span><span data-i18n="book.back">我的書櫃</span></button>
       <button id="book-open" class="book-front" type="button" data-i18n-aria="book.turnOpen" aria-label="翻開這本書"><span id="book-cover" class="detail-cover" aria-hidden="true"></span></button>
@@ -185,7 +185,7 @@
     </div>
   </div>
 
-  <section id="view-world" class="view world" hidden aria-labelledby="world-heading">
+  <section id="view-world" class="view world" aria-labelledby="world-heading">
     <h1 id="world-heading" class="sr-only" data-i18n="world.title">我的小屋</h1>
     <p id="home-message" class="message" role="status"></p>
     <p id="world-waiting" class="world-waiting"><span data-picture="hut" aria-hidden="true"></span><span data-i18n="world.waiting">正在點亮小屋…</span></p>
@@ -234,7 +234,7 @@
       <h1 id="notebook-heading"><span data-i18n="notebook.title">單字本</span><span class="count" id="notebook-count"></span></h1>
       <div class="actions" id="notebook-actions">
         <button class="btn primary" id="notebook-due" type="button" data-i18n="notebook.reviewDue">靠記憶複習</button>
-        <button class="btn primary" id="notebook-words" type="button" data-i18n="notebook.practiceWords">練習單字</button>
+        <button class="btn" id="notebook-words" type="button" data-i18n="notebook.practiceWords">練習單字</button>
         <button class="btn" id="notebook-sentences" type="button" data-i18n="notebook.practiceSentences">練習例句</button>
       </div>
     </div>

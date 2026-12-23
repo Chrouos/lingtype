@@ -217,9 +217,9 @@ export function createHouse(canvas) {
   // How near the reader has brought the view, and how far they have moved it across and up. A smaller scale is nearer.
   const eye = { scale:1, u:0, v:0 }, eyeGoal = { scale:1, u:0, v:0 };
   // There is more to see round the house than one window holds, and a little round every other place.
-  const roam = () => aside ? [0, 0] : spot === 'home' ? [150, 80] : spot === 'map' ? [140, 50] : GROUNDS[spot] ? [60, 40] : [0, 0]; let glide = false;
-  function look3(scale, u, v, slow = false) {
-    const room = Math.max(0, 1 - scale) / 2, near = (view?.across || 0) * room, [across, up] = roam(), wide = near + across, high = near * size[1] / (size[0] || 1) + up; glide = slow;
+  const roam = () => aside ? [0, 0] : spot === 'home' ? [150, 80] : spot === 'map' ? [140, 50] : GROUNDS[spot] ? [60, 40] : [0, 0];
+  function look3(scale, u, v) {
+    const room = Math.max(0, 1 - scale) / 2, near = (view?.across || 0) * room, [across, up] = roam(), wide = near + across, high = near * size[1] / (size[0] || 1) + up;
     Object.assign(eyeGoal, { scale, u:Math.max(-wide, Math.min(wide, u)), v:Math.max(-high, Math.min(high, v)) });
     if (still?.matches) draw(0, true);
   }
@@ -389,7 +389,7 @@ export function createHouse(canvas) {
     if (friend.group.visible) friend.animate(time); if (!aside) clouds.animate(time);
     if (!aside && ['home', 'map', 'road', 'board'].includes(spot) || walking) town.animate(time);
     travel.position.y = 4 + Math.round(Math.sin(time * .9) * 3) * .5;
-    frame(instant ? 1 : Math.min(1, dt * 2.6), instant ? 1 : Math.min(1, dt * (glide ? 4 : 14))); if (view) signs(); renderer.render(scene, camera);
+    frame(instant ? 1 : Math.min(1, dt * 2.6), instant ? 1 : Math.min(1, dt * 14)); if (view) signs(); renderer.render(scene, camera);
   }
   // Someone in a place: on the way to the seat, or in it and turned to whoever they are with.
   const kept = new Map(), lookOf = reader => `${reader.look}${reader.title}${reader.color || ''}`; let settled = null;
@@ -511,12 +511,6 @@ export function createHouse(canvas) {
       const area = canvas.getBoundingClientRect(); if (!view || !area.width) return;
       const { scale, u, v } = eyeGoal, next = Math.max(.25, Math.min(1.3, scale * factor)), moved = scale - next, home = next > scale && next >= 1 ? .5 : 1; // all the way out, the view comes back to the middle
       look3(next, (u + ((x - area.left) / area.width - view.left) * view.across * moved) * home, (v + (view.rise - (y - area.top) / area.height) * view.across * area.height / area.width * moved) * home);
-    },
-    // The view goes to what is at this point of the window.
-    look(x, y) {
-      const area = canvas.getBoundingClientRect(); if (!view || !area.width) return;
-      const { scale } = eyeGoal, across = view.across * eye.scale;
-      look3(scale, eye.u + ((x - area.left) / area.width - .5) * across, eye.v + (.5 - (y - area.top) / area.height) * across * area.height / area.width, true);
     },
     pan(dx, dy) { if (!view || !size[0]) return; const unit = view.across * eyeGoal.scale / size[0]; look3(eyeGoal.scale, eyeGoal.u - dx * unit, eyeGoal.v + dy * unit); },
     top(id) { const [a, b] = boxOf(id); return this.where([(a[0] + b[0]) / 2, b[1] + 1, (a[2] + b[2]) / 2]); },
