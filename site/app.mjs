@@ -29,6 +29,7 @@ import { mountIcons } from './icons.mjs';
 import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
 import { createHome } from './home.mjs';
+import { createAsk } from './ask.mjs';
 import { createParlour } from './parlour.mjs';
 import { createCast } from './cast.mjs';
 import { createPurse, LOOK, ROOM, WARES } from './purse.mjs';
@@ -87,6 +88,7 @@ if (database && storage) {
 const lessonSelect = $('lesson'), language = $('language'), exercise = $('exercise'), result = $('result');
 try { language.value = pickLanguage(storage?.getItem('lingtype-language'), globalThis.navigator?.language); } catch { language.value = pickLanguage(null, globalThis.navigator?.language); }
 const t = (key, vars) => translate(language.value, key, vars);
+const { ask, sure, tell } = createAsk({ get:$, t });
 reportStorageError = () => {
   storageError = true;
   const notice = $('workspace-notice');
@@ -357,7 +359,6 @@ function renderReaderHeading() {
   crumb.textContent = mode === 'word' ? t('mode.word') : place ? [place.single ? '' : place.title, unitText(place.unit, place.n, place.total)].filter(Boolean).join(' · ') : '';
 }
 function scheduleProgress() { clearTimeout(saveTimer); saveTimer = setTimeout(saveProgress, 400); }
-function mayLeave() { return finished || (!input && !wordIndex && !errors) || typeof globalThis.confirm !== 'function' || globalThis.confirm(t('confirm.leave')); }
 function resetClock() { clearInterval(timer); clearTimeout(saveTimer); timer = null; saveTimer = null; started = null; elapsedBase = 0; paused = false; }
 function loadPractice(restore = true, initialRetry = null, initialArticle = null, initialPassageIndex = null, wordScope = null) {
   if (!keepSession) session = newSession();
@@ -442,13 +443,13 @@ function loadPractice(restore = true, initialRetry = null, initialArticle = null
 }
 function restart() {
   if (!canResumeNotebook()) return;
-  if (!finished && (input || wordIndex || errors || elapsedBase || started !== null) && typeof globalThis.confirm === 'function' && !globalThis.confirm(t('confirm.restart'))) return;
+  if (!finished && (input || wordIndex || errors || elapsedBase || started !== null) && !sure(t('confirm.restart'), restart)) return;
   const exists = hasSnapshot(storage, activeKey);
   if (exists === null || (exists && !clearSnapshot(storage, activeKey))) { setHint('hint.saveFail'); return; }
   const repeat = retryWords, sameArticle = mode === 'article' ? articleText : null, samePosition = articlePassageIndex;
   loadPractice(false, repeat, sameArticle, samePosition, activeSettings.wordScope);
 }
-function setMode(value) { if (value === mode && !finished) return; if (!mayLeave() || !saveProgress()) return; mode = value; if (mode === 'article') restoreArticleScope(lesson()); loadPractice(); }
+function setMode(value) { if (value === mode && !finished) return; if (!saveProgress()) return; mode = value; if (mode === 'article') restoreArticleScope(lesson()); loadPractice(); }
 function updatePause() { if (!$('pause')) return; $('pause').textContent = t(paused ? 'action.resume' : 'action.pause'); $('pause').disabled = finished; $('pause').hidden = finished; if ($('finish-now')) { $('finish-now').disabled = finished; $('finish-now').hidden = finished; } if ($('edit-translation')) $('edit-translation').disabled = finished || (mode === 'word' && !currentWords()?.[wordIndex]); if ($('typing')) $('typing').disabled = paused; if ($('focus-veil')) $('focus-veil').textContent = t(paused ? 'hint.paused' : 'focus.click'); }
 function renderPassageChoices() {
   const select = $('passage-choice'), label = $('passage-choice-label'), navigation = $('passage-navigation');
@@ -904,7 +905,7 @@ function finish(early = false, carryOn = null) {
       mode = 'word'; loadPractice(true, chosen, null, null, scope);
       if (paused) resumePractice(); else $('typing')?.focus();
     });
-    $('save-selected-words')?.addEventListener('click', () => {
+    $('save-selected-words')?.addEventListener('click', function saveSelected() {
       const selection = globalThis.getSelection?.(), reviewText = $('review-text'), message = $('selection-message');
       if (!selection || !reviewText?.contains(selection.anchorNode) || !reviewText.contains(selection.focusNode)) { message.textContent = t('result.pickNone'); return; }
       const words = selectedArticleWords(articleText, selection.toString());
@@ -912,7 +913,8 @@ function finish(early = false, carryOn = null) {
       const item = lesson(), additions = words.filter(word => !notebook.some(entry => entry.word === word));
       if (!additions.length) { message.textContent = t('result.pickExists'); return; }
       const newLessonWords = additions.filter(word => !item.words.some(entry => entry[0].toLowerCase() === word));
-      if (newLessonWords.length && !prepareWordListChange()) return;
+      const range = selection.getRangeAt?.(0);
+      if (newLessonWords.length && !prepareWordListChange(() => { selection.removeAllRanges(); selection.addRange(range); saveSelected(); })) return;
       newLessonWords.forEach(word => item.words.push([word, '', '', '']));
       $('word-mode').disabled = false;
       const lessonSaved = persistWords(item);
@@ -1012,9 +1014,9 @@ function markPicked(popped = []) {
 }
 function togglePick(word) {
   const item = lesson(), message = $('selection-message'), had = notebook.some(entry => entry.word === word);
-  if (had && typeof globalThis.confirm === 'function' && !globalThis.confirm(t('notebook.removeConfirm', {word}))) return;
+  if (had && !sure(t('notebook.removeConfirm', {word}), () => togglePick(word), t('ask.remove'))) return;
   const addLessonWord = !had && !item.words.some(entry => entry[0].toLowerCase() === word);
-  if (addLessonWord && !prepareWordListChange()) return;
+  if (addLessonWord && !prepareWordListChange(() => togglePick(word))) return;
   if (addLessonWord) item.words.push([word, '', '', '']);
   const ok = persistWords(item);
   const notebookSaved = noteWords(had ? { remove:[word] } : { add:[word] });
@@ -1112,7 +1114,6 @@ $('pause')?.addEventListener('click', () => {
   updatePause();
 });
 lessonSelect.addEventListener('change', () => {
-  if (!mayLeave()) { lessonSelect.value = String(lessons.findIndex(item => item.id === activeSettings.id)); return; }
   if (!saveProgress()) { lessonSelect.value = String(lessons.findIndex(item => item.id === activeSettings.id)); return; }
   if (activeSettings?.id === 'notebook' && !notebook.length && !lesson().notebook) syncNotebookLesson();
   updateSections(); if (lesson().custom) mode = 'article'; if (mode === 'article') restoreArticleScope(lesson()); pickerPage = 0; loadPractice();
@@ -1131,11 +1132,11 @@ language.addEventListener('change', () => {
   if (mode === 'article' && translatable(lesson()) && !sentenceTranslations) prepareTranslation();
   else if (mode === 'word' && (translatable(lesson()) || retryWords)) translateWord(lesson(), currentWords()[wordIndex][0], language.value);
 });
-$('passage-mode').addEventListener('change', () => { if (!mayLeave() || !saveProgress()) { $('passage-mode').value = activeSettings.passage; return; } loadPractice(); });
+$('passage-mode').addEventListener('change', () => { if (!saveProgress()) { $('passage-mode').value = activeSettings.passage; return; } loadPractice(); });
 function selectPassageIndex(index) {
   const section = lesson().sections && activeSettings.section !== 'all' ? lesson().sections[Number(activeSettings.section)] : null;
   const count = passageParts(typeable(section?.text || lesson().text)).length;
-  if (!Number.isInteger(index) || index < 0 || index >= count || !mayLeave() || !saveProgress()) { renderPassageChoices(); return; }
+  if (!Number.isInteger(index) || index < 0 || index >= count || !saveProgress()) { renderPassageChoices(); return; }
   loadPractice(true, null, null, index);
 }
 $('passage-choice')?.addEventListener('change', event => { if (event.target.value !== '') selectPassageIndex(Number(event.target.value)); });
@@ -1143,7 +1144,7 @@ $('passage-prev')?.addEventListener('click', () => { passageChoicePage--; render
 $('passage-next')?.addEventListener('click', () => { passageChoicePage++; renderPassageChoices(); });
 $('passage-saved-only')?.addEventListener('change', event => { passageOnlySaved = event.target.checked; passageChoicePage = 0; renderPassageChoices(); });
 $('passage-go')?.addEventListener('click', () => selectPassageIndex(Number($('passage-number').value) - 1));
-$('section-mode').addEventListener('change', () => { if (!mayLeave() || !saveProgress()) { $('section-mode').value = activeSettings.section; return; } pickerPage = 0; loadPractice(); });
+$('section-mode').addEventListener('change', () => { if (!saveProgress()) { $('section-mode').value = activeSettings.section; return; } pickerPage = 0; loadPractice(); });
 globalThis.addEventListener?.('pagehide', saveProgress);
 // On mobile a backgrounded tab can be suspended or killed before pagehide or
 // the debounced save runs. Persist immediately and stop counting background time.
@@ -1158,7 +1159,7 @@ globalThis.visualViewport?.addEventListener('resize', () => {
 });
 // Any printable key brings focus back to the typing card, unless another text field is in use.
 globalThis.document?.addEventListener?.('keydown', event => {
-  if ($('recall-dialog')?.open || $('quote-dialog')?.open || $('translation-dialog')?.open || $('figure-dialog')?.open || $('lesson-edit-dialog')?.open) return;
+  if ($('ask-dialog')?.open || $('recall-dialog')?.open || $('quote-dialog')?.open || $('translation-dialog')?.open || $('figure-dialog')?.open || $('lesson-edit-dialog')?.open) return;
   if ($('lesson-chooser') && !$('lesson-chooser').hidden && event.key !== 'Escape') return;
   if (event.key === 'Escape' && ['more-menu', 'mood-menu'].some(id => $(id)?.open)) { event.preventDefault(); closeMenu(); if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); return; }
   // Outside the text, Escape closes the page over the world.
@@ -1238,12 +1239,12 @@ function renderNotebook() {
   if (item) fillWordTranslations(item);
 }
 let removedNotebookEntry = null;
-$('notebook-list')?.addEventListener('click', event => {
+$('notebook-list')?.addEventListener('click', function act(event) {
   const edit = event.target.dataset?.editNote;
   if (edit) { editWordTranslation(edit, notebook.find(entry => entry.word === edit)?.translations?.[language.value] || ''); return; }
   const word = event.target.dataset?.removeNote;
   if (!word) return;
-  if (typeof globalThis.confirm === 'function' && !globalThis.confirm(t('notebook.removeConfirm', {word}))) return;
+  if (!sure(t('notebook.removeConfirm', {word}), () => act(event), t('ask.remove'))) return;
   const hadFocus = document.activeElement === event.target;
   const entry = notebook.find(note => note.word === word), next = removeWord(notebook, word);
   if (!entry) return;
@@ -1277,7 +1278,7 @@ $('notebook-undo')?.addEventListener('click', () => {
 });
 // Practise the notebook: its words, or the sentences they came from.
 function practiceNotebook(practiceMode, onlyDue = false) {
-  if (!notebook.length || !mayLeave() || !saveProgress()) return;
+  if (!notebook.length || !saveProgress()) return;
   // Review counts can change at the end of a practice. Rebuild the derived
   // lesson before starting another run so the most-missed words move first.
   syncNotebookLesson();
@@ -1334,7 +1335,9 @@ $('delete-lesson')?.addEventListener('click', () => { closeMenu(); deleteBook(le
 // Removes one of the reader's own books (not a sample) after asking; true once it is gone.
 async function deleteBook(item, button) {
   if (!item || deletingLesson || restoringBackup || lessonEditSaving) return false;
-  if (!item.custom || !globalThis.confirm(t('confirm.delete', { title:item.title }))) return false;
+  if (!item.custom || !await ask(t('confirm.delete', { title:item.title }), t('ask.delete'))) return false;
+  // Something else may have begun while the question stood.
+  if (deletingLesson || restoringBackup || lessonEditSaving || !lessons.includes(item)) return false;
   deletingLesson = true;
   if (button) button.disabled = true;
   try {
@@ -1348,14 +1351,13 @@ async function deleteBook(item, button) {
     if (selectedId === item.id) { clearSnapshot(storage, activeKey); updateSections(); mode = 'word'; loadPractice(); }
     if (item.figures?.some(figure => figure.kind === 'page')) { pdfPages.forget(item.id); await database?.remove(pdfKey(item.id)).catch(() => {}); }
     return true;
-  } catch { globalThis.alert?.(t('alert.deleteFail')); return false; }
+  } catch { tell(t('alert.deleteFail')); return false; }
   finally { deletingLesson = false; if (button) button.disabled = false; }
 }
 // A whole novel is not sent for translation at once; the reader translates each passage as it is read.
 const PREFETCH_LIMIT = 100_000;
 function saveCustom(item, message, open = true) {
   if (restoringBackup || lessonEditSaving) return false;
-  if (open && !mayLeave()) return false;
   if (!saveProgress()) { if ($(message)) $(message).textContent = t('notice.storageFail'); return false; }
   rememberTranslations(item.sentenceTranslations);
   delete item.sentenceTranslations;
@@ -1407,11 +1409,11 @@ let lessonEditOriginal = null, lessonEditUncertain = false;
 $('edit-lesson')?.addEventListener('click', () => {
   const item = lesson(), dialog = $('lesson-edit-dialog');
   if (!dialog?.showModal || !item || item.notebook || restoringBackup || deletingLesson) return;
-  if (lessonEditUncertain) { globalThis.alert?.(t('lessonEdit.uncertain')); return; }
+  if (lessonEditUncertain) { tell(t('lessonEdit.uncertain')); return; }
   try {
     $('lesson-edit-text').value = editableLessonText(item);
     $('lesson-edit-name').value = t('lessonEdit.copyTitle', {title:String(item.title || '').slice(0, 80)}).slice(0, 100);
-  } catch { globalThis.alert?.(t('lessonEdit.failed')); return; }
+  } catch { tell(t('lessonEdit.failed')); return; }
   lessonEditOriginal = item;
   $('lesson-edit-error').textContent = '';
   holdClock(); closeMenu(); dialog.showModal(); $('lesson-edit-name').focus();
@@ -1437,7 +1439,6 @@ $('lesson-edit-form')?.addEventListener('submit', async event => {
     let id;
     for (let i = 0; i < 10; i++) { const candidate = newId(); if (!lessons.some(item => item.id === candidate)) { id = candidate; break; } }
     copy = createEditedLessonCopy({ original:lessonEditOriginal, id, title:name.value, text:text.value });
-    if (!mayLeave()) return;
     if (!saveProgress()) throw new Error('progress save failed');
     lessonEditSaving = true; button.disabled = true; cancel.disabled = true; name.disabled = true; text.disabled = true; button.textContent = t('lessonEdit.saving');
     await persistEditedCopy(storage, copy);
@@ -1455,7 +1456,7 @@ $('lesson-edit-form')?.addEventListener('submit', async event => {
   } catch (failure) {
     lessonEditUncertain = persisted || failure?.code === 'cleanup_failed';
     error.textContent = t(lessonEditUncertain ? 'lessonEdit.uncertain' : 'lessonEdit.failed');
-    if (lessonEditUncertain && !dialog.open) { try { dialog.showModal(); } catch { globalThis.alert?.(error.textContent); } }
+    if (lessonEditUncertain && !dialog.open) { try { dialog.showModal(); } catch { tell(error.textContent); } }
   }
   finally { lessonEditSaving = false; button.disabled = lessonEditUncertain; cancel.disabled = false; name.disabled = false; text.disabled = false; button.textContent = t('lessonEdit.save'); }
 });
@@ -1518,27 +1519,27 @@ $('word-search')?.addEventListener('input', () => { pickerPage = 0; renderPicker
 $('candidate-prev')?.addEventListener('click', () => { pickerPage--; renderPicker(); });
 $('candidate-next')?.addEventListener('click', () => { pickerPage++; renderPicker(); });
 $('known-reset')?.addEventListener('click', () => { lesson().knownWords = []; persistLibrary(); pickerPage = 0; renderPicker(); });
-function prepareWordListChange() {
+function prepareWordListChange(again) {
   const saved = hasModeSnapshots(storage, lesson().id, 'word');
   const hasProgress = (mode === 'word' && !finished && (input || wordIndex || errors)) || saved;
-  if (hasProgress && typeof globalThis.confirm === 'function' && !globalThis.confirm(t('confirm.words'))) return false;
+  if (hasProgress && !sure(t('confirm.words'), again)) return false;
   if (saved && !clearModeSnapshots(storage, lesson().id, 'word')) { setHint('hint.saveFail'); return false; }
   if (mode === 'word') { mode = 'article'; loadPractice(); }
   return true;
 }
-$('selected-words')?.addEventListener('click', event => {
+$('selected-words')?.addEventListener('click', function act(event) {
   const word = event.target.dataset?.removeWord;
-  if (!word || !prepareWordListChange()) return;
+  if (!word || !prepareWordListChange(() => act(event))) return;
   const hadFocus = document.activeElement === event.target;
   const index = hadFocus ? [...$('selected-words').querySelectorAll('[data-remove-word]')].indexOf(event.target) : -1;
   const item = lesson(); item.words = item.words.filter(entry => entry[0] !== word);
   persistLibrary(); noteWords({ remove:[word] }); renderPicker(); $('word-mode').disabled = !item.words.length;
   if (hadFocus) { const buttons = [...$('selected-words').querySelectorAll('[data-remove-word]')]; (buttons[Math.min(index, buttons.length - 1)] || $('word-search')).focus({ preventScroll:true }); }
 });
-$('word-candidates')?.addEventListener('click', event => {
+$('word-candidates')?.addEventListener('click', function act(event) {
   const word = event.target.dataset?.word;
   if (!word) return;
-  if (!prepareWordListChange()) return;
+  if (!prepareWordListChange(() => act(event))) return;
   const hadFocus = document.activeElement === event.target;
   const index = hadFocus ? [...$('word-candidates').querySelectorAll('.known-word')].indexOf(event.target) : -1;
   const item = lesson(); item.knownWords ||= [];
@@ -1549,10 +1550,11 @@ $('word-candidates')?.addEventListener('click', event => {
   $('word-mode').disabled = !item.words.length;
   if (hadFocus) { const buttons = [...$('word-candidates').querySelectorAll('.known-word')]; (buttons[Math.min(index, buttons.length - 1)] || $('word-search')).focus({ preventScroll:true }); }
 });
-$('word-candidates')?.addEventListener('change', async event => {
+$('word-candidates')?.addEventListener('change', async function act(event) {
   const target = event.target;
   if (target.type !== 'checkbox') return;
-  if (!prepareWordListChange()) { target.checked = !target.checked; return; }
+  const wanted = target.checked;
+  if (!prepareWordListChange(() => { target.checked = wanted; act(event); })) { target.checked = !wanted; return; }
   const hadFocus = document.activeElement === target;
   const item = lesson(), word = target.value;
   item.words ||= [];
@@ -1645,7 +1647,7 @@ $('publish-workbook')?.addEventListener('click', async () => {
   // The reader shares through the library's upload dialog; a browser without
   // dialogs asks for confirmation and shares the book directly.
   if (!lesson()?.notebook && openShareDialog(Number(lessonSelect.value))) return;
-  if (!globalThis.confirm(t('confirm.publish'))) return;
+  if (!await ask(t('confirm.publish'))) return;
   const button = $('publish-workbook'); button.disabled = true;
   try {
     const { data, canUnpublish } = await publishLesson(lesson());
@@ -1752,7 +1754,7 @@ $('backup-file')?.addEventListener('change', async event => {
   let json, parsed;
   try { if (file.size > MAX_BACKUP_BYTES) throw new Error('large'); json = await file.text(); parsed = readBackup(json); await verifyBackup(parsed); await verifyLegacyPdfCompatibility(parsed, database); }
   catch (error) { message.textContent = t(error.code === 'legacy_pdf_conflict' ? 'backup.legacyPdfConflict' : 'backup.invalid'); return; }
-  if (!globalThis.confirm(t('backup.confirm') + (hasUnverifiedPdfs(parsed) ? `\n\n${t('backup.legacyPdfWarning')}` : ''))) return;
+  if (!await ask(t('backup.confirm') + (hasUnverifiedPdfs(parsed) ? `\n\n${t('backup.legacyPdfWarning')}` : ''))) return;
   if (lessonEditSaving) { message.textContent = t('lessonEdit.saving'); return; }
   if (deletingLesson) { message.textContent = t('backup.deletePending'); return; }
   if (publishingCount) { message.textContent = t('backup.publishPending'); return; }
@@ -2003,10 +2005,10 @@ async function openPublicBook(id) {
     $('public-cover-button')?.addEventListener('click', () => $('public-cover-file')?.click());
     $('public-cover-file')?.addEventListener('change', event => changeCover(id, event.target.files?.[0]));
     $('public-comment-form')?.addEventListener('submit', event => { event.preventDefault(); postComment(id); });
-    $('public-pending-comments')?.addEventListener('click', event => {
+    $('public-pending-comments')?.addEventListener('click', function act(event) {
       const forgetId = event.target.dataset?.forgetComment;
       if (forgetId) {
-        if (!commentTracker.pending(id).some(entry => entry.id === forgetId) || !globalThis.confirm(t('public.forgetCommentConfirm'))) return;
+        if (!commentTracker.pending(id).some(entry => entry.id === forgetId) || !sure(t('public.forgetCommentConfirm'), () => act(event))) return;
         commentTracker.confirm(id, forgetId);
         renderPendingComments(id);
         if ($('public-detail-message')) $('public-detail-message').textContent = commentTracker.isPersistent() ? t('public.commentForgotten') : t('public.commentConfirmStorageFail');
@@ -2017,7 +2019,7 @@ async function openPublicBook(id) {
       const field = $('public-comment'), name = $('public-name');
       if (draft?.quote) { openQuote(id, draft); return; }
       if (!draft || !field || !name) return;
-      if (field.value.trim() && (field.value.trim() !== draft.text || name.value.trim() !== draft.author) && !globalThis.confirm(t('public.restoreDraftConfirm'))) return;
+      if (field.value.trim() && (field.value.trim() !== draft.text || name.value.trim() !== draft.author) && !sure(t('public.restoreDraftConfirm'), () => act(event))) return;
       field.value = draft.text; name.value = draft.author; field.focus();
       if ($('public-detail-message')) $('public-detail-message').textContent = t('public.pendingReady');
     });
@@ -2070,7 +2072,6 @@ function notePresence() {
 function practicePublicBook(id, item) {
   const index = lessons.findIndex(entry => entry.publicId === id);
   if (index < 0) { item.id = newId(); item.publicId = id; if (!saveCustom(item, 'public-detail-message') && $('public-detail-message') && !$('public-detail-message').textContent) $('public-detail-message').textContent = t('public.cancelled'); return; }
-  if (!mayLeave()) return;
   if (!saveProgress()) { if ($('public-detail-message')) $('public-detail-message').textContent = t('notice.storageFail'); return; }
   lessonSelect.value = String(index); updateSections(); pickerPage = 0; mode = 'article'; loadPractice();
   showView('practice'); currentView = 'practice';
@@ -2234,7 +2235,7 @@ $('quote-form')?.addEventListener('submit', async event => {
 const deletingComments = new Set();
 async function removeComment(id, comment) {
   const version = detailVersion;
-  if (!BOOK_ID.test(comment) || deletingComments.has(comment) || !globalThis.confirm(t('public.deleteConfirm'))) return;
+  if (!BOOK_ID.test(comment) || deletingComments.has(comment) || !await ask(t('public.deleteConfirm'), t('ask.delete')) || deletingComments.has(comment)) return;
   deletingComments.add(comment);
   try {
     const {response, data} = await withPublicAttemptTimeout(async signal => {
@@ -2301,7 +2302,7 @@ function openShelfBook(event) {
 $('public-books')?.addEventListener('click', async event => {
   const removeId = event.target.dataset?.removeBook;
   if (removeId && /^[0-9a-f]{32}$/.test(removeId)) {
-    if (!globalThis.confirm(t('public.removeConfirm'))) return;
+    if (!await ask(t('public.removeConfirm'), t('ask.remove'))) return;
     const key = readOwnerKeys()[removeId] || '';
     try {
       const { response, data } = await deletePublicBook(removeId, key);
@@ -2442,7 +2443,7 @@ $('unpublish-form')?.addEventListener('submit', async event => {
   const message = $('unpublish-message');
   const match = $('unpublish-id').value.trim().match(/(?:^|#book-)([0-9a-f]{32})$/);
   if (!match) { message.textContent = t('public.invalidId'); return; }
-  if (!globalThis.confirm(t('public.removeConfirm'))) return;
+  if (!await ask(t('public.removeConfirm'), t('ask.remove'))) return;
   try {
     const ownerKeys = readOwnerKeys(), key = $('unpublish-key').value.trim() || ownerKeys[match[1]] || '';
     const { response, data } = await deletePublicBook(match[1], key);
@@ -2522,7 +2523,7 @@ function openBook(index) {
 }
 // Read one section of a book from one of its paragraphs to the section's end.
 function startReading(index, section, part, restore = true, passage = part > 0 ? 'from' : 'full') {
-  if (!lessons[index] || !mayLeave() || !saveProgress()) return false;
+  if (!lessons[index] || !saveProgress()) return false;
   selectBook(index); mode = 'article';
   const sectionSelect = $('section-mode');
   sectionSelect.value = [...sectionSelect.options].some(option => option.value === section) ? section : sectionSelect.value;
@@ -2719,7 +2720,7 @@ $('book-restart')?.addEventListener('click', () => {
 });
 $('book-words')?.addEventListener('click', () => {
   const index = Number($('preview-lesson').value);
-  if (!lessons[index]?.words?.length || !mayLeave() || !saveProgress()) return;
+  if (!lessons[index]?.words?.length || !saveProgress()) return;
   selectBook(index); mode = 'word'; $('passage-mode').value = 'full'; loadPractice();
   lessonPreview?.close(); showReader();
   if (paused) resumePractice(); else $('typing')?.focus();

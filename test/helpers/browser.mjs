@@ -59,6 +59,10 @@ class Page {
     const page = new Page(socket);
     await Promise.all([page.send('Page.enable'), page.send('Runtime.enable')]);
     await page.send('Page.setLifecycleEventsEnabled', { enabled:true });
+    // A check that sets window.confirm or window.alert answers the site's own question window with it, by its real buttons.
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source:`{ const show = HTMLDialogElement.prototype.showModal, own = name => !String(window[name]).includes('[native code]');
+      HTMLDialogElement.prototype.showModal = function () { show.call(this); if (this.id !== 'ask-dialog') return; const text = document.getElementById('ask-text').textContent, no = document.getElementById('ask-no');
+        if (no.hidden) { if (own('alert')) { window.alert(text); document.getElementById('ask-yes').click(); } } else if (own('confirm')) (window.confirm(text) ? document.getElementById('ask-yes') : no).click(); }; }` });
     return page;
   }
   constructor(socket) {

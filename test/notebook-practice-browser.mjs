@@ -35,6 +35,8 @@ try {
   assert.equal(await page.eval(() => document.getElementById('typing').value), 'br');
   await page.send('Input.insertText', {text:'avo'});
   assert.equal(await page.eval(() => document.getElementById('result').hidden), false);
+  // Scrolled down, nothing stays behind to cover the result.
+  assert.equal(await page.eval(() => { scrollTo(0, 400); const head = document.querySelector('.workspace-head').getBoundingClientRect(), shown = document.getElementById('result').getBoundingClientRect(); return head.bottom <= shown.top; }), true, 'the row above does not lie over the result');
   assert.equal(await page.eval(() => JSON.parse(localStorage.getItem('lingtype-practice-history'))[0].lessonId), 'notebook');
 
   await page.eval(() => { document.getElementById('nav-notebook').click(); document.getElementById('notebook-words').click(); });

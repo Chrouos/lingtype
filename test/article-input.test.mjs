@@ -181,23 +181,16 @@ test('practice blocks paste and drop while allowing typing and deletion', async 
   elements.get('pause').dispatchEvent(new Event('click'));
   assert.equal(paperInput.disabled, true);
   assert.equal(elements.get('pause').textContent, '繼續練習');
-  globalThis.confirm = () => false;
   assert.equal(elements.get('import-text').value, '', 'a saved import empties the form');
-  elements.get('import-text').value = 'Another text.';
-  elements.get('import-form').dispatchEvent(new Event('submit', { cancelable: true }));
-  assert.equal(elements.get('import-text').value, 'Another text.', 'a cancelled import keeps the text');
-  assert.equal(elements.get('import-message').textContent, '已取消匯入。');
-  assert.equal(JSON.parse(saved['lingtype-custom-lessons']).length, 2);
-  elements.get('lesson').value = '0'; elements.get('lesson').dispatchEvent(new Event('change'));
-  // Picking words created the notebook lesson, which sits before imported lessons, so the paper is ninth.
-  assert.equal(elements.get('lesson').value, '9');
   elements.get('pause').dispatchEvent(new Event('click'));
   assert.equal(paperInput.disabled, false);
-  globalThis.confirm = () => true;
+  // Another lesson opens without a question, since the place in this one is kept.
+  globalThis.confirm = () => assert.fail('nothing is asked');
   elements.get('lesson').value = '0'; elements.get('lesson').dispatchEvent(new Event('change'));
   elements.get('lesson').value = '9'; elements.get('lesson').dispatchEvent(new Event('change'));
   assert.equal(elements.get('section-mode').value, '1');
   assert.equal(elements.get('typing').value, 'Ax');
+  globalThis.confirm = () => true;
   elements.get('pause').dispatchEvent(new Event('click'));
   // Finishing a text moves straight on, so the result screen comes from stopping with the finish button.
   elements.get('typing').value = 'Ax introduction'; elements.get('typing').dispatchEvent(new Event('input'));
@@ -276,12 +269,7 @@ test('practice blocks paste and drop while allowing typing and deletion', async 
   globalThis.fetch = async url => url.startsWith('/api/import?')
     ? {ok:true, json:async () => ({title:'Subtitles', sourceUrl:'https://www.youtube.com/watch?v=example', text:'Unique sentence.', sentenceTranslations:{zh:{'Unique sentence.':'字幕譯文'}}})}
     : {ok:true, json:async () => ({translations:[]})};
-  globalThis.confirm = () => false;
   elements.get('arxiv-url').value = 'https://www.youtube.com/watch?v=example';
-  elements.get('arxiv-form').dispatchEvent(new Event('submit', {cancelable:true}));
-  await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(JSON.parse(saved['lingtype-translations'] || '{}')['zh\u0000Unique sentence.'], undefined, 'cancelled import does not alter the translation cache');
-  globalThis.confirm = () => true;
   elements.get('arxiv-form').dispatchEvent(new Event('submit', {cancelable:true}));
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(JSON.parse(saved['lingtype-translations'])['zh\u0000Unique sentence.'], '字幕譯文');
