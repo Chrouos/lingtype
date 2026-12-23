@@ -67,7 +67,7 @@ try {
   const post = (action, body) => fetch(`${base}api/workbooks/${id}/community/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) });
   assert.equal((await post('presence', { visitor:friend })).status, 200);
 
-  await click('#preview-start');
+  await click('#book-open'); await click('#preview-start');
   await wait(() => document.getElementById('typing'), 'reader');
   assert.equal(await scene(), 'house');
   const text = await page.eval(() => document.querySelector('.para .en').textContent);

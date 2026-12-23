@@ -63,7 +63,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     raise(); world.pose(page === 'shop' && acts.shopSpot() === 'me' || page === 'world' && spot() === 'me' ? 'wave' : null);
     atmosphere.at(inPlace() || spot() === 'map' ? spot() : null);
     // On arriving everything says its name once; after that a thing is named when it is pointed at.
-    if (box) { delete box.dataset.quiet; clearTimeout(quiet); quiet = setTimeout(() => { box.dataset.quiet = 'true'; }, 4500); }
+    // At home only a reader who is there for the first time, or has no pointer to ask with, is shown them all.
+    if (box) { clearTimeout(quiet); if (['home', 'room'].includes(spot()) && !state.first && !globalThis.matchMedia?.('(hover:none)').matches) box.dataset.quiet = 'true'; else { delete box.dataset.quiet; quiet = setTimeout(() => { box.dataset.quiet = 'true'; }, 4500); } }
     paint();
   }
 

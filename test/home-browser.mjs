@@ -122,7 +122,7 @@ try {
   await escape(); await pause(300); assert.ok(await name('shelf')); assert.equal(await page.eval(() => document.getElementById('nav-world').hidden), true);
   // What looks like a way out is one: the balloon, and any stone of the road.
   const mouse = async (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button:type === 'mouseMoved' ? 'none' : 'left', clickCount:type === 'mouseMoved' ? 0 : 1 }), hit = async (x, y) => { await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); };
-  await pause(6000); await shot('h5a-ways'); assert.equal(await page.eval(() => getComputedStyle(document.querySelector('[data-thing="balloon"]')).opacity), '1', 'the balloon keeps its name');
+  await pause(6000); await shot('h5a-ways'); assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.thing:not(.person,.seat)')].filter(node => !node.matches(':hover,:focus-visible,.pointed,.near') && getComputedStyle(node).opacity !== '0').map(node => node.dataset.thing)), [], 'nothing says its name until it is pointed at');
   const [bx, by] = await page.eval(() => { const box = document.querySelector('[data-thing="balloon"]').getBoundingClientRect(); return [box.left + box.width / 2, box.bottom + 40]; });
   await hit(bx, by); await wait(() => document.querySelector('[data-thing="ground:beach"]'), 'the balloon leads out'); await escape(); await pause(2500);
   const stones = []; for (let y = 880; y > 560; y -= 12) { await mouse('mouseMoved', 420, y); if (await page.eval(() => document.querySelector('.thing.near')?.dataset.thing === 'road')) stones.push(y); }

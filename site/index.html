@@ -41,34 +41,49 @@
   <div id="view-practice" class="view">
     <section id="lesson-chooser" class="book-page" hidden aria-labelledby="choose-heading">
       <button id="preview-back" class="btn-quiet back" type="button"><span class="icon" data-icon="arrow-left" aria-hidden="true"></span><span data-i18n="book.back">我的書櫃</span></button>
-      <div class="detail-top">
-        <div id="book-cover" class="detail-cover" aria-hidden="true"></div>
-        <div class="detail-info">
-          <p id="book-eyebrow" class="eyebrow"></p>
-          <h1 id="choose-heading"></h1>
-          <p id="book-meta" class="book-meta" hidden></p>
-          <div class="book-progress"><progress id="book-progress" max="100" value="0" data-i18n-aria="book.progressLabel" aria-label="閱讀進度"></progress><span id="book-progress-text"></span></div>
-          <p id="book-where" class="muted small"></p>
-          <div class="preview-actions">
-            <button id="preview-start" class="btn primary" type="button"><span class="icon" data-icon="play" aria-hidden="true"></span><span id="preview-start-label">繼續閱讀</span></button>
-            <button id="preview-night" class="btn" type="button" data-i18n="night.enter">夜讀</button>
-            <button id="preview-out" class="btn" type="button" data-i18n="book.out">帶出門讀</button>
-            <button id="book-restart" class="btn" type="button" data-i18n="book.fromStart">從頭開始</button>
-            <button id="book-words" class="btn" type="button" hidden>練習這本書的單字</button>
-            <button id="book-share" class="btn" type="button" hidden><span class="icon" data-icon="share-2" aria-hidden="true"></span><span data-i18n="book.share">分享到圖書館</span></button>
-            <button id="book-link" class="btn" type="button" hidden><span class="icon" data-icon="share-2" aria-hidden="true"></span><span data-i18n="share.friend">分享給朋友</span></button>
-          </div>
-          <p id="book-link-message" class="message" role="status"></p>
-          <div id="book-manage" class="book-manage" hidden>
-            <button id="book-rename" class="btn-quiet" type="button" data-i18n="book.rename">改書名</button>
-            <button id="book-delete" class="btn-quiet danger" type="button" data-i18n="book.delete">從書櫃刪除</button>
-          </div>
-          <label hidden><span data-i18n="lesson">教材</span><select id="preview-lesson"></select></label>
-        </div>
+      <button id="book-open" class="book-front" type="button" data-i18n-aria="book.turnOpen" aria-label="翻開這本書"><span id="book-cover" class="detail-cover" aria-hidden="true"></span></button>
+      <div class="detail-info">
+        <p id="book-eyebrow" class="eyebrow"></p>
+        <h1 id="choose-heading"></h1>
+        <p id="book-meta" class="book-meta" hidden></p>
+        <div class="book-progress"><progress id="book-progress" max="100" value="0" data-i18n-aria="book.progressLabel" aria-label="閱讀進度"></progress><span id="book-progress-text"></span></div>
+        <p id="book-where" class="muted small"></p>
+        <label hidden><span data-i18n="lesson">教材</span><select id="preview-lesson"></select></label>
       </div>
-      <h2 data-i18n="book.contents">目錄</h2>
-      <p class="muted small" data-i18n="book.contentsHelp">點一段就從那裡開始讀，一直讀到這一章結束。</p>
-      <div id="lesson-preview" class="toc"></div>
+      <article id="leaf-left" class="leaf" lang="en"></article>
+      <article id="leaf-right" class="leaf" lang="en"></article>
+      <div class="leaf-foot">
+        <button id="leaf-first" class="leaf-turn" type="button" data-i18n-aria="book.turnFirst" aria-label="翻到最前面">|◀</button>
+        <button id="leaf-back" class="leaf-turn" type="button" data-i18n-aria="book.turnBack" aria-label="往前翻">◀</button>
+        <button id="preview-start" class="btn primary" type="button"><span id="preview-start-label">繼續閱讀</span></button>
+        <button id="book-restart" class="btn primary" type="button" data-i18n="book.fromStart" hidden>從頭開始</button>
+        <button id="book-here" class="btn primary" type="button" data-i18n="book.fromHere" hidden>從這一頁讀</button>
+        <button id="leaf-on" class="leaf-turn" type="button" data-i18n-aria="book.turnOn" aria-label="往後翻">▶</button>
+      </div>
+      <div class="book-list">
+        <h2 data-i18n="book.contents">目錄</h2>
+        <p class="muted small" data-i18n="book.contentsHelp">點一段就從那裡開始讀，一直讀到這一章結束。</p>
+        <div id="lesson-preview" class="toc"></div>
+      </div>
+      <div class="book-tools">
+        <button id="book-shut" type="button" data-i18n-aria="book.shut" aria-label="闔上"><span data-picture="book"></span></button>
+        <button id="book-contents" type="button" data-i18n-aria="book.contents" aria-label="目錄"><span data-picture="contents"></span></button>
+        <button id="preview-out" type="button" data-i18n-aria="book.out" aria-label="帶出門讀"><span data-picture="door"></span></button>
+        <details id="book-menu" class="menu">
+          <summary data-i18n-aria="action.more" aria-label="更多"><span data-picture="more"></span></summary>
+          <div class="menu-list">
+            <button id="preview-night" type="button" data-i18n="night.enter">夜讀</button>
+            <button id="book-words" type="button" hidden>練習這本書的單字</button>
+            <button id="book-share" type="button" hidden data-i18n="book.share">分享到圖書館</button>
+            <button id="book-link" type="button" hidden data-i18n="share.friend">分享給朋友</button>
+            <div id="book-manage" class="book-manage" hidden>
+              <button id="book-rename" type="button" data-i18n="book.rename">改書名</button>
+              <button id="book-delete" type="button" class="danger" data-i18n="book.delete">從書櫃刪除</button>
+            </div>
+          </div>
+        </details>
+      </div>
+      <p id="book-link-message" class="message" role="status"></p>
     </section>
     <div id="practice-content">
     <p id="workspace-notice" class="notice" role="status" hidden></p>
