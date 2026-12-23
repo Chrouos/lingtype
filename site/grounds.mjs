@@ -212,7 +212,8 @@ export function buildGround(name, away, room) {
 // Where a reader comes in: from the front, or round the side that is nearest the road.
 export const arrival = name => { const [x, z] = GROUNDS[name].at; return name === 'library' ? [x + 30, z + 40] : [x - 14, z + 56]; };
 const RING = [0, 15, 205, 146], GATE = [78, 104];
-const onRing = angle => [RING[0] + Math.cos(angle) * RING[2], RING[1] + Math.sin(angle) * RING[3]], angleOf = ([x, z]) => Math.atan2((z - RING[1]) / RING[3], (x - RING[0]) / RING[2]);
+export const onRing = angle => [RING[0] + Math.cos(angle) * RING[2], RING[1] + Math.sin(angle) * RING[3]];
+const angleOf = ([x, z]) => Math.atan2((z - RING[1]) / RING[3], (x - RING[0]) / RING[2]);
 // The way from a place to the road round the house, nearest the place first.
 function wayOut(name) {
   if (name === 'home') return [[31, 92], GATE, onRing(angleOf([78, 160]))];
@@ -221,24 +222,25 @@ function wayOut(name) {
   const door = doors.reduce((best, one) => far(one) < far(best) ? one : best), way = door === doors[0] ? [] : [[door[0], z + 40]];
   return [arrival(name), ...way, door, road(door)];
 }
-// Whether a point on the ground is on the road round the house, or on one of the ways that leave it.
-export function onRoad(x, z) {
-  if (Math.abs(Math.hypot((x - RING[0]) / RING[2], (z - RING[1]) / RING[3]) - 1) < .06) return true;
-  return ['home', ...PLACES.filter(one => one !== 'library')].some(name => { const way = wayOut(name), [a, b] = [way.at(-2), way.at(-1)], long = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / long ** 2)); return Math.hypot(x - a[0] - (b[0] - a[0]) * k, z - a[1] - (b[1] - a[1]) * k) < 9; });
+// Every street as straight pieces: the ring round the house, the ways to the other places, and the paths by the house.
+export const STREETS = [
+  ...Array.from({ length:120 }, (_, i) => ({ kind:'ring', a:onRing(i / 60 * Math.PI), b:onRing((i + 1) / 60 * Math.PI) })),
+  ...['home', ...PLACES.filter(one => one !== 'library')].map(name => { const way = wayOut(name); return { kind:'way', a:way.at(-1), b:way.at(-2) }; }),
+  { kind:'path', a:GATE, b:[62, 97] }, { kind:'path', a:[62, 97], b:[-30, 70] }, { kind:'path', a:[-30, 70], b:arrival('library') },
+];
+// How far a point on the ground is from the middle of the nearest street.
+export function streetAt(x, z, kind) {
+  let best = Infinity;
+  for (const { kind:one, a, b } of STREETS) { if (kind && one !== kind || Math.min(a[0], b[0]) - x > best || x - Math.max(a[0], b[0]) > best || Math.min(a[1], b[1]) - z > best || z - Math.max(a[1], b[1]) > best) continue; const dx = b[0] - a[0], dz = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); best = Math.min(best, Math.hypot(x - a[0] - dx * k, z - a[1] - dz * k)); }
+  return best;
 }
+export const onRoad = (x, z) => Math.min(streetAt(x, z, 'ring'), streetAt(x, z, 'way')) < 9;
 export function route(from, to) {
   if (from === 'home' && to === 'library') return [[31, 92], [-30, 70], arrival(to)];
   if (from === 'library' && to === 'home') return [arrival(from), [-30, 70], [31, 92]];
   const out = wayOut(from), back = wayOut(to), a = angleOf(out.at(-1)); let turn = angleOf(back.at(-1)) - a;
   while (turn > Math.PI) turn -= Math.PI * 2; while (turn < -Math.PI) turn += Math.PI * 2;
   const steps = Math.ceil(Math.abs(turn) / .12); return [...out, ...Array.from({ length:Math.max(0, steps - 1) }, (_, i) => onRing(a + turn * (i + 1) / steps)), ...back.reverse()];
-}
-// Stepping stones through the sky, with a lantern here and there.
-export function buildRoads(away) {
-  const s = blocks(chance), stone = (x, z, i) => { const w = 3 + (i % 3 ? 0 : 1); s.fill(Math.round(x) - w, Math.round(x) + w, -6, -4, Math.round(z) - 3, Math.round(z) + 3, (a, y) => y < -4 ? '#6d6785' : pick(['#a59bb5', '#b3a9c2', '#988eaa'])); };
-  let i = 0; for (let a = 0; a < Math.PI * 2; a += .062) { const [x, z] = onRing(a); stone(x, z, i); if (i++ % 9 === 0) s.fill(Math.round(x), Math.round(x), -3, 8, Math.round(z), Math.round(z), IRON).fill(Math.round(x) - 1, Math.round(x) + 1, 9, 12, Math.round(z) - 1, Math.round(z) + 1, LIT, true); }
-  for (const name of ['home', ...PLACES.filter(one => one !== 'library')]) { const way = wayOut(name), [a, b] = [way.at(-2), way.at(-1)], long = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 11; d < long - 5; d += 11) stone(a[0] + (b[0] - a[0]) * d / long, a[1] + (b[1] - a[1]) * d / long, i++); }
-  return s.build(false, away, true);
 }
 export const seatAt = (name, seat) => { const [x, z] = SEATS[name][seat], [ox, oz] = GROUNDS[name].at; return [ox + x, LOW[name] ?? HIGH, oz + z]; };
 export const seatTurn = (name, seat) => SEATS[name][seat][2] || 0;

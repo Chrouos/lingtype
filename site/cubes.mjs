@@ -38,13 +38,13 @@ function lies(shader) {
 export function weathered(material) { material.onBeforeCompile = lies; return material; }
 // Cubes by their place on a grid. Only those that can be seen are kept.
 export function stack(chance) {
-  const cells = new Map(), key = (x, y, z) => `${x},${y},${z}`;
+  const cells = new Map(), key = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512; // whole numbers, within 512 of the middle
   const api = {
     set(x, y, z, color, lit = false) { if (color === null) cells.delete(key(x, y, z)); else cells.set(key(x, y, z), [x, y, z, color, lit]); return api; },
     fill(x0, x1, y0, y1, z0, z1, color, lit) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) api.set(x, y, z, typeof color === 'function' ? color(x, y, z) : color, lit); return api; },
     // `fixed` things never turn, so sides that face away from the camera for good are left out.
     build(shadow = true, away = null, fixed = false) {
-      const seen = [...cells.values()].filter(([x, y, z]) => (fixed ? [[1, 0, 0], [0, 1, 0], [0, 0, 1]] : [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]).some(([a, b, c]) => !cells.has(key(x + a, y + b, z + c))));
+      const seen = [], near = fixed ? [1048576, 1024, 1] : [1048576, 1024, 1, -1048576, -1024, -1]; for (const [at, cell] of cells) if (near.some(step => !cells.has(at + step))) seen.push(cell);
       const group = new THREE.Group(), matrix = new THREE.Matrix4(), color = new THREE.Color();
       for (const lit of [false, true]) {
         const list = seen.filter(cell => cell[4] === lit); if (!list.length) continue;
