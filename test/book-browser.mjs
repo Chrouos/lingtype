@@ -18,8 +18,8 @@ try {
 
   await press('book-open'); assert.deepEqual(await shown(), ['leaf-left', 'leaf-right', 'preview-start']); await shot('open');
   assert.equal(await page.eval(() => document.getElementById('leaf-back').disabled), true);
-  const foot = () => page.eval(() => Math.round(document.getElementById('leaf-on').getBoundingClientRect().top)), low = await foot();
-  await press('leaf-on'); await press('leaf-on'); assert.ok(Math.abs(await foot() - low) <= 1, 'the book keeps its size as it is turned');
+  const foot = () => page.eval(() => `${document.getElementById('leaf-on').offsetTop}/${document.getElementById('view-practice').offsetHeight}`), low = await foot();
+  await press('leaf-on'); await press('leaf-on'); assert.equal(await foot(), low, 'the book keeps its size as it is turned');
   assert.deepEqual(await shown(), ['leaf-left', 'leaf-right', 'book-here'], 'elsewhere one reads from there'); await shot('further');
   const first = await page.eval(() => document.querySelector('#lesson-chooser .leaf p:not(.on)').textContent);
   await press('book-here'); await wait(() => document.getElementById('practice-content')?.hidden === false, 'reading');
@@ -30,6 +30,10 @@ try {
   for (const char of first.slice(0, 12)) await page.send('Input.dispatchKeyEvent', { type:'keyDown', key:char, text:char });
   await press('choose-lesson'); assert.deepEqual(await shown(), ['book-list']); await shot('contents');
   await press('book-contents'); assert.deepEqual(await shown(), ['leaf-left', 'leaf-right', 'preview-start'], 'open where one was');
+  // Looking something up in the contents keeps the page, and the arrow keys go on past a button that has gone.
+  const number = () => page.eval(() => document.querySelector('.leaf-number').textContent), key = async (key, code) => { await page.send('Input.dispatchKeyEvent', { type:'keyDown', key, code:key, windowsVirtualKeyCode:code }); await page.send('Input.dispatchKeyEvent', { type:'keyUp', key, code:key, windowsVirtualKeyCode:code }); };
+  await press('leaf-first'); for (let i = 0; i < 3; i++) await key('ArrowRight', 39); assert.equal(await number(), '7', 'three turns with the keys');
+  await press('book-contents'); await press('book-contents'); assert.equal(await number(), '7', 'the contents keep the page');
   await press('leaf-first'); assert.deepEqual(await shown(), ['leaf-left', 'leaf-right', 'book-restart']); await shot('front');
   await page.eval(() => { document.getElementById('book-menu').open = true; }); await shot('menu');
   await press('book-shut'); assert.deepEqual(await shown(), ['book-open']);

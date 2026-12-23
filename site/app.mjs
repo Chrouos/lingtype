@@ -1176,7 +1176,7 @@ globalThis.document?.addEventListener?.('keydown', event => {
   if ($('lesson-chooser') && !$('lesson-chooser').hidden && event.key !== 'Escape') return;
   if (event.key === 'Escape' && ['more-menu', 'mood-menu', 'book-menu'].some(id => $(id)?.open)) { event.preventDefault(); closeMenu(); if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); return; }
   // Outside the text, Escape closes the page over the world.
-  if (event.key === 'Escape' && !atmosphere.reading() && (currentView !== 'world' || home.deep()) && !event.isComposing && !globalThis.document.querySelector('dialog[open]')) { event.preventDefault(); $('nav-world')?.click(); return; }
+  if (event.key === 'Escape' && !event.repeat && !atmosphere.reading() && (currentView !== 'world' || home.deep()) && !event.isComposing && !globalThis.document.querySelector('dialog[open]')) { event.preventDefault(); $('nav-world')?.click(); return; }
   if (event.key === 'Escape' && currentView === 'practice' && !finished && $('typing')) { event.preventDefault(); finishEarly(); return; }
   if (finished && currentView === 'practice' && event.key === 'Enter' && resultKeys && !globalThis.document.activeElement?.matches?.('input,textarea,select,button,summary,a,[contenteditable]')) {
     event.preventDefault(); (event.shiftKey ? resultKeys.again : resultKeys.next)(); return;
@@ -2651,7 +2651,12 @@ globalThis.addEventListener?.('hashchange', () => {
 });
 // Outside a page lies the world: a click there goes back to it.
 // A click on the world beside a page puts the page away: one that began there, not the end of a double click or of selecting text.
-let pressed = null; globalThis.document?.addEventListener?.('pointerdown', event => { pressed = event.target; }, true);
+let pressed = null; globalThis.document?.addEventListener?.('pointerdown', event => { pressed = event.target; if ($('more-menu')?.open && !event.target.closest?.('#more-menu')) $('more-menu').open = false; }, true);
+// The second half of a double click is not meant for what the first half opened, nor to shut it again.
+let clicked = null; globalThis.document?.addEventListener?.('click', event => {
+  const on = event.target.closest?.('dialog,#world-ring,#wardrobe,#public-detail,#lesson-chooser,#result,main>.view') || null;
+  if (event.detail < 2) clicked = on; else if (on !== clicked || event.target.closest?.('#carried,#book-contents')) { event.preventDefault(); event.stopImmediatePropagation(); }
+}, true);
 globalThis.document?.addEventListener?.('click', event => { if (event.detail < 2 && pressed === event.target && currentView !== 'world' && !atmosphere.reading() && [document.documentElement, document.body, $('main-content')].includes(event.target)) goWorld(); });
 $('brand')?.addEventListener('click', event => { event.preventDefault(); goWorld(); });
 let lastPractice;

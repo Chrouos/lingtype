@@ -57,7 +57,7 @@ export function createLeaves({ get, t, plain }) {
     const [left, right] = opening ? lying() : pagesBefore, wide = across() === 2;
     swing(panel(), opening ? bookBefore : copy(cover()), opening ? shutBefore : place(cover()), opening ? place(panel()) : openBefore, left || right, wide ? right : null, opening, opening ? fixtures() : fixedBefore);
   }
-  function settle(next) { state = next; if (next === 'open') at = pageOf(laid(), target); paint(); (next === 'open' ? ['preview-start', 'book-restart', 'book-here'].map(get).find(button => button && !button.hidden) : next === 'contents' ? get('book-shut') : get('book-open'))?.focus?.({ preventScroll:true }); }
+  function settle(next) { const from = state; state = next; if (next === 'open' && from === 'closed') at = pageOf(laid(), target); paint(); (next === 'open' ? ['preview-start', 'book-restart', 'book-here'].map(get).find(button => button && !button.hidden) : next === 'contents' ? get('book-shut') : get('book-open'))?.focus?.({ preventScroll:true }); }
   function turn(by) {
     const step = across(), next = at - at % step + by * step; if (state !== 'open' || next < 0 || next >= laid().length) return;
     land(); const was = lying(); at = next; paint(); turnOver(panel(), fixtures(), was, lying(), by > 0);
@@ -67,8 +67,9 @@ export function createLeaves({ get, t, plain }) {
   globalThis.document?.addEventListener?.('click', event => { const menu = get('book-menu'); if (menu?.open && !event.target.closest?.('#book-menu>summary')) menu.open = false; });
   get('leaf-first')?.addEventListener?.('click', () => turn(-Math.floor(at / across())));
   get('leaf-back')?.addEventListener?.('click', () => turn(-1)); get('leaf-on')?.addEventListener?.('click', () => turn(1));
-  root?.addEventListener?.('keydown', event => { const by = { ArrowLeft:-1, ArrowRight:1 }[event.key]; if (by && state === 'open' && !event.isComposing) { event.preventDefault(); turn(by); } });
-  globalThis.matchMedia?.('(min-width:861px)').addEventListener?.('change', paint);
+  // The button last pressed may be gone, and the keys with it, so they are heard wherever nothing else is in use.
+  globalThis.document?.addEventListener?.('keydown', event => { const by = { ArrowLeft:-1, ArrowRight:1 }[event.key]; if (by && state === 'open' && root?.offsetParent && !event.isComposing && !globalThis.document.querySelector('dialog[open]') && (root.contains(event.target) || !event.target.closest?.('button,input,select,textarea'))) { event.preventDefault(); turn(by); } });
+  globalThis.addEventListener?.('resize', () => { if (state === 'open' && root?.offsetParent) paint(); });
   return {
     // Another book, or one taken up again, lies closed.
     lay(book, place, begun, fresh) { if (fresh || book !== item) state = 'closed'; if (book !== item) at = 0; item = book; pages = null; target = place; started = begun; paint(); },
