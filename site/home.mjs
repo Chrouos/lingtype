@@ -4,7 +4,7 @@
 // and the fire grows with today's reading.
 import { remembered } from './recall.mjs';
 import { NOTE, STATUSES } from './company.mjs';
-import { LANGUAGES, residentsIn, seated, slotOf } from './moment.mjs';
+import { LANGUAGES, guestsIn, seated, slotOf } from './moment.mjs';
 import { escapeHtml } from './data.mjs';
 
 export const PLACES = ['library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium'];
@@ -13,7 +13,7 @@ const SEATS = 10, ROOMS = [...PLACES, 'parlour'];
 const BESIDE = { shelf:'shelf', import:'shelf', notebook:'notebook', history:'board', cat:'cat', public:'library' };
 const PARTS = ['hat', 'hair', 'dye', 'skin', 'top', 'legs'], ORDER = ['skin', 'hair', 'dye', 'top', 'legs', 'hat'];
 
-export function createHome({ get, t, language, atmosphere, company, acts, look, parlour }) {
+export function createHome({ get, t, language, atmosphere, company, acts, cast, parlour }) {
   let state = { entries:[], share:0, active:false, minutes:0, due:0, books:0, title:'' }, page = null, path = ['home'], counts = {}, world = null, painted = '', targets = [], following = 0, quiet, travelling = false, open = null, greeted = null, told = '', tellTimer, answering = new Map(), answerTimer;
   const spot = () => path.at(-1), inPlace = () => ROOMS.includes(spot()), box = get('world-things'), view = get('view-world'), panel = get('world-ring');
   const say = (key, values) => escapeHtml(t(key, values));
@@ -43,6 +43,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, look, 
     if (spot() === 'parlour') company.enter('home', parlour.room); else if (inPlace()) company.enter(spot()); else company.leave();
     // Past the road, a friend's house is behind.
     if (['home', 'map'].includes(spot())) parlour.goHome();
+    if (spot() !== 'me') cast.done(); else cast.paint();
     if (spot() === 'map') company.counts().then(next => { counts = next; paint(); });
     ring(null); settle();
   }
@@ -60,7 +61,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, look, 
   function guests() {
     const place = spot(); if (!PLACES.includes(place)) return [];
     const i = Math.max(0, LANGUAGES.indexOf(language()));
-    return seated(company.people, residentsIn(place, PLACES, SEATS, slotOf())).map(one => ({ ...one, resident:true, name:one.name[i], meaning:one.means[i], ...(answering.has(one.id) ? { status:answering.get(one.id), to:company.you } : {}) }));
+    return seated(company.people, guestsIn(place, PLACES, SEATS, slotOf(), cast.here(place))).map(one => ({ ...one, resident:true, ...(one.made ? {} : { name:one.name[i], meaning:one.means[i] }), ...(answering.has(one.id) ? { status:answering.get(one.id), to:company.you } : {}) }));
   }
   const everyone = () => inPlace() ? [...company.people.map(person => ({ ...person, mine:person.id === company.you })), ...guests()] : [];
   function people() { return everyone().map(person => ({ id:`seat:${spot()}:${person.seat}`, person, name:person.name, act:() => ring(person) })); }
@@ -102,7 +103,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, look, 
   const bookOf = person => person.title || (person.of ? t('place.ownBook') : '');
   function tag({ person, name }) {
     if (!person) return escapeHtml(name);
-    const book = person.resident ? t('person.fromBook') : bookOf(person);
+    const book = person.resident ? t(person.made ? 'person.made' : 'person.fromBook') : bookOf(person);
     return `${person.note ? `<span class="tag-note">${escapeHtml(person.note)}</span>` : ''}<span class="tag-name">${STATUSES[person.status] || ''} ${escapeHtml(person.mine ? t('world.me') : name)}</span>${book ? `<span class="tag-book">${escapeHtml(book)}</span>` : ''}${person.of ? `<span class="tag-page">${say('book.partOf', { n:person.at, total:person.of })}</span>` : ''}`;
   }
   function message() {
@@ -122,6 +123,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, look, 
   function paint() {
     if (!box || !view) return;
     if (inPlace()) greetings();
+    if (PLACES.includes(spot())) cast.refresh();
     targets = list();
     const html = targets.map(target => `<button type="button" class="thing${target.person ? ' person' : ''}${target.person?.resident ? ' resident' : ''}${target.seat ? ' seat' : ''}" data-thing="${target.id}">${tag(target)}</button>`).join('');
     if (html !== painted) {
@@ -134,7 +136,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, look, 
     if (open && !open.thing && !everyone().some(person => person.id === open.id)) ring(null);
     if (!world) return;
     world.mark(page === 'world' ? targets.filter(target => target.act).map(target => target.id) : []);
-    if (inPlace() && !travelling) world.seat(spot(), everyone()); world.me(look.read(), state.title);
+    if (inPlace() && !travelling) world.seat(spot(), everyone()); world.me(cast.look(), state.title);
     follow();
   }
   // Names stay with their things while the view moves.
@@ -162,6 +164,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, look, 
     const button = (data, label, main) => `<button type="button" ${data}${main ? ' class="main"' : ''}>${escapeHtml(label)}</button>`, title = person.title;
     const doing = names => `<div class="ring-acts">${names.map(name => `<button type="button" data-status="${name}" aria-pressed="${person.mine && company.status === name}" aria-label="${say(`status.${name}`)}" title="${say(`status.${name}`)}">${STATUSES[name]}</button>`).join('')}</div>`;
     if (person.mine) panel.innerHTML = `<div class="ring-row">${button('data-read', state.title ? t('place.readTitle', { title:state.title }) : t('place.choose'), true)}${state.title ? button('data-swap', t('place.swap')) : ''}</div>${doing(Object.keys(STATUSES))}<form class="ring-row" data-note><input maxlength="${NOTE}" autocomplete="off" value="${escapeHtml(company.note)}" placeholder="${say('place.note')}" aria-label="${say('place.note')}"><button>${say('place.say')}</button></form>`;
+    else if (person.made) panel.innerHTML = `${person.line ? `<p class="ring-line">${escapeHtml(person.line)}</p>` : ''}<p class="ring-from">${title ? say('person.recommends', { title }) : say('person.made')}</p>${doing(['wave', 'heart', 'laugh', 'dance'])}<div class="ring-row">${person.bookId ? button('data-open', t('person.openBook'), true) : ''}${button('data-report', t('person.report'))}</div>`;
     else if (person.resident) panel.innerHTML = `<p class="ring-line" lang="en">“${escapeHtml(person.line)}”</p><details><summary>${say('person.meaning')}</summary><p>${escapeHtml(person.meaning)}</p></details><p class="ring-from">${say('person.from', { title })}</p>${doing(['wave', 'heart', 'laugh', 'dance'])}<div class="ring-row">${button('data-open-title', t('person.openBook'), true)}</div>`;
     else panel.innerHTML = `${person.note ? `<p class="ring-line">${escapeHtml(person.note)}</p>` : ''}<p class="ring-from">${escapeHtml([bookOf(person), person.of ? t('book.partOf', { n:person.at, total:person.of }) : ''].filter(Boolean).join(' · ') || t('person.noBook'))}</p>${doing(['wave', 'heart', 'laugh', 'cheer', 'dance'])}<div class="ring-row">${person.bookId ? button('data-open', t('person.sameBook'), true) : ''}${button('data-hush', t(company.hushed(person.id) ? 'person.unhush' : 'person.hush'))}${button('data-report', t('person.report'))}</div>`;
     follow();
@@ -189,9 +192,9 @@ export function createHome({ get, t, language, atmosphere, company, acts, look, 
     if (on('swap')) { ring(null); return acts.page('shelf'); }
     if (on('open')) return acts.book(open.bookId);
     if (on('open-title')) return acts.title(open.title);
-    if (on('report')) { company.report(open.id); ring(null); return tell('person.reported'); }
+    if (on('report')) { (open.made ? cast : company).report(open.id); ring(null); return tell('person.reported'); }
     if (on('hush')) { company.hush(open.id); return ring(null); }
-    if (part) { const digits = [...look.read()], i = ORDER.indexOf(part.dataset.part); digits[i] = String((Number(digits[i]) + Number(part.dataset.step) + 8) % 8); look.save(digits.join('')); return world?.me(look.read(), state.title); }
+    if (part) { const digits = [...cast.look()], i = ORDER.indexOf(part.dataset.part); digits[i] = String((Number(digits[i]) + Number(part.dataset.step) + 8) % 8); cast.dress(digits.join('')); return world?.me(cast.look(), state.title); }
     if (event.target !== view) return;
     if (travelling) return world?.walk();
     const id = world?.pick(event.clientX, event.clientY); ring(null); act(id);

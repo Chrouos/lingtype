@@ -6,13 +6,12 @@ import time
 from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 
-from public_library import CODE, LOOK, VISITOR, printable, reader_name
+from public_library import CODE, EMOTES, LOOK, VISITOR, printable, reader_name
 
 
 PUBLIC = ('library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium')
 # A home has no public room: its room code is the code of the home.
 PLACES = (*PUBLIC, 'home')
-EMOTES = ('book', 'tea', 'think', 'write', 'music', 'stretch', 'wave', 'heart', 'laugh', 'cheer', 'dance', 'sleep')
 SEATS = 10
 NOTE = 60
 SITTING = re.compile(r'[0-9a-f]{16}')
