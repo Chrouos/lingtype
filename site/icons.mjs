@@ -16,11 +16,6 @@ import { X } from './vendor/pulsoicon/icons/x.js';
 
 const ICONS = { 'arrow-left':ArrowLeft, 'book-open':BookOpen, 'book-plus':BookPlus, 'chart-line':ChartLine, library:Library, 'notebook-pen':NotebookPen, play:Play, 'share-2':Share2, 'table-of-contents':TableOfContents, upload:Upload, x:X };
 
-export function iconMarkup(name, size = 16) {
-  const data = ICONS[name];
-  return data ? frameMarkup(iconFrame(data, { size, strokeWidth:1.75 })) : '';
-}
-
 export async function mountIcons(root) {
   if (typeof root?.querySelectorAll !== 'function') return;
   const placed = [];
