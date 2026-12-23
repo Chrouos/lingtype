@@ -887,3 +887,36 @@ main:has(#world-ring:not([hidden])){position:relative;z-index:3}
 .ring-books{list-style:none;margin:0;padding:0;max-height:min(260px,40vh);overflow:auto;display:grid;gap:4px}.ring-books button{width:100%;text-align:left}
 /* A page on a phone is one leaf, and nothing lies over its form. */
 @media(max-width:700px){:root[data-place="world"] main>:is(#view-practice,#view-public:not(:has(#public-detail[hidden]))){background:var(--ground)}:root:has(main>#view-world[hidden]) .sound-toggle{display:none}}
+
+/* Pages in the world are made of the same stuff as its menus: stepped frames, and keys that sink when pressed. */
+:root[data-place="world"]{--radius-card:0;--radius-control:0;
+  --key:#ecdcb6;--key-over:#f6e9c8;--key-top:#fffaf0;--key-foot:#b99d6c;--key-ink:#2b2118;--edge-ink:#2b1d1a;--well:#fffaf0;--well-top:#c9b48a;--bar-empty:#cdbb92}
+:root[data-place="world"] main>:is(#view-shelf,#view-public:has(#public-detail[hidden])){--key:#6b412d;--key-over:#7d4e37;--key-top:#94624a;--key-foot:#3d2116;--key-ink:#f6e8c8;--edge-ink:#1d110c;--well:#22130d;--well-top:#140a06;--bar-empty:#22130d}
+:root[data-place="world"] main>.view:not(.world){border-radius:0;box-shadow:0 -4px 0 #2b1d1a,0 4px 0 #2b1d1a,-4px 0 0 #2b1d1a,4px 0 0 #2b1d1a,0 12px 0 4px rgb(10 8 24/.45)}
+:root[data-place="world"] main>:is(#view-shelf,#view-public:has(#public-detail[hidden]),#view-history){box-shadow:inset 0 0 0 4px #2b1d1a,0 -4px 0 #2b1d1a,0 4px 0 #2b1d1a,-4px 0 0 #2b1d1a,4px 0 0 #2b1d1a,0 12px 0 4px rgb(10 8 24/.45)}
+:root[data-place="world"] :is(main>.view:not(.world),dialog:not(.recall)) :is(.btn,.filter,.wear,.btn-quiet:not(.back,.dialog-close)){min-height:36px;padding:0 14px;border:0;border-radius:0;background:var(--key);color:var(--key-ink);font-weight:600;box-shadow:inset 0 3px 0 var(--key-top),inset 0 -4px 0 var(--key-foot),0 0 0 2px var(--edge-ink)}
+:root[data-place="world"] :is(main>.view:not(.world),dialog:not(.recall)) :is(.btn,.filter,.wear,.btn-quiet:not(.back,.dialog-close)):hover:not(:disabled){background:var(--key-over);color:var(--key-ink)}
+:root[data-place="world"] :is(main>.view:not(.world),dialog:not(.recall)) :is(.btn,.filter,.wear,.btn-quiet:not(.back,.dialog-close)):active:not(:disabled){transform:none;translate:0 2px;box-shadow:inset 0 3px 0 var(--key-foot),0 0 0 2px var(--edge-ink)}
+:root[data-place="world"] :is(main>.view:not(.world),dialog:not(.recall)) :is(.btn.primary,.filter[aria-pressed="true"],.wear[aria-pressed="true"]){background:#e08a2c;color:#23140c;box-shadow:inset 0 3px 0 #ffc46b,inset 0 -4px 0 #9c4f16,0 0 0 2px var(--edge-ink)}
+:root[data-place="world"] :is(main>.view:not(.world),dialog:not(.recall)) .btn.primary:hover:not(:disabled){background:#f3a044;color:#23140c;opacity:1}
+:root[data-place="world"] :is(main>.view:not(.world),dialog:not(.recall)) .btn-quiet.danger{color:var(--negative)}
+:root[data-place="world"] :is(main>.view:not(.world),dialog:not(.recall)) :is(.btn,.wear):disabled{opacity:.5}
+:root[data-place="world"] .shelf-filters{gap:10px;padding:3px}
+:root[data-place="world"] :is(main>.view:not(.world),dialog:not(.recall)) :is(input:not([type=checkbox],[type=radio],[type=file],[type=range]),textarea){border:0;border-radius:0;background:var(--well);color:var(--text);box-shadow:inset 0 4px 0 var(--well-top),0 0 0 2px var(--edge-ink)}
+:root[data-place="world"] :is(main>.view:not(.world),dialog:not(.recall)) select{border:0;border-radius:0;background-color:var(--key);color:var(--key-ink);font-weight:600;box-shadow:inset 0 3px 0 var(--key-top),inset 0 -4px 0 var(--key-foot),0 0 0 2px var(--edge-ink)}
+:root[data-place="world"] :is(main>.view:not(.world),dialog:not(.recall)) :is(button,input,select,textarea,summary,a):focus-visible{outline:3px solid #ffcf5c;outline-offset:3px}
+:root[data-place="world"] main>.view:not(.world) progress:not(.xp){height:12px;appearance:none;border:0;border-radius:0;background:var(--bar-empty);box-shadow:0 0 0 2px var(--edge-ink)}
+:root[data-place="world"] main>.view:not(.world) progress:not(.xp)::-webkit-progress-bar{background:var(--bar-empty)}
+:root[data-place="world"] main>.view:not(.world) progress:not(.xp)::-webkit-progress-value{background:repeating-linear-gradient(90deg,#e08a2c 0 8px,var(--bar-empty) 8px 10px)}
+:root[data-place="world"] main>.view:not(.world) progress:not(.xp)::-moz-progress-bar{background:#e08a2c}
+:root[data-place="world"] #shelf-books progress{height:5px!important}
+:root[data-place="world"] :is(.dropzone,.share-drop){border:3px dashed var(--control);border-radius:0}
+:root[data-place="world"] :is(#shelf-books,#public-books) .cover,:root[data-place="world"] .cover.large{border-radius:0;box-shadow:0 0 0 2px #1d110c,inset 6px 0 0 rgb(0 0 0/.22),inset 0 3px 0 rgb(255 255 255/.16)}
+:root[data-place="world"] :is(#shelf-books,#public-books) .cover-button:hover .cover{transition-timing-function:steps(3)}
+:root[data-place="world"] .shelf-space{border-radius:0}
+:root[data-place="world"] :is(.shelf-group h2,.count,.board-title,.section-title){border-radius:0}
+:root[data-place="world"] dialog:not(.recall){color-scheme:light;--ground:#f4ead6;--surface:#fdf7e9;--raised:#eadfc6;--border:#dccfb2;--rule:#e6dbc2;--control:#b8a684;--text:#2b2118;--muted:#6a5846;--faint:#85715c;--accent:#2b2118;--on-accent:#fff;--hue:#a3461f;--negative:#a8261f;border:0;border-radius:0;background:#f4ead6;color:#2b2118;box-shadow:0 -4px 0 #2b1d1a,0 4px 0 #2b1d1a,-4px 0 0 #2b1d1a,4px 0 0 #2b1d1a}
+/* The bar beside a long page, in blocks */
+:root[data-place="world"] ::-webkit-scrollbar{width:14px;height:14px}
+:root[data-place="world"] ::-webkit-scrollbar-track{background:rgb(43 29 26/.22)}
+:root[data-place="world"] ::-webkit-scrollbar-thumb{background:#a8683c;box-shadow:inset 3px 3px 0 #d39a5e,inset -3px -3px 0 #6d3f22}
