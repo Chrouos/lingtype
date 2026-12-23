@@ -4,7 +4,7 @@ import { PICTURES, inks, picture } from '../site/pixels.mjs';
 import { STATUSES } from '../site/company.mjs';
 
 test('everything that can be done has a picture, whole and in known colours', () => {
-  for (const name of [...STATUSES, 'contents', 'door', 'hut', 'lamp', 'more', 'pause', 'play']) assert.ok(PICTURES[name], name);
+  for (const name of [...STATUSES, 'again', 'contents', 'door', 'hut', 'lamp', 'more', 'next', 'pause', 'play']) assert.ok(PICTURES[name], name);
   for (const [name, rows] of Object.entries(PICTURES)) for (const row of rows) { assert.equal(row.length, 11, `${name}: ${row}`); assert.ok([...row].every(dot => dot === '.' || inks.includes(dot)), `${name}: ${row}`); }
   assert.equal(picture('toString'), '');
 });

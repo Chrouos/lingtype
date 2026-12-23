@@ -1,6 +1,7 @@
 // A book in the hand: its cover first, then two pages at a time, or its contents. Each thing to do is where it would be in a book.
 import { escapeHtml, passageParts } from './data.mjs';
 import { readingChapters } from './reading.mjs';
+import { copy, land, place, swing, turn as turnOver } from './turning.mjs';
 
 const FULL = 460;
 // The paragraphs of a book laid out on pages. A chapter begins a page of its own.
@@ -30,10 +31,21 @@ export function createLeaves({ get, t, plain }) {
     // One thing to do on a page: go on where one was, start over at the front, or start right here.
     get('preview-start').hidden = !here; get('book-restart').hidden = here || from > 0; get('book-here').hidden = here || from === 0;
   }
-  function show(next) { state = next; if (next === 'open') at = pageOf(laid(), target); paint(); (next === 'open' ? ['preview-start', 'book-restart', 'book-here'].map(get).find(button => button && !button.hidden) : next === 'contents' ? get('book-shut') : get('book-open'))?.focus?.({ preventScroll:true }); }
+  // What lies open now: two pages, or on a phone one.
+  const lying = () => (state === 'contents' ? [root.querySelector('.detail-info'), root.querySelector('.book-list')] : [get('leaf-left'), get('leaf-right')]).map(copy);
+  const panel = () => root.closest('.view'), cover = () => get('book-open')?.querySelector('.cover');
+  function show(next) {
+    const moves = Boolean(root?.closest) && (next === 'closed') !== (state === 'closed'), opening = state === 'closed';
+    if (!moves) return settle(next);
+    land(); const shutBefore = place(cover()), bookBefore = opening ? copy(cover()) : null, openBefore = place(panel()), pagesBefore = opening ? null : lying();
+    settle(next);
+    const [left, right] = opening ? lying() : pagesBefore, wide = across() === 2;
+    swing(panel(), opening ? bookBefore : copy(cover()), opening ? shutBefore : place(cover()), opening ? place(panel()) : openBefore, left || right, wide ? right : null, opening);
+  }
+  function settle(next) { state = next; if (next === 'open') at = pageOf(laid(), target); paint(); (next === 'open' ? ['preview-start', 'book-restart', 'book-here'].map(get).find(button => button && !button.hidden) : next === 'contents' ? get('book-shut') : get('book-open'))?.focus?.({ preventScroll:true }); }
   function turn(by) {
     const step = across(), next = at - at % step + by * step; if (state !== 'open' || next < 0 || next >= laid().length) return;
-    at = next; paint(); for (const id of ['leaf-left', 'leaf-right']) { const node = get(id); node.classList.remove('turned'); void node.offsetWidth; node.classList.add('turned'); }
+    land(); const was = lying(); at = next; paint(); turnOver(panel(), root.querySelector('.leaf-foot'), was, lying(), by > 0);
   }
   get('book-open')?.addEventListener?.('click', () => show('open')); get('book-shut')?.addEventListener?.('click', () => show('closed')); get('book-contents')?.addEventListener?.('click', () => show(state === 'contents' ? 'open' : 'contents'));
   // What else can be done with the book is put away again by anything one does next.

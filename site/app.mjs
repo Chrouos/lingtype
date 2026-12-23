@@ -30,6 +30,7 @@ import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
 import { createHome } from './home.mjs';
 import { createLeaves } from './leaves.mjs';
+import { arrive, place } from './turning.mjs';
 import { createAsk } from './ask.mjs';
 import { createParlour } from './parlour.mjs';
 import { createCast } from './cast.mjs';
@@ -875,22 +876,27 @@ function finish(early = false, carryOn = null) {
       ...(!notebookStored ? [t('result.notebookStorageFail')] : []),
     ].join(' · ');
     const nextLabel = mode === 'word' ? t('result.toArticle') : t({ lesson:'result.nextLesson', book:'result.bookDone' }[articleContinuation().kind] || 'result.nextPassage');
+    // One thing to go on with; what else there is are signs beside it, and the words wait further down.
+    const sign = (id, name, label) => `<button id="${id}" type="button" aria-label="${escapeHtml(label)}">${picture(name)}</button>`;
     const buttons = early ? [
       `<button class="btn primary" id="resume-early" type="button">${escapeHtml(t('result.resume'))}<kbd>Enter</kbd></button>`,
-      `<button class="btn" id="again-article" type="button">${escapeHtml(t('action.restart'))}<kbd>Shift Enter</kbd></button>`,
-      mode === 'article' ? `<button class="btn" id="next-action" type="button">${escapeHtml(nextLabel)}</button>` : '',
-      missed.size ? `<button class="btn" id="retry-errors" type="button">${escapeHtml(t('result.retry', { n:missed.size }))}</button>` : '',
-    ].join('') : [
+      sign('again-article', 'again', t('action.restart')),
+      mode === 'article' ? sign('next-action', 'next', nextLabel) : '',
+    ] : [
       `<button class="btn primary" id="next-action" type="button">${escapeHtml(nextLabel)}<kbd>Enter</kbd></button>`,
-      `<button class="btn" id="${mode === 'word' ? 'replay-word' : 'again-article'}" type="button">${escapeHtml(t(mode === 'word' ? 'result.againWords' : 'result.again'))}<kbd>Shift Enter</kbd></button>`,
-      missed.size ? `<button class="btn" id="retry-errors" type="button">${escapeHtml(t('result.retry', { n:missed.size }))}</button>` : '',
-    ].join('');
+      sign(mode === 'word' ? 'replay-word' : 'again-article', 'again', t(mode === 'word' ? 'result.againWords' : 'result.again')),
+    ];
+    const retryButton = missed.size ? `<button class="btn" id="retry-errors" type="button">${escapeHtml(t('result.retry', { n:missed.size }))}</button>` : '';
     const lampButton = night.size() > 2 ? `<button class="btn" id="night-round" type="button">${escapeHtml(t('night.start', { n:night.size() }))}</button>` : '';
     const pick = word => `<button type="button" class="pick-chip" data-pick="${escapeHtml(word)}">${escapeHtml(word)}</button>`;
     // Every English word in the finished passage can be tapped to add or remove it.
     const tokens = practicedText.split(/([A-Za-z]+(?:['’][A-Za-z]+)*)/).map((part, index) => index % 2 ? `<button type="button" class="pick" tabindex="${index === 1 ? 0 : -1}" aria-pressed="false" data-pick="${escapeHtml(part.toLowerCase().replace('’', "'"))}">${escapeHtml(part)}</button>` : richText(part, articleFormulas)).join('');
-    const review = mode === 'article' ? `<section class="review-words" style="--i:4"><div class="review-head"><h2>${escapeHtml(t('result.pickTitle'))}</h2><span class="count" id="pick-count"></span></div><p>${escapeHtml(t('result.pickHelp'))} ${escapeHtml(t('result.keyboardHelp'))}</p>${missed.size ? `<div class="mistyped"><span>${escapeHtml(t('result.mistyped'))}</span>${[...missed].map(pick).join('')}</div>` : ''}<p class="review-text" id="review-text">${tokens}</p><button type="button" class="btn primary float-add" id="save-selected-words" hidden>${escapeHtml(t('result.pickAdd'))}</button><p id="selection-message" class="message" role="status"></p></section>` : '';
-    result.innerHTML = `<div class="result-head" style="--i:0"><h2 class="result-title">${escapeHtml(t(early ? 'result.stopped' : 'result.title'))}</h2><span class="result-goal${met && !early ? ' met' : ''}">${escapeHtml(goal)}</span></div><div class="stats" style="--i:1">${stats.map(([label, value], index) => `<div><strong${index === 0 ? ' class="headline" id="result-wpm"' : ''}>${value}</strong><span>${escapeHtml(label)}</span></div>`).join('')}</div><p class="result-comparison" style="--i:2">${escapeHtml(compare)}</p><div class="result-actions" style="--i:3">${buttons}${lampButton}</div>${review}`;
+    const rounds = retryButton || lampButton ? `<div class="result-rounds">${retryButton}${lampButton}</div>` : '';
+    const mistyped = missed.size ? `<div class="mistyped"><span>${escapeHtml(t('result.mistyped'))}</span>${[...missed].map(mode === 'article' ? pick : word => `<b>${escapeHtml(word)}</b>`).join('')}</div>` : '';
+    const review = mode === 'article' ? `<section class="review-words" id="result-words" style="--i:4">${rounds}<div class="review-head"><h2>${escapeHtml(t('result.pickTitle'))}</h2><span class="count" id="pick-count"></span></div><p>${escapeHtml(t('result.pickHelp'))} ${escapeHtml(t('result.keyboardHelp'))}</p>${mistyped}<p class="review-text" id="review-text">${tokens}</p><button type="button" class="btn primary float-add" id="save-selected-words" hidden>${escapeHtml(t('result.pickAdd'))}</button><p id="selection-message" class="message" role="status"></p></section>` : rounds ? `<section class="review-words" id="result-words" style="--i:4">${mistyped}${rounds}</section>` : '';
+    const down = review ? `<button type="button" class="result-down" id="result-down"><span aria-hidden="true">▼</span> ${escapeHtml(missed.size ? `${t('result.mistyped')} ${missed.size}` : t(mode === 'article' ? 'result.pickTitle' : 'nav.notebook'))}</button>` : '';
+    result.innerHTML = `<div class="result-first"><div class="result-head" style="--i:0"><h2 class="result-title">${escapeHtml(t(early ? 'result.stopped' : 'result.title'))}</h2><span class="result-goal${met && !early ? ' met' : ''}">${escapeHtml(goal)}</span></div><div class="stats" style="--i:1">${stats.map(([label, value], index) => `<div><strong${index === 0 ? ' class="headline" id="result-wpm"' : ''}>${value}</strong><span>${escapeHtml(label)}</span></div>`).join('')}</div><p class="result-comparison" style="--i:2">${escapeHtml(compare)}</p><div class="result-actions" style="--i:3">${buttons[0]}<span class="signs">${buttons.slice(1).join('')}</span></div>${down}</div>${review}`;
+    $('result-down')?.addEventListener('click', () => $('result-words')?.scrollIntoView({ block:'start', behavior:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
     $('progress').textContent = t(early ? 'result.stopped' : 'progress.done');
     const forward = () => { if (!saveProgress()) return; if (mode === 'word') setMode('article'); else continueArticle(); };
     resultKeys = early ? { next:resumeEarly, again:restart } : { next:forward, again:restart };
@@ -2731,8 +2737,8 @@ $('book-words')?.addEventListener('click', () => {
 $('book-cover')?.addEventListener('error', event => { if (event.target?.tagName === 'IMG') event.target.remove(); }, true);
 for (const id of ['shelf-books', 'shelf-continue']) $(id)?.addEventListener('error', event => { if (event.target?.tagName === 'IMG') event.target.remove(); }, true);
 $('shelf-books')?.addEventListener('click', event => {
-  const book = event.target.closest?.('[data-lesson]');
-  if (book) openBook(Number(book.dataset.lesson));
+  const book = event.target.closest?.('[data-lesson]'), from = place(book?.querySelector?.('.cover'));
+  if (book) { openBook(Number(book.dataset.lesson)); arrive($('book-open'), from); }
 });
 $('shelf-continue')?.addEventListener('click', event => {
   const index = Number(event.target.closest?.('[data-continue]')?.dataset.continue);
