@@ -17,7 +17,8 @@ export class Browser {
     if (!executable) throw new Error('Chrome or Chromium not found. Set CHROME_PATH to its executable.');
     if (typeof WebSocket === 'undefined') throw new Error('Browser checks require Node.js 22 or later.');
     const profile = await mkdtemp(join(tmpdir(), 'lingtype-chrome-'));
-    const child = spawn(executable, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio:'ignore' });
+    // SwiftShader draws the 3D scenes on machines without a graphics card, such as GitHub's.
+    const child = spawn(executable, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--enable-unsafe-swiftshader', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio:'ignore' });
     const browser = new Browser(child, profile);
     try {
       let port;

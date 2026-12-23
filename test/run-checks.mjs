@@ -19,7 +19,7 @@ const [shard, shards] = option('shard', '1/1').split('/').map(Number);
 if (!(Number.isInteger(jobs) && jobs > 0 && Number.isInteger(shard) && Number.isInteger(shards) && shard > 0 && shard <= shards)) throw new Error('Use --jobs=4 and --shard=1/3.');
 
 // Compiled packages in .deps load only in the Python version that installed them.
-const usable = 'import sys; sys.path.insert(0, ".deps"); from PIL import _imaging; sys.exit(sys.version_info < (3, 10))';
+const usable = 'import sys; sys.path.insert(0, ".deps"); import googletrans, pypdf, youtube_transcript_api; from PIL import _imaging; sys.exit(sys.version_info < (3, 10))';
 const python = [process.env.PYTHON, 'python3', 'python3.14', 'python3.13', 'python3.12', 'python3.11', 'python3.10'].filter(Boolean)
   .find(command => spawnSync(command, ['-c', usable], { cwd:root }).status === 0);
 if (!python) throw new Error('No Python 3.10 or later can load the packages in .deps. Install requirements.txt with the Python you use, or set PYTHON to it.');
