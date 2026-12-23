@@ -715,8 +715,8 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 #home-message{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);margin:0;padding:6px 14px;background:rgb(18 16 40/.85);color:#fff1cf;border-radius:3px}
 #home-message:empty,#board-message:empty{display:none}
 /* Where the world cannot be drawn its things are a plain list. */
-:root:not([data-built]) .world-things{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
-:root:not([data-built]) .thing{position:static;transform:none;opacity:1;padding:8px 16px;pointer-events:auto;font-size:15px}
+:root[data-plain] .world-things{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+:root[data-plain] .thing{position:static;transform:none;opacity:1;padding:8px 16px;pointer-events:auto;font-size:15px}
 /* A thing gone up to is held in front of the world, which stays around it. */
 :root[data-place="world"] main>.view:not(.world){color-scheme:light;--ground:#f4ead6;--surface:#fdf7e9;--raised:#eadfc6;--border:#dccfb2;--rule:#e6dbc2;--control:#b8a684;--text:#2b2118;--muted:#6a5846;--faint:#85715c;--ghost:#a8967c;--accent:#2b2118;--on-accent:#fff;--hue:#a3461f;--on-hue:#fff;--hue-soft:#f3dcc4;--negative:#a8261f;--negative-soft:#f6d9d2;--positive:#2e6b32;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1000px,calc(100% - 32px));max-width:none;max-height:min(760px,calc(100dvh - 120px));margin:0;padding:24px 28px;overflow:auto;overscroll-behavior:contain;color:var(--text);background:var(--ground);border-radius:4px;box-shadow:0 0 0 4px #2b1d1a,0 14px 0 4px rgb(10 8 24/.45);animation:held .32s .12s both}
 @keyframes held{from{opacity:0;scale:.94}}
@@ -1023,3 +1023,11 @@ main:has(#world-ring:not([hidden])){position:relative;z-index:3}
 }
 @media(max-width:860px){#leaf-right{display:none}}
 @media(prefers-reduced-motion:reduce){.leaf.turned{animation:none}.book-front{transition:none}}
+
+/* Until the world is there, a hut with its light coming on. */
+.world-waiting{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;margin:0;color:#c9c4e8;font-size:14px;pointer-events:none;animation:held .3s .25s both}
+.world-waiting .pixels{width:88px;animation:lit 1.2s steps(2) infinite alternate}
+@keyframes lit{from{filter:brightness(.55)}}
+:root:is([data-built],[data-plain]) .world-waiting{display:none}
+:root:not([data-built],[data-plain]) :is(.world-things,#home-message){visibility:hidden}
+@media(prefers-reduced-motion:reduce){.world-waiting,.world-waiting .pixels{animation:none}}
