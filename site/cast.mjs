@@ -8,7 +8,7 @@ const text = (value, most) => typeof value === 'string' ? [...value].slice(0, mo
 
 export function cleanCast(saved) {
   const list = (Array.isArray(saved?.list) ? saved.list : []).filter(one => LOOK.test(one?.look)).slice(0, MOST).map(one => {
-    const does = (Array.isArray(one.does) ? one.does : []).filter(name => Object.hasOwn(STATUSES, name)).slice(0, 2);
+    const does = (Array.isArray(one.does) ? one.does : []).filter(name => STATUSES.includes(name)).slice(0, 2);
     return { name:text(one.name, 40), look:one.look, line:text(one.line, NOTE), does:does.length ? does : ['book'], bookId:BOOK.test(one.bookId) ? one.bookId : null };
   });
   return {
@@ -58,7 +58,7 @@ export function createCast({ get, t, storage, look, visitor, books, changed, fet
     tabs.innerHTML = [tab(-1, t('cast.me')), ...mine.list.map((each, index) => tab(index, each.name || t('cast.nameless'))), ...(mine.list.length < MOST ? [`<button type="button" data-cast-add>${say('cast.add')}</button>`] : [])].join('');
     get('look-own').hidden = Boolean(one);
     const pick = (name, label, options) => `<label><span>${say(label)}</span><select name="${name}">${options}</select></label>`, option = (value, label, on) => `<option value="${escapeHtml(value)}"${on ? ' selected' : ''}>${escapeHtml(label)}</option>`;
-    const doing = chosen => Object.keys(STATUSES).map(name => option(name, `${STATUSES[name]} ${t(`status.${name}`)}`, name === chosen)).join('');
+    const doing = chosen => STATUSES.map(name => option(name, t(`status.${name}`), name === chosen)).join('');
     const shelf = books(), group = (label, list) => list.length ? `<optgroup label="${say(label)}">${list.map(book => option(book.id, book.title, book.id === one.bookId)).join('')}</optgroup>` : '';
     form.hidden = !mine.list.length && !mine.sent;
     form.innerHTML = `${one ? `<label><span>${say('cast.name')}</span><input name="name" maxlength="40" autocomplete="off" value="${escapeHtml(one.name)}"></label><label><span>${say('cast.line')}</span><input name="line" maxlength="${NOTE}" autocomplete="off" value="${escapeHtml(one.line)}" placeholder="${say('cast.lineHint')}"></label>

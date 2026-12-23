@@ -6,6 +6,7 @@ import { remembered } from './recall.mjs';
 import { NOTE, STATUSES } from './company.mjs';
 import { LANGUAGES, guestsIn, seated, slotOf } from './moment.mjs';
 import { escapeHtml } from './data.mjs';
+import { picture } from './pixels.mjs';
 
 export const PLACES = ['library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium'];
 const SEATS = 10, ROOMS = [...PLACES, 'parlour'];
@@ -105,7 +106,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   function tag({ person, name }) {
     if (!person) return escapeHtml(name);
     const book = person.resident ? t(person.made ? 'person.made' : 'person.fromBook') : bookOf(person);
-    return `${person.note ? `<span class="tag-note">${escapeHtml(person.note)}</span>` : ''}<span class="tag-name">${STATUSES[person.status] || ''} ${escapeHtml(person.mine ? t('world.me') : name)}</span>${book ? `<span class="tag-book">${escapeHtml(book)}</span>` : ''}${person.of ? `<span class="tag-page">${say('book.partOf', { n:person.at, total:person.of })}</span>` : ''}`;
+    return `${person.note ? `<span class="tag-note">${escapeHtml(person.note)}</span>` : ''}<span class="tag-name">${picture(person.status)}${escapeHtml(person.mine ? t('world.me') : name)}</span>${book ? `<span class="tag-book">${escapeHtml(book)}</span>` : ''}${person.of ? `<span class="tag-page">${say('book.partOf', { n:person.at, total:person.of })}</span>` : ''}`;
   }
   function message() {
     if (page !== 'world' || travelling) return '';
@@ -119,7 +120,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   // Someone turns to the reader: said once, for as long as they do.
   function greetings() {
     const from = company.people.find(person => person.to && person.to === company.you && person.id !== company.you && !company.hushed(person.id));
-    greeted = from ? t('person.greets', { name:from.name, what:`${STATUSES[from.status] || ''} ${t(`status.${from.status || 'wave'}`)}` }) : null;
+    greeted = from ? t('person.greets', { name:from.name, what:t(`status.${from.status || 'wave'}`) }) : null;
   }
   function paint() {
     if (!box || !view) return;
@@ -143,7 +144,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   // Names stay with their things while the view moves.
   function follow() {
     cancelAnimationFrame(following);
-    if (!world || !targets.length && panel.hidden) return;
+    if (!world || !targets.length) return;
     // A name that would cover another moves up above it; the lowest keep their places.
     const placed = [];
     for (const [node, x, y] of [...box.children].map(node => [node, ...world.top(node.dataset.thing)]).sort((a, b) => b[2] - a[2])) {
@@ -151,24 +152,20 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
       if (!node.classList.contains('seat')) { for (const other of placed) if (Math.abs(other.left - left) < other.half + half && foot > other.foot - other.high - 2 && foot - high < other.foot) foot = other.foot - other.high - 2; placed.push({ left, half, foot, high }); }
       node.style.left = `${Math.round(left)}px`; node.style.top = `${Math.round(foot)}px`;
     }
-    if (open && !panel.hidden) {
-      const [x, y] = world.foot(open.thing || `seat:${spot()}:${open.seat}`), half = panel.offsetWidth / 2 + 8;
-      panel.style.left = `${Math.max(half, Math.min(innerWidth - half, x))}px`; panel.style.top = `${Math.min(innerHeight - panel.offsetHeight - 24, y)}px`;
-    }
     following = requestAnimationFrame(follow);
   }
 
   // ---- beside a person: what can be done with them, or as oneself
   function ring(person) {
-    open = person; if (!panel) return; panel.hidden = !person; if (!person) { panel.innerHTML = ''; return; }
-    if (person.thing) { panel.innerHTML = person.html; return follow(); }
+    open = person; if (!panel) return; panel.hidden = !person; world?.lift(Boolean(person)); if (!person) { panel.innerHTML = ''; return; }
+    if (person.thing) { panel.innerHTML = person.html; return; }
     const button = (data, label, main) => `<button type="button" ${data}${main ? ' class="main"' : ''}>${escapeHtml(label)}</button>`, title = person.title;
-    const doing = names => `<div class="ring-acts">${names.map(name => `<button type="button" data-status="${name}" aria-pressed="${person.mine && company.status === name}" aria-label="${say(`status.${name}`)}" title="${say(`status.${name}`)}">${STATUSES[name]}</button>`).join('')}</div>`;
-    if (person.mine) panel.innerHTML = `<div class="ring-row">${button('data-read', state.title ? t('place.readTitle', { title:state.title }) : t('place.choose'), true)}${state.title ? button('data-swap', t('place.swap')) : ''}</div>${doing(Object.keys(STATUSES))}<form class="ring-row" data-note><input maxlength="${NOTE}" autocomplete="off" value="${escapeHtml(company.note)}" placeholder="${say('place.note')}" aria-label="${say('place.note')}"><button>${say('place.say')}</button></form>`;
+    const doing = names => `<div class="ring-acts">${names.map(name => `<button type="button" data-status="${name}" aria-pressed="${person.mine && company.status === name}" aria-label="${say(`status.${name}`)}" title="${say(`status.${name}`)}">${picture(name)}</button>`).join('')}</div>`;
+    if (person.mine) panel.innerHTML = `<div class="ring-row">${button('data-read', state.title ? t('place.readTitle', { title:state.title }) : t('place.choose'), true)}${state.title ? button('data-swap', t('place.swap')) : ''}</div>${doing(STATUSES)}<form class="ring-row" data-note><input maxlength="${NOTE}" autocomplete="off" value="${escapeHtml(company.note)}" placeholder="${say('place.note')}" aria-label="${say('place.note')}"><button>${say('place.say')}</button></form>`;
     else if (person.made) panel.innerHTML = `${person.line ? `<p class="ring-line">${escapeHtml(person.line)}</p>` : ''}<p class="ring-from">${title ? say('person.recommends', { title }) : say('person.made')}</p>${doing(['wave', 'heart', 'laugh', 'dance'])}<div class="ring-row">${person.bookId ? button('data-open', t('person.openBook'), true) : ''}${button('data-report', t('person.report'))}</div>`;
     else if (person.resident) panel.innerHTML = `<p class="ring-line" lang="en">“${escapeHtml(person.line)}”</p><details><summary>${say('person.meaning')}</summary><p>${escapeHtml(person.meaning)}</p></details><p class="ring-from">${say('person.from', { title })}</p>${doing(['wave', 'heart', 'laugh', 'dance'])}<div class="ring-row">${button('data-open-title', t('person.openBook'), true)}</div>`;
     else panel.innerHTML = `${person.note ? `<p class="ring-line">${escapeHtml(person.note)}</p>` : ''}<p class="ring-from">${escapeHtml([bookOf(person), person.of ? t('book.partOf', { n:person.at, total:person.of }) : ''].filter(Boolean).join(' · ') || t('person.noBook'))}</p>${doing(['wave', 'heart', 'laugh', 'cheer', 'dance'])}<div class="ring-row">${person.bookId ? button('data-open', t('person.sameBook'), true) : ''}${button('data-hush', t(company.hushed(person.id) ? 'person.unhush' : 'person.hush'))}${button('data-report', t('person.report'))}</div>`;
-    follow();
+    if (!person.mine) panel.insertAdjacentHTML('afterbegin', `<p class="ring-name">${escapeHtml(person.name)}</p>`);
   }
   // Someone out of a book answers in kind, a moment later and for a little while.
   function greet(person, status) {
@@ -180,7 +177,26 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   const act = id => targets.find(target => target.id === id)?.act?.();
   function point(id) { world?.hover(id); view.style.cursor = id ? 'pointer' : ''; for (const node of box.children) node.classList.toggle('near', node.dataset.thing === id); }
 
-  view?.addEventListener?.('pointermove', event => { if (event.pointerType === 'mouse') point(event.target === view ? world?.pick(event.clientX, event.clientY) : null); });
+  // The wheel, or two fingers, brings the view nearer to what is under them; dragging moves it about.
+  const held = new Map(); let dragged = false;
+  view?.addEventListener?.('wheel', event => {
+    if (!world || event.target !== view) return; event.preventDefault();
+    const turned = event.deltaY * (event.deltaMode ? 30 : 1) * (event.ctrlKey ? 4 : 1);
+    world.zoom(Math.exp(Math.max(-120, Math.min(120, turned)) * .0022), event.clientX, event.clientY);
+  }, { passive:false });
+  view?.addEventListener?.('pointerdown', event => { if (event.isPrimary) { held.clear(); dragged = false; } if (event.target === view && event.button === 0) held.set(event.pointerId, [event.clientX, event.clientY]); });
+  view?.addEventListener?.('pointermove', event => {
+    const from = held.get(event.pointerId); if (!world || !from) return;
+    const to = [event.clientX, event.clientY], other = [...held].find(([id]) => id !== event.pointerId)?.[1];
+    // A click may tremble a little without becoming a drag.
+    if (!dragged && !other && Math.hypot(to[0] - from[0], to[1] - from[1]) < 6) return;
+    if (!dragged) { dragged = true; view.setPointerCapture(event.pointerId); point(null); }
+    if (other) world.zoom(Math.hypot(from[0] - other[0], from[1] - other[1]) / Math.max(1, Math.hypot(to[0] - other[0], to[1] - other[1])), (to[0] + other[0]) / 2, (to[1] + other[1]) / 2);
+    else world.pan(to[0] - from[0], to[1] - from[1]);
+    held.set(event.pointerId, to);
+  });
+  for (const name of ['pointerup', 'pointercancel']) view?.addEventListener?.(name, event => held.delete(event.pointerId));
+  view?.addEventListener?.('pointermove', event => { if (event.pointerType === 'mouse' && !(dragged && held.size)) point(event.target === view ? world?.pick(event.clientX, event.clientY) : null); });
   view?.addEventListener?.('pointerleave', () => point(null));
   view?.addEventListener?.('submit', event => { if (!event.target.matches('[data-note]')) return; event.preventDefault(); company.say(event.target.querySelector('input').value); ring(null); });
   view?.addEventListener?.('click', event => {
@@ -197,6 +213,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (on('hush')) { company.hush(open.id); return ring(null); }
     if (part) { const digits = [...cast.look()], i = ORDER.indexOf(part.dataset.part); digits[i] = String((Number(digits[i]) + Number(part.dataset.step) + 8) % 8); cast.dress(digits.join('')); return world?.me(cast.look(), state.title); }
     if (event.target !== view) return;
+    if (dragged) { dragged = false; return; }
     if (travelling) return world?.walk();
     const id = world?.pick(event.clientX, event.clientY); ring(null); act(id);
   });

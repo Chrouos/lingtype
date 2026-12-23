@@ -1,6 +1,6 @@
 // Sitting down with others: who is in this place, what they brought, how far they are, what they do and say.
 // One request both says where the reader is and brings back everyone else.
-export const STATUSES = { book:'📖', tea:'🍵', think:'💭', write:'✏️', music:'🎧', stretch:'🙆', wave:'👋', heart:'❤️', laugh:'😆', cheer:'🎉', dance:'💃', sleep:'💤' };
+export const STATUSES = ['book', 'tea', 'think', 'write', 'music', 'stretch', 'wave', 'heart', 'laugh', 'cheer', 'dance', 'sleep'];
 export const NOTE = 60;
 
 export function createCompany({ visitor, name, look, carrying, changed }) {

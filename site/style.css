@@ -667,6 +667,9 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 }
 
 /* The world: it fills the window, and its things are the ways in */
+/* Windows in the world have a stepped edge, as if drawn dot by dot. */
+:root{--night:#1c1637;--frame:0 -4px 0 #f0d9a4,0 4px 0 #f0d9a4,-4px 0 0 #f0d9a4,4px 0 0 #f0d9a4,0 -8px 0 #0c0918,0 8px 0 #0c0918,-8px 0 0 #0c0918,8px 0 0 #0c0918,0 0 0 4px #0c0918}
+.world{touch-action:none}
 :root[data-place="world"] #house{inset:0;width:100%;height:100%;-webkit-mask:none;mask:none}
 :root[data-place="world"] #house-label{display:none}
 .bar{position:relative;z-index:5}
@@ -675,7 +678,11 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 #nav-world{color:var(--hue)}
 :root[data-place="world"] .bar{position:fixed;inset:0 0 auto;background:none;pointer-events:none}
 :root[data-place="world"] .bar :is(button,select){pointer-events:auto}
-:root[data-place="world"] #nav-world{padding:8px 14px;background:rgb(18 16 40/.72)}
+:root[data-place="world"] #nav-world{padding:8px 14px;border-radius:0;background:var(--night);color:#ffcf5c;box-shadow:var(--frame)}
+:root[data-place="world"] .nav{overflow:visible}
+@media(max-width:700px){:root[data-place="world"] #nav-world{margin-left:8px}.sound-toggle{right:14px;bottom:12px}}
+:root[data-place="world"] #language{border:0;border-radius:0;background-color:var(--night);color:#fff1cf;box-shadow:var(--frame)}
+:root[data-place="world"] :is(#nav-world,#language,.sound-toggle):hover{background-color:#3a3164}
 :root[data-place="world"] main{padding:0}
 .world{position:fixed;inset:0}
 .world-things{position:fixed;inset:0;z-index:2;pointer-events:none}
@@ -689,22 +696,18 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 .dressing ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .dressing li{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;color:#fff1cf}
 .dressing li span{justify-self:end;margin-right:8px;padding:2px 8px;background:rgb(18 16 40/.78);border-radius:2px;font-size:12px}
-.dressing li button{height:40px;border:0;border-radius:3px;background:#f6e8c8;color:#2b2118;box-shadow:0 0 0 2px #2b1d1a}
-.dressing li button:hover{background:#ffc776}
 .cast-tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 0 14px}
-.cast-tabs button{min-height:36px;max-width:140px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:#f6e8c8;color:#2b2118;box-shadow:0 0 0 2px #2b1d1a;font:inherit;font-size:14px;cursor:pointer}
-.cast-tabs button:hover,.cast-tabs [aria-pressed="true"]{background:#ffc05e}
-.cast-form{display:grid;gap:8px;margin-top:14px;padding:12px;background:#f6e8c8;color:#2b2118;box-shadow:0 0 0 3px #2b1d1a;pointer-events:auto}
+.cast-tabs button{max-width:140px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cast-tabs button[aria-pressed="true"]{background:#e08a2c;color:#23140c;box-shadow:inset 0 3px 0 #ffc46b,inset 0 -5px 0 #9c4f16}
+.cast-form{display:grid;gap:8px;margin-top:20px;padding:14px;background:var(--night);color:#fff1cf;box-shadow:var(--frame);pointer-events:auto}
 .cast-form[hidden]{display:none}
 .cast-form label{display:grid;grid-template-columns:88px 1fr;align-items:center;gap:8px;width:auto;margin:0;font-size:14px}
-.cast-form :is(input,select){width:100%;min-width:0;height:38px;padding:0 10px;border:0;border-radius:0;background:#fffaf0;color:#2b2118;font:inherit;font-size:16px;text-align:left;box-shadow:inset 0 0 0 2px #b8a684;pointer-events:auto}
+.cast-form :is(input,select){width:100%;min-width:0;height:38px;padding:0 10px;border:0;border-radius:0;background-color:#0f0b20;color:#fff1cf;font:inherit;font-size:16px;text-align:left;box-shadow:inset 0 4px 0 #080512,inset 0 -2px 0 #3a3164;pointer-events:auto}
 .cast-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cast-pair label{grid-template-columns:1fr;gap:2px}
 /* With room to spare the form stands beside the figure, which is then seen whole. */
 @media(min-width:1180px){.cast-form{position:absolute;left:calc(100% + 24px);top:50%;width:330px;margin:0;transform:translateY(-50%)}}
-.cast-form p{margin:0;font-size:13px;color:#5b4630}
-.cast-form button{min-height:40px;border:0;background:#e6d3a6;color:#2b2118;font:inherit;font-size:14px;cursor:pointer}.cast-form button.main{background:#ffc05e;font-weight:600}
+.cast-form p{margin:0;font-size:13px;color:#c9c4e8}
 .cast-form button:disabled{opacity:.55;cursor:default}
-.cast-form :is(button,input,select):focus-visible,.cast-tabs button:focus-visible{outline:3px solid #1d5fbf;outline-offset:1px}
 #home-message{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);margin:0;padding:6px 14px;background:rgb(18 16 40/.85);color:#fff1cf;border-radius:3px}
 #home-message:empty,#board-message:empty{display:none}
 /* Where the world cannot be drawn its things are a plain list. */
@@ -793,28 +796,43 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 @media(max-width:700px){.thing.person{max-width:104px;font-size:11px}.thing.person .tag-book{display:none}}
 
 /* What can be done from a seat, or beside someone */
-.world-ring{position:absolute;z-index:3;display:grid;gap:8px;width:min(348px,calc(100vw - 16px));padding:10px;transform:translate(-50%,14px);background:#f6e8c8;color:#2b2118;box-shadow:0 0 0 3px #2b1d1a,0 6px 0 3px #2b1d1a;animation:rise .18s}
+.world-ring{position:fixed;left:50%;bottom:30px;z-index:3;display:grid;gap:12px;width:min(620px,calc(100vw - 40px));padding:16px;transform:translateX(-50%);background:var(--night);color:#fff1cf;box-shadow:var(--frame);animation:rise .18s steps(3)}
 .world-ring[hidden]{display:none}
-:root:not([data-built]) .world-ring{left:50%;top:50%;transform:translate(-50%,-50%);animation:none}
+main:has(#world-ring:not([hidden])){position:relative;z-index:3}
 .world-ring p{margin:0}
-.world-ring button{min-height:40px;border:0;border-radius:0;background:#e6d3a6;color:#2b2118;font:inherit;font-size:14px;cursor:pointer}
-.world-ring button:hover{background:#ffd98a}
-.world-ring button.main{background:#ffc05e;font-weight:600}
-.world-ring :is(button,input):focus-visible{outline:3px solid #1d5fbf;outline-offset:1px}
-.ring-row{display:flex;gap:6px}
-.ring-row button{flex:1 1 auto;min-width:0;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ring-row button:not(.main){flex:0 0 auto}
-.ring-row input{flex:1;min-width:0;height:40px;padding:0 10px;border:0;background:#fffaf0;color:#2b2118;font:inherit;font-size:16px;box-shadow:inset 0 0 0 2px #b8a684}
-.ring-acts{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
-.ring-acts button{font-size:20px;transition:transform .1s}.ring-acts button:hover{transform:translateY(-3px)}
-.ring-acts [aria-pressed="true"]{background:#ffc05e;box-shadow:inset 0 -3px 0 #a3461f}
+.ring-name{position:absolute;left:12px;bottom:calc(100% - 8px);max-width:calc(100% - 24px);padding:3px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#ffcf5c;color:#2b1d1a;font-weight:700;box-shadow:0 0 0 4px #0c0918}
+/* Keys: lit from above, with a foot that they sink into when pressed */
+:is(.world-ring,.cast-form,.cast-tabs,.dressing li) button{position:relative;min-height:40px;border:0;border-radius:0;background:#3a3164;color:#fff1cf;font:inherit;font-size:14px;cursor:pointer;box-shadow:inset 0 3px 0 #5b4f92,inset 0 -5px 0 #241d45}
+:is(.world-ring,.cast-form,.cast-tabs,.dressing li) button:is(:hover,:focus-visible){background:#4d4283}
+:is(.world-ring,.cast-form,.cast-tabs,.dressing li) button:active{translate:0 2px;box-shadow:inset 0 3px 0 #241d45}
+:is(.world-ring,.cast-form) button.main{background:#e08a2c;color:#23140c;font-weight:700;box-shadow:inset 0 3px 0 #ffc46b,inset 0 -5px 0 #9c4f16}
+:is(.world-ring,.cast-form) button.main:is(:hover,:focus-visible){background:#f3a044}
+:is(.world-ring,.cast-form,.cast-tabs,.dressing) :is(button,input,select,summary):focus-visible{outline:3px solid #fff6e0;outline-offset:2px}
+.ring-row{display:flex;gap:8px}
+.ring-row button{flex:1 1 auto;min-width:0;padding:0 14px 0 26px;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap}.ring-row button:not(.main){flex:0 0 auto}
+/* The hand of a menu: a small arrow beside what would be chosen */
+.ring-row button::before{content:"";position:absolute;left:11px;top:calc(50% - 7px);width:8px;height:12px;background:currentColor;clip-path:polygon(0 0,33% 0,33% 17%,67% 17%,67% 33%,100% 33%,100% 67%,67% 67%,67% 83%,33% 83%,33% 100%,0 100%);opacity:0}
+.ring-row button.main::before,.ring-row button:is(:hover,:focus-visible)::before{opacity:1}
+.ring-row input{flex:1;min-width:0;height:40px;padding:0 12px;border:0;border-radius:0;background:#0f0b20;color:#fff1cf;font:inherit;font-size:16px;box-shadow:inset 0 4px 0 #080512,inset 0 -2px 0 #3a3164}
+.ring-row input::placeholder{color:#a79fcb}
+.ring-acts{display:grid;grid-template-columns:repeat(12,1fr);gap:6px}
+.ring-acts button{display:grid;place-items:center;aspect-ratio:1;min-width:0;padding:0 0 3px;background:#1a1433;box-shadow:inset 3px 3px 0 #0c0918,inset -3px -3px 0 #3a3164}
+.ring-acts .pixels{width:66%}.ring-acts button:hover .pixels{animation:hop .4s steps(3) infinite}
+.ring-acts button[aria-pressed="true"]{background:#5a4a1c;box-shadow:inset 0 0 0 3px #ffcf5c}
+@keyframes hop{50%{translate:0 -3px}}
+.world-ring:not(:has([data-note])) .ring-acts{grid-template-columns:repeat(auto-fill,48px)}
+@media(max-width:700px){.world-ring{bottom:66px;width:calc(100vw - 28px);padding:12px}.ring-acts{grid-template-columns:repeat(6,1fr)}.ring-acts button{aspect-ratio:auto;height:44px}.ring-acts .pixels{width:26px}}
+@media(prefers-reduced-motion:reduce){.ring-acts button:hover .pixels{animation:none}}
+.tag-name .pixels{width:14px;margin-right:5px;vertical-align:-2px}
 .ring-line{font:18px/1.45 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
-.ring-from{color:#6a5846;font-size:13px}
-.world-ring details{font-size:14px}.world-ring summary{cursor:pointer;color:#8a3a17}
+.ring-from{color:#c9c4e8;font-size:13px}
+.world-ring details{font-size:14px}.world-ring summary{cursor:pointer;color:#ffcf5c}
 
 .cat-says{position:fixed;z-index:4;right:24px;bottom:28px;margin:0;padding:5px 12px;background:#fdf7e9;color:#2b2118;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 3px 0 #2b1d1a}
 .cat-says[style*="left"]{right:auto;bottom:auto;transform:translate(-50%,calc(-100% - 10px))}
 .reading-friends{margin:0;color:var(--muted);font-size:12px}
-.sound-toggle{position:fixed;z-index:6;right:14px;bottom:14px;width:40px;height:40px;border:0;background:rgb(18 16 40/.72);cursor:pointer}
+.sound-toggle{position:fixed;z-index:6;right:20px;bottom:20px;width:36px;height:36px;border:0;background:var(--night);cursor:pointer}
+:root[data-place="world"] .sound-toggle{box-shadow:var(--frame)}
 .sound-toggle::before,.sound-toggle::after{content:"";position:absolute;left:10px;top:12px;width:4px;height:4px;color:#fff1cf;box-shadow:0 4px,0 8px,0 12px,4px 4px,4px 8px,4px 12px,4px 0,8px -4px,8px 0,8px 4px,8px 8px,8px 12px,8px 16px;background:currentColor;opacity:.95}
 .sound-toggle::before{height:4px;box-shadow:0 4px,0 8px,4px 0,4px 4px,4px 8px,8px -4px,8px 0,8px 4px,8px 8px,8px 12px}
 .sound-toggle::after{left:22px;background:none;box-shadow:0 4px #fff1cf,4px 0 #fff1cf,4px 8px #fff1cf}

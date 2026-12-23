@@ -28,6 +28,7 @@ try {
   await page.goto(`${base}?bookshelf=${Date.now()}`, { settleMs:300 });
 
   // The world comes first; the library is gone to.
+  await wait(() => !document.getElementById('view-world').hidden, 'the world');
   assert.equal(await page.eval(() => document.getElementById('view-world').hidden), false);
   await page.eval(() => document.getElementById('nav-public').click());
   // The library with the bundled novels and papers.
