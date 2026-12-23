@@ -34,6 +34,14 @@ try {
   await page.eval(() => { document.getElementById('book-menu').open = true; }); await shot('menu');
   await press('book-shut'); assert.deepEqual(await shown(), ['book-open']);
   assert.equal(await page.eval(() => document.getElementById('book-menu').open), false, 'the rest is put away again');
+  // A move is a copy above the page: it is there at once, never two at a time, and leaves nothing behind.
+  const moving = () => page.eval(() => document.querySelectorAll('.turn-stage').length);
+  await page.eval(() => { document.getElementById('book-open').click(); }); assert.equal(await moving(), 1, 'the cover swings');
+  await page.eval(() => { for (const id of ['leaf-on', 'leaf-on', 'leaf-back', 'book-shut', 'book-open', 'leaf-on']) document.getElementById(id).click(); }); assert.equal(await moving(), 1, 'a hurried reader sees the last move');
+  await wait(() => !document.querySelector('.turn-stage'), 'the page lands'); assert.equal(await page.eval(() => getComputedStyle(document.getElementById('view-practice')).opacity), '1');
+  await page.send('Emulation.setEmulatedMedia', { features:[{ name:'prefers-reduced-motion', value:'reduce' }] });
+  await press('book-shut'); assert.equal(await moving(), 0, 'nothing moves for who asked for stillness');
+  await page.send('Emulation.setEmulatedMedia', { features:[] });
   for (const [width, height, mobile] of [[390, 800, true], [1200, 640, false]]) {
     await page.setViewport({ width, height, mobile }); await press('book-open'); await pause(300); await shot(`open-${width}-${height}`);
     assert.ok(await page.eval(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
