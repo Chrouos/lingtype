@@ -10,7 +10,7 @@ export function createAsk({ get, t }) {
   if (can) {
     get('ask-yes').addEventListener('click', () => done(true)); get('ask-no').addEventListener('click', () => done(false));
     // Escape, and a click beside the window, mean no.
-    box.addEventListener('close', () => { if (settle && !box.open) done(false); }); box.addEventListener('click', event => { if (event.target === box) done(false); });
+    box.addEventListener('close', () => { if (settle && !box.open) done(false); }); let from = null; box.addEventListener('pointerdown', event => { from = event.target; }); box.addEventListener('click', event => { if (event.target === box && from === box) done(false); });
   }
   // A browser without dialogs asks in its own way, and one that cannot ask at all goes ahead.
   const plainly = message => typeof globalThis.confirm !== 'function' || globalThis.confirm(message);

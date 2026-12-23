@@ -51,7 +51,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     ring(null); settle(); if (spot() === 'room') decorate();
   }
   // While something is chosen at the foot of the window, the place moves up out of its way.
-  const raise = () => world?.lift(page === 'shop' ? acts.shopSpot() === 'cat' ? .04 : .24 : page === 'world' && spot() === 'me' ? globalThis.innerWidth < 700 && innerHeight > innerWidth ? .26 : 0 : page === 'world' && open?.thing === 'room' ? .16 : 0);
+  const raise = () => world?.lift(page === 'shop' ? acts.shopSpot() === 'cat' ? .04 : .24 : page === 'world' && spot() === 'me' ? globalThis.innerWidth < 700 && innerHeight > innerWidth ? .26 : 0 : page === 'world' && spot() === 'room' ? .16 : 0);
   function settle() {
     // Where nothing can be drawn there is still the list of things to go to.
     if (!world) return paint();
@@ -183,12 +183,13 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     cancelAnimationFrame(following);
     if (!world || !targets.length) return;
     // A name that would cover another moves up above it; the lowest keep their places.
-    const placed = [];
+    const placed = []; let at = '';
     for (const [node, x, y] of [...box.children].map(node => [node, ...world.top(node.dataset.thing)]).sort((a, b) => b[2] - a[2])) {
       const half = node.offsetWidth / 2, high = node.offsetHeight, left = Math.max(half + 4, Math.min(innerWidth - half - 4, x)); let foot = y;
       if (!node.classList.contains('seat')) { for (const other of placed) if (Math.abs(other.left - left) < other.half + half && foot > other.foot - other.high - 2 && foot - high < other.foot) foot = other.foot - other.high - 2; placed.push({ left, half, foot, high }); }
-      node.style.left = `${Math.round(left)}px`; node.style.top = `${Math.round(foot)}px`;
+      node.style.left = `${Math.round(left)}px`; node.style.top = `${Math.round(foot)}px`; at += `${Math.round(x)},${Math.round(y)} `;
     }
+    if (at !== lay) { lay = at; if (mouse) repoint(); }
     following = requestAnimationFrame(follow);
   }
 
@@ -214,7 +215,9 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   }
   const act = id => targets.find(target => target.id === id)?.act?.();
   // The place being furnished stays framed.
-  let pointed = null, touch = false;
+  let pointed = null, touch = false, mouse = null, lay = '';
+  // The view can move under a pointer that keeps still, so what is there is looked up again.
+  function repoint() { if (world && !(dragged && held.size)) point(mouse ? world.pick(...mouse) : null); }
   function point(id) { pointed = id || null; world?.hover(id || (arranging() ? `spot:${chosenSpot}` : null)); view.style.cursor = id ? 'pointer' : world && page === 'world' ? 'grab' : ''; for (const node of box.children) node.classList.toggle('near', node.dataset.thing === id); }
 
   // The wheel, or two fingers, brings the view nearer to what is under them; dragging moves it about.
@@ -236,8 +239,9 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     held.set(event.pointerId, to);
   });
   for (const name of ['pointerup', 'pointercancel']) view?.addEventListener?.(name, event => held.delete(event.pointerId));
-  view?.addEventListener?.('pointermove', event => { if (event.pointerType === 'mouse' && !(dragged && held.size)) point(event.target === view ? world?.pick(event.clientX, event.clientY) : null); });
-  view?.addEventListener?.('pointerleave', () => point(null));
+  view?.addEventListener?.('pointermove', event => { if (event.pointerType !== 'mouse') return; mouse = event.target === view ? [event.clientX, event.clientY] : null; repoint(); });
+  // A finger leaves as soon as it is lifted; what it named stays named.
+  view?.addEventListener?.('pointerleave', event => { mouse = null; if (event.pointerType !== 'touch') point(null); });
   view?.addEventListener?.('submit', event => { if (!event.target.matches('[data-note]')) return; event.preventDefault(); company.say(event.target.querySelector('input').value); ring(null); });
   view?.addEventListener?.('click', event => {
     const on = name => event.target.closest(`[data-${name}]`), chosen = on('status'), part = on('part');
@@ -264,10 +268,12 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (on('hush')) { company.hush(open.id); return ring(null); }
     if (part) { const digits = [...cast.look()], i = ORDER.indexOf(part.dataset.part), choices = acts.choices(part.dataset.part); digits[i] = choices[(Math.max(0, choices.indexOf(digits[i])) + Number(part.dataset.step) + choices.length) % choices.length]; cast.dress(digits.join('')); return world?.me(cast.look(), state.title); }
     // The second half of a double click belongs to what the first one opened.
-    if (event.target !== view || event.detail > 1) return;
+    if (event.target !== view || event.detail > 1 && !touch) return;
     if (dragged) { dragged = false; return; }
     if (travelling) return world?.walk();
-    const id = world?.pick(event.clientX, event.clientY), next = targets.find(target => target.id === id);
+    // While names show, a finger may be put on the name itself.
+    const named = touch && !box?.dataset.quiet && [...box.children].find(node => { const { left, right, top, bottom } = node.getBoundingClientRect(); return event.clientX >= left && event.clientX <= right && event.clientY >= top - 8 && event.clientY <= bottom + 4; });
+    const id = named ? named.dataset.thing : world?.pick(event.clientX, event.clientY), next = targets.find(target => target.id === id);
     // A finger cannot point first: the first touch says what a thing is, the second goes to it.
     if (touch && next && !next.id.startsWith('spot:') && box?.dataset.quiet && pointed !== id) { ring(null); return point(id); }
     if (touch) point(null);
