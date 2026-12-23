@@ -61,6 +61,23 @@ def validate_workbook(workbook):
     return raw
 
 
+# What a reader may put on everyone's shelf: licences that let anyone copy, translate and sell a text.
+OPEN_LICENSE = re.compile(r"(?:License: )?(?:Public domain(?: \([^()]*\))?|CC0(?: 1\.0)?|CC Zero(?: 1\.0)?|CC BY(?:-SA)?(?: \d\.\d)?|Shared by the author)", re.I)
+ENGLISH_WORDS = frozenset('the of and to a in is was that it he she i you for on with as his her at be this had not but have from they are by we my'.split())
+
+
+def check_publishable(workbook):
+    """Refuse a book that may not be shared, or that is not in the language the library teaches."""
+    lesson = workbook.get('lesson') if isinstance(workbook, dict) else None
+    if not isinstance(lesson, dict): raise ValueError('練習冊格式不支援。')
+    if not isinstance(lesson.get('license'), str) or not OPEN_LICENSE.fullmatch(lesson['license'].strip()):
+        raise ValueError('圖書館只收公版、CC0、CC BY、CC BY-SA，或作者自己公開的書。')
+    # The common words of English make up over a third of its prose; ten in a hundred leaves room for papers and lists.
+    words = re.findall(r"[^\W\d_]+", str(lesson.get('text', ''))[:20000].lower())
+    if lesson.get('language') != 'en' or (len(words) >= 100 and sum(word in ENGLISH_WORDS for word in words) < len(words) / 10):
+        raise ValueError('圖書館目前只收英文書。')
+
+
 VISITOR = re.compile(r'[0-9a-f]{32}')
 # A character's look: one digit for each part of the figure.
 LOOK = re.compile(r'[0-7]{6}')

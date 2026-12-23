@@ -22,7 +22,7 @@ export function createWorkbook(item, cache = {}) {
     ...(item.formulas?.length ? { formulas:item.formulas } : {}), ...(item.figures?.some(figure => figure.kind !== 'page') ? { figures:item.figures.filter(figure => figure.kind !== 'page') } : {}),
     ...(item.sourceUrl ? { sourceUrl:item.sourceUrl } : {}),
     ...(Array.isArray(item.authors) ? { authors:item.authors.filter(author => typeof author === 'string' && author.trim() && [...author].length <= 200).slice(0, 5000) } : {}),
-    ...(item.source ? { source:item.source } : {}), ...(item.license ? { license:item.license } : {})
+    language:item.language || 'en', ...(item.source ? { source:item.source } : {}), ...(item.license ? { license:item.license } : {})
   } };
 }
 
@@ -70,7 +70,7 @@ export function readWorkbook(json) {
   const authors = Array.isArray(source.authors) ? source.authors.filter(author => typeof author === 'string' && author.trim() && [...author].length <= 200).slice(0, 5000).map(author => author.trim()) : [];
   const sourceUrl = safeSourceUrl(source.sourceUrl);
   const arxivSource = /^https:\/\/arxiv\.org\/html\/\d{4}\.\d{4,5}(?:v\d+)?$/.test(sourceUrl);
-  return { custom:true, title:source.title.trim(), category:source.category === 'arxiv' && arxivSource && source.edited !== true ? 'arxiv' : source.category === 'novel' && source.edited !== true ? 'novel' : '分享教材', ...(source.edited === true ? {edited:true} : {}), text:source.text, translations, words:source.words.map(word => [...word]), ...(Object.keys(sentenceTranslations).length ? {sentenceTranslations} : {}), ...(sections?.length ? {sections} : {}), ...(formulas?.length ? {formulas} : {}), ...(figures?.length ? {figures} : {}), ...(sourceUrl ? {sourceUrl} : {}), ...(authors.length ? {authors} : {}), ...(optionalText(source.source) ? {source:source.source} : {}), ...(optionalText(source.license) ? {license:source.license} : {}) };
+  return { custom:true, title:source.title.trim(), language:'en', category:source.category === 'arxiv' && arxivSource && source.edited !== true ? 'arxiv' : source.category === 'novel' && source.edited !== true ? 'novel' : '分享教材', ...(source.edited === true ? {edited:true} : {}), text:source.text, translations, words:source.words.map(word => [...word]), ...(Object.keys(sentenceTranslations).length ? {sentenceTranslations} : {}), ...(sections?.length ? {sections} : {}), ...(formulas?.length ? {formulas} : {}), ...(figures?.length ? {figures} : {}), ...(sourceUrl ? {sourceUrl} : {}), ...(authors.length ? {authors} : {}), ...(optionalText(source.source) ? {source:source.source} : {}), ...(optionalText(source.license) ? {license:source.license} : {}) };
 }
 
 export function selectedArticleWords(article, selection) {

@@ -2,11 +2,22 @@
  "format": "lingtype-workbook",
  "version": 1,
  "lesson": {
+  "language": "en",
   "translations": {},
   "words": [],
   "title": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
   "category": "arxiv",
-  "authors": [],
+  "authors": [
+   "Jason Wei",
+   "Xuezhi Wang",
+   "Dale Schuurmans",
+   "Maarten Bosma",
+   "Brian Ichter",
+   "Fei Xia",
+   "Ed Chi",
+   "Quoc Le",
+   "Denny Zhou"
+  ],
   "sections": [
    {
     "title": "Abstract",

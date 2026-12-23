@@ -1,6 +1,18 @@
+import { translateOnDevice } from './browser-translator.mjs';
+
 // Bound the whole request, including JSON parsing: a stalled server should not
 // block later batches or leave a word's retry button waiting forever.
-export async function requestTranslation(sentences, language, { fetcher = globalThis.fetch, timeoutMs = 60000 } = {}) {
+export async function requestTranslation(sentences, language, { onDevice = translateOnDevice, ...options } = {}) {
+  let translations = sentences.map(() => ''), failure = null;
+  try { translations = await askServer(sentences, language, options); } catch (error) { failure = error; }
+  if (translations.some(text => !text)) {
+    const own = await onDevice(sentences.map((sentence, i) => translations[i] ? '' : sentence), language);
+    if (own) translations = translations.map((text, i) => text || own[i]);
+  }
+  if (failure && !translations.some(Boolean)) throw failure;
+  return translations;
+}
+async function askServer(sentences, language, { fetcher = globalThis.fetch, timeoutMs = 60000 }) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   let timer;
   const deadline = new Promise((_, reject) => {

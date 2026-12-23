@@ -12,6 +12,7 @@ when it starts (see `PublicLibrary.seed`).
 import json
 import re
 import sys
+from html import unescape
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -32,8 +33,11 @@ NOVELS = [
     ('time-machine', 35, 'The Time Machine', 'H. G. Wells', rf'\s*{ROMAN}\.\s*|\s*Epilogue\s*', True),
     ('peter-pan', 16, 'Peter Pan', 'J. M. Barrie', rf'Chapter {ROMAN}\.', True),
     ('wizard-of-oz', 55, 'The Wonderful Wizard of Oz', 'L. Frank Baum', rf'Chapter {ROMAN}', True),
-    ('grimm', 2591, "Grimms' Fairy Tales", 'Jacob Grimm and Wilhelm Grimm', None, False),
+    # Lucy Crane's translation of 1882: when a translator of Gutenberg 2591 died is not known.
+    ('grimm', 19068, "Grimms' Fairy Tales", 'Jacob Grimm and Wilhelm Grimm, translated by Lucy Crane', None, False),
 ]
+# Every author and translator here died more than 70 years ago; check that before adding another.
+NOVEL_LICENSE = 'Public domain (US and life+70 countries)'
 # Every paper here carries CC BY 4.0 on arXiv; check the license before adding another.
 PAPERS = [
     ('chain-of-thought', '2201.11903'),
@@ -53,17 +57,18 @@ def gutenberg_body(raw):
     raw = raw.replace('\r\n', '\n')
     start = re.search(r'^\*\*\* START OF .*$', raw, re.M)
     end = re.search(r'^\*\*\* END OF .*$', raw, re.M)
-    return raw[start.end():end.start() if end else None]
+    body = raw[start.end():end.start() if end else None]
+    return re.sub(r'\[Illustration[^\]]*\]', '', body.split("\nTranscriber's Notes:")[0])
 
 
 def paragraph(lines):
     text = ' '.join(line.strip() for line in lines)
-    text = text.replace('_', '')
+    text = text if re.fullmatch('_+', text) else text.replace('_', '')
     return re.sub(r'\s+', ' ', text).strip()
 
 
 def is_noise(text):
-    return (not text or re.fullmatch(r'(?:\*\s*)+|THE END\.?|' + ROMAN + r'\.', text, re.I) is not None
+    return (not text or re.fullmatch(r'_+|(?:\*\s*)+|THE END\.?|' + ROMAN + r'\.', text, re.I) is not None
             or text.startswith('[Illustration'))
 
 
@@ -85,11 +90,13 @@ def novel_chapters(body, heading, titled):
     """Chapters as (title, paragraphs); everything before the first heading (title page, contents) is left out."""
     lines = body.split('\n')
     if heading is None:
-        # Grimm: the contents list names each tale; a tale starts at a line that is exactly its name.
-        contents = re.search(r'CONTENTS:\n(.*?)\n\n\n', body, re.S)
-        names = {line.strip() for line in contents.group(1).split('\n') if line.strip()}
-        start = body[:contents.end()].count('\n')
-        is_heading = lambda index: index >= start and lines[index].strip() in names and lines[index] == lines[index].strip()
+        # Grimm: a tale starts at a line with a word in capitals and three empty lines above it, after the list of illustrations.
+        start = body[:re.search(r'LIST OF ILLUSTRATIONS\n.*?\n\n\n\n', body, re.S).end()].count('\n')
+        is_heading = lambda index: (index >= start and re.match(r'[A-Z].*', lines[index]) is not None and re.search(r'\b[A-Z]{3}', lines[index]) is not None
+                                    and not any(line.strip() for line in lines[index - 3:index] + lines[index + 1:index + 2]))
+        # The first word of a tale was a drawn capital.
+        body = re.sub(r"^((?:A )?)([A-Z])([A-Z]+)(?=[,']?\w* [a-z])(?!.*\b[A-Z]{3})", lambda match: match[1] + match[2] + match[3].lower(), body, flags=re.M)
+        lines = body.split('\n')
     else:
         pattern = re.compile(heading)
         is_heading = lambda index: pattern.fullmatch(lines[index]) is not None
@@ -97,6 +104,7 @@ def novel_chapters(body, heading, titled):
     while index < len(lines):
         if is_heading(index):
             title = lines[index].strip()
+            if heading is None: title = title.rstrip('.')
             index += 1
             if titled and title.lower() != 'epilogue':
                 while index < len(lines) and not lines[index].strip(): index += 1
@@ -136,7 +144,7 @@ def split_section(title, paragraphs):
 
 
 def workbook(lesson):
-    book = {'format': 'lingtype-workbook', 'version': 1, 'lesson': {'translations': {}, 'words': [], **lesson}}
+    book = {'format': 'lingtype-workbook', 'version': 1, 'lesson': {'language': 'en', 'translations': {}, 'words': [], **lesson}}
     book['lesson']['text'] = '\n\n'.join(section['text'] for section in lesson['sections'])
     validate_workbook(book)
     return book
@@ -148,7 +156,7 @@ def build_novel(slug, number, title, author, heading, titled):
         raise ValueError(f'{title}: found only {len(chapters)} chapters')
     sections = [part for chapter in chapters for part in split_section(*chapter)]
     return workbook({'title': title, 'category': 'novel', 'authors': [author], 'sections': sections,
-                     'license': 'Public domain in the USA',
+                     'license': NOVEL_LICENSE,
                      'sourceUrl': f'https://www.gutenberg.org/ebooks/{number}'})
 
 
@@ -157,9 +165,13 @@ def build_paper(number):
     abstract = fetch(f'https://arxiv.org/abs/{number}')
     if 'creativecommons.org/licenses/by/' not in abstract and 'creativecommons.org/publicdomain/zero/' not in abstract:
         raise ValueError(f'{number} is not under a CC BY or CC0 license')
+    # CC BY asks for the authors to be named; the page of the abstract lists them as "Family, Given".
+    authors = [' '.join(reversed(unescape(name).split(', ', 1))) for name in re.findall(r'<meta name="citation_author" content="([^"]+)"', abstract)]
+    if not authors:
+        raise ValueError(f'{number} names no authors')
     article = parse_article(fetch(url), url)
     sections = [part for section in article['sections'] for part in split_section(section['title'], section['text'].split('\n\n'))]
-    return workbook({'title': article['title'], 'category': 'arxiv', 'authors': article['authors'][:20], 'sections': sections,
+    return workbook({'title': article['title'], 'category': 'arxiv', 'authors': authors, 'sections': sections,
                      'source': 'arXiv', 'license': article['license'], 'sourceUrl': url,
                      **({'formulas': article['formulas']} if article.get('formulas') else {}),
                      **({'figures': article['figures']} if article.get('figures') else {})})

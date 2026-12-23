@@ -307,7 +307,8 @@
       <label class="btn"><input id="public-share-cover" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only"><span data-i18n="share.cover">加上封面</span></label>
       <span id="public-share-cover-name" class="muted small" data-i18n="share.coverHint">選填，PNG／JPEG／WebP，2 MB 以內</span>
     </div>
-    <label class="share-rights"><input id="public-share-rights" type="checkbox" required><span data-i18n="share.rights">我有權公開這本書的內容和封面圖片。</span></label>
+    <label class="field" id="public-share-license-field"><span data-i18n="share.license">這本書為什麼可以公開</span><select id="public-share-license" required><option value="" data-i18n="share.licensePick">選擇授權</option><option value="Public domain" data-i18n="share.licensePublic">公版（著作權已過期）</option><option value="CC0 1.0">CC0</option><option value="CC BY 4.0">CC BY 4.0</option><option value="CC BY-SA 4.0">CC BY-SA 4.0</option><option value="Shared by the author" data-i18n="share.licenseOwn">我寫的，願意公開</option></select></label>
+    <label class="share-rights"><input id="public-share-rights" type="checkbox" required><span data-i18n="share.rights">我確定這是英文書，而且可以公開內容和封面圖片。</span></label>
     <p id="public-share-message" class="message" role="status"></p>
     <div class="dialog-actions"><button id="public-share-cancel" class="btn" type="button" data-i18n="public.shareCancel">取消</button><button id="public-share-submit" class="btn primary" type="submit" data-i18n="share.submit">上傳到圖書館</button></div>
   </form>

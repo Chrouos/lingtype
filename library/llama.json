@@ -2,11 +2,27 @@
  "format": "lingtype-workbook",
  "version": 1,
  "lesson": {
+  "language": "en",
   "translations": {},
   "words": [],
   "title": "LLaMA: Open and Efficient Foundation Language Models",
   "category": "arxiv",
-  "authors": [],
+  "authors": [
+   "Hugo Touvron",
+   "Thibaut Lavril",
+   "Gautier Izacard",
+   "Xavier Martinet",
+   "Marie-Anne Lachaux",
+   "Timothée Lacroix",
+   "Baptiste Rozière",
+   "Naman Goyal",
+   "Eric Hambro",
+   "Faisal Azhar",
+   "Aurelien Rodriguez",
+   "Armand Joulin",
+   "Edouard Grave",
+   "Guillaume Lample"
+  ],
   "sections": [
    {
     "title": "Abstract",

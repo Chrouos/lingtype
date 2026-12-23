@@ -22,7 +22,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from arxiv_import import canonical_url, parse_article
 from importers import extract_file, fetch_article, youtube_id, youtube_transcript, PdfPageLimitError, EpubSpineError
 from places import PLACES, PlaceError, Places
-from public_library import PublicLibrary, StorageFullError, CommentRemovedError, CoverConflictError
+from public_library import check_publishable, PublicLibrary, StorageFullError, CommentRemovedError, CoverConflictError
 sys.path.insert(0, str(Path(__file__).resolve().parent / '.deps'))
 from translate import translate_sentences
 
@@ -339,6 +339,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self.send_json({'saved':True}, 201)
                 return
             if path == '/api/workbooks':
+                check_publishable(payload)
                 identifier, owner_key = self.server.library.publish(payload, self.headers.get('X-Publication-Id'), self.headers.get('X-Owner-Key'))
                 self.send_json({'id':identifier, 'ownerKey':owner_key}, 201)
                 return

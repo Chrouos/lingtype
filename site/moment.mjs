@@ -30,9 +30,9 @@ export const residents = [
   { id:'filby', title:TIME, look:'014230', does:['cheer', 'laugh'], line:'There I object', name:['菲爾比', 'フィルビー', '필비'], means:['這點我反對', 'そこには異議がある', '그 점은 반대하네'] },
   { id:'doctor', title:TIME, look:'205570', does:['tea', 'sleep'], line:'There are balloons.', name:['醫生', '医者', '의사'], means:['還有熱氣球啊。', '気球がありますよ。', '열기구가 있지 않소.'] },
   { id:'mind', title:TIME, look:'310670', does:['write', 'think'], line:'You can move about in all directions of Space, but you cannot move about in Time.', name:['心理學家', '心理学者', '심리학자'], means:['你能在空間裡往各個方向移動，卻不能在時間裡移動。', '空間ではどの方向にも動けるが、時間の中は動き回れない。', '공간에서는 어느 방향으로든 움직일 수 있지만 시간 속에서는 움직일 수 없소.'] },
-  { id:'redcap', title:GRIMM, look:'022151', does:['wave', 'music'], line:'I will take great care', name:['小紅帽', '赤ずきん', '빨간 모자'], means:['我會非常小心', 'よく気をつけるわ', '아주 조심할게요'] },
-  { id:'hansel', title:GRIMM, look:'013320', does:['stretch', 'book'], line:'I will soon find a way to help us.', name:['漢賽爾', 'ヘンゼル', '헨젤'], means:['我很快就會想到辦法救我們。', 'すぐに助かる方法を見つけるよ。', '곧 우리를 도울 방법을 찾을게.'] },
-  { id:'tailor', title:GRIMM, look:'161542', does:['laugh', 'music'], line:'who invited you?', name:['小裁縫', '小さな仕立屋', '꼬마 재봉사'], means:['誰邀請你們了？', '誰がおまえたちを招いた？', '누가 너희를 초대했지?'] },
+  { id:'redcap', title:GRIMM, look:'022151', does:['wave', 'music'], line:'I will be sure to take care', name:['小紅帽', '赤ずきん', '빨간 모자'], means:['我一定會小心', 'きっと気をつけるわ', '꼭 조심할게요'] },
+  { id:'hansel', title:GRIMM, look:'013320', does:['stretch', 'book'], line:'We will have some of this', name:['漢賽爾', 'ヘンゼル', '헨젤'], means:['我們來吃一點這個', 'これを少し食べよう', '우리 이거 좀 먹자'] },
+  { id:'tailor', title:GRIMM, look:'161542', does:['laugh', 'music'], line:'who asked you to come?', name:['小裁縫', '小さな仕立屋', '꼬마 재봉사'], means:['誰叫你們來的？', '誰が来いと言った？', '누가 너희더러 오라고 했지?'] },
 ];
 export const LANGUAGES = ['zh', 'ja', 'ko'];
 // Everyone is in one place at a time; two or three to a place, on seats that differ each time.

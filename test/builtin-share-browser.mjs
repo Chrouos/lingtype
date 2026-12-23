@@ -36,7 +36,7 @@ try {
   await wait(`document.getElementById('lesson-chooser') && !document.getElementById('lesson-chooser').hidden`, 'initial preview');
   await page.eval(() => document.getElementById('preview-start').click());
   for (let count = 1; count <= 2; count++) {
-    await page.eval(() => { document.getElementById('publish-workbook').click(); document.getElementById('public-share-rights').checked = true; document.getElementById('public-share-form').requestSubmit(); });
+    await page.eval(() => { document.getElementById('publish-workbook').click(); document.getElementById('public-share-license').value = 'Public domain'; document.getElementById('public-share-rights').checked = true; document.getElementById('public-share-form').requestSubmit(); });
     await wait(`Object.keys(JSON.parse(localStorage.getItem('lingtype-published-keys') || '{}')).length === ${count} && !document.getElementById('publish-workbook').disabled && !document.getElementById('share-dialog').open`, 'publication');
   }
   const [a, b] = await keys();

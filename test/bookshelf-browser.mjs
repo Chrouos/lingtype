@@ -155,7 +155,7 @@ try {
   assert.equal(await page.eval(() => document.getElementById('public-share-file-name').textContent), 'Lighthouse.txt');
   await page.eval(() => document.getElementById('public-share-form').requestSubmit());
   assert.equal(await page.eval(() => document.getElementById('share-dialog').open), true, 'the rights confirmation is required');
-  await page.eval(() => { document.getElementById('public-share-rights').checked = true; document.getElementById('public-share-form').requestSubmit(); });
+  await page.eval(() => { document.getElementById('public-share-license').value = 'Public domain'; document.getElementById('public-share-rights').checked = true; document.getElementById('public-share-form').requestSubmit(); });
   await wait(() => !document.getElementById('share-dialog').open && /Lighthouse/.test(document.querySelector('#public-detail h2')?.textContent || ''), 'shared book');
   assert.match(await page.eval(() => document.querySelector('#public-detail .eyebrow').textContent), /小說/);
   await page.eval(() => document.getElementById('nav-shelf').click());

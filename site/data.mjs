@@ -10,7 +10,7 @@ export const lessons = [
   { id:'meeting', title:'A better meeting', category:'work', text:'Before the meeting, we shared a short agenda. Everyone asked questions, and we agreed on the next step.', translations:{zh:'會議前，我們分享了一份簡短議程。大家提出問題，並同意下一步的做法。',ja:'会議の前に短い議題を共有しました。全員が質問し、次のステップに合意しました。',ko:'회의 전에 짧은 의제를 공유했습니다. 모두 질문했고 다음 단계에 동의했습니다.'}, words:[['meeting','會議','会議','회의'],['shared','分享了','共有した','공유했다'],['agenda','議程','議題','의제'],['agreed','同意','合意した','동의했다']] },
   { id:'library', title:'A new book', category:'hobby', text:'At the library, Sam found a book about the ocean. The photographs inspired him to learn more about marine life.', translations:{zh:'在圖書館裡，Sam 找到一本關於海洋的書。書中的照片啟發他進一步認識海洋生物。',ja:'図書館でサムは海についての本を見つけました。写真を見て、海の生き物についてもっと学びたくなりました。',ko:'도서관에서 샘은 바다에 관한 책을 찾았습니다. 사진을 보고 해양 생물에 대해 더 배우고 싶어졌습니다.'}, words:[['library','圖書館','図書館','도서관'],['ocean','海洋','海洋','바다'],['inspired','啟發','刺激を与えた','영감을 주었다'],['marine','海洋的','海洋の','해양의']] }
 ];
-lessons.forEach(lesson => { lesson.source ??= '原創教材'; lesson.license = '專案原創內容'; });
+lessons.forEach(lesson => { lesson.source ??= '原創教材'; lesson.license = 'Shared by the author'; });
 
 // Long imported passages are bounded even when the source has no paragraph breaks.
 // Keep every character, preferring paragraph, sentence, then word boundaries.

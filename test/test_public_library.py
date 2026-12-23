@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
-from public_library import PublicLibrary, validate_workbook, seed_id
+from public_library import check_publishable, PublicLibrary, validate_workbook, seed_id
 from server import Handler
 
 
@@ -170,7 +170,7 @@ class PublicLibraryTests(unittest.TestCase):
     def test_publish_with_client_credentials_can_be_retried_without_losing_ownership(self):
         with tempfile.TemporaryDirectory() as folder:
             library = PublicLibrary(Path(folder) / 'books.db')
-            workbook = {'format':'lingtype-workbook', 'version':1, 'lesson':{'title':'Shared', 'text':'Hello.', 'words':[]}}
+            workbook = {'format':'lingtype-workbook', 'version':1, 'lesson':{'license':'CC0 1.0', 'language':'en', 'title':'Shared', 'text':'Hello.', 'words':[]}}
             identifier, key = 'a' * 32, 'b' * 64
             self.assertEqual(library.publish(workbook, identifier, key), (identifier, key))
             library.max_bytes = 0  # A retry remains possible even if the store is now full.
@@ -210,7 +210,7 @@ class PublicLibraryTests(unittest.TestCase):
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             base = f'http://127.0.0.1:{server.server_port}'
-            data = json.dumps({'format':'lingtype-workbook','version':1,'lesson':{'title':'Shared','text':'Hello.','words':[],'translations':{}}}).encode()
+            data = json.dumps({'format':'lingtype-workbook','version':1,'lesson':{'license':'CC0 1.0', 'language':'en', 'title':'Shared','text':'Hello.','words':[],'translations':{}}}).encode()
             try:
                 request = Request(base + '/api/workbooks', data=data, headers={'Content-Type':'application/json', 'Origin':base})
                 published = json.load(urlopen(request)); identifier = published['id']
@@ -220,7 +220,7 @@ class PublicLibraryTests(unittest.TestCase):
                 for _ in range(2):
                     retry = json.load(urlopen(Request(base + '/api/workbooks', data=data, headers=client_headers)))
                     self.assertEqual((retry['id'], retry['ownerKey']), ('a' * 32, 'b' * 64))
-                long_book = json.dumps({'format':'lingtype-workbook', 'version':1, 'lesson':{'title':'Long', 'text':'Opening ' * 50 + 'needle_987', 'words':[]}}).encode()
+                long_book = json.dumps({'format':'lingtype-workbook', 'version':1, 'lesson':{'license':'CC0 1.0', 'language':'en', 'title':'Long', 'text':'The opening ' * 50 + 'needle_987', 'words':[]}}).encode()
                 found = json.load(urlopen(Request(base + '/api/workbooks', data=long_book, headers={'Origin':base})))
                 shelf = json.load(urlopen(base + '/api/workbooks?query=needle_987'))
                 self.assertEqual((shelf['total'], [book['id'] for book in shelf['books']]), (1, [found['id']]))
@@ -271,6 +271,27 @@ class PublicLibraryTests(unittest.TestCase):
                 thread.join()
 
 
+    def test_only_open_english_books_can_be_shared(self):
+        def book(license='Public domain', language='en', text='Hello.'):
+            return {'format':'lingtype-workbook', 'version':1, 'lesson':{'title':'A book', 'text':text, 'words':[], 'license':license, 'language':language}}
+        for license in ('Public domain', 'Public domain (US and life+70 countries)', 'CC0 1.0', 'CC BY', 'CC BY 4.0', 'License: CC BY 4.0', 'License: CC BY-SA 4.0', 'Shared by the author'):
+            check_publishable(book(license))
+        for license in ('', None, 'All rights reserved', 'CC BY-NC', 'CC BY-NC 4.0', 'License: CC BY-NC-ND 4.0', 'License: arXiv.org perpetual non-exclusive license', 'Not public domain', '請參考原文的授權標示'):
+            with self.subTest(license), self.assertRaisesRegex(ValueError, '公版'): check_publishable(book(license))
+        french = "Il était une fois une petite fille de village, la plus jolie qu'on eût su voir ; sa mère en était folle. " * 8
+        for wrong in (book(language='fr'), book(language=None), book(text=french), book(text='從前從前有一個小女孩。 ' * 200)):
+            with self.assertRaisesRegex(ValueError, '英文'): check_publishable(wrong)
+
+    def test_every_bundled_book_may_be_shared_and_names_its_authors(self):
+        files = sorted((Path(__file__).resolve().parent.parent / 'library').glob('*.json'))
+        self.assertTrue(files)
+        for path in files:
+            with self.subTest(path.stem):
+                workbook = json.loads(path.read_text(encoding='utf-8'))
+                check_publishable(workbook)
+                self.assertTrue(workbook['lesson']['authors'])
+                self.assertTrue(workbook['lesson']['sourceUrl'].startswith('https://'))
+
     def test_http_cover_needs_the_owner_and_a_real_image(self):
         with tempfile.TemporaryDirectory() as folder:
             server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=folder))
@@ -278,7 +299,7 @@ class PublicLibraryTests(unittest.TestCase):
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             base = f'http://127.0.0.1:{server.server_port}'
-            data = json.dumps({'format':'lingtype-workbook','version':1,'lesson':{'title':'Shared','text':'Hello.','words':[],'translations':{}}}).encode()
+            data = json.dumps({'format':'lingtype-workbook','version':1,'lesson':{'license':'CC0 1.0', 'language':'en', 'title':'Shared','text':'Hello.','words':[],'translations':{}}}).encode()
             try:
                 published = json.load(urlopen(Request(base + '/api/workbooks', data=data, headers={'Content-Type':'application/json', 'Origin':base})))
                 cover_url = base + '/api/workbooks/' + published['id'] + '/cover'

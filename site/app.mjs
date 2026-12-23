@@ -464,6 +464,7 @@ function render() {
   $('passage-label').hidden = !item.custom || mode !== 'article';
   renderPassageChoices();
   $('section-label').hidden = !item.sections?.length || mode !== 'article';
+  if ($('publish-workbook')) $('publish-workbook').hidden = Boolean(item.notebook);
   const source = $('source-info'); const validSource = /^https?:\/\/[^\s]+$/.test(item.sourceUrl || ''); source.hidden = !validSource && !item.edited; source.textContent = '';
   if (item.edited) source.append(document.createTextNode(t('lessonEdit.edited')));
   if (validSource) {
@@ -1569,13 +1570,14 @@ async function translateWord(item, word, selectedLanguage) {
   }
 }
 $('picker-start')?.addEventListener('click', () => setMode('word'));
-async function publishLesson(item, category = '') {
+async function publishLesson(item, category = '', license = '') {
   if (restoringBackup) throw new Error(t('backup.restoring'));
   if (storage?.volatile) throw new Error(t('notice.storageFail'));
   publishingCount++;
   try {
     const workbook = createWorkbook(item, translationCache);
     if (category) workbook.lesson.category = category;
+    if (license) workbook.lesson.license = license;
     const body = JSON.stringify(workbook); readWorkbook(body);
     const { id, ownerKey } = createPublicationIdentity();
     const ownerKeys = readOwnerKeys(); ownerKeys[id] = ownerKey;
@@ -1592,7 +1594,7 @@ async function publishLesson(item, category = '') {
           return { response, data:await response.json() };
         });
         const response = result.response; data = result.data;
-        if (!response.ok && ((response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)) || response.status === 507)) throw Object.assign(new Error(data.error || ''), { rejected:true });
+        if (!response.ok && ((response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)) || response.status === 507)) throw Object.assign(new Error((data.error || '').startsWith('圖書館') ? t('share.refused') : data.error || ''), { rejected:true, refused:(data.error || '').startsWith('圖書館') });
         if (!response.ok || data.id !== id || data.ownerKey !== ownerKey) throw new Error('Publication response was not confirmed');
         break;
       } catch (error) {
@@ -1864,7 +1866,7 @@ function showShelf(on) {
 }
 function coverHtml(book, size = '') {
   const [ink, paper] = coverColors(book.id), version = coverVersions[book.id] ? `?v=${coverVersions[book.id]}` : '';
-  return `<div class="cover${size}" style="--ink:${ink};--paper:${paper}"><span class="cover-tag">${escapeHtml(categoryName(book.category) || 'Lingtype')}</span>${book.title.length > 45 ? '' : coverPicture(book.id)}<span class="cover-title">${escapeHtml(book.title)}</span>${book.hasCover ? `<img src="/api/workbooks/${book.id}/cover${version}" alt="" loading="lazy">` : ''}</div>`;
+  return `<div class="cover${size}" style="--ink:${ink};--paper:${paper}"><span class="cover-tag">${escapeHtml([t('book.languageShort'), categoryName(book.category)].filter(Boolean).join(' · '))}</span>${book.title.length > 45 ? '' : coverPicture(book.id)}<span class="cover-title">${escapeHtml(book.title)}</span>${book.hasCover ? `<img src="/api/workbooks/${book.id}/cover${version}" alt="" loading="lazy">` : ''}</div>`;
 }
 const rateText = book => book.completionRate === null ? t('public.rateNone') : t('public.rate', { n:book.completionRate });
 function renderShelf() {
@@ -1872,7 +1874,7 @@ function renderShelf() {
   const books = shelf.books;
   const ownerKeys = readOwnerKeys();
   message.textContent = books.length ? '' : ($('public-search')?.value.trim() || shelfCategory ? t('public.noMatch') : t('public.empty'));
-  list.innerHTML = books.map(book => `<li class="shelf-book"><button class="cover-button" type="button" data-book-id="${book.id}" tabindex="-1" aria-hidden="true">${coverHtml(book)}</button><h3><button class="book" type="button" data-book-id="${book.id}">${escapeHtml(book.title)}</button></h3><p class="book-meta">${escapeHtml([categoryName(book.category), book.authors.slice(0, 3).join(', ') + (book.authors.length > 3 ? ', …' : ''), book.words ? t('public.minutes', { n:typingMinutes(book.words) }) : ''].filter(Boolean).join(' · '))}</p><p class="book-stats"><span aria-label="${escapeHtml(t('public.likesAria', { n:book.likes }))}">♥ ${book.likes}</span><span>${escapeHtml(t('public.reads', { n:book.reads }))}</span><span>${escapeHtml(rateText(book))}</span>${book.readingNow ? `<span class="now-reading">${escapeHtml(t('public.readingNow', { n:book.readingNow }))}</span>` : ''}</p>${ownerKeys[book.id] ? `<button class="btn-quiet" type="button" data-remove-book="${book.id}">${escapeHtml(t('public.remove'))}</button>` : ''}</li>`).join('');
+  list.innerHTML = books.map(book => `<li class="shelf-book"><button class="cover-button" type="button" data-book-id="${book.id}" tabindex="-1" aria-hidden="true">${coverHtml(book)}</button><h3><button class="book" type="button" data-book-id="${book.id}">${escapeHtml(book.title)}</button></h3><p class="book-meta">${escapeHtml([t('book.language'), categoryName(book.category), book.authors.slice(0, 3).join(', ') + (book.authors.length > 3 ? ', …' : ''), book.words ? t('public.minutes', { n:typingMinutes(book.words) }) : ''].filter(Boolean).join(' · '))}</p><p class="book-stats"><span aria-label="${escapeHtml(t('public.likesAria', { n:book.likes }))}">♥ ${book.likes}</span><span>${escapeHtml(t('public.reads', { n:book.reads }))}</span><span>${escapeHtml(rateText(book))}</span>${book.readingNow ? `<span class="now-reading">${escapeHtml(t('public.readingNow', { n:book.readingNow }))}</span>` : ''}</p>${ownerKeys[book.id] ? `<button class="btn-quiet" type="button" data-remove-book="${book.id}">${escapeHtml(t('public.remove'))}</button>` : ''}</li>`).join('');
   const pages = Math.max(1, Math.ceil(shelfTotal / 24));
   if ($('public-pagination')) $('public-pagination').hidden = pages <= 1;
   if ($('public-page')) $('public-page').textContent = t('public.page', { page:shelfPage, pages });
@@ -1950,7 +1952,7 @@ async function openPublicBook(id) {
     const book = shelf.books.find(entry => entry.id === id) || cleanShelf({ books:[{ id, title:item.title, category:typeof data.lesson?.category === 'string' ? data.lesson.category : '', authors:item.authors || [] }] }).books[0];
     const owner = readOwnerKeys()[id];
     const excerpt = item.text.length > 3000 ? `${item.text.slice(0, 3000)}…` : item.text;
-    detail.innerHTML = `<button id="public-back" class="btn-quiet back" type="button">${escapeHtml(t('public.back'))}</button><div class="detail-top"><div id="public-cover-box" class="detail-cover">${coverHtml(book, ' large')}</div><div class="detail-info"><p class="eyebrow">${escapeHtml([categoryName(book.category), item.edited ? t('lessonEdit.edited') : ''].filter(Boolean).join(' · '))}</p><h2>${escapeHtml(item.title)}</h2>${(item.source || item.authors?.length || item.license || item.sourceUrl) ? `<p class="book-meta">${escapeHtml([item.source, item.authors?.join(', '), item.license].filter(Boolean).join(' · '))}${item.sourceUrl ? `${item.source || item.authors?.length || item.license ? ' · ' : ''}<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('source.link'))}</a>` : ''}</p>` : ''}<p id="public-stats" class="detail-stats">${escapeHtml(statsText(book))}</p><p class="public-detail-text">${escapeHtml(excerpt)}</p><div class="public-detail-actions"><button id="add-public-book" class="btn primary" type="button">${escapeHtml(t(lessons.some(entry => entry.publicId === id) ? 'public.open' : 'public.add'))}</button><button id="public-like" class="btn like" type="button" aria-pressed="false" disabled>♡ ${book.likes}</button><button id="public-link" class="btn" type="button">${escapeHtml(t('share.friend'))}</button>${owner ? `<button class="btn" id="public-cover-button" type="button">${escapeHtml(t('public.cover'))}</button><input id="public-cover-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>` : ''}<span id="public-detail-message" class="message" role="status"></span></div></div></div><div class="detail-columns"><section><h3>${escapeHtml(t('public.bookRanking'))}</h3><ol id="public-book-ranking" class="rank-list"></ol></section><section><h3>${escapeHtml(t('public.comments'))}</h3><form id="public-comment-form" class="comment-form"><input id="public-name" maxlength="40" autocomplete="nickname" aria-label="${escapeHtml(t('public.name'))}" placeholder="${escapeHtml(t('public.namePlaceholder'))}"><textarea id="public-comment" maxlength="1000" rows="3" required aria-label="${escapeHtml(t('public.comment'))}" placeholder="${escapeHtml(t('public.comment'))}"></textarea><div class="form-foot"><button class="btn" type="submit">${escapeHtml(t('public.post'))}</button></div></form><div id="public-pending-comments"></div><ul id="public-comment-list" class="comment-list"></ul></section></div>`;
+    detail.innerHTML = `<button id="public-back" class="btn-quiet back" type="button">${escapeHtml(t('public.back'))}</button><div class="detail-top"><div id="public-cover-box" class="detail-cover">${coverHtml(book, ' large')}</div><div class="detail-info"><p class="eyebrow">${escapeHtml([t('book.language'), categoryName(book.category), item.edited ? t('lessonEdit.edited') : ''].filter(Boolean).join(' · '))}</p><h2>${escapeHtml(item.title)}</h2>${(item.source || item.authors?.length || item.license || item.sourceUrl) ? `<p class="book-meta">${escapeHtml([item.source, item.authors?.join(', '), item.license].filter(Boolean).join(' · '))}${item.sourceUrl ? `${item.source || item.authors?.length || item.license ? ' · ' : ''}<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('source.link'))}</a>` : ''}</p>` : ''}<p id="public-stats" class="detail-stats">${escapeHtml(statsText(book))}</p><p class="public-detail-text">${escapeHtml(excerpt)}</p><div class="public-detail-actions"><button id="add-public-book" class="btn primary" type="button">${escapeHtml(t(lessons.some(entry => entry.publicId === id) ? 'public.open' : 'public.add'))}</button><button id="public-like" class="btn like" type="button" aria-pressed="false" disabled>♡ ${book.likes}</button><button id="public-link" class="btn" type="button">${escapeHtml(t('share.friend'))}</button>${owner ? `<button class="btn" id="public-cover-button" type="button">${escapeHtml(t('public.cover'))}</button><input id="public-cover-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>` : ''}<span id="public-detail-message" class="message" role="status"></span></div></div></div><div class="detail-columns"><section><h3>${escapeHtml(t('public.bookRanking'))}</h3><ol id="public-book-ranking" class="rank-list"></ol></section><section><h3>${escapeHtml(t('public.comments'))}</h3><form id="public-comment-form" class="comment-form"><input id="public-name" maxlength="40" autocomplete="nickname" aria-label="${escapeHtml(t('public.name'))}" placeholder="${escapeHtml(t('public.namePlaceholder'))}"><textarea id="public-comment" maxlength="1000" rows="3" required aria-label="${escapeHtml(t('public.comment'))}" placeholder="${escapeHtml(t('public.comment'))}"></textarea><div class="form-foot"><button class="btn" type="submit">${escapeHtml(t('public.post'))}</button></div></form><div id="public-pending-comments"></div><ul id="public-comment-list" class="comment-list"></ul></section></div>`;
     showShelf(false); openBookId = id; detailBook = book; communityInfo = null; message.textContent = '';
     if (opener && (document.activeElement === opener || document.activeElement === document.body)) $('public-back')?.focus();
     if ($('public-name')) $('public-name').value = readerName();
@@ -2294,8 +2296,11 @@ $('public-filters')?.addEventListener('click', event => {
 // Sharing a book with the library: a file uploaded here, or a book already on the shelf.
 let sharing = false;
 const shareSource = () => $('public-share-form')?.querySelector('[name="share-source"]:checked')?.value || 'file';
+// A paper brings the licence its authors chose; for any other book the reader says which one it has.
+const knownLicense = item => Boolean(item?.license) && item.license !== '請參考原文的授權標示';
 function showShareSource() {
-  const fromFile = shareSource() === 'file';
+  const fromFile = shareSource() === 'file', known = !fromFile && knownLicense(lessons[Number($('public-share-lesson')?.value)]);
+  if ($('public-share-license-field')) { $('public-share-license-field').hidden = known; $('public-share-license').required = !known; }
   if ($('public-share-file-field')) $('public-share-file-field').hidden = !fromFile;
   if ($('public-share-lesson-field')) $('public-share-lesson-field').hidden = fromFile;
 }
@@ -2333,7 +2338,7 @@ $('book-share')?.addEventListener('click', () => openShareDialog(Number($('previ
 for (const id of ['public-share-cancel', 'public-share-close']) $(id)?.addEventListener('click', () => { if (!sharing) $('share-dialog').close(); });
 $('share-dialog')?.addEventListener('cancel', event => { if (sharing) event.preventDefault(); });
 $('public-share-form')?.addEventListener('change', event => {
-  if (event.target.name === 'share-source') showShareSource();
+  if (event.target.name === 'share-source' || event.target.id === 'public-share-lesson') showShareSource();
   if (event.target.id === 'public-share-file') showShareFile();
   if (event.target.id === 'public-share-cover') showShareCover();
 });
@@ -2350,7 +2355,7 @@ $('public-share-form')?.addEventListener('submit', async event => {
   const fromFile = shareSource() === 'file', upload = fromFile ? $('public-share-file')?.files?.[0] : null;
   let item = fromFile ? null : lessons[Number($('public-share-lesson').value)];
   const message = $('public-share-message'), cover = $('public-share-cover')?.files?.[0];
-  const category = event.target.querySelector('[name="share-category"]:checked')?.value || '';
+  const category = event.target.querySelector('[name="share-category"]:checked')?.value || '', license = $('public-share-license')?.value || '';
   if (fromFile && !upload) { message.textContent = t('public.shareNoFile'); $('public-share-file')?.focus(); return; }
   if (!fromFile && !item) return;
   if (cover && cover.size > 2_000_000) { message.textContent = t('public.coverBig'); return; }
@@ -2367,8 +2372,8 @@ $('public-share-form')?.addEventListener('submit', async event => {
     }
     message.textContent = t('share.uploading');
     let data, canUnpublish;
-    try { ({ data, canUnpublish } = await publishLesson(item, category)); }
-    catch (error) { message.textContent = error.publicationId ? t('hint.publishUnknown', { id:error.publicationId }) : t('hint.publishFail', { error:localError(error.message, 'public.loadFail') }); return; }
+    try { ({ data, canUnpublish } = await publishLesson(item, category, knownLicense(item) ? '' : license)); }
+    catch (error) { message.textContent = error.refused ? error.message : error.publicationId ? t('hint.publishUnknown', { id:error.publicationId }) : t('hint.publishFail', { error:localError(error.message, 'public.loadFail') }); return; }
     let note = t(canUnpublish ? 'public.shared' : 'notice.keyFail', { key:data.ownerKey });
     if (cover) { try { await uploadCover(data.id, cover); } catch (error) { note += ` ${error.coverUnknown ? t('public.coverUnknown') : localError(error.message, 'public.coverFail')}`; } }
     sharing = false;
@@ -2440,7 +2445,7 @@ function renderBookPage(item) {
   if (!item || !$('lesson-preview')) return;
   const entry = readReading(storage)[item.id], progress = bookProgress(item, entry), target = nextUnread(item, entry), sections = readingSections(item);
   if ($('book-cover')) $('book-cover').innerHTML = bookCover(item, ' large');
-  if ($('book-eyebrow')) $('book-eyebrow').textContent = [categoryName(item.category || ''), item.edited ? t('lessonEdit.edited') : ''].filter(Boolean).join(' · ');
+  if ($('book-eyebrow')) $('book-eyebrow').textContent = [t('book.language'), categoryName(item.category || ''), item.edited ? t('lessonEdit.edited') : ''].filter(Boolean).join(' · ');
   if ($('choose-heading')) $('choose-heading').textContent = item.title;
   const meta = $('book-meta'), authors = (item.authors || []).filter(Boolean);
   if (meta) {
@@ -2571,7 +2576,7 @@ function renderMyShelf() {
   const onShelf = ({ item, index, entry }) => {
     const progress = bookProgress(item, entry);
     const status = !entry ? t('shelf.unread') : nextUnread(item, entry) ? t('shelf.progress', { n:progress.percent }) : t('shelf.finished');
-    return `<li class="shelf-book"><button class="cover-button" type="button" data-lesson="${index}" tabindex="-1" aria-hidden="true">${bookCover(item)}</button><h3><button class="book" type="button" data-lesson="${index}">${escapeHtml(item.title)}</button></h3><p class="book-meta">${escapeHtml([categoryName(item.category || ''), status].filter(Boolean).join(' · '))}</p><progress max="100" value="${progress.percent}" aria-label="${escapeHtml(t('book.progressLabel'))}"></progress></li>`;
+    return `<li class="shelf-book"><button class="cover-button" type="button" data-lesson="${index}" tabindex="-1" aria-hidden="true">${bookCover(item)}</button><h3><button class="book" type="button" data-lesson="${index}">${escapeHtml(item.title)}</button></h3><p class="book-meta">${escapeHtml([t('book.language'), categoryName(item.category || ''), status].filter(Boolean).join(' · '))}</p><progress max="100" value="${progress.percent}" aria-label="${escapeHtml(t('book.progressLabel'))}"></progress></li>`;
   };
   // An empty place on the first shelf waits for the next book of one's own.
   const space = `<li class="shelf-book"><button id="shelf-import" class="shelf-space" type="button">${escapeHtml(t('shelf.import'))}</button></li>`;

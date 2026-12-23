@@ -30,7 +30,7 @@ try {
   await wait(() => document.getElementById('lesson-chooser')?.hidden === false && document.getElementById('lesson-preview')?.textContent.includes('A simple paper.'), 'import preview');
   await page.eval(() => document.getElementById('preview-start').click());
   await wait(() => document.getElementById('source-info')?.textContent.includes('Test Author'), 'original attribution');
-  await page.eval(() => { document.getElementById('publish-workbook').click(); document.getElementById('public-share-rights').checked = true; document.getElementById('public-share-form').requestSubmit(); });
+  await page.eval(() => { document.getElementById('publish-workbook').click(); document.getElementById('public-share-license').value = 'Public domain'; document.getElementById('public-share-rights').checked = true; document.getElementById('public-share-form').requestSubmit(); });
   await wait(() => Object.keys(JSON.parse(localStorage.getItem('lingtype-published-keys') || '{}')).length === 1 && !document.getElementById('publish-workbook').disabled && !document.getElementById('share-dialog').open, 'publication');
   const id = await page.eval(() => Object.keys(JSON.parse(localStorage.getItem('lingtype-published-keys')))[0]);
   await page.eval(() => document.getElementById('nav-public').click());

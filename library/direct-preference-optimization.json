@@ -2,11 +2,19 @@
  "format": "lingtype-workbook",
  "version": 1,
  "lesson": {
+  "language": "en",
   "translations": {},
   "words": [],
   "title": "Direct Preference Optimization: Your Language Model is Secretly a Reward Model",
   "category": "arxiv",
-  "authors": [],
+  "authors": [
+   "Rafael Rafailov",
+   "Archit Sharma",
+   "Eric Mitchell",
+   "Stefano Ermon",
+   "Christopher D. Manning",
+   "Chelsea Finn"
+  ],
   "sections": [
    {
     "title": "Abstract",
