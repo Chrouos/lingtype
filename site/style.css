@@ -782,7 +782,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 
 /* Names in the world: they follow what they name */
 .thing{position:absolute;transform:translate(-50%,calc(-100% - 12px));max-width:min(280px,46vw);padding:2px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:rgb(18 16 40/.8);color:#fff1cf;font:inherit;font-size:13px;line-height:1.5;transition:opacity .25s;pointer-events:none}
-.thing.seat,.world-things[data-quiet] .thing:not(.person){opacity:0}
+.thing.seat,.world-things[data-quiet] .thing:not(.person,.way){opacity:0}
 .thing.person{display:grid;justify-items:center;max-width:170px;overflow:visible;font-size:12px;line-height:1.4;text-align:center}
 .thing.person>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tag-book,.tag-page{color:#c9c4e8;font-size:11px}
