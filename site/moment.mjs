@@ -4,7 +4,7 @@ const SLOT = 20 * 60000;
 export const slotOf = (now = Date.now()) => Math.floor(now / SLOT);
 function dice(seed) { let a = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let x = Math.imul(a ^ (a >>> 15), a | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
 
-const SKIES = [['clear', 24], ['rain', 20], ['snow', 14], ['petals', 13], ['fireflies', 14], ['meteors', 15]];
+const SKIES = [['clear', 40], ['rain', 14], ['snow', 14], ['petals', 12], ['fireflies', 12], ['meteors', 8]];
 export function weatherOf(slot) { let left = dice(slot)() * SKIES.reduce((sum, [, weight]) => sum + weight, 0); return SKIES.find(([, weight]) => (left -= weight) < 0)?.[0] || 'clear'; }
 
 const ALICE = 'Alice\'s Adventures in Wonderland', HOLMES = 'The Adventures of Sherlock Holmes', OZ = 'The Wonderful Wizard of Oz', PAN = 'Peter Pan', TIME = 'The Time Machine', GRIMM = 'Grimms\' Fairy Tales';

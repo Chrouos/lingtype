@@ -940,3 +940,12 @@ main:has(#world-ring:not([hidden])){position:relative;z-index:3}
 .shop-foot{position:sticky;bottom:-14px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;margin:0 -18px -14px;padding:8px 20px 10px;background:var(--ground)}
 .shop-foot p{margin:0;font-size:13px}.shop-foot .btn{flex:none}
 @media(max-width:700px){:root[data-place="world"] main>#view-shop{top:auto;bottom:12px;max-height:52dvh}:root[data-place="world"] .purse{padding:0 8px;margin-right:0}:root[data-place="world"] .bar-inner{gap:16px}.wares{grid-template-columns:repeat(3,1fr)}}
+
+/* Doing up the house: a row of paints, papers and things, shown as they will look. */
+.ring-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.ring-tabs button{flex:1 1 auto;padding:0 12px}
+.ring-tabs button[aria-pressed="true"]{background:#e08a2c;color:#23140c;font-weight:700;box-shadow:inset 0 3px 0 #ffc46b,inset 0 -5px 0 #9c4f16}
+.ring-choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;max-height:112px;padding:3px;overflow:auto}
+.world-ring .ring-choices button{display:grid;place-items:center;height:48px;padding:5px;background:#1a1433;box-shadow:inset 0 0 0 3px #3a3164}
+.world-ring .ring-choices button[aria-pressed="true"]{box-shadow:inset 0 0 0 3px #ffcf5c}
+.ring-choices .pixels{height:36px;max-width:100%}

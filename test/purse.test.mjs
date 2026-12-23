@@ -42,3 +42,9 @@ test('everything for sale has a picture, a name in each language, and a look tha
   for (const id of Object.keys(GOODS)) assert.ok(!picture(id).includes('undefined'), id);
   assert.doesNotMatch('800000', LOOK); assert.doesNotMatch('000c00', LOOK);
 });
+test('paint is free, goes over a wallpaper that stays owned, and earlier purses get their own', () => {
+  const storage = memory(), purse = open(storage, 1e6); purse.buy('wall-rose'); purse.use('wall-rose'); const { coins } = purse;
+  purse.paint('5120'); assert.deepEqual([purse.room.paint, purse.room.wall], ['5120', 'wall-rose']); purse.paint('6120', true); assert.equal(purse.room.wall, 'wall'); assert.ok(purse.owns('wall-rose')); purse.paint('9999'); assert.equal(purse.room.paint, '6120'); assert.equal(purse.coins, coins);
+  const saved = JSON.parse(storage.data['lingtype-purse']); assert.ok(validPurse(saved)); assert.equal(validPurse({ ...saved, room:{ ...saved.room, paint:'x' } }), false);
+  delete saved.room.paint; assert.ok(validPurse(saved)); assert.equal(createPurse({ storage:memory({ 'lingtype-purse':JSON.stringify(saved) }), today:() => '', paint:'3210' }).room.paint, '3210');
+});

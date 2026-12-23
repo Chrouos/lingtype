@@ -1,9 +1,11 @@
 import json
+import sqlite3
 import subprocess
 import sys
 import threading
 import types
 import unittest
+from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
@@ -131,15 +133,15 @@ class HomeTests(LibraryTestCase):
         self.book, self.owner = self.library.publish(workbook())
         self.other, _ = self.library.publish(workbook('Other'))
 
-    def save(self, key=KEY, name='Ann', look='012345', worn='scarf', books=(), stats=STATS):
-        return self.library.save_home(key, name, look, worn, list(books), stats)
+    def save(self, key=KEY, name='Ann', look='012345', worn='scarf', books=(), stats=STATS, room=None):
+        return self.library.save_home(key, name, look, worn, list(books), stats, room)
 
     def test_home_is_updated_under_the_same_code(self):
         code = self.save(books=[self.other, self.book, self.other, 'f' * 32, 'junk'])
         self.assertRegex(code, r'\A[a-z0-9]{8}\Z')
         home = PublicLibrary(self.path).home(code)
         self.assertTrue(home.pop('updatedAt'))
-        self.assertEqual(home, {'code':code, 'name':'Ann', 'look':'012345', 'worn':'scarf', 'stats':STATS, 'books':[
+        self.assertEqual(home, {'code':code, 'name':'Ann', 'look':'012345', 'worn':'scarf', 'stats':STATS, 'room':None, 'books':[
             {'id':self.other, 'title':'Other', 'authors':[], 'category':'', 'hasCover':False},
             {'id':self.book, 'title':'A story', 'authors':[], 'category':'', 'hasCover':False}]})
         self.assertEqual(self.save(name=' ', worn='', books=[self.book], stats={**STATS, 'days':5}), code)
@@ -163,6 +165,27 @@ class HomeTests(LibraryTestCase):
                        {'books':[1]}, {'stats':None}, {'stats':{'chars':1}}, {'stats':{**STATS, 'days':-1}}, {'stats':{**STATS, 'days':1.5}}, {'stats':{**STATS, 'days':True}}, {'stats':{**STATS, 'chars':10 ** 12}}):
             with self.subTest(change=change), self.assertRaises(ValueError): self.save(**change)
         self.assertEqual(self.sql('SELECT COUNT(*) FROM homes'), [(0,)])
+
+    def test_guests_see_the_room_as_it_is_done_up(self):
+        room = {'pet':'fox', 'chairs':'chairs-navy', 'rug':'rug', 'wall':'wall-rose', 'corner':'corner-tank', 'paint':'a543'}
+        code = self.save(room=room)
+        self.assertEqual(self.library.home(code)['room'], room)
+        for change in ({'pet':'dragon'}, {'paint':'b000'}, {'paint':'0000\n'}, {'wall':None}, {'wall':'wall-rose<'}, {'more':'x'}):
+            with self.subTest(change=change), self.assertRaises(ValueError): self.save(room={**room, **change})
+        with self.assertRaises(ValueError): self.save(room={'pet':'fox'})
+        with self.assertRaises(ValueError): self.save(room=[])
+        self.assertEqual(self.library.home(code)['room'], room)
+
+    def test_homes_from_before_rooms_are_kept_and_counted(self):
+        code = self.save()
+        with closing(sqlite3.connect(self.path)) as db, db:
+            for event in ('insert', 'delete', 'update'): db.execute(f'DROP TRIGGER usage_homes_{event}')
+            db.execute('ALTER TABLE homes DROP COLUMN room')
+        self.library, before = PublicLibrary(self.path), self.used()
+        self.assertIsNone(self.library.home(code)['room'])
+        room = {'pet':'cat', 'chairs':'chairs', 'rug':'rug', 'wall':'wall', 'corner':'corner', 'paint':'0000'}
+        self.save(room=room)
+        self.assertEqual(self.used() - before, len(json.dumps(room)))
 
     def test_first_calls_at_once_make_one_home(self):
         barrier, codes = threading.Barrier(6), []

@@ -1,7 +1,8 @@
 // The places to read in besides the house, each on an island of its own.
 // Everything is measured from the middle of its island; most readers face the camera.
+import { colours, corner } from './decor.mjs';
 import * as THREE from './vendor/three/three.mjs';
-import { cube, scatter, stack as blocks } from './cubes.mjs';
+import { cube, scatter, stack as blocks, weathered } from './cubes.mjs';
 
 const chance = scatter(23), pick = list => list[Math.floor(chance() * list.length)];
 const WOOD = '#7a4a3a', OAK = '#a8683c', CREAM = '#efe4cf', IRON = '#3c3a52', LIT = '#ffd98a', STONE = '#8d86a5';
@@ -11,7 +12,7 @@ const GRASS = ['#3f7a5c', '#397253', '#46845f', '#356b52'], SAND = ['#d8b982', '
 // Six kinds of room share their size: 120 across and 86 deep.
 const X0 = -60, X1 = 60, Z0 = -40, Z1 = 46;
 const floor = (s, planks) => s.fill(X0, X1, -4, -1, Z0, Z1, (x, y, z) => y < -1 ? '#6d6785' : planks[(Math.floor(z / 4) + (x % 23 === 0 ? 1 : 0)) & 3]);
-const walls = (s, high, upper, lower) => { const paint = (x, y) => y === high ? CREAM : y === 12 ? CREAM : y < 12 ? lower : upper; s.fill(X0, X1, 0, high, Z0, Z0, paint).fill(X0, X0, 0, high, Z0, Z1, paint); };
+const walls = (s, high, upper, lower) => { const paint = (x, y, z) => y === high ? CREAM : y === 12 ? CREAM : y < 12 ? lower : typeof upper === 'function' ? upper(x + z + 100, y) : upper; s.fill(X0, X1, 0, high, Z0, Z0, paint).fill(X0, X0, 0, high, Z0, Z1, paint); };
 const chair = (s, x, z, color) => s.fill(x - 4, x + 4, 4, 5, z - 2, z + 5, color).fill(x - 4, x + 4, 6, 13, z - 3, z - 2, color).fill(x - 4, x - 3, 0, 3, z - 2, z - 1, IRON).fill(x + 3, x + 4, 0, 3, z - 2, z - 1, IRON).fill(x - 4, x - 3, 0, 3, z + 4, z + 5, IRON).fill(x + 3, x + 4, 0, 3, z + 4, z + 5, IRON);
 const armchair = (s, x, z, color, cushion) => s.fill(x - 6, x + 6, 0, 5, z - 3, z + 5, color).fill(x - 4, x + 4, 5, 5, z - 3, z + 5, cushion).fill(x - 6, x + 6, 6, 14, z - 5, z - 4, color).fill(x - 6, x - 5, 6, 8, z - 3, z + 4, color).fill(x + 5, x + 6, 6, 8, z - 3, z + 4, color);
 const bench = (s, x, z, low = 0) => s.fill(x - 6, x + 6, low + 4, low + 5, z - 2, z + 5, OAK).fill(x - 6, x + 6, low + 7, low + 12, z - 3, z - 3, OAK).fill(x - 6, x - 5, low, low + 3, z - 2, z + 4, IRON).fill(x + 5, x + 6, low, low + 3, z - 2, z + 4, IRON);
@@ -59,17 +60,18 @@ function bookstore(s) {
   for (const x of [-36, 0, 36]) s.fill(x, x, 40, 48, -14, -14, IRON).fill(x - 3, x + 3, 36, 39, -17, -11, LIT, true).fill(x - 4, x + 4, 40, 40, -18, -10, IRON); pot(s, 54, -18, 20);
 }
 // Home, for company: a fire, the shelf guests may look through, and the front door.
-function parlour(s) {
-  floor(s, ['#a8764f', '#9d6d49', '#b27f57', '#a27250']); walls(s, 46, '#d9b98f', '#7d5a4a');
+function parlour(s, room) {
+  const { chairs, rug:[edge, line, , woven], wall:[spots, paper], trim, floor:planks, picture } = colours(room);
+  floor(s, planks); walls(s, 46, (a, y) => a % 8 === 4 && y % 8 === 4 ? spots : paper, trim[0]);
   shelves(s, -57, -34, -39, 40); shelves(s, -33, -10, -39, 40);
   s.fill(2, 30, 0, 26, -39, -33, (x, y) => (y + Math.floor(x / 5) % 2 * 2) % 5 === 0 ? '#8f6a5c' : '#a97e6b').fill(7, 25, 0, 15, -36, -33, null).fill(7, 25, 0, 15, -38, -37, '#3a2630').fill(0, 32, 27, 28, -39, -31, OAK).fill(6, 26, 29, 46, -39, -36, '#a97e6b');
   s.fill(10, 22, 0, 2, -36, -34, '#6d4738').fill(12, 20, 3, 6, -36, -35, '#ff8f3f', true).fill(14, 18, 7, 9, -36, -35, '#ffd36e', true).fill(4, 6, 29, 33, -36, -34, '#5b86c4').fill(27, 29, 29, 31, -36, -34, LIT, true);
-  s.fill(38, 54, 18, 34, -39, -39, OAK).fill(40, 52, 20, 32, -38, -38, (x, y) => y < 24 ? '#4f9a5f' : y < 26 + Math.abs(x - 46) / 3 ? '#7fa8c4' : '#ffd98a');
+  s.fill(38, 54, 18, 34, -39, -39, OAK).fill(40, 52, 20, 32, -38, -38, (x, y) => picture((x - 39.5) / 13, (y - 19.5) / 13));
   // The door, ajar, with light behind it.
   s.fill(X0, X0, 0, 32, 4, 24, CREAM).fill(X0, X0, 0, 29, 7, 21, '#ffd98a', true).fill(X0 + 1, X0 + 9, 0, 29, 6, 7, '#5f8f63').fill(X0 + 7, X0 + 8, 13, 14, 8, 8, '#e9b44f').fill(X0 + 1, X0 + 12, -1, -1, 6, 22, '#8d6a4a');
-  s.fill(-28, 30, -1, -1, -8, 30, (x, y, z) => { const d = Math.hypot((x - 1) / 29, (z - 11) / 19); return d > 1 ? null : d > .9 ? CREAM : d > .55 ? '#b5524a' : '#c96a55'; });
+  s.fill(-28, 30, -1, -1, -8, 30, (x, y, z) => { const d = Math.hypot((x - 1) / 29, (z - 11) / 19); return d > 1 ? null : d > .9 ? edge : d > .82 ? line : woven; });
   s.fill(-9, 11, 5, 6, 5, 17, '#c98a4e').fill(-7, -6, 0, 4, 7, 8, OAK).fill(8, 9, 0, 4, 7, 8, OAK).fill(-7, -6, 0, 4, 14, 15, OAK).fill(8, 9, 0, 4, 14, 15, OAK).fill(-5, 0, 7, 8, 8, 13, '#5b86c4').fill(3, 6, 7, 9, 9, 12, CREAM);
-  SEATS.parlour.forEach(([x, z], i) => armchair(s, x, z, ['#b5524a', '#5b86c4', '#c98a4e', '#5f8f63'][i % 4], ['#e08a78', '#8fb0d8', '#e9b44f', '#8fbf7f'][i % 4])); pot(s, 54, -30, 22); pot(s, -54, 38, 18);
+  SEATS.parlour.forEach(([x, z]) => armchair(s, x, z, ...chairs)); corner(s, room.corner, -42, -41); pot(s, 55, 24, 22); pot(s, -54, 38, 18);
 }
 function cafe(s) {
   floor(s, ['#c9b79c', '#bfae94', '#d2c1a6', '#c4b298']); walls(s, 44, '#e7d3b4', '#4f7f78'); pane(s, -8, 16, 36, 30, '#8fb0c8');
@@ -196,13 +198,13 @@ function island({ ground = GRASS, sea }) {
     const deep = 6 + Math.max(0, 1 - d * .75) ** .8 * 44 * (.75 + chance() * .4);
     cells.push([x, wet ? -6.5 : -5.5, z, 3, wet ? pick(d < 1.05 ? ['#cfeef0', '#a9dfe4'] : ['#3f8fae', '#4a9cba', '#377f9e']) : pick(ground)], [x, -7 - deep / 2, z, deep, pick(['#4a4468', '#544d75', '#413b5e'])]);
   }
-  const mesh = new THREE.InstancedMesh(cube, new THREE.MeshLambertMaterial(), cells.length);
+  const mesh = new THREE.InstancedMesh(cube, weathered(new THREE.MeshLambertMaterial()), cells.length);
   cells.forEach(([x, y, z, h, hex], i) => { matrix.makeScale(4, h, 4).setPosition(x, y, z); mesh.setMatrixAt(i, matrix); mesh.setColorAt(i, color.set(hex).multiplyScalar(.93 + chance() * .14)); });
   mesh.receiveShadow = true; group.add(mesh); return group;
 }
-export function buildGround(name, away) {
+export function buildGround(name, away, room) {
   const { at, build } = GROUNDS[name], group = build ? island(GROUNDS[name]) : new THREE.Group(), s = blocks(chance), moving = [];
-  if (build) build(s); else for (const [x, z] of SEATS.library) bench(s, x, z, -4);
+  if (build) build(s, room); else for (const [x, z] of SEATS.library) bench(s, x, z, -4);
   if (build && !['camp', 'beach', 'stars'].includes(name)) for (let i = 0; i < 60; i++) { const a = chance() * 6.28, x = Math.round(Math.cos(a) * 76), z = Math.round(Math.sin(a) * 60); if (x > X0 - 2 && x < X1 + 2 && z > Z0 - 2 && z < Z1 + 2) continue; s.fill(x, x, -4, -3, z, z, '#4f9a5f'); if (chance() > .4) s.set(x, -2, z, pick(PETALS)); }
   group.add(s.build(true, away, true)); lively[name]?.((one, move) => { group.add(one); moving.push(move); });
   group.position.set(at[0], 0, at[1]); return Object.assign(group, { animate:time => { for (const move of moving) move(time); } });
