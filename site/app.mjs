@@ -186,6 +186,13 @@ function enterView(name) {
   if (name === 'history') renderHistory();
   if (globalThis.location && globalThis.history) globalThis.history.replaceState(null, '', `#${name}`);
 }
+// Back goes one step: from a book to its shelf, and only then to the world. `whole` goes all the way.
+let whole = false;
+function goWorld() { whole = true; try { $('nav-world')?.click(); } finally { whole = false; } }
+$('nav-world')?.addEventListener?.('click', event => {
+  const up = whole ? null : currentView === 'import' || currentView === 'practice' && $('lesson-chooser')?.hidden === false ? 'nav-shelf' : currentView === 'public' && $('public-detail')?.hidden === false ? 'public-back' : null;
+  if (up && $(up)) { event.stopImmediatePropagation?.(); $(up).click(); }
+});
 const showView = setupViews($, enterView, initialView, { practice:'shelf', import:'shelf' }, name => home.visit(name));
 let mode = 'article', wordIndex = 0, errors = 0, started = null, finished = false, input = '', articleText = '', articlePassageIndex = null, sentenceTranslations = null, translationRun = 0;
 let timer = null, saveTimer = null;
@@ -909,7 +916,7 @@ function finish(early = false, carryOn = null) {
       if (!canResumeNotebook() || !saveProgress()) return;
       const chosen = [...missed].map(word => lesson().words.find(entry => entry[0] === word) || [word, '', '', '']);
       const scope = `retry:${passageId(JSON.stringify(chosen.map(entry => entry[0])))}`;
-      mode = 'word'; loadPractice(true, chosen, null, null, scope);
+      mode = 'word'; loadPractice(true, chosen, null, null, scope); globalThis.scrollTo?.(0, 0);
       if (paused) resumePractice(); else $('typing')?.focus();
     });
     $('save-selected-words')?.addEventListener('click', function saveSelected() {
@@ -999,7 +1006,7 @@ function resumeEarly() {
   paused = false;
   updatePause(); setHint(baseHint());
   if (mode === 'article') paintArticle(); else paintWord();
-  $('typing')?.focus();
+  globalThis.scrollTo?.(0, 0); $('typing')?.focus();
 }
 function continueArticle() {
   const next = articleContinuation();
@@ -1165,7 +1172,7 @@ globalThis.visualViewport?.addEventListener('resize', () => {
 });
 // Any printable key brings focus back to the typing card, unless another text field is in use.
 globalThis.document?.addEventListener?.('keydown', event => {
-  if ($('ask-dialog')?.open || $('recall-dialog')?.open || $('quote-dialog')?.open || $('translation-dialog')?.open || $('figure-dialog')?.open || $('lesson-edit-dialog')?.open) return;
+  if ($('rename-dialog')?.open || $('ask-dialog')?.open || $('recall-dialog')?.open || $('quote-dialog')?.open || $('translation-dialog')?.open || $('figure-dialog')?.open || $('lesson-edit-dialog')?.open) return;
   if ($('lesson-chooser') && !$('lesson-chooser').hidden && event.key !== 'Escape') return;
   if (event.key === 'Escape' && ['more-menu', 'mood-menu', 'book-menu'].some(id => $(id)?.open)) { event.preventDefault(); closeMenu(); if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); return; }
   // Outside the text, Escape closes the page over the world.
@@ -1328,7 +1335,7 @@ function takeAlong(index) {
   const item = lessons[index]; if (!item) return;
   chosen = item.id; const target = nextUnread(item, readReading(storage)[item.id]), place = target && chapterPlace(item, target.section, target.index);
   carried = { bookId:BOOK_ID.test(item.publicId || '') ? item.publicId : null, at:place?.n || 0, of:place?.total || 0 };
-  $('nav-world').click(); if (!home.away()) home.out(); else company.sync();
+  goWorld(); if (!home.away()) home.out(); else company.sync();
 }
 $('look-name')?.addEventListener('change', event => { try { storage?.setItem('lingtype-reader-name', event.target.value.trim().slice(0, 40)); } catch { /* storage is off */ } });
 $('board')?.addEventListener('click', event => {
@@ -1906,7 +1913,7 @@ function showShelf(on) {
 }
 function coverHtml(book, size = '') {
   const [ink, paper] = coverColors(book.id), version = coverVersions[book.id] ? `?v=${coverVersions[book.id]}` : '';
-  return `<div class="cover${size}" style="--ink:${ink};--paper:${paper}"><span class="cover-tag">${escapeHtml([t('book.languageShort'), categoryName(book.category)].filter(Boolean).join(' · '))}</span>${book.title.length > 45 ? '' : coverPicture(book.id)}<span class="cover-title">${escapeHtml(book.title)}</span>${book.hasCover ? `<img src="/api/workbooks/${book.id}/cover${version}" alt="" loading="lazy">` : ''}</div>`;
+  return `<div class="cover${size}" style="--ink:${ink};--paper:${paper};--fit:${Math.min(1, 11 / Math.max(...book.title.split(/[\s-]+/).map(word => word.length))).toFixed(2)}"><span class="cover-tag">${escapeHtml([t('book.languageShort'), categoryName(book.category)].filter(Boolean).join(' · '))}</span>${book.title.length > 45 ? '' : coverPicture(book.id)}<span class="cover-title" lang="en">${escapeHtml(book.title)}</span>${book.hasCover ? `<img src="/api/workbooks/${book.id}/cover${version}" alt="" loading="lazy">` : ''}</div>`;
 }
 const rateText = book => book.completionRate === null ? t('public.rateNone') : t('public.rate', { n:book.completionRate });
 function renderShelf() {
@@ -2639,12 +2646,14 @@ globalThis.addEventListener?.('hashchange', () => {
   const match = /^book-([0-9a-f]{32})$/.exec(hash);
   const friend = /^home-([a-z0-9]{8})$/.exec(hash);
   if (match) openPublicBook(match[1]);
-  else if (friend) { $('nav-world').click(); home.call(friend[1]); }
+  else if (friend) { goWorld(); home.call(friend[1]); }
   else if (['world', 'cat', 'shop', 'public', 'shelf', 'notebook', 'history', 'practice', 'import'].includes(hash) && hash !== currentView) { showView(hash); enterView(hash); }
 });
 // Outside a page lies the world: a click there goes back to it.
-globalThis.document?.addEventListener?.('click', event => { if (currentView !== 'world' && !atmosphere.reading() && [document.documentElement, document.body, $('main-content')].includes(event.target)) $('nav-world')?.click(); });
-$('brand')?.addEventListener('click', event => { event.preventDefault(); ($('nav-world') || $('nav-public'))?.click(); });
+// A click on the world beside a page puts the page away: one that began there, not the end of a double click or of selecting text.
+let pressed = null; globalThis.document?.addEventListener?.('pointerdown', event => { pressed = event.target; }, true);
+globalThis.document?.addEventListener?.('click', event => { if (event.detail < 2 && pressed === event.target && currentView !== 'world' && !atmosphere.reading() && [document.documentElement, document.body, $('main-content')].includes(event.target)) goWorld(); });
+$('brand')?.addEventListener('click', event => { event.preventDefault(); goWorld(); });
 let lastPractice;
 try { lastPractice = JSON.parse(storage?.getItem('lingtype-last-practice') || 'null'); } catch { lastPractice = null; }
 const lastIndex = lastPractice ? lessons.findIndex(item => item.id === lastPractice.id) : -1;
@@ -2704,6 +2713,7 @@ $('book-delete')?.addEventListener('click', async () => {
 $('book-rename')?.addEventListener('click', () => {
   const item = bookOnPage(), dialog = $('rename-dialog');
   if (!item?.custom || !dialog?.showModal) return;
+  closeMenu();
   $('rename-input').value = item.title; $('rename-error').textContent = '';
   dialog.showModal(); $('rename-input').select();
 });

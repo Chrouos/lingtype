@@ -15,7 +15,7 @@ export function copy(node) {
 }
 function face(name, parent, box, kept) {
   const node = make(`turn-face ${name}`, parent);
-  if (kept) { const { twin, box:was, scroll } = kept; Object.assign(twin.style, { position:'absolute', left:`${was.left - box.left}px`, top:`${was.top - box.top}px`, width:`${was.width}px`, height:`${was.height}px`, maxHeight:'none', margin:'0' }); node.append(twin); twin.scrollTop = scroll; }
+  for (const { twin:one, box:was, scroll } of [kept].flat().filter(Boolean)) { const twin = one.cloneNode(true); Object.assign(twin.style, { position:'absolute', left:`${was.left - box.left}px`, top:`${was.top - box.top}px`, width:`${was.width}px`, height:`${was.height}px`, maxHeight:'none', margin:'0' }); node.append(twin); twin.scrollTop = scroll; }
   make('turn-shade', node); return node;
 }
 function fly(stage, moves, time, after) {
@@ -26,14 +26,14 @@ function fly(stage, moves, time, after) {
 const shades = node => [...node.querySelectorAll('.turn-shade')].map(one => [one, { opacity:[0, .4, 0] }, { easing:'linear' }]);
 
 // The cover between where it lies shut and the open book. `left` and `right` are copies of the open pages.
-export function swing(panel, cover, shut, open, left, right, opening) {
+export function swing(panel, cover, shut, open, left, right, opening, fixed = []) {
   if (still() || !cover || !shut || !open) return;
   const pages = right ? 2 : 1, half = { left:open.left + (pages === 2 ? open.width / 2 : 0), top:open.top, width:open.width / pages, height:open.height };
   const stage = make('turn-stage', document.body), book = make('turn-book', stage, half);
-  face('turn-right', book, half, right || left);
+  face('turn-right', book, half, [right || left, ...fixed]);
   const leaf = make('turn-leaf', book);
   const front = face('turn-cover', leaf, half);
-  face('turn-left turn-back', leaf, { ...half, left:open.left }, right ? left : null);
+  face('turn-left turn-back', leaf, { ...half, left:open.left }, right ? [left, ...fixed] : null);
   Object.assign(cover.twin.style, { width:`${shut.width}px`, height:`${shut.height}px`, transform:`scale(${half.width / shut.width},${half.height / shut.height})`, transformOrigin:'0 0' }); front.prepend(cover.twin);
   const small = `translate(${shut.left - half.left}px,${shut.top - half.top}px) scale(${shut.width / half.width},${shut.height / half.height})`, order = frames => opening ? frames : frames.reverse();
   fly(stage, [
@@ -44,16 +44,16 @@ export function swing(panel, cover, shut, open, left, right, opening) {
   ], opening ? 680 : 520);
 }
 // One leaf goes over. `was` are the pages before, `now` after; each is [left] or [left, right].
-export function turn(panel, foot, was, now, forward) {
+export function turn(panel, fixed, was, now, forward) {
   if (still() || !was[0] || !now[0]) return;
-  const whole = rect(panel), two = Boolean(was[1] && now[1]), width = whole.width / (two ? 2 : 1), height = rect(foot).top - whole.top;
+  const whole = rect(panel), two = Boolean(was[1] && now[1]), width = whole.width / (two ? 2 : 1), height = whole.height;
   const at = side => ({ left:whole.left + side * width, top:whole.top, width, height }), stage = make('turn-stage', document.body);
   // On one page the leaf hangs from the left edge; on two it goes between the halves.
-  const lie = (side, kept) => face(side ? 'turn-right' : 'turn-left', make('turn-book', stage, at(side)), at(side), kept);
+  const lie = (side, kept) => face(side ? 'turn-right' : 'turn-left', make('turn-book', stage, at(side)), at(side), [kept, ...fixed]);
   if (two) lie(forward ? 0 : 1, was[forward ? 0 : 1]); else if (!forward) lie(0, was[0]);
   const leaf = make('turn-leaf', make('turn-book', stage, at(two ? 1 : 0)));
-  face(two ? 'turn-right' : 'turn-left', leaf, at(two ? 1 : 0), two ? (forward ? was[1] : now[1]) : (forward ? was[0] : now[0]));
-  face('turn-left turn-back', leaf, at(0), two ? (forward ? now[0] : was[0]) : null);
+  face(two ? 'turn-right' : 'turn-left', leaf, at(two ? 1 : 0), [two ? (forward ? was[1] : now[1]) : (forward ? was[0] : now[0]), ...fixed]);
+  face('turn-left turn-back', leaf, at(0), two ? [forward ? now[0] : was[0], ...fixed] : null);
   fly(stage, [[leaf, { transform:forward ? ['rotateY(0deg)', 'rotateY(-180deg)'] : ['rotateY(-180deg)', 'rotateY(0deg)'] }], ...shades(leaf)], 460);
 }
 // From its place on the shelf to the hand.

@@ -19,6 +19,7 @@ try {
     const [x, y] = await page.eval(id => { const box = document.querySelector(`[data-thing="${id}"]`).getBoundingClientRect(); return [box.left + box.width / 2, box.bottom + 34]; }, id);
     await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x, y });
     assert.equal(await page.eval(() => document.querySelector('.thing.near')?.dataset.thing), id, `${id} is under the pointer`);
+    await pause(260); assert.ok(await page.eval(() => Number(getComputedStyle(document.querySelector('.thing.near')).opacity) > .5), `${id} says its name`);
     for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button:'left', clickCount:1 });
   }
 
@@ -43,10 +44,10 @@ try {
   for (let i = 0; i < 6; i++) await wheel(120, aim); await wheel(-120, aim); await pause(900);
   assert.ok(apart(await spots()) < apart(far) * 1.1, 'and back again');
 
-  // Without coming nearer, a click on empty ground takes the view there, and opens nothing.
+  // A click on empty ground leaves the view where it is, however often; only dragging moves it.
   const tap = async (x, y, from = [x, y]) => { await page.send('Input.dispatchMouseEvent', { type:'mousePressed', x:from[0], y:from[1], button:'left', clickCount:1 }); if (from[0] !== x) for (const k of [.3, .6, 1]) await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x:from[0] + (x - from[0]) * k, y, button:'left', buttons:1 }); await page.send('Input.dispatchMouseEvent', { type:'mouseReleased', x, y, button:'left', clickCount:1 }); await pause(1800); };
   const still = await spots(), lawn = await page.eval(() => { const { left, bottom } = document.querySelector('[data-thing="me"]').getBoundingClientRect(); return [left - 190, bottom + 70]; });
-  await tap(...lawn); const went = await spots(); assert.ok(went.fire[0] - still.fire[0] > 120, `the view went to the lawn: ${still.fire} to ${went.fire}`); assert.ok(await page.eval(() => document.querySelector('[data-thing="stall"]') && document.getElementById('world-ring').hidden), 'nothing opened');
+  for (let i = 0; i < 3; i++) await tap(...lawn); const went = await spots(); assert.ok(Math.hypot(went.fire[0] - still.fire[0], went.fire[1] - still.fire[1]) < 3, `the view stayed: ${still.fire} to ${went.fire}`); assert.ok(await page.eval(() => document.querySelector('[data-thing="stall"]') && document.getElementById('world-ring').hidden), 'nothing opened');
   await tap(lawn[0] - 100, lawn[1], lawn); assert.ok(Math.abs((await spots()).fire[0] - went.fire[0] + 100) < 30, 'dragging works without coming nearer');
   for (let i = 0; i < 8; i++) await wheel(120, aim); await pause(300); for (let i = 0; i < 2; i++) await wheel(-120, aim); await pause(1200);
 
@@ -61,6 +62,11 @@ try {
   await go('slate'); await pause(500); assert.equal(await hash(), '#notebook');
   for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x:60, y:500, button:'left', clickCount:1 });
   await pause(1500); assert.equal(await hash(), '#world');
+
+  // A double click opens a page and leaves it open. A press that began in the page and ends beside it does not close it.
+  await go('shelf'); await escape(); await pause(1500); await click('shelf'); await page.send('Input.dispatchMouseEvent', { type:'mousePressed', x:60, y:500, button:'left', clickCount:2 }); await page.send('Input.dispatchMouseEvent', { type:'mouseReleased', x:60, y:500, button:'left', clickCount:2 }); await pause(300); assert.equal(await hash(), '#shelf');
+  await page.send('Input.dispatchMouseEvent', { type:'mousePressed', x:720, y:450, button:'left', clickCount:1 }); await page.send('Input.dispatchMouseEvent', { type:'mouseReleased', x:60, y:500, button:'left', clickCount:1 }); await pause(300); assert.equal(await hash(), '#shelf');
+  await escape(); await pause(1500); assert.equal(await hash(), '#world');
 
   // The reader's own figure can be dressed, and stays so.
   await go('me'); await pause(300);

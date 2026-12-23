@@ -51,7 +51,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     ring(null); settle(); if (spot() === 'room') decorate();
   }
   // While something is chosen at the foot of the window, the place moves up out of its way.
-  const raise = () => world?.lift(page === 'shop' ? .24 : page === 'world' && open ? open.thing === 'room' ? .16 : .1 : 0);
+  const raise = () => world?.lift(page === 'shop' ? acts.shopSpot() === 'cat' ? .04 : .24 : page === 'world' && spot() === 'me' ? globalThis.innerWidth < 700 && innerHeight > innerWidth ? .26 : 0 : page === 'world' && open?.thing === 'room' ? .16 : 0);
   function settle() {
     // Where nothing can be drawn there is still the list of things to go to.
     if (!world) return paint();
@@ -214,7 +214,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   }
   const act = id => targets.find(target => target.id === id)?.act?.();
   // The place being furnished stays framed.
-  function point(id) { world?.hover(id || (arranging() ? `spot:${chosenSpot}` : null)); view.style.cursor = id ? 'pointer' : ''; for (const node of box.children) node.classList.toggle('near', node.dataset.thing === id); }
+  let pointed = null, touch = false;
+  function point(id) { pointed = id || null; world?.hover(id || (arranging() ? `spot:${chosenSpot}` : null)); view.style.cursor = id ? 'pointer' : world && page === 'world' ? 'grab' : ''; for (const node of box.children) node.classList.toggle('near', node.dataset.thing === id); }
 
   // The wheel, or two fingers, brings the view nearer to what is under them; dragging moves it about.
   const held = new Map(); let dragged = false;
@@ -223,13 +224,13 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     const turned = event.deltaY * (event.deltaMode ? 30 : 1) * (event.ctrlKey ? 4 : 1);
     world.zoom(Math.exp(Math.max(-120, Math.min(120, turned)) * .0022), event.clientX, event.clientY);
   }, { passive:false });
-  view?.addEventListener?.('pointerdown', event => { if (event.isPrimary) { held.clear(); dragged = false; } if (event.target === view && event.button === 0) held.set(event.pointerId, [event.clientX, event.clientY]); });
+  view?.addEventListener?.('pointerdown', event => { touch = event.pointerType === 'touch'; if (event.isPrimary) { held.clear(); dragged = false; } if (event.target === view && event.button === 0) held.set(event.pointerId, [event.clientX, event.clientY]); });
   view?.addEventListener?.('pointermove', event => {
     const from = held.get(event.pointerId); if (!world || !from) return;
     const to = [event.clientX, event.clientY], other = [...held].find(([id]) => id !== event.pointerId)?.[1];
     // A click may tremble a little without becoming a drag.
     if (!dragged && !other && Math.hypot(to[0] - from[0], to[1] - from[1]) < 6) return;
-    if (!dragged) { dragged = true; view.setPointerCapture(event.pointerId); point(null); }
+    if (!dragged) { dragged = true; view.setPointerCapture(event.pointerId); point(null); view.style.cursor = 'grabbing'; }
     if (other) world.zoom(Math.hypot(from[0] - other[0], from[1] - other[1]) / Math.max(1, Math.hypot(to[0] - other[0], to[1] - other[1])), (to[0] + other[0]) / 2, (to[1] + other[1]) / 2);
     else world.pan(to[0] - from[0], to[1] - from[1]);
     held.set(event.pointerId, to);
@@ -262,12 +263,15 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (on('report')) { (open.made ? cast : company).report(open.id); ring(null); return tell('person.reported'); }
     if (on('hush')) { company.hush(open.id); return ring(null); }
     if (part) { const digits = [...cast.look()], i = ORDER.indexOf(part.dataset.part), choices = acts.choices(part.dataset.part); digits[i] = choices[(Math.max(0, choices.indexOf(digits[i])) + Number(part.dataset.step) + choices.length) % choices.length]; cast.dress(digits.join('')); return world?.me(cast.look(), state.title); }
-    if (event.target !== view) return;
+    // The second half of a double click belongs to what the first one opened.
+    if (event.target !== view || event.detail > 1) return;
     if (dragged) { dragged = false; return; }
     if (travelling) return world?.walk();
-    const id = world?.pick(event.clientX, event.clientY), busy = Boolean(open), next = targets.find(target => target.id === id); if (!next?.id.startsWith('spot:')) ring(null); next?.act?.();
-    // Empty ground: the first click puts away whatever was open, any other takes the view there.
-    if (!next && !busy && page === 'world') world?.look(event.clientX, event.clientY);
+    const id = world?.pick(event.clientX, event.clientY), next = targets.find(target => target.id === id);
+    // A finger cannot point first: the first touch says what a thing is, the second goes to it.
+    if (touch && next && !next.id.startsWith('spot:') && box?.dataset.quiet && pointed !== id) { ring(null); return point(id); }
+    if (touch) point(null);
+    if (!next?.id.startsWith('spot:')) ring(null); next?.act?.();
   });
   // The same things can be reached from the keyboard, and as a plain list where nothing can be drawn.
   box?.addEventListener?.('click', event => act(event.target.closest('[data-thing]')?.dataset.thing));
@@ -280,7 +284,11 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   }
   // Its things are a plain list only where the world cannot be drawn, or takes too long to come.
   const plain = () => { if (!world && view) document.documentElement.dataset.plain = 'true'; }, late = setTimeout(plain, 15000); late.unref?.();
-  atmosphere.world()?.then(made => { clearTimeout(late); if (!made || !view) { plain(); return; } world = made; delete document.documentElement.dataset.plain; document.documentElement.dataset.built = 'true'; light(); settle(); });
+  atmosphere.world()?.then(made => { clearTimeout(late); if (!made || !view) { plain(); return; } world = made; delete document.documentElement.dataset.plain; light(); settle();
+    // Names wait for the first picture, so that they do not hang in an empty sky. A page in the background paints none.
+    let shown = false; const built = () => { if (shown) return; shown = true; document.documentElement.dataset.built = 'true'; };
+    requestAnimationFrame(() => requestAnimationFrame(built)); setTimeout(built, 500);
+  });
   return {
     light, changed:paint, moved:settle, tell, away:inPlace,
     // Out of the door with a book in hand.
