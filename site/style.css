@@ -951,3 +951,13 @@ main:has(#world-ring:not([hidden])){position:relative;z-index:3}
 .ring-choices .pixels{height:36px;max-width:100%}
 .ring-spot{display:flex;align-items:center;gap:10px}.ring-spot button{flex:none;width:44px}.ring-spot p{flex:1;text-align:center}
 @media(max-width:700px){.world-ring:has(.ring-tabs){bottom:72px}.ring-tabs{display:grid;grid-template-columns:repeat(3,1fr)}.companion-hello{flex:1 0 100%}}
+
+/* The book in hand */
+.carried{display:none}
+:root[data-place="world"] .carried:not([hidden]){display:flex;align-items:center;gap:10px;min-width:0;max-width:min(320px,34vw);padding:6px 14px;border:0;border-radius:0;background:var(--night);color:#fff1cf;text-align:left;cursor:pointer;box-shadow:var(--frame)}
+:root[data-place="world"] .carried:hover{background:#3a3164}
+.carried .pixels{flex:none;width:28px}
+.carried span{display:grid;min-width:0;line-height:1.25}
+.carried small{color:#c9bfe0;font-size:11px}
+.carried b{overflow:hidden;color:#ffcf5c;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:700px){:root[data-place="world"] .carried:not([hidden]){position:fixed;top:74px;left:14px;max-width:calc(100vw - 28px)}}

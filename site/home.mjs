@@ -156,7 +156,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
       if (focused) box.querySelector(`[data-thing="${focused}"]`)?.focus({ preventScroll:true });
     }
     get('nav-world').hidden = page === 'world' && path.length === 1 && !travelling;
-    get('home-message').textContent = message();
+    get('home-message').textContent = message(); inHand();
     get('wardrobe').hidden = !(page === 'world' && spot() === 'me');
     if (open && !open.thing && !everyone().some(person => person.id === open.id)) ring(null);
     if (!world) return;
@@ -164,6 +164,19 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (inPlace() && !travelling) world.seat(spot(), everyone()); world.me(acts.trying() || cast.look(), state.title);
     follow();
   }
+  // The book in hand is always on show, so nobody sits down to find another one open.
+  let shownBook = null;
+  function inHand() {
+    const button = get('carried'); if (!button) return;
+    button.hidden = page !== 'world' || travelling; const html = `${picture('book')}<span><small>${say(state.title ? 'carried.with' : 'carried.none')}</small><b>${escapeHtml(state.title || t('place.choose'))}</b></span>`;
+    if (html !== shownBook) { button.innerHTML = shownBook = html; button.title = state.title || ''; }
+  }
+  get('carried')?.addEventListener?.('click', () => {
+    if (!state.title) return acts.page('shelf');
+    if (open?.thing === 'carried') return ring(null);
+    // In a place one reads from a seat.
+    ring({ thing:'carried', html:`<p class="ring-from">${say('carried.with')}</p><p class="ring-name">${escapeHtml(state.title)}</p><div class="ring-row">${!inPlace() || company.seat !== null ? `<button type="button" class="main" data-read>${say('carried.read')}</button>` : ''}<button type="button" data-swap>${say('place.swap')}</button></div>` });
+  });
   // Names stay with their things while the view moves.
   function follow() {
     cancelAnimationFrame(following);
@@ -251,7 +264,9 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (event.target !== view) return;
     if (dragged) { dragged = false; return; }
     if (travelling) return world?.walk();
-    const id = world?.pick(event.clientX, event.clientY); const next = targets.find(target => target.id === id); if (!next?.id.startsWith('spot:')) ring(null); next?.act?.();
+    const id = world?.pick(event.clientX, event.clientY), busy = Boolean(open), next = targets.find(target => target.id === id); if (!next?.id.startsWith('spot:')) ring(null); next?.act?.();
+    // Empty ground: the first click puts away whatever was open, any other takes the view there.
+    if (!next && !busy && page === 'world') world?.look(event.clientX, event.clientY);
   });
   // The same things can be reached from the keyboard, and as a plain list where nothing can be drawn.
   box?.addEventListener?.('click', event => act(event.target.closest('[data-thing]')?.dataset.thing));
