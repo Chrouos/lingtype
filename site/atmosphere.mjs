@@ -11,7 +11,7 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     house:() => import('./house.mjs').then(module => module.createHouse(get('house'))),
     train:() => import('./journey.mjs').then(module => module.createJourney(get('journey'))),
   };
-  let mood = readMood(storage), reading = false, place = null, run = 0, friends = 0, friendsTimer, bubbleTimer, worn = '';
+  let mood = readMood(storage), reading = false, place = null, run = 0, friends = 0, friendsTimer, bubbleTimer, worn = '', kept = null;
   const house = change => worlds.house?.then(world => world && change(world)), sky = () => weatherOf(slotOf());
 
   function paintMenu() {
@@ -26,7 +26,7 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     // The scenes have canvases of their own, and are loaded by the first reader who sees them.
     if (shown in stacked) worlds[shown] ||= stacked[shown]().catch(() => null);
     for (const [name, world] of Object.entries(worlds)) world.then(made => { made?.stand?.(reading); made?.show(shown === name); });
-    house(world => { world.weather(sky()); world.momo.show(mood.companion); world.momo.dress(worn); });
+    house(world => { world.weather(sky()); world.momo.show(mood.companion); world.momo.dress(worn); if (kept) { world.momo.become(kept.pet); world.furnish(kept.room); } });
     sound.setVolumes({ keys:mood.keyVolume / 100, scene:mood.sceneVolume / 100 });
     // Every place has a sound of its own, and rain is heard wherever it falls.
     const heard = shown === 'house' ? [!place || place === 'parlour' ? 'house' : place, ...(sky() === 'rain' ? ['rain'] : [])] : shown === 'train' ? ['train'] : [];
@@ -102,6 +102,8 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     sentence() { sound.play(mood.keys, 'sentence'); },
     finished() { feel('happy', 3); say(t('cat.done')); },
     present() { sound.play(mood.keys, 'present'); feel('happy', 3); },
+    // Which companion lives in the house, and how its room is done up.
+    keep(next) { kept = next; house(world => { world.momo.become(next.pet); world.furnish(next.room); }); },
     dress(present) { worn = present; house(world => world.momo.dress(present)); },
     // How many others have the same book open.
     friends(count = friends) {

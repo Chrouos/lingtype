@@ -80,7 +80,8 @@ def check_publishable(workbook):
 
 VISITOR = re.compile(r'[0-9a-f]{32}')
 # A character's look: one digit for each part of the figure.
-LOOK = re.compile(r'[0-7]{6}')
+# One digit for each part; tops and hats also have four from the shop (site/purse.mjs).
+LOOK = re.compile(r'[0-7]{3}[0-9ab][0-7][0-9ab]')
 # What readers pass to each other to meet: a private room or a home.
 MAX_REPORTS = 2000
 CODE = re.compile(r'[a-z0-9]{8}')

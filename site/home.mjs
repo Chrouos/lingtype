@@ -11,7 +11,7 @@ import { picture } from './pixels.mjs';
 export const PLACES = ['library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium'];
 const SEATS = 10, ROOMS = [...PLACES, 'parlour'];
 // Where the camera stands while a page is open.
-const BESIDE = { shelf:'shelf', import:'shelf', notebook:'notebook', history:'board', cat:'cat', public:'library' };
+const BESIDE = { shop:'home', shelf:'shelf', import:'shelf', notebook:'notebook', history:'board', cat:'cat', public:'library' };
 const PARTS = ['hat', 'hair', 'dye', 'skin', 'top', 'legs'], ORDER = ['skin', 'hair', 'dye', 'top', 'legs', 'hat'];
 
 export function createHome({ get, t, language, atmosphere, company, acts, cast, parlour }) {
@@ -52,7 +52,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     // Where nothing can be drawn there is still the list of things to go to.
     if (!world) return paint();
     // From a seat every page opens over the place itself.
-    world.go(page === 'world' || inPlace() ? spot() : page === 'practice' ? 'home' : BESIDE[page] || 'home');
+    world.go(page === 'world' || inPlace() ? spot() : page === 'practice' ? 'home' : page === 'shop' ? acts.shopSpot() : BESIDE[page] || 'home');
+    world.lift(page === 'shop' ? .24 : page === 'world' && open ? .1 : 0); world.pose(page === 'shop' && acts.shopSpot() === 'me' || page === 'world' && spot() === 'me' ? 'wave' : null);
     atmosphere.at(inPlace() || spot() === 'map' ? spot() : null);
     // On arriving everything says its name once; after that a thing is named when it is pointed at.
     if (box) { delete box.dataset.quiet; clearTimeout(quiet); quiet = setTimeout(() => { box.dataset.quiet = 'true'; }, 4500); }
@@ -82,8 +83,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
       ...(state.title ? [{ id:'chair', name:t(state.first ? 'home.first' : 'home.continue', { title:state.title }), act:acts.read }] : []),
       { id:'shelf', name:t('home.books', { n:state.books }), act:() => acts.page('shelf') }, { id:'slate', name:t('nav.notebook'), act:() => acts.page('notebook') },
       { id:'fire', name:state.due ? t('home.due', { n:state.due }) : t('world.fire', { n:state.minutes }), act:state.due ? acts.review : null },
-      { id:'board', name:t('home.board'), act:() => acts.page('history') }, { id:'cat', name:t('cat.name'), act:() => { atmosphere.pet(); acts.page('cat'); } },
-      { id:'me', name:t('world.me'), act:() => go('me') }, { id:'library', name:t('public.title'), act:() => travel('library') }, { id:'road', name:t('world.road'), act:() => go('map') },
+      { id:'board', name:t('home.board'), act:() => acts.page('history') }, { id:'cat', name:acts.petName(), act:() => { atmosphere.pet(); acts.page('cat'); } },
+      { id:'me', name:t('world.me'), act:() => go('me') }, { id:'stall', name:t('shop.title'), act:() => acts.page('shop') }, { id:'library', name:t('public.title'), act:() => travel('library') }, { id:'road', name:t('world.road'), act:() => go('map') },
     ];
   }
   function parlourThings() {
@@ -138,7 +139,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (open && !open.thing && !everyone().some(person => person.id === open.id)) ring(null);
     if (!world) return;
     world.mark(page === 'world' ? targets.filter(target => target.act).map(target => target.id) : []);
-    if (inPlace() && !travelling) world.seat(spot(), everyone()); world.me(cast.look(), state.title);
+    if (inPlace() && !travelling) world.seat(spot(), everyone()); world.me(acts.trying() || cast.look(), state.title);
     follow();
   }
   // Names stay with their things while the view moves.
@@ -157,7 +158,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
 
   // ---- beside a person: what can be done with them, or as oneself
   function ring(person) {
-    open = person; if (!panel) return; panel.hidden = !person; world?.lift(Boolean(person)); if (!person) { panel.innerHTML = ''; return; }
+    open = person; if (!panel) return; panel.hidden = !person; world?.lift(person ? .1 : 0); if (!person) { panel.innerHTML = ''; return; }
     if (person.thing) { panel.innerHTML = person.html; return; }
     const button = (data, label, main) => `<button type="button" ${data}${main ? ' class="main"' : ''}>${escapeHtml(label)}</button>`, title = person.title;
     const doing = names => `<div class="ring-acts">${names.map(name => `<button type="button" data-status="${name}" aria-pressed="${person.mine && company.status === name}" aria-label="${say(`status.${name}`)}" title="${say(`status.${name}`)}">${picture(name)}</button>`).join('')}</div>`;
@@ -211,7 +212,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (on('open-title')) return acts.title(open.title);
     if (on('report')) { (open.made ? cast : company).report(open.id); ring(null); return tell('person.reported'); }
     if (on('hush')) { company.hush(open.id); return ring(null); }
-    if (part) { const digits = [...cast.look()], i = ORDER.indexOf(part.dataset.part); digits[i] = String((Number(digits[i]) + Number(part.dataset.step) + 8) % 8); cast.dress(digits.join('')); return world?.me(cast.look(), state.title); }
+    if (part) { const digits = [...cast.look()], i = ORDER.indexOf(part.dataset.part), choices = acts.choices(part.dataset.part); digits[i] = choices[(Math.max(0, choices.indexOf(digits[i])) + Number(part.dataset.step) + choices.length) % choices.length]; cast.dress(digits.join('')); return world?.me(cast.look(), state.title); }
     if (event.target !== view) return;
     if (dragged) { dragged = false; return; }
     if (travelling) return world?.walk();
@@ -228,7 +229,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   }
   atmosphere.world()?.then(made => { if (!made || !view) return; world = made; document.documentElement.dataset.built = 'true'; light(); settle(); });
   return {
-    light, changed:paint, away:inPlace,
+    light, changed:paint, moved:settle, tell, away:inPlace,
     // Out of the door with a book in hand.
     out() { path = ['home']; go('map'); },
     // Straight to a friend's living room, by its link.

@@ -42,7 +42,7 @@ class ReplyTests(LibraryTestCase):
         for parent in (reply, C, 'bad', None, 5):
             with self.subTest(parent=parent), self.assertRaises(ValueError): self.reply(parent)
         with self.assertRaises(ValueError): self.reply(top, book=self.other)
-        for look in ('01234', '012348', None):
+        for look in ('01234', '01234c', None):
             with self.subTest(look=look), self.assertRaises(ValueError): self.library.add_comment(self.book, 'R', 'Text', look=look)
         self.assertEqual(len(self.comments()), 2)
 

@@ -20,12 +20,14 @@
     <a class="brand" href="#world" id="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3" width="22" height="18" rx="5"/><rect class="brand-caret" x="10.5" y="7.5" width="3" height="9" rx="1"/></svg><span>Lingtype</span></a>
     <nav class="nav" data-i18n-aria="nav.label" aria-label="主要功能">
       <button id="nav-world" type="button"><span class="icon" data-icon="arrow-left" aria-hidden="true"></span><span data-i18n="nav.world">返回</span></button>
-      <button id="nav-cat" type="button" data-i18n="cat.name">墨墨</button>
+      <button id="nav-cat" type="button" data-i18n="cat.name">寵物</button>
+      <button id="nav-shop" type="button" data-i18n="shop.title">商城</button>
       <button id="nav-public" type="button" aria-current="page"><span class="icon" data-icon="library" aria-hidden="true"></span><span data-i18n="nav.public">圖書館</span></button>
       <button id="nav-shelf" type="button"><span class="icon" data-icon="book-open" aria-hidden="true"></span><span data-i18n="nav.shelf">我的書櫃</span></button>
       <button id="nav-notebook" type="button"><span class="icon" data-icon="notebook-pen" aria-hidden="true"></span><span data-i18n="nav.notebook">單字本</span></button>
       <button id="nav-history" type="button"><span class="icon" data-icon="chart-line" aria-hidden="true"></span><span data-i18n="nav.history">紀錄</span></button>
     </nav>
+    <button id="purse" class="purse" type="button" data-i18n-aria="coins.label" aria-label="錢幣，前往商城"></button>
     <label class="lang"><span class="sr-only" data-i18n="language">語言</span><select id="language"><option value="zh">繁體中文</option><option value="ja">日本語</option><option value="ko">한국어</option></select></label>
   </div>
 </header>
@@ -115,7 +117,7 @@
                 <h2 data-i18n="mood.keys">打字音</h2>
                 <div class="mood-keys" role="group" data-i18n-aria="mood.keys" aria-label="打字音"><button type="button" data-mood="keys" data-value="soft" aria-pressed="false"><span data-i18n="mood.keys.soft">柔軸鍵盤</span></button><button type="button" data-mood="keys" data-value="typewriter" aria-pressed="false"><span data-i18n="mood.keys.typewriter">打字機</span></button><button type="button" data-mood="keys" data-value="bubble" aria-pressed="false"><span data-i18n="mood.keys.bubble">泡泡</span></button><button type="button" data-mood="keys" data-value="music" aria-pressed="false"><span data-i18n="mood.keys.music">音樂盒</span></button><button type="button" data-mood="keys" data-value="off" aria-pressed="false"><span data-i18n="mood.keys.off">關閉</span></button></div>
                 <label class="mood-volume"><span data-i18n="mood.keyVolume">打字音量</span><input type="range" min="0" max="100" step="5" data-volume="keyVolume"></label>
-                <div class="mood-foot"><button type="button" data-mood="companion" data-value="true" aria-pressed="true" data-i18n="mood.companion">墨墨陪讀</button><button type="button" data-mood="recall" data-value="true" aria-pressed="false" data-i18n="mood.recall">句子會回來問我</button><button type="button" id="mood-fullscreen" data-i18n="mood.fullscreen">全螢幕</button></div>
+                <div class="mood-foot"><button type="button" data-mood="companion" data-value="true" aria-pressed="true" data-i18n="mood.companion">寵物陪讀</button><button type="button" data-mood="recall" data-value="true" aria-pressed="false" data-i18n="mood.recall">句子會回來問我</button><button type="button" id="mood-fullscreen" data-i18n="mood.fullscreen">全螢幕</button></div>
               </div>
             </details>
             <details class="menu" id="more-menu">
@@ -171,9 +173,10 @@
     <div id="world-ring" class="world-ring" role="group" data-i18n-aria="place.ring" aria-label="你想做什麼" hidden></div>
     <div id="wardrobe" class="dressing" hidden><div id="cast-tabs" class="cast-tabs" role="group" data-i18n-aria="cast.tabs" aria-label="選擇人物"></div><label id="look-own"><span class="sr-only" data-i18n="look.name">名字</span><input id="look-name" maxlength="40" autocomplete="off" data-i18n-placeholder="look.name" placeholder="名字"></label><ul id="wardrobe-parts"></ul><form id="cast-form" class="cast-form" hidden></form></div>
   </section>
-  <section id="view-cat" class="view" hidden data-i18n-aria="cat.name" aria-label="墨墨">
-    <section id="companion-card" class="companion-card" data-i18n-aria="cat.name" aria-label="墨墨"></section>
+  <section id="view-cat" class="view" hidden data-i18n-aria="cat.name" aria-label="寵物">
+    <section id="companion-card" class="companion-card" data-i18n-aria="cat.name" aria-label="寵物"></section>
   </section>
+  <section id="view-shop" class="view" hidden data-i18n-aria="shop.title" aria-label="商城"><div id="shop"></div></section>
   <section id="view-shelf" class="view" hidden aria-labelledby="shelf-heading">
     <div class="shelf-head">
       <div><h1 id="shelf-heading"><span data-i18n="shelf.title">我的書櫃</span><span class="count" id="shelf-count"></span></h1><p class="muted" data-i18n="shelf.lead">從圖書館加入的書和你自己匯入的文章都放在這裡，隨時拿出來接著讀。</p></div>

@@ -2,8 +2,9 @@
 // They are kept in this browser and shown to others only once they are sent out.
 import { escapeHtml } from './data.mjs';
 import { NOTE, STATUSES } from './company.mjs';
+import { LOOK } from './purse.mjs';
 
-const KEY = 'lingtype-cast', MOST = 5, AGAIN = 60000, LOOK = /^[0-7]{6}$/, BOOK = /^[0-9a-f]{32}$/;
+const KEY = 'lingtype-cast', MOST = 5, AGAIN = 60000, BOOK = /^[0-9a-f]{32}$/;
 const text = (value, most) => typeof value === 'string' ? [...value].slice(0, most).join('') : '';
 
 export function cleanCast(saved) {

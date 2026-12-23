@@ -1,7 +1,7 @@
 // Pages listed in the navigation, and pages opened from one of them (a book
 // being read, the import form) that keep their parent marked as current.
 export function setupViews(get, onNavigate = () => {}, initial = 'practice', parents = {}, onShow = () => {}) {
-  const names = ['practice', 'import', 'history', 'public', 'notebook', 'shelf', 'cat', 'world'].filter(name => get(`view-${name}`));
+  const names = ['practice', 'import', 'history', 'public', 'notebook', 'shelf', 'cat', 'shop', 'world'].filter(name => get(`view-${name}`));
   if (!names.length) return () => {};
   function show(name) {
     // Each page opens at its top rather than at the scroll position of the page before it.
