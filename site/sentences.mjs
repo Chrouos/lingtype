@@ -52,12 +52,13 @@ export function createSentenceInput(sentences) {
     }
   };
   const skip = out => { while (out.length < text.length && auto.has(out.length)) out += text[out.length]; return out; };
-  return (previous, input) => {
+  const advance = (previous, input) => {
   if (input.length <= previous.length) {
     const run = runAt(input.length);
     let out = run && input.length > run.start ? input.slice(0, run.start) : input;
     // Deleting past a formula takes the formula away too, so the next backspace reaches a typed letter.
-    if (input.length < previous.length) while (out.length && auto.has(out.length - 1)) out = out.slice(0, -1);
+    // A letter that was left out goes with the ones after it: whoever comes back this far types it now.
+    if (input.length < previous.length) while (out.length && (auto.has(out.length - 1) || out.endsWith(MISSED))) out = out.slice(0, -1);
     return out;
   }
   let out = input.slice(0, previous.length);
@@ -70,6 +71,47 @@ export function createSentenceInput(sentences) {
     else out += MISSED + text.slice(out.length + 1, run.end) + char;
   }
   return skip(out);
+  };
+  // One letter left out, or one too many, would make every letter after it wrong. Once the next few fit again
+  // one place further on, the text is brought back in step and only the slip itself counts.
+  const fits = (typed, at) => [...typed].every((char, i) => char === text[at + i] || /\s/.test(char) && /\s/.test(text[at + i] || ''));
+  const wrong = (typed, at) => [...typed].filter((char, i) => char !== text[at + i]).length;
+  function realign(out) {
+    const n = out.length, plain = (from, to) => { for (let i = from; i < to; i++) if (auto.has(i) || i < to - 1 && runAt(i) || out[i] === MISSED) return false; return true; };
+    // A space typed at the end of a word is proof enough with the letter before it.
+    const need = /\s/.test(out[n - 1]) ? 2 : 3; let missed = n - need, extra = n - need - 1;
+    // The slip is where the first letter went wrong, which may be further back.
+    while (missed > 0 && out[missed - 1] !== text[missed - 1] && out[missed - 1] === text[missed]) missed--;
+    while (extra > 0 && out[extra - 1] !== text[extra - 1] && out[extra] === text[extra - 1]) extra--;
+    // A space in place of the last mark of a sentence: the reader has gone on without it.
+    if (need === 2 && !/\s/.test(text[n - 1]) && !auto.has(n - 1) && runAt(n)?.start === n && out[n - 2] === text[n - 2]) return advance(out.slice(0, n - 1) + MISSED, out.slice(0, n - 1) + MISSED + ' ');
+    if (missed >= 0 && plain(missed, n + 1) && out[missed] !== text[missed] && wrong(out.slice(missed), missed) >= 2 && fits(out.slice(missed), missed + 1)) return advance(out.slice(0, missed) + MISSED, out.slice(0, missed) + MISSED + out.slice(missed));
+    if (extra >= 0 && plain(extra, n) && out[extra] !== text[extra] && wrong(out.slice(extra + 1), extra + 1) >= 2 && fits(out.slice(extra + 1), extra)) return advance(out.slice(0, extra), out.slice(0, extra) + out.slice(extra + 1));
+    return out;
+  }
+  // One letter too many just before the end of a sentence: its last mark arrives where the space is due.
+  function surplus(out, char) {
+    const end = out.length; if (/\s/.test(char) || runAt(end)?.start !== end) return null;
+    // The last mark struck twice.
+    if (char === text[end - 1] && out[end - 1] === char && text[runAt(end).end] !== char) return out;
+    for (let i = Math.max(0, end - 6); i < end; i++) if (out[i] !== text[i] && out[i] !== MISSED && !auto.has(i) && out.slice(i + 1) + char === text.slice(i, end)) return out.slice(0, i) + out.slice(i + 1) + char;
+    return null;
+  }
+  // Several slips close together: once five letters in a row fit a little further on, or further back, the text goes on from there.
+  const SURE = 5, FAR = 6;
+  function resync(out) {
+    const n = out.length, tail = out.slice(-SURE), from = n - SURE; if (from < 0 || tail.includes(MISSED) || wrong(tail, from) < 3) return out;
+    for (let by = 1; by <= FAR; by++) for (const to of [from + by, from - by]) {
+      if (to < 0 || to + SURE > text.length || !fits(tail, to)) continue;
+      let clear = true; for (let i = Math.min(from, to); i < Math.max(from, to) + SURE; i++) if (auto.has(i) || runAt(i) && !(runAt(i).end - runAt(i).start === 1)) { clear = false; break; }
+      if (clear) return to > from ? advance(out.slice(0, from) + MISSED.repeat(by), out.slice(0, from) + MISSED.repeat(by) + tail) : advance(out.slice(0, to), out.slice(0, to) + tail);
+    }
+    return out;
+  }
+  return (previous, input) => {
+    if (input.length <= previous.length || !input.startsWith(previous)) return advance(previous, input);
+    let out = previous; for (const char of input.slice(previous.length)) out = surplus(out, char) ?? resync(realign(advance(out, out + char)));
+    return out;
   };
 }
 

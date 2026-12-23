@@ -2,7 +2,7 @@
 // They are kept in this browser and shown to others only once they are sent out.
 import { escapeHtml } from './data.mjs';
 import { NOTE, STATUSES } from './company.mjs';
-import { LOOK } from './purse.mjs';
+import { anyLook, LOOK } from './purse.mjs';
 
 const KEY = 'lingtype-cast', MOST = 5, AGAIN = 60000, BOOK = /^[0-9a-f]{32}$/;
 const text = (value, most) => typeof value === 'string' ? [...value].slice(0, most).join('') : '';
@@ -74,7 +74,7 @@ ${mine.list.length > 1 ? pick('chosen', 'cast.who', option('', t('cast.random'),
   get('cast-tabs')?.addEventListener?.('click', event => {
     const chosen = event.target.closest('[data-cast]');
     if (chosen) picked = Number(chosen.dataset.cast);
-    else if (event.target.closest('[data-cast-add]')) { keep({ list:[...mine.list, { name:'', look:Array.from({ length:6 }, () => Math.floor(Math.random() * 8)).join(''), line:'', does:['book', 'tea'], bookId:null }] }); picked = mine.list.length - 1; }
+    else if (event.target.closest('[data-cast-add]')) { keep({ list:[...mine.list, { name:'', look:anyLook(), line:'', does:['book', 'tea'], bookId:null }] }); picked = mine.list.length - 1; }
     else return;
     problem = ''; paint(); changed(); if (picked >= 0 && !mine.list[picked].name) get('cast-form').querySelector('[name="name"]').focus();
   });

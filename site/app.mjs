@@ -125,7 +125,7 @@ let tidying;
 function tidied() { clearTimeout(tidying); if (parlour.code) tidying = setTimeout(() => { if (parlour.code) parlour.open().catch(() => {}); }, 1500); }
 function redecorated() { atmosphere.keep({ pet:purse.pet, room:purse.room }); tidied(); }
 // The book in the reader's hands and how far into it they are, for those sitting with them.
-let carried = { bookId:null, at:0, of:0 }, chosen = null;
+let carried = { bookId:null, at:0, of:0 }, chosen = null, recentBook = null;
 // The bookstore shows what is new on its own shelves; the library shows everything.
 let shop = false, wantShop = false;
 function carrying() {
@@ -133,7 +133,7 @@ function carrying() {
   if (place) carried = { bookId:BOOK_ID.test(lesson().publicId || '') ? lesson().publicId : null, at:place.n, of:place.total };
   return { ...carried, typing:Boolean(reading && started !== null && !paused && !finished) };
 }
-const company = createCompany({ visitor, name:readerName, look:look.read, carrying, changed:() => home.changed() });
+const company = createCompany({ visitor, name:readerName, look:look.read, carrying, where:() => home.where(), pet:() => purse.pet, heard:words => home.heard(words), changed:() => home.changed() });
 // What friends find in the reader's living room.
 const parlour = createParlour({ storage:local, describe() {
   const days = Object.values(readActivity(storage)).filter(day => day.ms > 0), companion = readCompanion(storage);
@@ -149,6 +149,8 @@ const home = createHome({ get:$, t, language:() => language.value, atmosphere, c
   room:() => purse.room, owned:() => WARES.filter(({ id, kind }) => [...ROOM, 'piece'].includes(kind) && purse.owns(id)), arrange(place) { purse.arrange(place); redecorated(); },
   paint(value, wall) { purse.paint(value, wall); redecorated(); }, use(id) { purse.use(id); redecorated(); },
   furniture() { $('nav-shop')?.click(); shopkeeper.open('furniture'); },
+  announce:text => announce(text, 4200), hand:handBook, handCover, firstBook() { const book = firstNight(); return book ? { id:book.id, spot:'all:0' } : null; }, together:readTogether,
+  meaning:async text => (await translationService.translate([text], language.value))[0] || '', relayed:id => reward('relay', id),
   copy:text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false),
   page:name => $(`nav-${name}`)?.click(), book:id => openPublicBook(id), read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
@@ -205,6 +207,10 @@ let articleBase = 0, articleOffsets = [], readingTracked = false;
 let articleFormulas = [], paperFigures = [], shownFigure, figureOpen = true, pinnedFigure = null, figurePosition = 0;
 const pdfPages = createPageRenderer(id => database?.read(pdfKey(id)));
 let advanceArticleInput = () => '';
+// The words that only just became wrong, and where.
+let slips = [];
+// The reader's own place in a book opened at a friend's page.
+let guestOf = null;
 let autoSeparators = new Set();
 let elapsedBase = 0, paused = false, activeKey = '', activeSettings = null, retryWords = null, pickerPage = 0, unfinishedSavePending = false;
 const PASSAGE_PAGE_SIZE = 100;
@@ -345,7 +351,9 @@ function noteCurrentReading(complete = false) {
   const span = readingSpan(articleOffsets, articleBase, articleBase + (complete ? articleText.length : input.length));
   // After a finished passage the bookmark moves to the paragraph that follows it.
   const scope = complete ? null : { section:activeSettings.section, passage:activeSettings.passage, start:activeSettings.passageIndex ?? null };
-  return noteReading(storage, activeSettings.id, { section:activeSettings.section, at:complete ? span.at + 1 : span.at, read:span.read, scope });
+  const noted = noteReading(storage, activeSettings.id, { section:activeSettings.section, at:complete ? span.at + 1 : span.at, read:span.read, scope });
+  // On a page a friend asked for, what is read counts, but the reader's own bookmark stays where it was.
+  return noted && guestOf?.id === activeSettings.id ? noteReading(storage, guestOf.id, { section:guestOf.section, at:guestOf.at, scope:guestOf.scope || null }) : noted;
 }
 function readerPart() { return readingTracked ? readingSpan(articleOffsets, articleBase, articleBase + input.length).at : null; }
 // "第 3 段", or "第 3 句" in a text read sentence by sentence; with a total, "第 3／48 段".
@@ -666,10 +674,12 @@ function sentenceHtml(index, current) {
 function paintArticle() {
   const piece = sentenceAt(articleSentences, input.length);
   const translated = sentenceTranslations?.[piece.index];
-  $('article-text').innerHTML = `<section class="para current"><p class="en">${sentenceHtml(piece.index, piece.index)}</p>${translated ? `<p class="tr"><span class="now">${richText(translated, articleFormulas)}</span></p>` : ''}</section>`;
+  // The sentences on either side are there to be read, so the text is a page of a book and not one line at a time.
+  const near = (from, to) => { const list = []; for (let i = Math.max(0, from); i <= Math.min(to, articleSentences.length - 1); i++) list.push(sentenceHtml(i, piece.index)); return list.join(''); }, whole = atmosphere.around(), before = whole ? near(piece.index - 2, piece.index - 1) : '', after = whole ? near(piece.index + 1, piece.index + 3) : '';
+  $('article-text').innerHTML = `${before && `<p class="beside before" lang="en">${before}</p>`}<section class="para current"><p class="en">${sentenceHtml(piece.index, piece.index)}</p>${translated ? `<p class="tr"><span class="now">${richText(translated, articleFormulas)}</span></p>` : ''}</section>${after && `<p class="beside after" lang="en">${after}</p>`}`;
   paintFigure(piece.start + piece.text.length);
-  const whole = $('article-translation');
-  whole.hidden = Boolean(sentenceTranslations?.some(Boolean)) || !whole.textContent;
+  const all = $('article-translation');
+  all.hidden = Boolean(sentenceTranslations?.some(Boolean)) || !all.textContent;
   paintArticleWord(piece);
   // A text read sentence by sentence already shows "第 3／48 句" under its title.
   const counted = readerPlaceOf(readerPart())?.unit === 'sentence';
@@ -778,7 +788,9 @@ function keepCaretInView() {
   const box = $('article-text')?.querySelector?.('.cursor')?.getBoundingClientRect?.();
   const viewport = globalThis.visualViewport || { offsetTop:0, height:globalThis.innerHeight };
   const headerHeight = document.querySelector('.workspace-head')?.getBoundingClientRect().height || 0;
-  const offset = caretScrollOffset(box, viewport, headerHeight);
+  // On a phone what is said nearby has a strip of its own at the foot of the window.
+  const strip = $('talk')?.hidden === false ? parseFloat(globalThis.getComputedStyle?.(document.documentElement).getPropertyValue('--strip')) || 0 : 0;
+  const offset = caretScrollOffset(box, { offsetTop:viewport.offsetTop, height:viewport.height - strip }, headerHeight);
   if (!offset) return;
   const smooth = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   globalThis.scrollBy?.({ top:offset, behavior:smooth ? 'smooth' : 'auto' });
@@ -787,9 +799,16 @@ function onArticle(e) {
   if (finished) return;
   progressEdited = true;
   const previousInput = input;
-  input = advanceArticleInput(previousInput, e.target.value.slice(0, articleText.length)); e.target.value = input;
+  const known = new Set(wrongWords);
+  // Enter is not a letter: where a space is due it stands for one, and anywhere else it does nothing.
+  let typed = e.target.value; const line = typed.indexOf('\n', previousInput.length);
+  if (line === previousInput.length && typed.length === line + 1 && articleText[line] !== '\n') typed = previousInput + (articleText[line] === ' ' ? ' ' : '');
+  input = advanceArticleInput(previousInput, typed.slice(0, articleText.length)); e.target.value = input;
   const changedFrom = input.startsWith(previousInput) ? previousInput.length : 0;
   for (let i = changedFrom; i < input.length; i++) if (input[i] !== previousInput[i] && input[i] !== articleText[i]) { const word = wrongWordAt(articleText, i); if (word) wrongWords.add(word); }
+  // Brought back in step after a slip: words that were only wrong because of it are taken off the list again.
+  if (input.length > 0 && typed.length > previousInput.length && !input.startsWith(previousInput)) { for (const { word } of slips) wrongWords.delete(word); let at = Math.max(0, previousInput.length - 8); while (at < previousInput.length && (previousInput[at] === articleText[at] || previousInput[at] === '\u0000')) at++; const word = wrongWordAt(articleText, at) || wrongWordAt(articleText, at - 1); if (word) wrongWords.add(word); slips = []; }
+  else for (const word of wrongWords) if (!known.has(word)) slips = [...slips.slice(-3), { word, at:input.length - 1 }];
   if (input.length) startTimer();
   atmosphere.stroke(strokeOf(articleText, previousInput, input));
   if (input.length > previousInput.length && sentenceAt(articleSentences, input.length).index > sentenceAt(articleSentences, previousInput.length).index) atmosphere.sentence();
@@ -873,7 +892,7 @@ function finish(early = false, carryOn = null) {
   const texts = session.pieces + (input.length ? 1 : 0);
   renderHistory();
   paintResult = () => {
-    const stats = mode === 'word' ? [[t('metric.wpm'), wordWpm], [t('metric.time'), formatTime(time)], [t('mode.word'), wordCount], [t('metric.errors'), errors]] : [[t('metric.wpm'), shown.wpm], [t('metric.accuracy'), `${shown.accuracy}%`], [t('metric.time'), formatTime(totalTime)], [t('metric.errors'), shown.errors]];
+    const stats = mode === 'word' ? [[t('metric.wpm'), wordWpm], [t('metric.time'), formatTime(time)], [t('mode.word'), wordCount], [t('metric.errors'), errors]] : [[t('metric.wpm'), shown.wpm], [t('metric.accuracy'), `${shown.accuracy}%`], [t('metric.time'), formatTime(totalTime)], [t('result.unfixed'), shown.errors]];
     const met = mode === 'word' || shown.accuracy >= 90;
     const goal = early ? t('result.partial', { p:reached }) : t(mode === 'word' ? 'result.wordDone' : met ? 'result.goalMet' : 'result.goalMiss');
     const compare = [
@@ -1177,17 +1196,22 @@ globalThis.document?.addEventListener?.('keydown', event => {
   if (event.key === 'Escape' && ['more-menu', 'mood-menu', 'book-menu'].some(id => $(id)?.open)) { event.preventDefault(); closeMenu(); if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); return; }
   // Outside the text, Escape closes the page over the world.
   if (event.key === 'Escape' && !event.repeat && !atmosphere.reading() && (currentView !== 'world' || home.deep()) && !event.isComposing && !globalThis.document.querySelector('dialog[open]')) { event.preventDefault(); $('nav-world')?.click(); return; }
-  if (event.key === 'Escape' && currentView === 'practice' && !finished && $('typing')) { event.preventDefault(); finishEarly(); return; }
+  if (event.key === 'Escape' && currentView === 'practice' && !finished && $('typing')) {
+    event.preventDefault();
+    // Nothing typed yet is nothing to show a result for.
+    if (!input.length && !session.pieces && started === null) goWorld(); else finishEarly(); return;
+  }
   if (finished && currentView === 'practice' && event.key === 'Enter' && resultKeys && !globalThis.document.activeElement?.matches?.('input,textarea,select,button,summary,a,[contenteditable]')) {
     event.preventDefault(); (event.shiftKey ? resultKeys.again : resultKeys.next)(); return;
   }
   const field = $('typing');
-  if (!field || finished || currentView !== 'practice' || event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
+  if (!field || finished || currentView !== 'practice' || event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1 && (event.key !== 'Enter' || event.repeat)) return;
   const active = globalThis.document.activeElement;
   if (active === field || active?.matches?.('input:not([type=range]),textarea,select,[contenteditable]')) return;
   // Space is the native activation key for focused buttons and disclosures.
   // Do not redirect it into the exercise while a keyboard user operates them.
-  if (event.key === ' ' && active?.matches?.('button,summary,a,[role="button"],[role="link"]')) return;
+  if ((event.key === ' ' || event.key === 'Enter') && active?.matches?.('button,summary,a,[role="button"],[role="link"]')) return;
+  if (event.key === 'Enter') event.preventDefault();
   closeMenu();
   if (paused) resumePractice(); else field.focus();
 });
@@ -1322,14 +1346,37 @@ $('notebook-due')?.addEventListener('click', event => reviewDue(event.currentTar
 function readOn() {
   const taken = chosen === null ? -1 : lessons.findIndex(item => item.id === chosen), recent = taken >= 0 ? null : $('shelf-continue').querySelector('[data-continue]');
   if (taken < 0 && !recent) { const first = firstNight(); if (first) readFirst(first.id); else $('nav-shelf').click(); return; }
-  atmosphere.night(); if (recent) recent.click(); else if (continueReading(taken) !== false) showReader();
+  if (recent) recent.click(); else if (continueReading(taken) !== false) showReader();
 }
 // A book taken along: it is in the reader's hands from now on, and the road is open.
 // The first book is put on the shelf and opened at its first line at once.
+async function onShelf(id) {
+  const there = () => lessons.findIndex(item => item.publicId === id);
+  if (there() < 0) { await openPublicBook(id); if (openBookId !== id || currentView !== 'public') return -1; $('add-public-book')?.click(); }
+  return there();
+}
 async function readFirst(id) {
-  await openPublicBook(id); $('add-public-book')?.click();
-  const index = lessons.findIndex(item => item.publicId === id); if (index < 0) return;
-  atmosphere.night(); lessonPreview?.close(); if (continueReading(index) !== false) showReader();
+  const index = await onShelf(id); if (index < 0) return;
+  lessonPreview?.close(); if (continueReading(index) !== false) showReader();
+}
+// The public book in hand and the page it is at, for reading it with others.
+// The book in hand as it is shown: its cover, whose it is, and how far it has been read.
+function handCover() {
+  const item = [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(Boolean) || firstNight(); if (!item) return null;
+  const next = lessons.includes(item) && nextUnread(item, readReading(storage)[item.id]), place = next && chapterPlace(item, next.section, next.index);
+  return { cover:coverHtml({ id:item.publicId || item.id, title:item.title, category:item.category || '', hasCover:item.hasCover ?? BOOK_ID.test(item.publicId || '') }), by:(item.authors || []).filter(Boolean).slice(0, 2).join(', '), at:place?.n || 0, of:place?.total || 0 };
+}
+function handBook() {
+  const item = [chosen, activeSettings?.id, recentBook].map(id => id && lessons.find(one => one.id === id)).find(Boolean); if (!item || !BOOK_ID.test(item.publicId || '')) return null;
+  const open = activeSettings?.id === item.id && readingTracked && mode === 'article' ? { section:activeSettings.section, index:readerPart() } : nextUnread(item, readReading(storage)[item.id]) || { section:readingSections(item)[0].value, index:0 };
+  const whole = open.section === 'all' && item.sections?.length;
+  return { id:item.publicId, spot:whole ? '0:0' : `${open.section}:${open.index}` };
+}
+// Someone asked the reader along: the same book, opened at the same page.
+async function readTogether(invitation) {
+  const [id, section, part] = invitation.split(':'), index = await onShelf(id); if (index < 0) return;
+  if (!saveProgress()) return;
+  chosen = lessons[index].id; const own = readReading(storage)[chosen]; if (startReading(index, section, Number(part)) && own) { guestOf = { ...own, id:chosen }; noteCurrentReading(); }
 }
 function takeAlong(index) {
   const item = lessons[index]; if (!item) return;
@@ -2328,8 +2375,7 @@ $('public-books')?.addEventListener('click', async event => {
   openShelfBook(event);
 });
 // A cover that cannot be shown leaves the drawn one underneath.
-$('public-books')?.addEventListener('error', event => { if (event.target?.tagName === 'IMG') event.target.remove(); }, true);
-$('public-detail')?.addEventListener('error', event => { if (event.target?.tagName === 'IMG') event.target.remove(); }, true);
+document.addEventListener?.('error', event => { if (event.target?.tagName === 'IMG' && event.target.closest('.cover')) event.target.remove(); }, true);
 $('public-ranking')?.addEventListener('click', openShelfBook);
 $('public-comments')?.addEventListener('click', openShelfBook);
 $('public-activity')?.addEventListener('click', openShelfBook);
@@ -2538,7 +2584,7 @@ function openBook(index) {
 // Read one section of a book from one of its paragraphs to the section's end.
 function startReading(index, section, part, restore = true, passage = part > 0 ? 'from' : 'full') {
   if (!lessons[index] || !saveProgress()) return false;
-  selectBook(index); mode = 'article';
+  guestOf = null; selectBook(index); mode = 'article';
   const sectionSelect = $('section-mode');
   sectionSelect.value = [...sectionSelect.options].some(option => option.value === section) ? section : sectionSelect.value;
   $('passage-mode').value = passage;
@@ -2598,7 +2644,7 @@ const firstNight = () => shelf.books.find(book => hasPeople(book.title));
 function renderHome(count, recent) {
   if (!$('view-world')) return;
   const due = dueWords(notebook).length;
-  const taken = lessons.find(item => item.id === chosen); if (taken) recent = taken;
+  const taken = lessons.find(item => item.id === chosen); if (taken) recent = taken; recentBook = recent?.id || null;
   const first = recent ? null : firstNight();
   if ($('look-name')) $('look-name').value = readerName();
   home.paint({ entries:notebook, ...todayShare(), due, books:count, title:(recent || first)?.title || '', first:Boolean(first) });

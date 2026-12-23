@@ -39,7 +39,7 @@ try {
   await page.setViewport({ width:1280, height:860 });
 
   // Met in its place, by anyone who goes there.
-  await page.eval(() => document.getElementById('nav-world').click()); await pause(300); await go('road'); await pause(400); await go(`ground:${one.place}`);
+  await page.eval(() => document.getElementById('nav-world').click()); await pause(300); await go('balloon'); await pause(400); await go(`ground:${one.place}`);
   await wait(name => [...document.querySelectorAll('.thing.resident .tag-name')].some(node => node.textContent.includes(name)), 'the character is there', one.name);
   await pause(2500); await shot('c3-place');
   assert.ok(await page.eval(() => document.querySelectorAll('.thing.resident').length) <= 4);

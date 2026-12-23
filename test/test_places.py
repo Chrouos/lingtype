@@ -6,7 +6,8 @@ import unittest
 from unittest.mock import patch
 
 import server as server_module
-from places import MAX_ROOMS, PUBLIC, PlaceError, Places, SEATS_PER_ADDRESS
+import relay
+from places import HEARING, MAX_ROOMS, PUBLIC, SIGHT, WORLD, PlaceError, Places, SEATS_PER_ADDRESS
 from server import RequestLimiter
 from test_shared_reading import A, B, C, HttpTestCase, workbook
 
@@ -41,8 +42,8 @@ class PlacesTests(unittest.TestCase):
         bob = self.sit(B, 0, name='', book_id='f' * 32)
         self.assertEqual((ann['seat'], ann['taken'], bob['seat']), (2, False, 0))
         self.assertEqual(bob['people'], [
-            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'status':'', 'note':'', 'to':''},
-            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'status':'tea', 'note':'so funny', 'to':''}])
+            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'status':'', 'note':'', 'to':'', 'invite':''},
+            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'status':'tea', 'note':'so funny', 'to':'', 'invite':''}])
         self.assertNotEqual(ann['you'], bob['you'])
         for who in (A, B): self.assertNotIn(who, json.dumps(bob))
         self.assertEqual(self.places.counts(), {'places':{**dict.fromkeys(PUBLIC, 0), 'library':2}})
@@ -164,7 +165,7 @@ class PlacesTests(unittest.TestCase):
         self.sit(A, 0)
         sync = dict(place='library', visitor=A, room='', seat=0, name='', look=LOOK, book_id=None, typing=False, after=0)
         for change in ({'visitor':'bad'}, {'visitor':None}, {'room':'ABCD1234'}, {'room':'abc'}, {'room':None}, {'seat':10}, {'seat':-1}, {'seat':True}, {'seat':1.0},
-                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'01234c'}, {'look':None}, {'book_id':5}, {'typing':1}, {'at':-1}, {'at':2, 'of':1}, {'of':True}, {'of':10 ** 9}, {'status':'fly'}, {'note':'x' * 61}, {'note':None}, {'to':'a'}, {'to':None}, {'status':None, 'at':'1'}, {'after':-1}, {'after':'0'}, {'after':True}):
+                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'01234g'}, {'look':None}, {'book_id':5}, {'typing':1}, {'at':-1}, {'at':2, 'of':1}, {'of':True}, {'of':10 ** 9}, {'status':'fly'}, {'note':'x' * 61}, {'note':None}, {'to':'a'}, {'to':None}, {'status':None, 'at':'1'}, {'after':-1}, {'after':'0'}, {'after':True}):
             with self.subTest(change=change), self.assertRaises(ValueError) as caught: self.places.sync(**{**sync, **change})
             self.assertNotIsInstance(caught.exception, PlaceError)
         for kind, text in (('say', ''), ('say', ' \n '), ('say', 'x' * 121), ('say', None), ('emote', 'fly'), ('emote', []), ('shout', 'Hi'), (None, 'Hi')):
@@ -178,7 +179,7 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual((state['people'][0]['name'], state['messages'][0]['text']), ('A  B', 'x y'))
 
     def test_rooms_are_limited_and_empty_ones_dropped(self):
-        for number in range(MAX_ROOMS - len(PUBLIC)): self.sit(visitor(number), 0, 'bookstore', f'{number:08d}')
+        for number in range(MAX_ROOMS - len(WORLD)): self.sit(visitor(number), 0, 'bookstore', f'{number:08d}')
         self.sit(A, 0)
         self.refused(503, self.sit, A, 0, 'bookstore', 'onemore1')
         self.assertEqual(self.seated(), [(0, 'R')], 'a refused move keeps the seat')
@@ -194,6 +195,8 @@ class PlacesTests(unittest.TestCase):
         self.refused(429, self.sit, A, 9, 'stars', address='1.1.1.1')
         self.sit(visitor(0), 8, 'stars', address='1.1.1.1')
         self.sit(A, 9, 'stars', address='2.2.2.2')
+        self.walk(B, 0, 0, address='1.1.1.1')
+        self.refused(429, self.sit, B, 7, 'stars', address='1.1.1.1')
 
     def test_words_two_addresses_object_to_are_put_away(self):
         person = self.sit(A, 0, name='Rude', note='bad words')['you']
@@ -211,6 +214,171 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual(self.sit(A, 0, name='Rude', note='sorry')['people'][0]['note'], 'sorry')
         with self.assertRaises(ValueError): self.places.report('library', A, '', self.sit(A, 0)['you'])
         self.refused(404, self.places.report, 'library', B, '', 'f' * 16)
+
+    def walk(self, who, x, z, **more):
+        return self.places.sync('town', who, '', None, more.pop('name', 'W'), LOOK, x=x, z=z, **more)
+
+    def test_walkers_see_each_other_as_far_as_the_eye_reaches(self):
+        ann = self.walk(A, 0, 0, name='Ann', turn=1.5, pet='shiba')
+        bob = self.walk(B, 30, 40, name='Bob')
+        self.assertEqual((ann['people'], ann['around'], ann['seat']), ([], [], None))
+        seen = bob['around'][0]
+        self.assertEqual({key:seen[key] for key in ('id', 'name', 'place', 'seat', 'x', 'z', 'turn', 'pet')}, {'id':ann['you'], 'name':'Ann', 'place':'town', 'seat':None, 'x':0, 'z':0, 'turn':1.5, 'pet':'shiba'})
+        self.assertNotIn(A, json.dumps(bob))
+        self.assertEqual(self.walk(B, SIGHT + 1, 0)['around'], [])
+        self.assertEqual(self.places.counts(), {'places':dict.fromkeys(PUBLIC, 0)}, 'nobody on the road holds a seat')
+
+    def test_a_walker_sits_down_and_gets_up_as_the_same_person(self):
+        walking = self.walk(A, 0, 0)['you']
+        self.walk(B, 10, 0)
+        sat = self.sit(A, 3, x=5, z=5)
+        self.assertEqual((sat['you'], sat['seat'], [p['name'] for p in sat['around']]), (walking, 3, ['W']))
+        seen = self.walk(B, 10, 0)['around']
+        self.assertEqual([(p['id'], p['place'], p['seat']) for p in seen], [(walking, 'library', 3)])
+        self.assertEqual(self.walk(A, 6, 6)['you'], walking)
+        self.assertEqual(self.seated(), [])
+        self.homes.add(ROOM)
+        self.assertNotEqual(self.sit(A, 0, 'home', ROOM)['you'], walking, 'nobody is followed into a home')
+
+    def test_talk_is_heard_nearby_across_seats_and_streets(self):
+        self.walk(A, 0, 0, name='Ann'); self.sit(B, 0, x=20, z=0); self.walk(C, HEARING + 1, 0)
+        self.assertEqual([m['text'] for m in self.say(A, 'Hi', 'town')['messages']], ['Hi'])
+        self.assertEqual([m['text'] for m in self.sit(B, 0, x=20, z=0)['messages']], ['Hi'])
+        far = self.walk(C, HEARING + 1, 0)
+        self.assertEqual(far['messages'], [])
+        self.now += 2
+        answer = self.say(B, 'Hello')
+        heard = self.walk(A, 0, 0, after=answer['last'] - 1)
+        self.assertEqual([m['text'] for m in heard['messages']], ['Hello'])
+
+    def test_what_was_said_goes_into_a_report_and_is_put_away(self):
+        person = self.walk(A, 0, 0, name='Rude')['you']
+        self.walk(B, 5, 0); self.sit(C, 0, x=9, z=0)
+        self.say(A, 'bad words', 'town')
+        self.assertEqual(self.places.report('town', B, '', person, '1.1.1.1')[1], 'Rude：bad words')
+        self.places.report('library', C, '', person, '2.2.2.2')
+        self.assertEqual(self.walk(B, 5, 0)['messages'], [])
+        self.now += 2
+        self.refused(403, self.say, A, 'again', 'town')
+
+    def test_getting_up_does_not_clear_objections(self):
+        person = self.walk(A, 0, 0, name='Rude')['you']
+        self.walk(B, 5, 0)
+        self.places.report('town', B, '', person, '1.1.1.1')
+        self.sit(A, 0, name='Rude', x=0, z=0)
+        self.places.report('town', B, '', person, '2.2.2.2')
+        self.assertEqual(self.sit(A, 0, name='Rude', x=0, z=0)['people'][0]['name'], '匿名讀者')
+
+    def test_going_home_for_a_moment_does_not_clear_objections(self):
+        person = self.walk(A, 0, 0, name='Rude')['you']
+        self.walk(B, 5, 0)
+        self.places.report('town', B, '', person, '1.1.1.1')
+        self.places.leave('town', A)
+        self.assertEqual(self.walk(A, 0, 0, name='Rude')['you'], person, 'a hush still holds')
+        self.places.report('town', B, '', person, '2.2.2.2')
+        self.assertEqual(self.sit(A, 0, name='Rude', x=0, z=0)['people'][0]['name'], '匿名讀者')
+        self.places.leave('library', A)
+        self.now += 3601
+        self.assertNotEqual(self.walk(A, 0, 0)['you'], person, 'after an hour nobody is known any more')
+
+    def play(self, who, action='look', **more):
+        return self.places.relay('cafe', who, '', action, **more)['relay']
+
+    def test_a_relay_goes_round_sentence_by_sentence(self):
+        text = 'One came. Two went. Three stayed.\n\n' + 'It rained all day. ' * 12
+        self.places.books = {BOOK:{'lesson':{'text':text}}}.get
+        self.refused(409, self.play, A, 'open', book_id=BOOK)
+        for seat, who in enumerate((A, B, C)): self.sit(who, seat, 'cafe', name='ABC'[seat])
+        self.refused(409, self.play, A, 'open', book_id='f' * 32)
+        game = self.play(A, 'open', book_id=BOOK, spot='all:0')
+        self.assertEqual((game['phase'], game['pieces'][:4], len(game['pieces'])), ('lobby', ['One came.', 'Two went.', 'Three stayed.', 'It rained all day.'], 8))
+        self.refused(409, self.play, B, 'open', book_id=BOOK)
+        self.assertEqual(self.play(A, 'start')['phase'], 'lobby', 'nobody plays alone')
+        self.assertEqual(self.sit(B, 1, 'cafe', name='B')['relay']['id'], game['id'], 'everyone in the place hears of it')
+        self.assertNotIn('relay', self.walk(visitor(3), 0, 0))
+        self.play(B, 'join'); self.assertEqual(self.play(B, 'start')['phase'], 'lobby', 'whoever opened it starts it')
+        self.assertEqual(self.play(A, 'start')['phase'], 'play')
+        self.assertEqual(self.play(B, 'type', turn=0, typed=5)['typed'], 0, 'not their turn')
+        self.assertEqual(self.play(A, 'type', turn=0, typed=5)['typed'], 5)
+        self.assertEqual(self.play(A, 'type', turn=0, typed=3)['typed'], 5, 'late news changes nothing')
+        after = self.play(A, 'type', turn=0, done=True)
+        self.assertEqual((after['turn'], after['who'], [p['letters'] for p in after['players']]), (1, 1, [9, 0]))
+        self.assertEqual(self.play(A, 'type', turn=0, done=True)['turn'], 1, 'twice is once')
+        # Someone who has gone quiet is passed over, and the others go on with the same sentence.
+        self.play(C, 'join'); self.play(B, 'type', turn=1, typed=2)
+        self.now += 41
+        for seat, who in enumerate((A, B, C)): self.sit(who, seat, 'cafe', name='ABC'[seat])
+        game = self.play(A)
+        self.assertEqual((game['turn'], game['typed'], [p['name'] for p in game['players']], game['who']), (1, 0, ['A', 'B', 'C'], 2))
+        self.play(C, 'type', turn=1, done=True); self.play(A, 'type', turn=2, done=True); self.now += 41
+        for seat, who in enumerate((A, B, C)): self.sit(who, seat, 'cafe', name='ABC'[seat])
+        game = self.play(A)
+        self.assertEqual(([p['name'] for p in game['players']], game['who']), (['A', 'C'], 1), 'the second time they are out')
+        for turn in range(3, 8): game = self.play((C, A)[(turn - 3) % 2], 'type', turn=turn, done=True)
+        self.assertEqual((game['phase'], game['seconds']), ('done', 82))
+        # Another game goes on in the book, with whoever is still there.
+        self.assertEqual((game['turn'], len(game['players'])), (8, 2))
+        self.places.leave('cafe', A)
+        self.assertEqual(self.play(C)['phase'], 'done', 'the result stays for a while')
+        self.now += 91; self.sit(C, 2, 'cafe')
+        self.assertIsNone(self.play(C))
+
+    def test_somebody_on_foot_hears_of_a_relay_near_them(self):
+        self.places.books = {BOOK:{'lesson':{'text':'Line one is here. Line two is here.'}}}.get
+        self.sit(A, 0, 'cafe', name='Ann', x=308, z=136); self.play(A, 'open', book_id=BOOK)
+        near, far = self.sit(B, None, 'town', x=300, z=140), self.sit(C, None, 'town', x=-300, z=-60)
+        self.assertEqual(([(call['place'], call['name']) for call in near['calls']], far['calls']), ([('cafe', 'Ann')], []))
+
+    def test_what_was_typed_counts_after_leaving(self):
+        self.places.books = {BOOK:{'lesson':{'text':'Line one is here. Line two is here. Line three is here.'}}}.get
+        for seat, who in enumerate((A, B, C)): self.sit(who, seat, 'cafe', name='ABC'[seat])
+        self.play(A, 'open', book_id=BOOK); self.play(B, 'join'); self.play(C, 'join'); self.play(A, 'start')
+        self.play(A, 'type', turn=0, done=True); self.play(A, 'quit'); self.places.leave('cafe', A)
+        game = self.play(B)
+        self.assertEqual(([p['name'] for p in game['players']], [(p['name'], p['letters']) for p in game['gone']]), (['B', 'C'], [('A', 17)]))
+
+    def test_the_next_relay_goes_on_from_the_last(self):
+        self.places.books = {BOOK:{'lesson':{'text':' '.join(f'Line {chr(97 + n)} is here.' for n in range(20))}}}.get
+        for seat, who in enumerate((A, B, C)): self.sit(who, seat, 'cafe')
+        def round(host):
+            game = self.play(host, 'open', book_id=BOOK)
+            if len(game['players']) < 2: self.play(B, 'join')
+            self.play(host, 'start'); order = [host, B if host == A else A]
+            for turn in range(8): self.play(order[turn % 2], 'type', turn=turn, done=True)
+            return game['pieces'][0], len(game['players'])
+        self.assertEqual([round(A), round(B)], [('Line a is here.', 1), ('Line i is here.', 2)])
+        self.play(A, 'quit')
+        game = self.play(B, 'open', book_id=BOOK)
+        self.assertEqual((len(game['pieces']), len(game['players'])), (4, 1), 'whoever closed it is left alone')
+
+    def test_leaving_a_relay_passes_the_turn(self):
+        self.places.books = {BOOK:{'lesson':{'sections':[{'text':'No.'}, {'text':'First one here. Second one there. Third one gone.'}]}}}.get
+        self.sit(A, 0, 'cafe', name='A'); self.sit(B, 1, 'cafe', name='B')
+        self.assertEqual(self.play(A, 'open', book_id=BOOK, spot='1:0')['pieces'][0], 'First one here.')
+        self.play(B, 'join'); self.play(A, 'start'); self.places.leave('cafe', A)
+        game = self.play(B)
+        self.assertEqual((game['who'], game['me'], [p['name'] for p in game['players']]), (0, 0, ['B']))
+        self.play(B, 'quit'); self.assertIsNone(self.play(B))
+
+    def test_every_turn_can_be_typed(self):
+        text = '“I saw Mr. Holmes,” said J. Watson. “No. Never!” He met the née Adler in Phœnicia. The angle α was small. It was \ue000 large. All was well.'
+        self.assertEqual(relay.passage({'lesson':{'text':text}}, 'all:0'), ['“I saw Mr. Holmes,” said J. Watson.', '“No. Never!”', 'He met the née Adler in Phoenicia.', 'All was well.'])
+
+    def test_long_sentences_are_cut(self):
+        pieces = relay.passage({'lesson':{'text':'Once ' + 'upon a time, ' * 40 + 'it ended.'}}, 'all:0')
+        self.assertTrue(all(0 < len(piece) <= relay.LONGEST for piece in pieces) and len(pieces) > 2, pieces)
+
+    def test_an_invitation_names_a_book_and_a_page(self):
+        self.sit(A, 0, status='invite', invite=f'{BOOK}:2:14')
+        self.assertEqual(self.sit(B, 1)['people'][0]['invite'], f'{BOOK}:2:14')
+        for bad in ('x', f'{BOOK}:2', f'{BOOK}:2:<b>', 5):
+            with self.subTest(bad=bad), self.assertRaises(ValueError): self.sit(A, 0, invite=bad)
+
+    def test_a_position_must_be_in_the_world(self):
+        for change in ({'x':None}, {'x':float('nan')}, {'x':10 ** 6}, {'x':True}, {'x':'1'}, {'turn':None}, {'pet':'dragon'}, {'pet':None}):
+            with self.subTest(change=change), self.assertRaises(ValueError): self.places.sync(**{**dict(place='town', visitor=A, name='', look=LOOK, x=1, z=1), **change})
+        with self.assertRaises(ValueError): self.places.sync('town', A, seat=1, look=LOOK, x=1, z=1)
+        self.refused(404, self.places.sync, 'town', A, ROOM, look=LOOK, x=1, z=1)
 
     def test_home_is_only_open_under_the_code_of_a_home(self):
         self.homes.add(ROOM)

@@ -5,7 +5,7 @@ import { askable, createEchoes, gap, hasPeople, hint, judge, LAST_HINT, remember
 import { dueWords } from './notebook.mjs';
 import { escapeHtml } from './data.mjs';
 
-const FORMULA = /[\uE000-\uF8FF]/, SHELF = 28, REVIEWS = 4, ROUND = 10, MET = .4;
+const FORMULA = /[\uE000-\uF8FF]/, SHELF = 28, REVIEWS = 4, ROUND = 10, MET = .4, APART = 6;
 
 export function createNight({ get, t, atmosphere, lesson, notebook, language, meaning, explain, translation, keep, ready, now = () => Date.now() }) {
   const dialog = get('recall-dialog'), answer = get('recall-answer');
@@ -47,7 +47,7 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     // What is already known stands on the shelf.
     for (const { word, level } of remembered(entries, now())) { const place = `book${places.size}`; places.set(word, place); levels.set(place, level); }
     const reviews = due.map(asItem).filter(item => item.sentence);
-    echoes = createEchoes({ reviews:reviews.filter(item => item.meaning).slice(0, REVIEWS) });
+    echoes = createEchoes({ every:APART, reviews:reviews.filter(item => item.meaning).slice(0, REVIEWS) });
     const unexplained = reviews.filter(item => !item.meaning).slice(0, 8).map(item => item.word); if (unexplained.length) explain(unexplained);
     fire();
   }

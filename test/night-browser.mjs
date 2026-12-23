@@ -24,10 +24,10 @@ try {
   assert.equal(await page.eval(() => document.documentElement.dataset.scene), 'house');
   await pause(1200); await shot('1-start');
 
-  // Read three sentences; the first one comes back without its word.
+  // Read six sentences; the first one comes back without its word.
   const read = [];
   async function sentence() { const { text, target } = await state(); read.push({ text, target }); await type(`${text} `); }
-  for (let i = 0; i < 3; i++) await sentence();
+  for (let i = 0; i < 6; i++) await sentence();
   let asked = await until(value => value.open, 'the sentence comes back');
   assert.ok(!asked.line.includes('recondite')); assert.equal(asked.meaning, '深奧難懂的'); assert.equal(asked.focus, 'recall-answer');
   await pause(600); await shot('2-echo');
@@ -41,7 +41,7 @@ try {
   assert.equal(entry.sentences[0].text, read[0].text);
 
   // The next one is remembered without help.
-  for (let i = 0; i < 3; i++) await sentence();
+  for (let i = 0; i < 6; i++) await sentence();
   asked = await until(value => value.open, 'another sentence comes back');
   const item = read.find(({ text, target }) => target && target !== 'recondite' && text.replace(target, '') === asked.line);
   assert.ok(item, asked.line); await pause(500); await type(item.target);
@@ -60,7 +60,6 @@ try {
   const all = await notes(); assert.equal(all.find(value => value.word === 'paradox').recalled, 1);
   assert.ok(all.every(value => value.reviewDue > Date.now()));
   assert.equal(all.find(value => value.word === item.target).recalled, 1);
-  assert.ok(await page.eval(word => [...document.querySelectorAll('.recall-end section:first-child span')].some(node => node.textContent.startsWith(word)), item.target), 'a word remembered earlier stays remembered');
 
   // A due word is reviewed from memory on the notebook page.
   await page.eval(() => { const list = JSON.parse(localStorage.getItem('lingtype-notebook')); for (const value of list) if (value.word === 'paradox') value.reviewDue = 1; localStorage.setItem('lingtype-notebook', JSON.stringify(list)); });

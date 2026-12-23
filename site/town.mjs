@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three/three.mjs';
 import { cube, scatter, stack as blocks, weathered } from './cubes.mjs';
 import { GROUNDS, STREETS, onRing, streetAt } from './grounds.mjs';
-import { buildReader } from './people.mjs';
+import { FIGURE, buildReader } from './people.mjs';
 
 const chance = scatter(41), pick = list => list[Math.floor(chance() * list.length)];
 const WOOD = '#7a4a3a', OAK = '#a8683c', CREAM = '#efe4cf', IRON = '#3c3a52', LIT = '#ffd98a', STONE = '#8d86a5';
@@ -59,6 +59,25 @@ const tree = (s, x, z, tall, colors) => { s.fill(x, x + 1, -4, tall - 5, z, z + 
 const lampPost = (s, x, z) => s.fill(x - 1, x + 1, -4, -3, z - 1, z + 1, IRON).fill(x, x, -2, 19, z, z, IRON).fill(x - 1, x + 1, 6, 6, z - 1, z + 1, IRON).fill(x - 2, x + 2, 20, 20, z - 2, z + 2, IRON).fill(x - 1, x + 1, 21, 25, z - 1, z + 1, LIT, true).fill(x - 2, x + 2, 26, 26, z - 2, z + 2, IRON).fill(x - 1, x + 1, 27, 27, z - 1, z + 1, IRON).set(x, 28, z, IRON);
 
 // Every island rests on a bank of cloud, so nothing hangs in the air. Two layers drift past each other.
+// The ring of cloud around the garden at home. `wide` is how far it has drifted, as a share of the garden's own size.
+export function buildMist() {
+  const mesh = new THREE.Group(), puffs = [], low = new THREE.Color('#4c5088'), high = new THREE.Color('#c3c7ea'), matrix = new THREE.Matrix4(), color = new THREE.Color();
+  for (let i = 0; i < 44; i++) {
+    const turn = (i + chance() * .6) / 44 * Math.PI * 2, r = 15 + chance() * 11, out = 1.03 + chance() * .1, cells = [];
+    for (let x = -r; x <= r; x += 4) for (let z = -r; z <= r; z += 4) { const far = Math.hypot(x, z) / r; if (far <= 1) cells.push([x, z, 4 + Math.round(Math.sqrt(1 - far * far) * r * .16) * 4]); }
+    const puff = new THREE.InstancedMesh(cube, new THREE.MeshLambertMaterial({ emissive:'#343a6b' }), cells.length);
+    cells.forEach(([x, z, tall], n) => { puff.setMatrixAt(n, matrix.makeScale(4, tall, 4).setPosition(x, tall / 2, z)); puff.setColorAt(n, color.copy(low).lerp(high, Math.min(1, tall / 22))); });
+    puff.userData = { x:Math.cos(turn) * 104 * out, z:Math.sin(turn) * 74 * out, y:-27 - chance() * 5, beat:chance() * 9 }; mesh.add(puff); puffs.push(puff);
+  }
+  let wide = 1, open = 0;
+  function place(time) { for (const puff of puffs) { const { x, z, y, beat } = puff.userData; puff.position.set(56 + x * wide + Math.sin(time * .3 + beat) * 2, y + Math.sin(open * Math.PI) * 24 + Math.sin(time * .5 + beat) - Math.max(0, open - .75) * 160, 42 + z * wide); } }
+  let last = 0;
+  place(0);
+  return Object.assign(mesh, {
+    part(to, share) { wide = to; open = share; mesh.visible = share < 1; const size = to ** .85; for (const puff of puffs) puff.scale.setScalar(size); place(last); },
+    animate(time) { last = time; if (mesh.visible) place(time); },
+  });
+}
 export function buildClouds() {
   const root = new THREE.Group(), matrix = new THREE.Matrix4(), color = new THREE.Color(), low = new THREE.Color('#4c5088'), high = new THREE.Color('#c3c7ea'), islands = [[MX, MZ, RX + 42, RZ + 42], ...Object.entries(GROUNDS).filter(([name]) => name !== 'library').map(([, { at:[x, z], sea }]) => [x, z, sea ? 100 : 84, sea ? 78 : 66])];
   for (const layer of [0, 1]) {
@@ -95,7 +114,7 @@ export function buildTown(away, shore) {
     rooted.push([x, z]); if (low) { ball(s, x, -2, z, 3 + i % 2, LEAVES); for (let k = 0; k < 4; k++) s.set(x + round(chance() * 5) - 2, 1, z + round(chance() * 5) - 2, pick(PETALS)); } else tree(s, x, z, 13 + i % 8, i % 5 === 0 ? BLOOM : i % 4 === 0 ? AUTUMN : LEAVES);
   }
   for (let i = 0; i < 420; i++) { const x = round((chance() * 2 - 1) * (RX + 36)), z = round(MZ + (chance() * 2 - 1) * (RZ + 36)); if (inTown(x, z) > .97 || streetAt(x, z) < HALF + 3 || shore(x, z) < 1 || taken(x, z, 2) || Math.hypot(x - px, z - pz) < pr) continue; s.fill(x, x, -4, -3 + (i & 1), z, z, '#5aa172'); if (i % 3 === 0) s.set(x, -1, z, pick(PETALS)); }
-  root.add(s.build(true, away, true));
+  root.add(s.build(true, away, true)); root.userData.solid = s.solid(0, 3);
 
   // Lamplight lies on the ground round every lamp; it is painted in, so it costs nothing.
   const lamplit = (x, z, hex) => { let k = 0; for (const [a, b, power] of lights) k = Math.max(k, power * Math.max(0, 1 - Math.hypot(x - a, z - b) / 34) ** 1.6); color.set(hex).multiplyScalar(.92 + chance() * .14); color.r *= 1 + k * 2.4; color.g *= 1 + k * 1.45; color.b *= 1 + k * .35; return color; };
@@ -124,7 +143,7 @@ export function buildTown(away, shore) {
 
   // Smoke from the chimneys, water in the fountain, and people out for a walk.
   const puffs = new THREE.InstancedMesh(cube, new THREE.MeshLambertMaterial({ color:'#a9a4c4', transparent:true, opacity:.55 }), homes.length * 4), drops = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ color:'#a9dcf0' }), 24); puffs.frustumCulled = drops.frustumCulled = false; root.add(puffs, drops);
-  const folk = ['022100', '731602', '154310', '415520', '260435'].map((look, i) => { const one = buildReader(look, i % 2 ? '#d9604f' : null, away); one.scale.setScalar(.86); root.add(one); return { one, from:i * 1.31 + .4, way:i % 2 ? 1 : -1, pace:.036 + i * .004, pause:i * 9 }; });
+  const folk = ['022100', '731602', '154310', '415520', '260435'].map((look, i) => { const one = buildReader(look, i % 2 ? '#d9604f' : null, away); one.scale.setScalar(FIGURE * .95); root.add(one); return { one, from:i * 1.31 + .4, way:i % 2 ? 1 : -1, pace:.036 + i * .004, pause:i * 9 }; });
   function animate(time) {
     homes.forEach(({ x, z, wide, turned, high }, i) => { for (let k = 0; k < 4; k++) { const t = (time * .16 + k / 4 + i * .13) % 1, u = -wide / 2 + 7, sway = Math.sin(t * 5 + i) * 1.5 + t * 6, scale = i % 3 === 1 ? 0 : 1.2 + t * 3.2 * (1 - t * .5); puffs.setMatrixAt(i * 4 + k, matrix.makeScale(scale, scale, scale).setPosition((turned ? x - 7 : x + u) + sway, high + 17 + t * 24, turned ? z - u : z - 7)); } }); puffs.instanceMatrix.needsUpdate = true;
     for (let k = 0; k < 24; k++) { const t = (time * .8 + k / 24 * 3) % 1, a = k * .785, r = 1 + t * 6; drops.setMatrixAt(k, matrix.makeScale(.9, .9, .9).setPosition(px + Math.cos(a) * r, 13 + t * 7 - t * t * 23, pz + Math.sin(a) * r)); } drops.instanceMatrix.needsUpdate = true;

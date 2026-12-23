@@ -22,7 +22,7 @@ const wearing = {
   crown:s => { s.fill(-4, 3, 10, 11, -2, 4, '#f2c14e').fill(-3, 2, 11, 11, -1, 3, null); for (const x of [-4, -1, 3]) s.fill(x, x, 12, 13, 4, 4, '#f2c14e'); s.set(-1, 11, 4, '#e9695c'); },
 };
 export function createCat(away) {
-  const stack = () => blocks(scatter(9)), group = new THREE.Group(), body = new THREE.Group(); group.scale.setScalar(.62); group.add(body);
+  const stack = () => blocks(scatter(9)), group = new THREE.Group(), body = new THREE.Group(); group.scale.setScalar(.5); group.add(body);
   const part = (parent, at, make, shadow = true) => { const s = stack(); make(s); const one = s.build(shadow, away.map(value => value * .8)); one.position.set(...at); parent.add(one); return one; };
   let paws, tail, head, open, shut, kind = '';
   function build(name) {

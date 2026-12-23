@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { residents, residentsIn, seated, slotOf, weatherOf } from '../site/moment.mjs';
+import { answers, sights, residents, residentsIn, seated, slotOf, weatherOf } from '../site/moment.mjs';
 import { PLACES } from '../site/home.mjs';
 import { boardHtml, levelOf, medals, needed } from '../site/board.mjs';
 import { longestStreak } from '../site/activity.mjs';
@@ -13,7 +13,10 @@ test('what a person out of a book says is in that book', () => {
     assert.ok(texts[title], `${id} comes from a book in the library`);
     assert.ok(texts[title].includes(line), `${id}: ${line}`);
     assert.match(look, /^[0-7]{6}$/); assert.equal(name.length, 3); assert.equal(means.length, 3);
+    if (answers[id]) { assert.ok(texts[title].includes(answers[id][0]), `${id}: ${answers[id][0]}`); assert.equal(answers[id][1].length, 3); }
   }
+  for (const { title, line, name, means } of Object.values(sights)) { assert.ok(texts[title].includes(line), line); assert.deepEqual([name.length, means.length], [3, 3]); }
+  assert.ok(Object.keys(answers).every(id => residents.some(one => one.id === id)));
 });
 test('everyone is in one place at a time, on a seat of their own, and moves with the clock', () => {
   const whole = slot => PLACES.map(place => residentsIn(place, PLACES, 10, slot));
@@ -44,4 +47,9 @@ test('the longest streak counts days in a row, over the end of a month', () => {
 test('a name on the board is shown as text', () => {
   const none = { ms:0, chars:0, wpm:null }, html = boardHtml({ t:key => key, number:String, name:'<img src=x>', chars:0, bestStreak:0, summary:{ week:none, previousWeek:none, streak:0, active:false, days:[] }, goal:10, known:0, words:0, quests:'', history:'', day:() => '', minutes:String });
   assert.ok(!html.includes('<img')); assert.ok(html.includes('&lt;img'));
+});
+
+test('a reader without a picture of the world sits where everyone else sees the place', async () => {
+  const [{ AT, PLACES }, { GROUNDS }] = await Promise.all([import('../site/home.mjs'), import('../site/grounds.mjs')]);
+  for (const name of PLACES) assert.deepEqual(AT[name], GROUNDS[name].at, name);
 });

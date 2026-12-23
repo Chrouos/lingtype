@@ -50,8 +50,8 @@ class RequestLimiter:
 
 
 request_limiter = RequestLimiter()
-# Every seated reader polls each four seconds, and friends may share one address.
-places_limiter = RequestLimiter(limit=400)
+# Whoever walks among others asks about once a second, and friends may share one address.
+places_limiter = RequestLimiter(limit=4000)
 
 
 class BoundedHTTPServer(ThreadingHTTPServer):
@@ -259,7 +259,7 @@ class Handler(SimpleHTTPRequestHandler):
         # requests at once still share one: setdefault keeps the earlier.
         server = self.server
         return vars(server).get('places') or vars(server).setdefault('places', Places(
-            lambda book: (server.library.heading(book) or (None,))[0], homes=lambda code: server.library.has_home(code)))
+            lambda book: (server.library.heading(book) or (None,))[0], homes=lambda code: server.library.has_home(code), books=server.library.get))
 
     def characters(self):
         slot = int(time.time() // SLOT_SECONDS)
@@ -275,14 +275,16 @@ class Handler(SimpleHTTPRequestHandler):
         if action == 'report':
             self.server.library.report('place', *self._reported(place, visitor, room, payload.get('person')))
             return {'reported':True}
+        if action == 'relay': return self.places().relay(place, visitor, room, payload.get('action'), payload.get('bookId', ''), payload.get('spot', 'all:0'), payload.get('turn', 0), payload.get('typed', 0), payload.get('done', False))
         if action == 'say': return self.places().say(place, visitor, room, payload.get('kind'), payload.get('text'), after)
-        return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after, payload.get('at', 0), payload.get('of', 0), payload.get('status', ''), payload.get('note', ''), payload.get('to', ''), self.client())
+        return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after, payload.get('at', 0), payload.get('of', 0), payload.get('status', ''), payload.get('note', ''), payload.get('to', ''), self.client(),
+                                  payload.get('x'), payload.get('z'), payload.get('turn', 0), payload.get('pet', ''), payload.get('invite', ''))
 
     def do_POST(self):
         path = urlsplit(self.path).path
         community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/(like|comments|react|report|attempts|read|start|presence)', path)
         cover = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/cover', path)
-        place = re.fullmatch(rf'/api/places/({"|".join(PLACES)})/(sync|say|leave|report)', path)
+        place = re.fullmatch(rf'/api/places/({"|".join(PLACES)})/(sync|say|leave|report|relay)', path)
         if path not in ('/api/translate', '/api/workbooks', '/api/extract', '/api/homes', '/api/homes/close', '/api/characters', '/api/characters/report') and not community and not cover and not place:
             self.send_error(404)
             return

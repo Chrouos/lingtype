@@ -43,7 +43,7 @@ test('practice blocks paste and drop while allowing typing and deletion', async 
   const typing = elements.get('typing');
   assert.match(elements.get('exercise').innerHTML, /class="typing-stage/);
   assert.match(elements.get('exercise').innerHTML, /class="typing-overlay/);
-  // Only the current sentence and its translation are shown.
+  // The next sentence is in sight, but only the current one has its translation.
   assert.match(elements.get('article-text').innerHTML, /class="now">城市仍然安靜時/);
   assert.doesNotMatch(elements.get('article-text').innerHTML, /微風帶來雨的氣息/);
   typing.value = 'The city was still quiet when Mia opened her window.';
@@ -53,7 +53,7 @@ test('practice blocks paste and drop while allowing typing and deletion', async 
   typing.value += ' ';
   typing.dispatchEvent(new Event('input'));
   assert.match(elements.get('article-text').innerHTML, /class="now">微風帶來雨的氣息/);
-  assert.doesNotMatch(elements.get('article-text').innerHTML, /The city/);
+  assert.match(elements.get('article-text').innerHTML, /class="beside before"[^>]*>.*The city/);
   assert.match(typing.value, /window\. $/);
   typing.value = ''; typing.dispatchEvent(new Event('input'));
   for (const type of ['paste', 'drop']) {

@@ -34,6 +34,41 @@ export const residents = [
   { id:'hansel', title:GRIMM, look:'013320', does:['stretch', 'book'], line:'We will have some of this', name:['漢賽爾', 'ヘンゼル', '헨젤'], means:['我們來吃一點這個', 'これを少し食べよう', '우리 이거 좀 먹자'] },
   { id:'tailor', title:GRIMM, look:'161542', does:['laugh', 'music'], line:'who asked you to come?', name:['小裁縫', '小さな仕立屋', '꼬마 재봉사'], means:['誰叫你們來的？', '誰が来いと言った？', '누가 너희더러 오라고 했지?'] },
 ];
+// What some of them answer when spoken to, also in the words of their book.
+export const answers = {
+  alice:['Who in the world am I?', ['我到底是誰？', 'わたしはいったい誰なの？', '나는 도대체 누구지?']],
+  rabbit:['Oh my ears and whiskers, how late it’s getting!', ['我的耳朵和鬍鬚啊，怎麼這麼晚了！', 'ああ耳とひげにかけて、なんて遅くなったんだ！', '내 귀와 수염이여, 이렇게 늦어지다니!']],
+  hatter:['Your hair wants cutting', ['你的頭髮該剪了', '髪を切ったほうがいいね', '머리를 자를 때가 됐군']],
+  hare:['Then you should say what you mean', ['那你就該把意思說清楚', 'それなら思ったとおりに言うべきだ', '그럼 뜻하는 바를 말해야지']],
+  duchess:['Tut, tut, child!', ['嘖嘖，孩子！', 'ちっちっ、子どもね！', '쯧쯧, 얘야!']],
+  king:['If there’s no meaning in it', ['要是這裡面沒有意思', 'もし意味がないのなら', '거기에 아무 뜻이 없다면']],
+  holmes:['It is quite a three pipe problem', ['這得抽三斗菸才想得通', 'これはパイプ三服分の問題だ', '이건 파이프 세 대는 피워야 할 문제군']],
+  watson:['I have no doubt that I am very stupid', ['我一定是太笨了', '僕がひどく鈍いのは間違いない', '내가 무척 둔한 게 틀림없네']],
+  dorothy:['I am Dorothy, the Small and Meek.', ['我是桃樂絲，弱小又溫順。', 'わたしはドロシー、小さくておとなしい者です。', '저는 작고 온순한 도로시예요.']],
+  scarecrow:['I don’t know anything.', ['我什麼都不知道。', 'ぼくは何も知らないんだ。', '나는 아무것도 몰라.']],
+  woodman:['brains are not the best things in the world', ['腦子不是世上最好的東西', '脳みそが世界で一番いいものじゃない', '뇌가 세상에서 제일 좋은 건 아니야']],
+  north:['I am a good witch, and the people love me.', ['我是好女巫，大家都喜歡我。', 'わたしは良い魔女で、みんなに愛されています。', '나는 착한 마녀라서 사람들이 나를 사랑한단다.']],
+  oz:['I’m really a very good man', ['我其實是個很好的人', 'わたしは本当はとてもいい人間なのだ', '나는 사실 아주 좋은 사람이야']],
+  peter:['Second to the right', ['右邊第二顆', '右から二番目', '오른쪽에서 두 번째']],
+  wendy:['Boy, why are you crying?', ['小男孩，你為什麼在哭？', 'ねえ、どうして泣いているの？', '얘, 왜 울고 있니?']],
+  smee:['the clock will run down, and then he’ll get you.', ['等時鐘停了，他就會抓到你。', '時計が止まったら、やつに捕まりますぜ。', '시계가 멈추면 그놈이 선장님을 잡을 겁니다.']],
+  traveller:['Would you like to see the Time Machine itself?', ['你想看看時光機本身嗎？', 'タイム・マシンそのものを見たいかね？', '타임머신을 직접 보고 싶소?']],
+  filby:['You can show black is white by argument', ['你能用辯論把黑說成白', '議論でなら黒を白とも言える', '말로는 검은 것도 희다고 할 수 있지']],
+  doctor:['Don’t you think you would attract attention?', ['你不覺得這樣會引人注意嗎？', '人目を引くとは思わないかね？', '눈에 띌 거라고 생각하지 않소?']],
+  mind:['It would be remarkably convenient for the historian,', ['這對歷史學家可方便了，', '歴史家にはたいへん便利でしょうな、', '역사가에게는 무척 편리하겠군요,']],
+};
+// One thing to look at in each place, with a line from a book here that goes with it.
+export const sights = {
+  cafe:{ name:['老鋼琴', '古いピアノ', '낡은 피아노'], title:ALICE, line:'but I know I have to beat time when I learn music.', means:['可是我知道，學音樂的時候要打拍子。', 'でも、音楽を習うときは拍子を打たなくちゃいけないのは知ってるわ。', '하지만 음악을 배울 땐 박자를 쳐야 한다는 건 알아요.'] },
+  classroom:{ name:['黑板', '黒板', '칠판'], title:ALICE, line:'ever so many lessons to learn!', means:['有好多好多功課要學！', '覚えなくちゃいけない勉強が山ほど！', '배워야 할 공부가 얼마나 많은지!'] },
+  aquarium:{ name:['水母缸', 'くらげの水槽', '해파리 수조'], title:ALICE, line:'no wise fish would go anywhere without a porpoise.', means:['聰明的魚出門一定會帶著海豚。', '賢い魚は、イルカなしではどこへも行かないよ。', '현명한 물고기라면 돌고래 없이는 아무 데도 안 가지.'] },
+  greenhouse:{ name:['噴水池', '噴水', '분수'], title:HOLMES, line:'The whole garden has already been minutely examined.', means:['整座花園都已經仔細查過了。', '庭はもうすみずみまで調べてあります。', '정원 전체를 이미 샅샅이 조사했습니다.'] },
+  camp:{ name:['營火', 'たき火', '모닥불'], title:TIME, line:'For a little way the glare of my fire lit the path.', means:['我的火光照亮了前面一小段路。', '少しのあいだ、わたしの火の明かりが道を照らした。', '얼마 동안은 내 불빛이 길을 비춰 주었다.'] },
+  stars:{ name:['望遠鏡', '望遠鏡', '망원경'], title:TIME, line:'Above me shone the stars, for the night was very clear.', means:['星星在我頭上閃耀，因為那晚的天空非常清朗。', '頭上には星が輝いていた。とても澄んだ夜だったのだ。', '머리 위로 별이 빛났다. 무척 맑은 밤이었기 때문이다.'] },
+  beach:{ name:['海邊的火堆', '浜のたき火', '바닷가 모닥불'], title:TIME, line:'From the edge of the sea came a ripple and whisper.', means:['海的邊緣傳來漣漪和低語。', '海の際から、さざ波とささやきが聞こえてきた。', '바다 끝에서 잔물결과 속삭임이 들려왔다.'] },
+};
+// Where everyone is told to go when nobody is anywhere yet: one place a day, the same for all.
+export const tonight = (places, now = Date.now()) => places[Math.floor(now / 86400000) % places.length];
 export const LANGUAGES = ['zh', 'ja', 'ko'];
 // Everyone is in one place at a time; two or three to a place, on seats that differ each time.
 export function residentsIn(place, places, seats, slot) {

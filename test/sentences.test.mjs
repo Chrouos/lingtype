@@ -58,3 +58,21 @@ test('typographic punctuation becomes what a keyboard types', async () => {
   assert.equal(typeable('\u201cDon\u2019t stop\u2014ever\u2026\u201d she said\u00a0softly.'), '"Don\'t stop-ever..." she said softly.');
   assert.equal(typeable('plain text'), 'plain text');
 });
+
+test('one letter left out or too many counts once, and what follows is right again', () => {
+  const sentences = ['It was dark in the old house. ', 'The better letter came.'], text = sentences.join(''), advance = createSentenceInput(sentences);
+  const type = keys => [...keys].reduce((value, key) => advance(value, value + key), ''), wrong = value => [...value].filter((char, i) => char !== text[i]).length;
+  for (const [keys, slips] of [
+    ['It was drk in the old house. The better letter came.', 1], ['It ws dark in the old house. The better letter came.', 1], ['It was dark inthe old house. The better letter came.', 1],
+    ['It was dark in the old house The better letter came.', 1], ['It was dark in the old hous. The better letter came.', 1], ['It was dark in the old house. The beter leter came.', 2],
+    ['It was darrk in the old house. The better letter came.', 0], ['It wwas dark in the old house. The betterr letter came.', 0],
+  ]) { const value = type(keys); assert.equal(value.length, text.length, keys); assert.equal(wrong(value), slips, `${keys} -> ${JSON.stringify(value)}`); }
+  assert.equal(wrong(type('It was dark in the old housee. The better letter came.')), 0, 'one too many before the full stop'); assert.equal(type('It was dark in the old house.. The better letter came.'), text);
+  // Whoever notices late goes back as many letters as they typed, and is where they think they are.
+  const back = 'It was drk <<<ark in the old house. The better letter came.'; assert.equal([...back].reduce((value, key) => key === '<' ? advance(value, value.slice(0, -1)) : advance(value, value + key), ''), text);
+  // Several slips one after another cost those letters, and not the rest of the passage.
+  assert.ok(wrong(type('It was drk inn te old huse. The better letter came.')) <= 6, 'many slips in one sentence');
+  // A wrong letter, or two changed about, is only wrong where it is.
+  assert.equal(wrong(type('It was dqrk in the old house. The better letter came.')), 1); assert.equal(wrong(type('It was dakr in teh old house. The better letter came.')), 4);
+  assert.equal(type(text), text);
+});

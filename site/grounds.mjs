@@ -14,6 +14,8 @@ const X0 = -60, X1 = 60, Z0 = -40, Z1 = 46;
 const floor = (s, planks) => s.fill(X0, X1, -4, -1, Z0, Z1, (x, y, z) => y < -1 ? '#6d6785' : planks[(Math.floor(z / 4) + (x % 23 === 0 ? 1 : 0)) & 3]);
 const walls = (s, high, upper, lower) => { const paint = (x, y, z) => y === high ? CREAM : y === 12 ? CREAM : y < 12 ? lower : typeof upper === 'function' ? upper(x + z + 100, y) : upper; s.fill(X0, X1, 0, high, Z0, Z0, paint).fill(X0, X0, 0, high, Z0, Z1, paint); };
 const chair = (s, x, z, color) => s.fill(x - 4, x + 4, 4, 5, z - 2, z + 5, color).fill(x - 4, x + 4, 6, 13, z - 3, z - 2, color).fill(x - 4, x - 3, 0, 3, z - 2, z - 1, IRON).fill(x + 3, x + 4, 0, 3, z - 2, z - 1, IRON).fill(x - 4, x - 3, 0, 3, z + 4, z + 5, IRON).fill(x + 3, x + 4, 0, 3, z + 4, z + 5, IRON);
+// The same chair turned to face along the table, to the right (1) or the left (-1).
+const sideChair = (s, x, z, way, color) => { const fill = (a, b, y0, y1, z0, z1, c) => s.fill(x + Math.min(a * way, b * way), x + Math.max(a * way, b * way), y0, y1, z + z0, z + z1, c); fill(-2, 5, 4, 5, -4, 4, color); fill(-3, -2, 6, 13, -4, 4, color); for (const a of [-2, 4]) for (const b of [-4, 3]) fill(a, a + 1, 0, 3, b, b + 1, IRON); };
 const armchair = (s, x, z, color, cushion) => s.fill(x - 6, x + 6, 0, 5, z - 3, z + 5, color).fill(x - 4, x + 4, 5, 5, z - 3, z + 5, cushion).fill(x - 6, x + 6, 6, 14, z - 5, z - 4, color).fill(x - 6, x - 5, 6, 8, z - 3, z + 4, color).fill(x + 5, x + 6, 6, 8, z - 3, z + 4, color);
 const bench = (s, x, z, low = 0) => s.fill(x - 6, x + 6, low + 4, low + 5, z - 2, z + 5, OAK).fill(x - 6, x + 6, low + 7, low + 12, z - 3, z - 3, OAK).fill(x - 6, x - 5, low, low + 3, z - 2, z + 4, IRON).fill(x + 5, x + 6, low, low + 3, z - 2, z + 4, IRON);
 const leaves = (s, x, y, z, r, count, colors = LEAVES) => { for (let i = 0; i < count; i++) { const a = chance() * 6.3, b = Math.acos(chance() * 2 - 1), d = r * (.7 + chance() * .3); s.set(Math.round(x + Math.cos(a) * Math.sin(b) * d), Math.round(y + Math.cos(b) * d * .85), Math.round(z + Math.sin(a) * Math.sin(b) * d), pick(colors)); } };
@@ -82,8 +84,11 @@ function cafe(s) {
   s.fill(32, 50, 18, 38, -39, -39, OAK).fill(33, 49, 19, 37, -39, -38, '#27303a'); for (const y of [33, 29, 25, 21]) for (let x = 35; x < 48; x++) if (chance() > .3) s.set(x, y, -37, y === 33 ? '#ffe08a' : '#f1e8d8');
   // An old piano against the wall.
   s.fill(-59, -50, 0, 20, 14, 38, '#4a2f2a').fill(-50, -45, 10, 11, 14, 38, '#4a2f2a').fill(-49, -46, 12, 12, 15, 37, (x, y, z) => z % 3 ? '#fff6e2' : '#2a2030').fill(-51, -51, 15, 18, 22, 30, '#fff6e2');
-  for (const [x, z] of [[-26, 8], [10, 8], [44, 4], [-8, 36], [28, 36]]) s.fill(x - 7, x + 7, 9, 10, z - 6, z + 6, (a, y, b) => Math.hypot(a - x, b - z) > 6.6 ? null : CREAM).fill(x, x, 0, 8, z, z, IRON).fill(x - 3, x + 3, 0, 0, z - 3, z + 3, IRON).fill(x - 3, x - 2, 11, 12, z + 1, z + 2, '#d9604f').fill(x + 2, x + 4, 11, 11, z - 1, z + 1, '#8a5f48').fill(x, x, 11, 13, z - 2, z - 2, '#4f9a5f').set(x, 14, z - 2, pick(PETALS));
-  for (const [x, z] of SEATS.cafe) chair(s, x, z, '#3f8d84');
+  // The long table, laid for six.
+  s.fill(-25, 24, 9, 10, 12, 23, '#c98a4e').fill(-25, 24, 10, 10, 16, 19, CREAM); for (const x of [-24, 22]) for (const z of [13, 21]) s.fill(x, x + 1, 0, 8, z, z + 1, IRON);
+  for (const x of [-20, -7, 6, 19]) s.fill(x - 3, x - 2, 11, 12, 13, 14, pick(['#d9604f', '#5b86c4', '#e9b44f'])).fill(x + 1, x + 3, 11, 11, 13, 14, '#8a5f48'); s.fill(-1, 1, 11, 13, 17, 18, '#4f9a5f').set(0, 14, 17, pick(PETALS)).set(-1, 14, 18, pick(PETALS));
+  for (const [x, z] of [[46, 2], [24, 38]]) s.fill(x - 7, x + 7, 9, 10, z - 6, z + 6, (a, y, b) => Math.hypot(a - x, b - z) > 6.6 ? null : CREAM).fill(x, x, 0, 8, z, z, IRON).fill(x - 3, x + 3, 0, 0, z - 3, z + 3, IRON).fill(x - 3, x - 2, 11, 12, z + 1, z + 2, '#d9604f').fill(x + 2, x + 4, 11, 11, z - 1, z + 1, '#8a5f48').fill(x, x, 11, 13, z - 2, z - 2, '#4f9a5f').set(x, 14, z - 2, pick(PETALS));
+  for (const [x, z, turn] of SEATS.cafe) if (turn) sideChair(s, x, z, Math.sign(turn), '#3f8d84'); else chair(s, x, z, '#3f8d84');
   for (let x = X0 + 1; x <= X1; x++) { const y = 42 - Math.round(5 * Math.sin((x + 60) % 30 / 30 * Math.PI)); s.set(x, y, -14, IRON); if ((x + 60) % 8 === 4) s.fill(x, x + 1, y - 2, y - 1, -14, -14, LIT, true); }
   s.fill(X1, X1, 0, 42, -14, -14, IRON); pot(s, 54, -30, 22); pot(s, -54, -34, 20);
 }
@@ -162,7 +167,7 @@ export const SEATS = {
   beach:[[-52, 2], [-30, -8], [-12, -14], [14, -14], [32, -8], [54, -4], [-36, 22, .5], [-22, 38, .5], [30, 22, -.5], [46, 32, -.4]],
   library:[[-34, 22], [-20, 22], [-6, 22], [8, 22], [22, 22], [-27, 42], [-12, 42], [3, 42], [18, 42], [36, 30]],
   bookstore:[[-42, -18], [-20, -18], [2, -18], [42, -8], [-38, 8], [-14, 6], [12, 4], [32, 14], [-34, 32], [28, 34]],
-  cafe:[[-40, 4], [-12, 4], [-4, 4], [24, 4], [36, -10], [54, -6], [-22, 32], [6, 32], [14, 32], [42, 32]],
+  cafe:[[-20, 6], [-7, 6], [6, 6], [19, 6], [-33, 17, Math.PI / 2], [32, 17, -Math.PI / 2], [38, -12], [54, -8], [10, 34], [38, 34]], // six round the long table, and two tables for two
   parlour:[[-40, -16], [-20, -16], [38, -14], [54, 4, -.4], [-40, 14, .4], [32, 14, -.4], [-30, 36, .4], [-8, 36], [14, 36], [38, 36, -.3]],
   camp:[[-20, -12, .3], [0, -16], [20, -12, -.3], [-38, 0, .7], [38, 0, -.7], [-44, 20, 1], [44, 20, -1], [-28, 36, .8], [28, 36, -.8], [-2, 40]],
   stars:[[-50, -6], [-28, -10], [30, -10], [52, 20], [-54, 24], [-26, 22], [0, 2], [4, 32], [34, 14], [-18, 44]],
@@ -207,7 +212,7 @@ export function buildGround(name, away, room) {
   if (build) build(s, room); else for (const [x, z] of SEATS.library) bench(s, x, z, -4);
   if (build && !['camp', 'beach', 'stars'].includes(name)) for (let i = 0; i < 60; i++) { const a = chance() * 6.28, x = Math.round(Math.cos(a) * 76), z = Math.round(Math.sin(a) * 60); if (x > X0 - 2 && x < X1 + 2 && z > Z0 - 2 && z < Z1 + 2) continue; s.fill(x, x, -4, -3, z, z, '#4f9a5f'); if (chance() > .4) s.set(x, -2, z, pick(PETALS)); }
   group.add(s.build(true, away, true)); lively[name]?.((one, move) => { group.add(one); moving.push(move); });
-  group.position.set(at[0], 0, at[1]); return Object.assign(group, { animate:time => { for (const move of moving) move(time); } });
+  group.position.set(at[0], 0, at[1]); group.userData.solid = s.solid(1, 4).concat(GROUNDS[name].dry ? [] : s.solid(0, 0)).map(([x, z]) => [x + at[0], z + at[1]]); return Object.assign(group, { animate:time => { for (const move of moving) move(time); } });
 }
 // Where a reader comes in: from the front, or round the side that is nearest the road.
 export const arrival = name => { const [x, z] = GROUNDS[name].at; return name === 'library' ? [x + 30, z + 40] : [x - 14, z + 56]; };

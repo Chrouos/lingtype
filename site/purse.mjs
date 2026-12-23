@@ -1,11 +1,11 @@
 // Coins earned by reading, sharing and writing, and what they have bought. Kept in this browser, like the reading record.
 import { FREE, PAINT, PLACE, codeOf, pieceOf, placeOf, put } from './decor.mjs';
 
-export const LOOK = /^[0-7]{3}[0-9ab][0-7][0-9ab]$/;
+export const LOOK = /^[0-7][0-9a-f]{5}$/;
 const KEY = 'lingtype-purse', CHARS_PER_COIN = 20, PAID_KEPT = 500;
-export const REWARDS = { goal:20, note:15, share:50 };
+export const REWARDS = { goal:20, note:15, share:50, relay:10 };
 // So that sharing for its own sake does not pay.
-const PER_DAY = { goal:1, note:5, share:3 };
+const PER_DAY = { goal:1, note:5, share:3, relay:3 };
 // `kind` says what a thing is used for. Whatever costs nothing is there from the start.
 // `digit` is how a piece of clothing is written in a look.
 export const WARES = [
@@ -18,6 +18,9 @@ export const WARES = [
   ['petbed', 'piece', 120], ['corner-globe', 'piece', 150], ['telescope', 'piece', 240], ['corner-tank', 'piece', 260], ['clock', 'piece', 280], ['corner-gramophone', 'piece', 320],
 ].map(([id, kind, price, digit]) => ({ id, kind, price, digit }));
 export const ROOM = ['chairs', 'rug', 'wall'];
+const FREE_LOOKS = { skin:'01234567', hair:'0123456789abcdef', dye:'0123456789abcdef', legs:'0123456789abcdef', top:'01234567cdef', hat:'01234567cdef' };
+// A look for somebody new, out of what is free.
+export const anyLook = () => ['skin', 'hair', 'dye', 'top', 'legs', 'hat'].map(part => FREE_LOOKS[part][Math.floor(Math.random() * FREE_LOOKS[part].length)]).join('');
 const wareOf = id => WARES.find(ware => ware.id === id), isKind = (id, kind) => wareOf(id)?.kind === kind;
 const whole = value => Number.isSafeInteger(value) && value >= 0;
 
@@ -66,7 +69,7 @@ export function createPurse({ storage, chars = 0, today, paint = '0000', place =
     arrange(place) { if (PLACE.test(place) && stands(place, owns)) save({ ...state, room:{ ...state.room, place } }); },
     // Paint costs nothing. It goes over a wallpaper, which stays owned.
     paint(value, wall = false) { if (PAINT.test(value)) save({ ...state, room:{ ...state.room, paint:value, ...(wall ? { wall:'wall' } : {}) } }); },
-    // What a part of the reader's look can be: eight to begin with, and what was bought.
-    choices:part => [...'01234567', ...WARES.filter(ware => ware.kind === part && owns(ware.id)).map(ware => ware.digit)],
+    // What a part of the reader's look can be: what is free, and then what was bought.
+    choices:part => [...FREE_LOOKS[part], ...WARES.filter(ware => ware.kind === part && owns(ware.id)).map(ware => ware.digit)],
   };
 }

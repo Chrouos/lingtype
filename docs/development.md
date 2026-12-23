@@ -43,11 +43,15 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 |---|---|
 | `server.py` | HTTP 路由、連線限制和安全標頭 |
 | `public_library.py` | 公開的書、留言、排行和客廳的 SQLite 儲存 |
-| `places.py` | 座位和同座的人，只存在記憶體 |
+| `places.py` | 座位、散步的人、位置和說的話，只存在記憶體 |
+| `relay.py` | 打字接力：從書裡取句子、輪到誰、誰離開 |
 | `importers.py`、`arxiv_import.py` | 把檔案、網頁、字幕和論文轉成文字 |
 | `translate.py` | 免費翻譯服務的備援順序 |
 | `site/app.mjs` | 頁面進入點，連接其他模組 |
 | `site/home.mjs`、`site/house.mjs`、`site/grounds.mjs` | 世界的物件、小屋和其他地點 |
+| `site/footing.mjs` | 哪裡可以走，以及繞過東西的路 |
+| `site/company.mjs` | 和伺服器同步附近的人、位置和說的話 |
+| `site/relay.mjs` | 打字接力的面板和輸入 |
 | `site/purse.mjs`、`site/shop.mjs` | 錢幣、商品價格和商城 |
 | `site/pixels.mjs` | 選單和名牌上的像素圖示 |
 | `site/moment.mjs`、`site/cast.mjs` | 書中人物、讀者的 NPC 和現在的天氣 |

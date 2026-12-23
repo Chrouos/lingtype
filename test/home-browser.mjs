@@ -54,7 +54,7 @@ try {
   // The book in hand is on show, and can be read or changed from there.
   assert.match(await page.eval(() => document.getElementById('carried').textContent), new RegExp(await page.eval(() => document.getElementById('carried').title)));
   assert.ok(await page.eval(() => document.getElementById('carried').title.length > 0 && document.getElementById('carried').getBoundingClientRect().width > 80), 'the book in hand is shown');
-  await page.eval(() => document.getElementById('carried').click()); assert.ok(await page.eval(() => document.querySelector('#world-ring [data-read]') && document.querySelector('#world-ring [data-swap]')), 'read it or change it'); await page.eval(() => document.getElementById('carried').click()); assert.equal(await page.eval(() => document.getElementById('world-ring').hidden), true);
+  await page.eval(() => document.getElementById('carried').click()); assert.ok(await page.eval(() => document.querySelector('#world-ring [data-read]') && document.querySelector('#world-ring [data-swap]')), 'read it or change it'); await pause(300); await shot('h1b-hand'); await page.eval(() => document.getElementById('carried').click()); assert.equal(await page.eval(() => document.getElementById('world-ring').hidden), true);
 
   // Going up to the bookcase opens it; Escape and a click on the world beside it both go back.
   await click('shelf'); await pause(500); assert.equal(await hash(), '#shelf'); await shot('h1-shelf');
@@ -72,7 +72,7 @@ try {
   await go('me'); await pause(300);
   const before = await page.eval(() => localStorage.getItem('lingtype-look'));
   await page.eval(() => { document.querySelector('[data-part="hat"][data-step="1"]').click(); const name = document.getElementById('look-name'); name.value = 'Mina'; name.dispatchEvent(new Event('change', { bubbles:true })); });
-  const look = await page.eval(() => localStorage.getItem('lingtype-look')); assert.match(look, /^[0-7]{6}$/); assert.notEqual(look, before); await pause(900); await shot('h2-me');
+  const look = await page.eval(() => localStorage.getItem('lingtype-look')); assert.match(look, /^[0-7][0-9a-f]{5}$/); assert.notEqual(look, before); await pause(900); await shot('h2-me');
   await escape(); await pause(200); assert.equal(await page.eval(() => document.getElementById('wardrobe').hidden), true);
 
   // A library book, begun, is the one the chair goes on with.
@@ -87,9 +87,9 @@ try {
   await escape(); await pause(1500);
 
   // Out on the road with the book in hand, and on foot to the classroom, where someone is reading.
-  const other = { visitor:guest, seat:1, name:'Weena', look:guestLook, bookId:id, at:3, of:52, status:'tea', note:'So good!' }, mineIn = state => state.people.find(person => person.name === 'Mina'), at = seat => `seat:classroom:${seat}`;
+  const other = { visitor:guest, seat:1, name:'Weena', look:guestLook, bookId:id, at:3, of:52, status:'tea', note:'So good!', x:308, z:-117 }, mineIn = state => state.people.find(person => person.name === 'Mina'), at = seat => `seat:classroom:${seat}`;
   await place('classroom', 'sync', other);
-  await click('road'); await wait(() => /1/.test(document.querySelector('[data-thing="ground:classroom"]')?.textContent), 'the map says who is where');
+  await go('balloon'); await pause(500); assert.equal(await page.eval(() => document.getElementById('world-things').classList.contains('waiting')), true, 'the view is still on its way out, once and not in a jump'); await wait(() => !document.getElementById('world-things').classList.contains('waiting'), 'and stands still'); await wait(() => /1/.test(document.querySelector('[data-thing="ground:classroom"]')?.textContent), 'the map says who is where');
   assert.match(await page.eval(() => document.getElementById('home-message').textContent), /The Time Machine/); assert.equal(await page.eval(() => document.querySelectorAll('[data-thing^="ground:"]').length), 11); await pause(2200); await shot('h3-map');
   await click('ground:classroom'); await pause(600); assert.equal(await page.eval(() => document.querySelectorAll('.thing').length), 0, 'on the way nothing is asked');
   await wait(() => /Weena/.test(document.querySelector('[data-thing="seat:classroom:1"]')?.textContent), 'the other reader'); await pause(2200);
@@ -125,20 +125,18 @@ try {
   // Back in the classroom the seat is kept; leaving frees it.
   await page.eval(() => document.getElementById('nav-world').click()); await pause(400); assert.ok(await page.eval(seat => document.querySelector(`[data-thing="seat:classroom:${seat}"].person`) !== null, seat));
   await escape(); await pause(400); assert.equal((await place('classroom', 'sync', other)).people.length, 1);
-  await escape(); await pause(300); assert.ok(await name('shelf')); assert.equal(await page.eval(() => document.getElementById('nav-world').hidden), true);
-  // What looks like a way out is one: the balloon, and any stone of the road.
+  await escape(); await pause(300); assert.equal(await page.eval(() => document.getElementById('talk').hidden), false, 'on foot Escape takes nobody home'); await page.eval(() => document.getElementById('nav-world').click()); await pause(300); assert.ok(await name('shelf')); assert.equal(await page.eval(() => document.getElementById('nav-world').hidden), true);
+  // What looks like a way out is one: the balloon, and the signpost. The town is not in sight before that.
   const mouse = async (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button:type === 'mouseMoved' ? 'none' : 'left', clickCount:type === 'mouseMoved' ? 0 : 1 }), hit = async (x, y) => { await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); };
   await pause(6000); await shot('h5a-ways'); assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.thing:not(.person,.seat)')].filter(node => !node.matches(':hover,:focus-visible,.pointed,.near') && getComputedStyle(node).opacity !== '0').map(node => node.dataset.thing)), [], 'nothing says its name until it is pointed at');
   const [bx, by] = await page.eval(() => { const box = document.querySelector('[data-thing="balloon"]').getBoundingClientRect(); return [box.left + box.width / 2, box.bottom + 40]; });
   await hit(bx, by); await wait(() => document.querySelector('[data-thing="ground:beach"]'), 'the balloon leads out'); await escape(); await pause(2500);
-  const stones = []; for (let y = 880; y > 560; y -= 12) { await mouse('mouseMoved', 420, y); if (await page.eval(() => document.querySelector('.thing.near')?.dataset.thing === 'road')) stones.push(y); }
-  assert.ok(stones.length > 0 && stones.length < 8, `the road is a line, not a field: ${stones}`); await hit(420, stones[0]); await wait(() => document.querySelector('[data-thing="ground:beach"]'), 'the road leads out'); await escape(); await pause(300);
-  // A cottage in the street answers whoever knocks.
-  const cottage = await page.eval(() => { const box = document.querySelector('[data-thing="cottage:2"]').getBoundingClientRect(); return [box.left + box.width / 2, box.bottom + 60]; });
-  await hit(...cottage); await wait(() => document.getElementById('home-message').textContent.length > 8 && document.querySelector('.thing.near')?.dataset.thing.startsWith('cottage'), 'a cottage answers');
+  assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.thing')].map(node => node.dataset.thing).filter(id => id === 'library' || id.startsWith('cottage'))), [], 'at home there is only the house');
+  const [sx, sy] = await page.eval(() => { const box = document.querySelector('[data-thing="road"]').getBoundingClientRect(); return [box.left + box.width / 2, box.bottom + 14]; });
+  await hit(sx, sy); await wait(() => document.querySelector('[data-thing="self"]') && !document.getElementById('talk').hidden, 'the signpost is gone to on foot'); await wait(() => document.querySelector('[data-thing^="ground:"]'), 'and leads out to the town'); await pause(1500); await shot('h5a-out'); await page.eval(() => document.getElementById('nav-world').click()); await pause(300);
   // The bookstore has its own shelf, and leaving it leads back into the store.
-  await go('road'); await pause(300); await go('ground:bookstore'); await wait(() => document.querySelector('[data-thing="shelves"]'), 'in the store'); await go('shelves'); await pause(700);
-  assert.match(await page.eval(() => document.getElementById('public-heading').textContent), /書店/); await shot('h5b-store'); await escape(); await pause(300); assert.ok(await name('shelves')); await escape(); await escape(); await pause(300);
+  await go('balloon'); await pause(300); await go('ground:bookstore'); await wait(() => document.querySelector('[data-thing="shelves"]'), 'in the store'); await go('shelves'); await pause(700);
+  assert.match(await page.eval(() => document.getElementById('public-heading').textContent), /書店/); await shot('h5b-store'); await escape(); await pause(300); assert.ok(await name('shelves')); await page.eval(() => document.getElementById('nav-world').click()); await pause(300);
 
   // Inside the house it can be painted, and the way back is one step at a time.
   const room = () => page.eval(() => JSON.parse(localStorage.getItem('lingtype-purse') || '{}').room);
@@ -151,7 +149,7 @@ try {
   assert.ok(await page.eval(() => document.querySelector('[data-thing="room"]') !== null && !document.querySelector('[data-thing="me"]')), 'back inside'); await escape(); await pause(300); assert.ok(await name('me'), 'outside again');
 
   // The living room: shut it is one's own; open, whoever has the link comes in and finds the library books.
-  await go('road'); await pause(300); await go('ground:parlour'); await wait(() => document.querySelector('[data-thing="door2"]'), 'in the living room'); await pause(800); await shot('h5c-parlour');
+  await go('balloon'); await pause(300); await go('ground:parlour'); await wait(() => document.querySelector('[data-thing="door2"]'), 'in the living room'); await pause(800); await shot('h5c-parlour');
   await go('seat:parlour:4'); await wait(() => !document.getElementById('world-ring').hidden, 'seated at home'); await escape();
   await go('door2'); await pause(200); await page.eval(() => document.querySelector('[data-invite]').click()); await wait(() => JSON.parse(localStorage.getItem('lingtype-home') || '{}').code, 'the door is open');
   const code = await page.eval(() => JSON.parse(localStorage.getItem('lingtype-home')).code), visiting = seat => place('home', 'sync', { visitor:guest, room:code, seat, name:'Weena', look:guestLook });

@@ -26,8 +26,8 @@ test('a thing is bought once, used only when owned, and never on credit', () => 
   const storage = memory(), purse = open(storage, 3200);
   assert.equal(purse.coins, 160); assert.equal(purse.use('fox'), false); assert.equal(purse.buy('fox'), false); assert.equal(purse.buy('shiba'), true); assert.equal(purse.buy('shiba'), false); assert.equal(purse.coins, 10);
   assert.equal(purse.pet, 'cat'); assert.equal(purse.use('shiba'), true); assert.equal(open(storage).pet, 'shiba'); assert.equal(purse.use('cat'), true); assert.equal(purse.buy('nothing'), false);
-  assert.deepEqual(purse.choices('top'), [...'01234567']);
-  const rich = open(memory(), 1e6); rich.buy('robe'); assert.deepEqual(rich.choices('top'), [...'01234567b']); assert.deepEqual(rich.choices('hat'), [...'01234567']);
+  assert.deepEqual(purse.choices('top'), [...'01234567cdef']);
+  const rich = open(memory(), 1e6); rich.buy('robe'); assert.deepEqual(rich.choices('top'), [...'01234567cdefb']); assert.deepEqual(rich.choices('hat'), [...'01234567cdef']);
 });
 test('a damaged or invented purse is not believed', () => {
   const storage = memory(); open(storage, 2000); const good = JSON.parse(storage.data['lingtype-purse']); assert.ok(validPurse(good));
@@ -41,7 +41,7 @@ test('everything for sale has a picture, a name in each language, and a look tha
   }
   for (const [id, [rows]] of Object.entries(GOODS)) assert.equal(new Set(rows.map(row => row.length)).size, 1, id);
   for (const id of Object.keys(GOODS)) assert.ok(!picture(id).includes('undefined'), id);
-  assert.doesNotMatch('800000', LOOK); assert.doesNotMatch('000c00', LOOK);
+  assert.doesNotMatch('800000', LOOK); assert.doesNotMatch('000g00', LOOK);
 });
 test('paint is free, goes over a wallpaper that stays owned, and earlier purses get their own', () => {
   const storage = memory(), purse = open(storage, 1e6); purse.buy('wall-rose'); purse.use('wall-rose'); const { coins } = purse;

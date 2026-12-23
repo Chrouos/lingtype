@@ -33,7 +33,7 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     sound.setScene(mood.sound && mood.sceneVolume && !globalThis.document?.hidden ? heard : []);
     paintMenu();
   }
-  function change(next) { mood = { ...mood, ...next }; saveMood(storage, mood); apply(); if ('scene' in next || 'recall' in next) onScene(mood.scene); }
+  function change(next) { mood = { ...mood, ...next }; saveMood(storage, mood); apply(); if (['scene', 'recall', 'around'].some(field => field in next)) onScene(mood.scene); }
   function say(text, time = 2600) {
     const bubble = get('cat-says'); if (!bubble) return;
     clearTimeout(bubbleTimer); bubble.textContent = text; bubble.hidden = !text || !mood.companion;
@@ -76,7 +76,7 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     pet() { sound.unlock(); sound.play(mood.keys, 'purr'); feel('happy', 2.6); say(t('cat.petted')); },
     // Whether sentences read tonight come back to be remembered.
     asks:() => reading && mood.scene === 'house' && mood.recall,
-    reading:() => reading, sky,
+    reading:() => reading, sky, around:() => mood.around,
     // The place of the world the reader is in, if not the house.
     at(name) { if (place !== name) { place = name; apply(); } },
     world:() => worlds.house || null,
@@ -97,7 +97,7 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
       if (kind === 'error') { feel('oops', .9); return; }
       if (kind === 'erase') return;
       worlds.train?.then(train => train?.drive()); feel('type', 1.2);
-      if (isRunMilestone(run)) { sound.play(mood.keys, 'run'); feel('happy', 2.6); say(t('cat.run', { n:run })); }
+      if (isRunMilestone(run)) { sound.play(mood.keys, 'run'); feel('happy', 2.6); if (!place) say(t('cat.run', { n:run })); }
     },
     sentence() { sound.play(mood.keys, 'sentence'); },
     finished() { feel('happy', 3); say(t('cat.done')); },

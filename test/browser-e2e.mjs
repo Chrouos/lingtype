@@ -31,8 +31,8 @@ try {
   assert.equal(await text('nav-shelf'), '我的書櫃');
   assert.equal(await page.eval(`getComputedStyle(document.body).fontFamily.includes('Geist')`), true);
 
-  // Only the current sentence and its translation appear.
-  assert.equal(await page.eval(`document.querySelector('#article-text .s.up')`), null);
+  // The next sentence is in sight beside the current one, without a translation.
+  assert.equal(await page.eval(`document.querySelectorAll('#article-text .after .s.up').length`), 1);
   assert.match(await page.eval(`document.querySelector('#article-text .tr .now').textContent`), /^城市仍然安靜時/);
   assert.doesNotMatch(await page.eval(`document.querySelector('#article-text .tr').textContent`), /微風帶來雨的氣息/);
   await shot('desktop-article-start');
@@ -72,7 +72,7 @@ try {
   await type(' ');
   assert.match(await text('article-text'), /微風帶來雨的氣息/);
   assert.equal(await text('reader-crumb'), '第 2／2 句');
-  assert.equal(await page.eval(`document.querySelector('#article-text .done-sentence')`), null);
+  assert.match(await page.eval(`document.querySelector('#article-text .before .done-sentence').textContent`), /\S/, 'what was just read stays in sight');
   assert.match(await page.eval(`document.querySelector('#article-text .current-sentence').textContent`), /^A gentle breeze/);
   assert.match(await page.eval(`document.querySelector('#article-text .tr .now').textContent`), /^微風帶來雨的氣息/);
   await shot('desktop-article-second');
@@ -318,7 +318,7 @@ try {
   await upload(`${out}/clip.srt`);
   assert.equal(await page.eval(`document.getElementById('lesson').selectedOptions[0].textContent`), 'clip');
   assert.match(await text('article-text'), /The tide came in slowly\./);
-  assert.doesNotMatch(await text('article-text'), /Nobody noticed at first\./);
+  assert.doesNotMatch(await page.eval(`document.querySelector('#article-text .para').textContent`), /Nobody noticed at first\./);
 
   // A YouTube link brings its English subtitles, titled after the video, with a link back to it.
   if (process.env.LINGTYPE_SKIP_NETWORK !== '1') {

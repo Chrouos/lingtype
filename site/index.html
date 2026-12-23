@@ -36,6 +36,8 @@
 <p id="cat-says" class="cat-says" aria-hidden="true" hidden></p>
 <button id="sound-toggle" class="sound-toggle" type="button" aria-pressed="true" data-i18n-aria="world.sound" aria-label="環境音"></button>
 <div id="world-things" class="world-things" data-i18n-aria="world.title" role="group" aria-label="我的小屋"></div>
+<ol id="talk-log" class="talk-log" aria-live="polite" data-i18n-aria="talk.log" aria-label="附近的對話" hidden></ol>
+<form id="talk" class="talk" hidden><input id="talk-text" maxlength="120" autocomplete="off" enterkeyhint="send" data-i18n-placeholder="talk.hint" placeholder="說話，附近的人聽得到" data-i18n-aria="talk.hint" aria-label="說話"><button data-i18n="talk.send">說</button></form>
 <main id="main-content" tabindex="-1">
   <p id="lock-warning" class="notice" role="status" hidden></p>
   <div id="view-practice" class="view" hidden>
@@ -118,7 +120,7 @@
                 <h2 data-i18n="mood.keys">打字音</h2>
                 <div class="mood-keys" role="group" data-i18n-aria="mood.keys" aria-label="打字音"><button type="button" data-mood="keys" data-value="soft" aria-pressed="false"><span data-i18n="mood.keys.soft">柔軸鍵盤</span></button><button type="button" data-mood="keys" data-value="typewriter" aria-pressed="false"><span data-i18n="mood.keys.typewriter">打字機</span></button><button type="button" data-mood="keys" data-value="bubble" aria-pressed="false"><span data-i18n="mood.keys.bubble">泡泡</span></button><button type="button" data-mood="keys" data-value="music" aria-pressed="false"><span data-i18n="mood.keys.music">音樂盒</span></button><button type="button" data-mood="keys" data-value="off" aria-pressed="false"><span data-i18n="mood.keys.off">關閉</span></button></div>
                 <label class="mood-volume"><span data-i18n="mood.keyVolume">打字音量</span><input type="range" min="0" max="100" step="5" data-volume="keyVolume"></label>
-                <div class="mood-foot"><button type="button" data-mood="companion" data-value="true" aria-pressed="true" data-i18n="mood.companion">寵物陪讀</button><button type="button" data-mood="recall" data-value="true" aria-pressed="false" data-i18n="mood.recall">句子會回來問我</button><button type="button" id="mood-fullscreen" data-i18n="mood.fullscreen">全螢幕</button></div>
+                <div class="mood-foot"><button type="button" data-mood="companion" data-value="true" aria-pressed="true" data-i18n="mood.companion">寵物陪讀</button><button type="button" data-mood="recall" data-value="true" aria-pressed="false" data-i18n="mood.recall">句子會回來問我</button><button type="button" data-mood="around" data-value="true" aria-pressed="true" data-i18n="mood.around">顯示前後文</button><button type="button" id="mood-fullscreen" data-i18n="mood.fullscreen">全螢幕</button></div>
               </div>
             </details>
             <details class="menu" id="more-menu">
@@ -189,6 +191,12 @@
     <h1 id="world-heading" class="sr-only" data-i18n="world.title">我的小屋</h1>
     <p id="home-message" class="message" role="status"></p>
     <p id="world-waiting" class="world-waiting"><span data-picture="hut" aria-hidden="true"></span><span data-i18n="world.waiting">正在點亮小屋…</span></p>
+    <button id="lead" class="lead" type="button" hidden></button>
+    <section id="relay" class="relay" data-i18n-aria="relay.title" aria-label="打字接力" hidden>
+      <p id="relay-head" class="relay-head"></p><ol id="relay-players" class="relay-players"></ol>
+      <div class="relay-text"><div id="relay-line"></div><input id="relay-text" data-i18n-aria="relay.field" aria-label="接力打字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <p id="relay-state" class="relay-state" role="status"></p><div id="relay-acts" class="relay-acts"></div>
+    </section>
     <div id="world-ring" class="world-ring" role="group" data-i18n-aria="place.ring" aria-label="你想做什麼" hidden></div>
     <div id="wardrobe" class="dressing" hidden><div id="cast-tabs" class="cast-tabs" role="group" data-i18n-aria="cast.tabs" aria-label="選擇人物"></div><label id="look-own"><span class="sr-only" data-i18n="look.name">名字</span><input id="look-name" maxlength="40" autocomplete="off" data-i18n-placeholder="look.name" placeholder="名字"></label><ul id="wardrobe-parts"></ul><form id="cast-form" class="cast-form" hidden></form></div>
   </section>
