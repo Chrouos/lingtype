@@ -20,6 +20,7 @@ try {
   await page.goto(base, { settleMs:300 });
   await page.eval('localStorage.clear()');
   await page.goto(`${base}?shelf=${Date.now()}#public`, { settleMs:800 });
+  for (let i = 0; i < 80 && await page.eval(() => document.querySelectorAll('#public-books .shelf-book h3').length < 2 || !/WPM/.test(document.getElementById('public-ranking').textContent)); i++) await new Promise(resolve => setTimeout(resolve, 100));
   const shelf = await page.eval(() => ({ books:[...document.querySelectorAll('#public-books .shelf-book h3')].map(node => node.textContent), ranking:document.getElementById('public-ranking').textContent, filters:document.getElementById('public-filters').textContent }));
   assert.ok(shelf.books.length >= 2, 'the shelf lists shared books');
   assert.match(shelf.ranking, /WPM/);

@@ -5,14 +5,17 @@ export const NOTE = 60, SAID = 120;
 // The open world is one: whoever gets up from a seat walks on among the same people.
 const CLOSED = 'home', HEARD_FOR = 9000;
 
-export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', heard = () => {}, changed }) {
-  let place = null, room = '', seat = null, status = 'book', note = '', to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '';
+// Farther off than this somebody may have run out of sight before the next news.
+const NEARBY = 80;
+
+export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', heard = () => {}, gone = () => {}, changed }) {
+  let place = null, room = '', seat = null, status = 'book', note = '', to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null;
   // People whose words the reader would rather not see, for as long as this page is open.
   const quiet = new Set(), words = new Map(), noted = new Map(), log = [];
   // What was said lately, kept to be read after the words over a head are gone.
   function put(line) { log.push({ ...line, key:`${Date.now()}-${log.length ? log.at(-1).order + 1 : 0}`, order:log.length ? log.at(-1).order + 1 : 0, at:Date.now() }); if (log.length > 100) log.shift(); }
   // While somebody near is on the move, or the reader is, news is asked for more often.
-  const pace = () => { const me = where(), walking = place === 'town'; return game && game.phase !== 'done' ? 1500 : walking && me?.moving ? 1000 : around.some(one => one.seat === null) ? walking ? 1200 : 2000 : walking ? 2500 : seat === null ? 7000 : 4000; };
+  const pace = () => { const me = where(), walking = place === 'town'; return game ? 1500 : walking && me?.moving ? 1000 : around.some(one => one.seat === null) ? walking ? 1200 : 2000 : walking ? 2500 : seat === null ? 7000 : 4000; };
   function hear(messages) {
     for (const { n, id, name, kind, text } of messages) {
       // The answer to one's own words and the next news can both bring the same line.
@@ -39,6 +42,9 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
       if (!response.ok) throw new Error();
       const data = await response.json(); if (mine !== run) return;
       for (const { id, note } of [...data.people, ...data.around || []]) { if (note && noted.get(id) !== note && noted.has(id)) words.delete(id); noted.set(id, note); }
+      // Whoever stays where they are notices when somebody who sat with them, or spoke to them, has gone.
+      const me = where(), stays = stood && me && Math.hypot(me.x - stood.x, me.z - stood.z) < 6 || seat !== null && held === seat; stood = me && { x:me.x, z:me.z };
+      if (stays && data.seat === seat) { const still = new Set([...data.people, ...data.around || []].map(one => one.id)); for (const one of [...people, ...around]) if (one.id !== you && one.id !== 'me' && !still.has(one.id) && !quiet.has(one.id) && (seat !== null && people.includes(one) || words.has(one.id) && me && Math.hypot(one.x - me.x, one.z - me.z) < NEARBY) && !(one.id === to && invite.startsWith('home:'))) gone(one); }
       ({ seat, you } = data); people = invited(data.people); held = seat; around = invited(data.around || []); calls = data.calls || []; if (moves === moved) play(data.relay);
       // What was said before the reader came is not theirs to hear.
       // An answer that was overtaken by a later one must not turn the count back; only a new server does.
@@ -52,7 +58,7 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     }
     changed(); timer = setTimeout(sync, pace());
   }
-  const spot = () => { const at = place === CLOSED ? null : where(); return at ? { x:at.x, z:at.z, turn:at.turn } : {}; };
+  const spot = () => { const at = place === CLOSED ? null : where(); return at ? { x:at.x, z:at.z, turn:at.turn, near:at.near || '' } : {}; };
   function leave() { if (!place) return; if (seat !== null || place === 'town') post(place, 'leave', {}, { keepalive:true }).catch(() => {}); clearTimeout(timer); run++; place = seat = you = last = held = null; note = to = invite = ''; game = null; calls = []; status = 'book'; people = []; around = []; words.clear(); newest = 0; problem = ''; }
   globalThis.addEventListener?.('pagehide', () => { if (seat !== null || place === 'town') post(place, 'leave', {}, { keepalive:true }).catch(() => {}); });
   globalThis.addEventListener?.('pageshow', event => { if (event.persisted) sync(); });
@@ -87,7 +93,12 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     // Words put in someone's mouth on this page only: people out of books have no server to speak through.
     voice(id, text, name) { put({ id, name, text }); words.set(id, { text, until:Date.now() + HEARD_FOR }); changed(); setTimeout(changed, HEARD_FOR + 100); },
     // Something a person did, told among the words.
-    mention(id, name, text, done = false, join = '') { if (!log.some(line => line.did && line.id === id && line.text === text && Date.now() - line.at < 20000)) put({ id, name, text, did:true, done, join }); },
+    mention(id, name, text, done = false, join = '') {
+      // Said again within moments it is the same line; asked again with news, only the latest asking can be answered.
+      const same = log.findLast(line => line.did && line.id === id && line.text === text && Date.now() - line.at < 20000); if (same && same.join === join) return;
+      for (const line of log) if (join && line.id === id && line.join) line.join = '';
+      put({ id, name, text, did:true, done, join });
+    },
     said:() => log.filter(line => Date.now() - line.at < 180000 && !quiet.has(line.id)),
     saying(id) { const one = words.get(id); return one && one.until > Date.now() && !quiet.has(id) ? one.text : ''; },
     // Once the bubble is gone the last words stay over the head of whoever said them, for as long as the server keeps them.
@@ -102,8 +113,9 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     hush(id) { if (!quiet.delete(id)) quiet.add(id); changed(); }, hushed:id => quiet.has(id),
     get seat() { return seat; }, get you() { return you; }, get status() { return status; }, get note() { return note; }, get problem() { return problem; },
     get place() { return place; }, get game() { return game; }, get calls() { return calls; },
+    get asking() { return [to, invite]; },
     get around() { return around.map(person => quiet.has(person.id) ? { ...person, note:'', name:'—' } : person); },
     get people() { return people.map(person => quiet.has(person.id) ? { ...person, note:'', name:'—' } : person); },
-    counts:() => fetch('/api/places').then(response => response.json()).then(data => data.places).catch(() => ({})),
+    counts:() => fetch('/api/places').then(response => response.json()).catch(() => ({})),
   };
 }

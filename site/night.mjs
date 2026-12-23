@@ -114,7 +114,7 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     keep(item, helped ? 'helped' : 'alone'); item.state = helped ? 'helped' : 'alone';
     const first = met.get(item.word); if (first && first.state !== 'alone') first.state = item.state;
     if (!helped) recalled++;
-    show(item.word, helped ? .65 : 1); fire(); label(item); atmosphere.chime(helped ? 'sentence' : 'run');
+    show(item.word, helped ? .65 : 1); fire(); label(item); atmosphere.chime(helped ? 'sentence' : 'run'); atmosphere.answered?.(item.word);
   }
   function close() { if (dialog.open) dialog.close(); }
   function note(key, values) { get('recall-note').textContent = t(key, values); }
@@ -122,7 +122,7 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     if (!asking || asking.done || asking.kind === 'end') return;
     if (asking.kind === 'round') {
       const item = asking.left[0]; if (!item) return;
-      item.level = Math.min(LAST_HINT, (item.level || 0) + 1); paintRound(); house(world => world.cat(placeOf(item.word)));
+      item.level = Math.min(LAST_HINT + shows(item), (item.level || 0) + 1); paintRound(); house(world => world.cat(placeOf(item.word)));
     } else { asking.level = Math.min(LAST_HINT, asking.level + 1); answer.placeholder = hint(asking.item.word, asking.level); note(asking.level === LAST_HINT ? 'night.copy' : 'night.first'); }
     answer.value = ''; answer.focus();
   }
@@ -143,14 +143,19 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     const found = asking.left.find(item => judge(answer.value, item.word) === 'right');
     if (found) {
       asking.left = asking.left.filter(item => item !== found); answer.value = ''; get('recall-note').textContent = '';
-      succeed(found, found.level > 0); paintRound();
+      succeed(found, helped(found) > 0); paintRound();
       if (!asking.left.length) { asking.done = true; closing = setTimeout(end, 1200); }
     } else if (final) { atmosphere.chime('error'); note(asking.left.some(item => judge(answer.value, item.word) === 'near') ? 'night.near' : 'night.notHere'); answer.select(); }
   }
 
   // ---- lights out
+  // In a round the sentence a word was met in comes first, and is no more help than a book gives; letters come after it.
+  const shows = item => item.sentence && gap(item.sentence, item.word) ? 1 : 0, helped = item => Math.max(0, (item.level || 0) - shows(item));
+  // The other words still asked for are left out of it too, or one hint would give away the next answer.
+  const BLANK = '\u0001', others = (text, item) => { let all = text; for (const { word } of asking.left) if (word !== item.word) for (let parts = gap(all, word); parts; parts = gap(all, word)) all = parts.join(BLANK); return escapeHtml(all).replaceAll(BLANK, '<i>＿＿</i>'); };
+  const inSentence = item => { const parts = item.level && shows(item) && gap(item.sentence, item.word); return parts ? `<q lang="en">${others(parts[0], item)}<b>＿＿</b>${others(parts[1], item)}</q>` : ''; };
   function paintRound() {
-    get('recall-body').innerHTML = `<ul class="recall-list">${asking.items.map(item => { const left = asking.left.includes(item); return `<li${left ? '' : ' data-lit="true"'}><span lang="en">${left ? escapeHtml(hint(item.word, item.level || 0)) || '•'.repeat(Math.min(12, item.word.length)) : escapeHtml(item.word)}</span><small>${escapeHtml(item.meaning)}</small></li>`; }).join('')}</ul><div class="recall-slot"></div>`;
+    get('recall-body').innerHTML = `<ul class="recall-list">${asking.items.map(item => { const left = asking.left.includes(item); return `<li${left ? '' : ' data-lit="true"'}><span lang="en">${left ? escapeHtml(hint(item.word, helped(item))) || '•'.repeat(Math.min(12, item.word.length)) : escapeHtml(item.word)}</span><small>${escapeHtml(item.meaning)}</small>${left ? inSentence(item) : ''}</li>`; }).join('')}</ul><div class="recall-slot"></div>`;
     answer.style.width = ''; answer.placeholder = ''; get('recall-body').querySelector('.recall-slot').append(answer); if (!answer.hidden) answer.focus();
   }
   function roundWords(from) {
@@ -173,12 +178,12 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     const { items, left, closed } = asking;
     // Leaving early takes nothing back: a word remembered earlier tonight stays remembered.
     for (const item of left) {
-      if (item.known && !item.level) { item.state = 'alone'; show(item.word, 1); } else { keep(item, item.level ? 'helped' : 'left'); light(placeOf(item.word), .16); }
+      if (item.known && !helped(item)) { item.state = 'alone'; show(item.word, 1); } else { keep(item, helped(item) ? 'helped' : 'left'); light(placeOf(item.word), .16); }
     }
-    const group = (key, list) => list.length ? `<section><h3>${escapeHtml(t(key))}</h3><p lang="en">${list.map(item => `<span>${escapeHtml(item.word)} <small>${escapeHtml(item.meaning)}</small></span>`).join('')}</p></section>` : '';
+    const group = (key, list, told = false) => list.length ? `<section><h3>${escapeHtml(t(key))}</h3><p lang="en">${list.map(item => `<span>${escapeHtml(item.word)} <small>${escapeHtml(item.meaning)}</small>${told && item.sentence ? `<q>${escapeHtml(item.sentence)}</q>` : ''}</span>`).join('')}</p></section>` : '';
     const alone = items.filter(item => item.state === 'alone'), rest = items.filter(item => item.state !== 'alone');
     begin('end', { closed }); get('recall-title').textContent = t('night.end', { n:alone.length });
-    get('recall-body').innerHTML = `<div class="recall-end">${group('night.stars', alone)}${group('night.tomorrow', rest)}<p class="muted small">${escapeHtml(t('night.keep'))}</p></div>`;
+    get('recall-body').innerHTML = `<div class="recall-end">${group('night.stars', alone)}${group('night.tomorrow', rest, true)}<p class="muted small">${escapeHtml(t('night.keep'))}</p></div>`;
     paintFoot(false); get('recall-skip').focus();
     fire(); house(world => { world.cat(); alone.forEach((item, i) => world.star(placeOf(item.word), i)); world.view('far'); });
   }

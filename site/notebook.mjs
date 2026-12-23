@@ -80,7 +80,8 @@ export function recordPractice(entries, practiced, missed, now = Date.now(), pre
   return entries.map(entry => {
     if (!practiced.has(entry.word) && !missed.has(entry.word)) return entry;
     const typed = { ...entry, practiced:entry.practiced + (practiced.has(entry.word) ? 1 : 0) };
-    if (missed.has(entry.word)) return { ...typed, missed:entry.missed + 1, last:now, reviewIntervalDays:1, reviewDue:validReviewTime(entry.reviewDue) ? Math.min(entry.reviewDue, now + DAY) : undefined };
+    // A slip of the finger is not forgetting: a word that has been remembered keeps its day.
+    if (missed.has(entry.word)) return { ...typed, missed:entry.missed + 1, last:now, ...(entry.recalled ? {} : { reviewIntervalDays:1, reviewDue:validReviewTime(entry.reviewDue) ? Math.min(entry.reviewDue, now + DAY) : undefined }) };
     if (previousMisses.has(entry.word)) return typed;
     const unaskable = !Object.values(entry.translations || {}).some(Boolean) && !(entry.reviewDue > now);
     return { ...typed, last:now, ...(unaskable ? { reviewIntervalDays:1, reviewDue:now + DAY } : {}) };

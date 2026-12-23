@@ -35,7 +35,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `LINGTYPE_SHOTS`、`HOME_SHOTS`、`NIGHT_SHOTS` | 指定部分測試的截圖資料夾 |
 | `LINGTYPE_ARXIV`、`LINGTYPE_PDF` | `paper-browser.mjs` 使用的論文和 PDF |
 
-推送到 `main` 和開 PR 時，`.github/workflows/test.yml` 會在 GitHub 上執行單元測試和大部分瀏覽器測試。GitHub 的機器沒有顯示卡，所以用 `--no-3d` 略過 `home-browser`、`night-browser` 和 `immersive-browser`。改動場景時，請在自己的電腦上執行全部測試。
+推送到 `main` 和開 PR 時，`.github/workflows/test.yml` 會在 GitHub 上執行單元測試和大部分瀏覽器測試。GitHub 的機器沒有顯示卡，所以用 `--no-3d` 略過 3D 場景的測試，名單在 `test/run-checks.mjs` 的 `NEEDS_3D`。改動場景時，請在自己的電腦上執行全部測試。
 
 ## 程式結構
 
@@ -54,6 +54,10 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/relay.mjs` | 打字接力的面板和輸入 |
 | `site/purse.mjs`、`site/shop.mjs` | 錢幣、商品價格和商城 |
 | `site/pixels.mjs` | 選單和名牌上的像素圖示 |
+| `site/village.mjs` | 鎮民說的話、書中人物的簽名，以及和書中人物的單人接力 |
+| `site/people.mjs`、`site/faces.mjs` | 人物的外觀，以及不載入 3D 就能畫的小頭像 |
+| `site/covers.mjs` | 沒有封面圖的書所用的像素插畫 |
+| `site/atmosphere.mjs`、`site/sound.mjs`、`site/voice.mjs` | 氛圍面板、音效和英文朗讀 |
 | `site/moment.mjs`、`site/cast.mjs` | 書中人物、讀者的 NPC 和現在的天氣 |
 | `site/weather.mjs`、`site/cubes.mjs` | 空中的天氣，以及地面的積雪、積水和落花 |
 | `site/decor.mjs` | 油漆、家具配色、掛畫，以及每個位置的擺設 |

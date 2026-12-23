@@ -28,7 +28,7 @@ try {
   await page.eval(() => { window.confirm = () => true; }); await pause(2200); await shot('h0-world');
   assert.equal(await page.eval(() => [...document.querySelectorAll('main>.view')].filter(view => !view.hidden).map(view => view.id).join()), 'view-world');
   assert.equal(await page.eval(() => [...document.querySelectorAll('.nav button')].filter(button => button.offsetWidth > 1).length), 0);
-  await wait(() => /The Time Machine/.test(document.querySelector('[data-thing="chair"]')?.textContent), 'a first book');
+  await wait(() => /At the coffee shop/.test(document.querySelector('[data-thing="chair"]')?.textContent), 'an easy first text');
 
   // The wheel brings the view nearer to what is under it, dragging moves it, and neither opens anything.
   const spots = () => page.eval(() => Object.fromEntries(['shelf', 'fire', 'board'].map(id => [id, (box => [box.left + box.width / 2, box.bottom])(document.querySelector(`[data-thing="${id}"]`).getBoundingClientRect())])));
@@ -76,7 +76,7 @@ try {
   await escape(); await pause(200); assert.equal(await page.eval(() => document.getElementById('wardrobe').hidden), true);
 
   // A library book, begun, is the one the chair goes on with.
-  await page.eval(() => document.getElementById('nav-public').click()); await pause(700);
+  await page.eval(() => document.getElementById('nav-public').click()); await wait(() => [...document.querySelectorAll('#public-books .book')].some(node => node.textContent === 'The Time Machine'), 'the library');
   const id = await page.eval(() => { const book = [...document.querySelectorAll('#public-books .book')].find(node => node.textContent === 'The Time Machine'); book.click(); return book.dataset.bookId; }); await pause(600);
   await page.eval(() => document.getElementById('add-public-book').click()); await pause(700);
   await page.eval(() => document.getElementById('preview-start').click()); await pause(900); await page.eval(() => document.getElementById('typing').focus());
@@ -90,7 +90,7 @@ try {
   const other = { visitor:guest, seat:1, name:'Weena', look:guestLook, bookId:id, at:3, of:52, status:'tea', note:'So good!', x:308, z:-117 }, mineIn = state => state.people.find(person => person.name === 'Mina'), at = seat => `seat:classroom:${seat}`;
   await place('classroom', 'sync', other);
   await go('balloon'); await pause(500); assert.equal(await page.eval(() => document.getElementById('world-things').classList.contains('waiting')), true, 'the view is still on its way out, once and not in a jump'); await wait(() => !document.getElementById('world-things').classList.contains('waiting'), 'and stands still'); await wait(() => /1/.test(document.querySelector('[data-thing="ground:classroom"]')?.textContent), 'the map says who is where');
-  assert.match(await page.eval(() => document.getElementById('home-message').textContent), /The Time Machine/); assert.equal(await page.eval(() => document.querySelectorAll('[data-thing^="ground:"]').length), 11); await pause(2200); await shot('h3-map');
+  assert.match(await page.eval(() => document.getElementById('home-message').textContent), /The Time Machine/); assert.equal(await page.eval(() => document.querySelectorAll('[data-thing^="ground:"]').length), 11); await pause(4800); assert.equal(await page.eval(() => document.getElementById('world-things').dataset.quiet), undefined, 'the map keeps its names'); await shot('h3-map');
   await click('ground:classroom'); await pause(600); assert.equal(await page.eval(() => document.querySelectorAll('.thing').length), 0, 'on the way nothing is asked');
   await wait(() => /Weena/.test(document.querySelector('[data-thing="seat:classroom:1"]')?.textContent), 'the other reader'); await pause(2200);
   assert.match(await name(at(1)), /So good!.*Weena.*The Time Machine.*3.*52/);
@@ -165,6 +165,11 @@ try {
   await go('case'); await pause(200); assert.match(await page.eval(() => document.getElementById('world-ring').textContent), /Filby.*The Time Machine/s); await shot('h5d-friend');
   await escape(); await escape(); await escape(); await pause(300);
 
+  // Motion switched off in the middle of a flight ends it at once instead of leaving nothing to go to.
+  await go('balloon'); await wait(() => !document.getElementById('world-things').classList.contains('waiting'), 'the map'); await go('ground:cafe'); await pause(400);
+  await page.send('Emulation.setEmulatedMedia', { features:[{ name:'prefers-reduced-motion', value:'reduce' }] }); await wait(() => document.querySelector('[data-thing="self"]') && !document.getElementById('talk').hidden, 'landed');
+  await page.send('Emulation.setEmulatedMedia', { features:[] });
+
   // A due word waits in the fire, and is brought back from memory.
   await page.eval(() => {
     const day = 86400000, words = [['paradox', '悖論'], ['radiance', '柔和的光輝'], ['geometry', '幾何學']];
@@ -176,10 +181,18 @@ try {
   assert.equal(await page.eval(() => JSON.parse(localStorage.getItem('lingtype-notebook')).find(entry => entry.word === 'paradox').reviewIntervalDays), 7);
   await go('board'); await pause(500); assert.equal(await page.eval(() => document.querySelectorAll('#board-quests .stamp').length), 1); await shot('h6-board');
 
+  // Closing the panel ends the furnishing, so everything of the house is there again and the road leads out.
+  await escape(); await wait(() => document.querySelector('[data-thing="room"]'), 'back from the board'); await go('room'); await wait(() => document.querySelector('[data-paint="8"]'), 'the paints again'); await escape(); await wait(() => document.querySelector('[data-thing="road"]') && document.querySelector('[data-thing="balloon"]'), 'the house again');
+  await go('road'); await wait(() => document.querySelector('[data-thing="self"]') && !document.getElementById('talk').hidden, 'out on foot');
+
   // On a phone names do not cover each other and every page fits.
-  await page.setViewport({ width:390, height:844 }); await page.goto(`${base}?phone`, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built, 'built on a phone'); await pause(2200); await shot('h7-phone');
+  await page.setViewport({ width:390, height:844 }); await page.goto(`${base}?phone`, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built, 'built on a phone'); await pause(2200);
+  // Measured once the camera has come to rest, which takes a busy machine longer.
+  { const at = () => page.eval(() => { const box = document.querySelector('[data-thing="balloon"]').getBoundingClientRect(); return `${Math.round(box.left)},${Math.round(box.top)}`; }); let still = 0, last = ''; for (let i = 0; i < 40 && still < 3; i++) { const now = await at(); still = now === last ? still + 1 : 0; last = now; await pause(400); } }
+  await shot('h7-phone');
   const boxes = await page.eval(() => [...document.querySelectorAll('.thing:not(.seat)')].map(node => { const box = node.getBoundingClientRect(); return [box.left, box.top, box.right, box.bottom]; }));
   for (const [i, a] of boxes.entries()) { assert.ok(a[0] >= 0 && a[2] <= 390 && a[1] >= 0 && a[3] <= 844, `name ${i} is on the screen`); for (const b of boxes.slice(i + 1)) assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], `name ${i} is clear`); }
+  { const [left, top, right, bottom] = await page.eval(() => { const box = document.querySelector('[data-thing="balloon"]').getBoundingClientRect(); return [box.left, box.top, box.right, box.bottom]; }); assert.ok(left > 40 && right < 380 && top > 40, `the balloon is in the picture: ${[left, top, right, bottom]}`); }
   // Two fingers moving apart bring the view nearer.
   const touch = (type, points) => page.send('Input.dispatchTouchEvent', { type, touchPoints:points.map((x, id) => ({ x, y:420, id })) }), wide = at => Math.hypot(at.shelf[0] - at.fire[0], at.shelf[1] - at.fire[1]), before2 = wide(await spots());
   await touch('touchStart', [180]); await touch('touchStart', [180, 220]); for (const by of [5, 10, 15, 20]) await touch('touchMove', [180 - by, 220 + by]); await touch('touchEnd', []); await pause(900);

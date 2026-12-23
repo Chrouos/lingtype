@@ -162,6 +162,10 @@ export function createSound(AudioContextClass = globalThis.AudioContext || globa
     sentence() { chime([0, 7]); },
     run() { chime([0, 4, 7, 12]); },
     present() { chime([0, 4, 7, 12, 16, 19]); },
+    // Things to be tried out in the world: a tune on the piano, water, and wood in a fire.
+    tune() { PHRASE.slice(0, 12).forEach((step, i) => { const pitch = semitones(392, step), delay = i * .19; tone({ from:pitch, loud:.15, length:.7, delay, attack:.004 }); tone({ from:pitch * 2, loud:.04, length:.3, delay }); }); },
+    splash() { for (let i = 0; i < 7; i++) { click({ pitch:vary(1900, .5), loud:.2, length:.05, delay:i * .06 }); tone({ from:vary(700, .4), to:1500, loud:.05, length:.07, delay:i * .07 }); } },
+    crackle() { for (let i = 0; i < 12; i++) click({ pitch:vary(2400, .6), loud:.32, length:.012, width:3, delay:i * .11 * (.6 + Math.random() * .8) }); click({ pitch:260, loud:.5, length:.9, type:'lowpass' }); },
     purr() { for (let i = 0; i < 14; i++) click({ pitch:120, loud:.5, length:.03, delay:i * .042, type:'lowpass' }); },
   };
   const voices = {

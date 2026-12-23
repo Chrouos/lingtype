@@ -226,7 +226,11 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual({key:seen[key] for key in ('id', 'name', 'place', 'seat', 'x', 'z', 'turn', 'pet')}, {'id':ann['you'], 'name':'Ann', 'place':'town', 'seat':None, 'x':0, 'z':0, 'turn':1.5, 'pet':'shiba'})
         self.assertNotIn(A, json.dumps(bob))
         self.assertEqual(self.walk(B, SIGHT + 1, 0)['around'], [])
-        self.assertEqual(self.places.counts(), {'places':dict.fromkeys(PUBLIC, 0)}, 'nobody on the road holds a seat')
+        counted = self.places.counts()
+        self.assertEqual(counted['places'], dict.fromkeys(PUBLIC, 0), 'nobody on the road holds a seat')
+        self.walk(A, 5, 0, near='cafe')
+        self.walk(B, 5, 0, near='nowhere')
+        self.assertEqual(self.places.counts(), {'places':{**dict.fromkeys(PUBLIC, 0), 'cafe':1}}, 'but whoever stands in a place counts there, and no position is told')
 
     def test_a_walker_sits_down_and_gets_up_as_the_same_person(self):
         walking = self.walk(A, 0, 0)['you']
@@ -260,6 +264,29 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual(self.walk(B, 5, 0)['messages'], [])
         self.now += 2
         self.refused(403, self.say, A, 'again', 'town')
+
+    def test_only_somebody_there_can_object_and_only_to_what_reached_them(self):
+        person = self.walk(A, 0, 0, name='Ann')['you']
+        self.say(A, 'over here', 'town')
+        self.refused(409, self.places.report, 'town', visitor(1), '', person, '1.1.1.1')
+        self.walk(B, SIGHT + 1, 0)
+        self.refused(409, self.places.report, 'cafe', B, '', person, '1.1.1.1')
+        # In sight, but too far off to have heard it.
+        self.walk(C, HEARING + 5, 0)
+        self.assertEqual(self.places.report('town', C, '', person, '1.1.1.1')[1], 'Ann：')
+        # Words said out of reach are not handed on, even once the two have met.
+        self.walk(A, SIGHT, 0, name='Ann')
+        self.assertEqual(self.places.report('town', B, '', person, '1.1.1.1')[1], 'Ann：')
+        self.walk(C, 5, 0)
+        self.assertEqual(self.places.report('town', C, '', person, '1.1.1.1')[1], 'Ann：over here')
+
+    def test_a_book_is_only_split_for_somebody_with_a_seat(self):
+        read = []
+        self.places.books = lambda book: read.append(book)
+        self.refused(409, self.places.relay, 'library', A, '', 'open', BOOK)
+        self.walk(A, 0, 0)
+        self.refused(409, self.places.relay, 'town', A, '', 'open', BOOK)
+        self.assertEqual(read, [])
 
     def test_getting_up_does_not_clear_objections(self):
         person = self.walk(A, 0, 0, name='Rude')['you']
@@ -369,9 +396,14 @@ class PlacesTests(unittest.TestCase):
         self.assertTrue(all(0 < len(piece) <= relay.LONGEST for piece in pieces) and len(pieces) > 2, pieces)
 
     def test_an_invitation_names_a_book_and_a_page(self):
-        self.sit(A, 0, status='invite', invite=f'{BOOK}:2:14')
-        self.assertEqual(self.sit(B, 1)['people'][0]['invite'], f'{BOOK}:2:14')
-        for bad in ('x', f'{BOOK}:2', f'{BOOK}:2:<b>', 5):
+        ben = self.sit(B, 1)['you']; self.sit(C, 2)
+        for invite in (f'{BOOK}:2:14', 'home:abcd2345', 'story-inner-voice:all:0'):
+            with self.subTest(invite=invite):
+                self.sit(A, 0, status='invite', to=ben, invite=invite)
+                self.assertEqual(self.sit(B, 1)['people'][0]['invite'], invite)
+                # The code of a living room opens it, so nobody else is told.
+                self.assertEqual(self.sit(C, 2)['people'][0]['invite'], '')
+        for bad in ('x', 'home:', 'home:ABCD2345', 'home:abcd2345x', f'{BOOK}:2', f'{BOOK}:2:<b>', 5):
             with self.subTest(bad=bad), self.assertRaises(ValueError): self.sit(A, 0, invite=bad)
 
     def test_a_position_must_be_in_the_world(self):

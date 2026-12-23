@@ -724,10 +724,12 @@ class PublicLibrary:
         if not found: raise ValueError('找不到這個角色。')
         self.report('character', identifier, visitor, f"{found['name']}：{found['line']}")
         with self.characters_lock:
-            objected = self.objections.setdefault(identifier, set())
-            objected.add(address or visitor)
+            now = self.clock()
+            self.objections = {one:(until, who) for one, (until, who) in self.objections.items() if until > now}
+            objected = self.objections.get(identifier, (0, set()))[1] | {address or visitor}
+            self.objections[identifier] = now + HIDE_SECONDS, objected
             if len(objected) >= REPORTS_TO_HIDE:
-                self.hidden[identifier] = self.clock() + HIDE_SECONDS
+                self.hidden[identifier] = now + HIDE_SECONDS
                 del self.objections[identifier]
 
     def moderation_remove_character(self, record):

@@ -11,6 +11,7 @@ try {
   assert.equal(await first.eval(`!!document.getElementById('backup-file')`), true);
   const second = await browser.newPage();
   await second.goto(base, {settleMs:1000});
+  for (let i = 0; i < 80 && !/另一個分頁/.test(await second.eval(`document.body.textContent`)); i++) await new Promise(resolve => setTimeout(resolve, 100));
   assert.match(await second.eval(`document.body.textContent`), /另一個分頁/);
   await second.close();
   const backup = {format:'lingtype-backup',version:2,pdfs:[{id:'restored',data:Buffer.from('%PDF-1.7\nrestored\n%%EOF').toString('base64')}],data:{

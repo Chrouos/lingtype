@@ -99,3 +99,8 @@ test('prefetch prepares all sentences once in bounded batches', async () => {
   assert.deepEqual(await service.translate(sentences, 'zh'), sentences.map(s => `譯 ${s}`));
   assert.equal(calls.length, 3);
 });
+test('prefetch gives up after two batches without a single answer, and counts the rest as missing', async () => {
+  let asked = 0; const service = createTranslationCache(null, async () => { asked++; return []; }), states = [];
+  assert.equal(await service.prefetch(Array.from({ length:40 }, (_, i) => `Sentence ${i}.`), 'zh', state => states.push(state)), false);
+  assert.equal(asked, 2); assert.deepEqual(states.at(-1), { done:40, total:40, failed:40 });
+});

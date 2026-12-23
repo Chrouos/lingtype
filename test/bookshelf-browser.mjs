@@ -116,7 +116,7 @@ try {
   assert.equal(await page.eval(() => document.activeElement.id), 'typing');
   await page.screenshot({ path:`${shots}/3b-carry-on.jpg` });
 
-  // Finishing a short book marks it read and returns to its page.
+  // Finishing a short story of the house marks it read and names the next one; its own page offers it once more.
   await page.eval(() => document.getElementById('nav-shelf').click());
   await page.eval(() => [...document.querySelectorAll('#shelf-books .book')].find(node => node.textContent === 'At the coffee shop').click());
   await wait(() => document.getElementById('lesson-chooser')?.hidden === false && document.getElementById('choose-heading').textContent === 'At the coffee shop', 'sample page');
@@ -126,8 +126,8 @@ try {
   await page.eval(() => document.getElementById('typing-stage').click());
   await type(sample);
   await wait(() => document.getElementById('result')?.hidden === false, 'result');
-  assert.match(await page.eval(() => document.getElementById('next-action').textContent), /讀完了，回到目錄/);
-  await page.eval(() => document.getElementById('next-action').click());
+  assert.match(await page.eval(() => document.getElementById('next-action').textContent), /A better meeting/);
+  await page.eval(() => { document.getElementById('nav-shelf').click(); [...document.querySelectorAll('#shelf-books .book')].find(node => node.textContent === 'At the coffee shop').click(); });
   await wait(() => document.getElementById('lesson-chooser')?.hidden === false, 'back to book');
   assert.equal(await page.eval(() => document.getElementById('preview-start').textContent), '再讀一次');
   assert.match(await page.eval(() => document.getElementById('book-progress-text').textContent), /100%/);

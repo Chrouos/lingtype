@@ -1,3 +1,4 @@
+import { coverScene } from './covers.mjs';
 // The community bookshelf: ordering and filtering shared books, their default covers and the anonymous reader id.
 const ID = /^[0-9a-f]{32}$/;
 const number = value => Number.isFinite(value) && value >= 0 ? value : 0;
@@ -48,19 +49,15 @@ export function categories(books) {
 // About how long typing the whole text takes at an easy 30 words a minute.
 export const typingMinutes = words => Math.max(1, Math.round(number(words) / 30));
 
+// How hard the English of a book that comes with the site is, from 1 to 5; a reader's own books say nothing.
+const LEVELS = { 'At the coffee shop':1, 'A better meeting':1, 'A new book':2, 'A quieter morning':2, 'A small garden':2, 'The long way home':2, 'Your inner voice':3, 'The Wonderful Wizard of Oz':3, 'Grimms\' Fairy Tales':3, 'Peter Pan':4, 'Alice\'s Adventures in Wonderland':4, 'The Time Machine':5, 'The Adventures of Sherlock Holmes':5 };
+export const levelOf = ({ title, category }) => category === 'arxiv' ? 5 : Object.hasOwn(LEVELS, title) ? LEVELS[title] : 0;
+
 const palettes = [['#2f4a43', '#e8dcc0'], ['#5a3e36', '#f1e3cf'], ['#273b52', '#e6d6a8'], ['#4b5236', '#efe6c8'], ['#5b3a52', '#f0dfe6'], ['#3d3d46', '#e9e4d6'], ['#6b4b2a', '#f3e6cf'], ['#2c4f5f', '#dcecef']];
-// A small picture for the top of a drawn cover, in the cover's own two colours.
-const pictures = [
-  '<path d="M66 16a19 19 0 1 0 15 30a16 16 0 0 1-15-30z"/><circle cx="31" cy="24" r="1.6"/><circle cx="96" cy="22" r="1.3"/><circle cx="42" cy="50" r="1.2"/><circle cx="90" cy="54" r="1.8"/>',
-  '<g fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M14 38q9-9 18 0t18 0 18 0 18 0 18 0M14 49q9-9 18 0t18 0 18 0 18 0 18 0M14 60q9-9 18 0t18 0 18 0 18 0 18 0"/></g><circle cx="82" cy="19" r="8"/>',
-  '<path d="M10 62l27-37 17 22 14-16 42 31z"/><circle cx="82" cy="20" r="7"/>',
-  '<path d="M60 64V24M60 40q-20 0-22-18 20 0 22 18zM60 50q20 0 24-20-22 0-24 20z" stroke="currentColor" stroke-width="2.500" stroke-linejoin="round"/>',
-  '<path d="M26 62V38l16-13 16 13v24zM64 62V28l14-11 14 11v34z"/><path d="M38 62V50h8v12zM74 44v-9h8v9z" fill="var(--ink)"/>',
-  '<g fill="none" stroke="currentColor" stroke-width="2.500"><circle cx="60" cy="38" r="9"/><circle cx="60" cy="38" r="17" stroke-dasharray="3 6"/><circle cx="60" cy="38" r="25" stroke-dasharray="1 7" stroke-linecap="round"/></g>',
-];
 const hashOf = id => { let hash = 0; for (const char of String(id)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0; return hash; };
 export const coverColors = id => palettes[hashOf(id) % palettes.length];
-export const coverPicture = id => `<svg class="cover-picture" viewBox="0 0 120 76" aria-hidden="true" focusable="false" fill="currentColor">${pictures[Math.floor(hashOf(id) / palettes.length) % pictures.length]}</svg>`;
+// The picture on a drawn cover.
+export const coverPicture = (id, title = '') => coverScene(id, title, Math.floor(hashOf(id) / palettes.length));
 
 export function readVisitor(storage) {
   try { const saved = storage?.getItem('lingtype-visitor'); if (ID.test(saved || '')) return saved; } catch { /* a fresh id is used for this visit */ }

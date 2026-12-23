@@ -4,6 +4,7 @@ import { readMood, saveMood } from './mood.mjs';
 import { createSound } from './sound.mjs';
 import { runAfter, isRunMilestone } from './companion.mjs';
 import { slotOf, weatherOf } from './moment.mjs';
+import { createVoice } from './voice.mjs';
 
 export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onScene = () => {} }) {
   const root = globalThis.document?.documentElement, menu = get('mood-menu'), sound = createSound(), toggle = get('sound-toggle');
@@ -11,8 +12,9 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     house:() => import('./house.mjs').then(module => module.createHouse(get('house'))),
     train:() => import('./journey.mjs').then(module => module.createJourney(get('journey'))),
   };
+  const voice = createVoice(undefined, undefined, ready => root?.toggleAttribute?.('data-voice', ready));
   let mood = readMood(storage), reading = false, place = null, run = 0, friends = 0, friendsTimer, bubbleTimer, worn = '', kept = null;
-  const house = change => worlds.house?.then(world => world && change(world)), sky = () => weatherOf(slotOf());
+  const house = change => worlds.house?.then(world => world && change(world)), sky = () => Date.now() < starry ? 'shower' : weatherOf(slotOf()); let starry = 0;
 
   function paintMenu() {
     for (const button of menu?.querySelectorAll?.('[data-mood]') || []) button.setAttribute('aria-pressed', String(String(mood[button.dataset.mood]) === button.dataset.value));
@@ -38,10 +40,11 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     const bubble = get('cat-says'); if (!bubble) return;
     clearTimeout(bubbleTimer); bubble.textContent = text; bubble.hidden = !text || !mood.companion;
     bubble.style.left = bubble.style.top = '';
-    if (root?.dataset.scene === 'house') house(world => { const [x, y] = world.top('cat'); if (x > 0 && x < innerWidth && y > 60 && y < innerHeight) { bubble.style.left = `${Math.min(innerWidth - 110, Math.max(110, x))}px`; bubble.style.top = `${y}px`; } });
+    // The words go along with the cat, wherever it or the view moves meanwhile.
+    if (root?.dataset.scene === 'house') house(world => { const follow = () => { if (bubble.hidden || bubble.textContent !== text) return; const [x, y] = world.top('cat'), seen = x > 0 && x < innerWidth && y > 60 && y < innerHeight; bubble.style.left = seen ? `${Math.min(innerWidth - 110, Math.max(110, x))}px` : ''; bubble.style.top = seen ? `${y}px` : ''; requestAnimationFrame(follow); }; follow(); });
     bubbleTimer = setTimeout(() => { bubble.hidden = true; }, time);
   }
-  const feel = (name, seconds) => house(world => world.momo.feel(name, seconds));
+  let showering; const feel = (name, seconds) => house(world => world.momo.feel(name, seconds));
 
   menu?.addEventListener?.('click', event => {
     const button = event.target.closest?.('[data-mood]');
@@ -71,8 +74,11 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
   });
   if (get('mood-fullscreen')) get('mood-fullscreen').hidden = !globalThis.document?.fullscreenEnabled;
 
+  root?.toggleAttribute?.('data-voice', voice.ready());
   apply();
   return {
+    // English said aloud: at a press, by itself for every sentence if the reader asked for that, or as an answer remembered.
+    hear:(text, rate) => voice.say(text, rate), hush() { voice.stop(); }, aloud:() => mood.voice && voice.ready(), answered(word) { if (mood.keys !== 'off') voice.say(word); },
     pet() { sound.unlock(); sound.play(mood.keys, 'purr'); feel('happy', 2.6); say(t('cat.petted')); },
     // Whether sentences read tonight come back to be remembered.
     asks:() => reading && mood.scene === 'house' && mood.recall,
@@ -82,6 +88,8 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     world:() => worlds.house || null,
     night() { change({ scene:'house', recall:true }); },
     house:() => reading && mood.scene === 'house' ? worlds.house : null,
+    // For a while the sky is full of falling stars; then it is the weather's again.
+    shower() { starry = Date.now() + 14000; apply(); clearTimeout(showering); showering = setTimeout(apply, 14050); },
     chime(name) { sound.play(mood.keys, name); },
     setReading(value) {
       if (reading === value) return;

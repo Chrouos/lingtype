@@ -20,7 +20,7 @@ try {
   const paint = () => page.eval(() => localStorage.getItem('lingtype-purse') || ''), was = await paint();
   await twice(...await under('room')); await pause(1500); assert.equal(await ring(), true, 'decorating'); assert.equal(await paint(), was, 'nothing was painted');
   // Putting the panel away leaves the room where it is.
-  await pause(900); const [, before] = await under('shelf'); await mouse('mousePressed', 60, 450, 1); await mouse('mouseReleased', 60, 450, 1); await pause(900); assert.equal(await ring(), false); const [, after] = await under('shelf'); assert.ok(Math.abs(after - before) < 3, `the room stays: ${before} to ${after}`); await escape();
+  await pause(900); const [, before] = await under('shelf'); await mouse('mousePressed', 60, 450, 1); await mouse('mouseReleased', 60, 450, 1); await pause(900); assert.equal(await ring(), false); const [, after] = await under('shelf'); assert.ok(Math.abs(after - before) < 3, `the room stays: ${before} to ${after}`); assert.ok(await page.eval(() => document.querySelector('[data-thing="road"]') && document.querySelector('[data-thing="balloon"]') && document.getElementById('nav-world').hidden), 'and everything of the house is there again'); await escape();
   const [x, y] = await page.eval(() => { const box = document.getElementById('carried').getBoundingClientRect(); return [box.left + 20, box.top + 20]; }); await twice(x, y); await pause(200); assert.equal(await ring(), true, 'the book in hand stays open'); await escape();
 
   // When the view moves under a pointer that keeps still, the name moves on with it.

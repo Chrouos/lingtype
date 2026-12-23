@@ -25,8 +25,9 @@ export function createCat(away) {
   const stack = () => blocks(scatter(9)), group = new THREE.Group(), body = new THREE.Group(); group.scale.setScalar(.5); group.add(body);
   const part = (parent, at, make, shadow = true) => { const s = stack(); make(s); const one = s.build(shadow, away.map(value => value * .8)); one.position.set(...at); parent.add(one); return one; };
   let paws, tail, head, open, shut, kind = '';
+  const free = root => root.traverse(one => { if (one.isMesh) { one.dispose?.(); one.material.dispose(); } });
   function build(name) {
-    const { fur, dark, pale, eye, nose = PINK, beak, belly, paws:feet = pale, ears, tail:behind } = kinds[name]; kind = name; body.clear(); group.userData.shells = null;
+    const { fur, dark, pale, eye, nose = PINK, beak, belly, paws:feet = pale, ears, tail:behind } = kinds[name]; kind = name; free(body); body.clear(); group.userData.shells = null;
     part(body, [0, 0, 0], s => { s.fill(-4, 3, 0, 8, -4, 3, fur).fill(-2, 1, 1, 7, 4, 4, pale).fill(-5, 4, 0, 3, -5, 1, fur); if (belly) s.fill(-3, 2, 0, 7, 4, 4, pale).fill(-6, -5, 2, 7, -2, 1, dark).fill(4, 5, 2, 7, -2, 1, dark); });
     paws = [-4, 1].map(x => part(body, [x, 0, 4], s => s.fill(0, 2, 0, 1, 0, 2, feet)));
     tail = part(body, [4, 1, -4], behind);
@@ -43,7 +44,7 @@ export function createCat(away) {
     group,
     // Another companion, in the same clothes.
     become(name) { if (name === kind || !kinds[name]) return; const clothes = worn; build(name); present = null; worn = ''; this.dress(clothes); },
-    dress(name) { if (name === worn) return; worn = name; group.userData.shells = null; if (present) present.parent.remove(present); present = wearing[name] ? part(name === 'scarf' ? body : head, name === 'scarf' ? [0, 8, 0] : [0, 0, 0], wearing[name]) : null; },
+    dress(name) { if (name === worn) return; worn = name; group.userData.shells = null; if (present) { free(present); present.parent.remove(present); } present = wearing[name] ? part(name === 'scarf' ? body : head, name === 'scarf' ? [0, 8, 0] : [0, 0, 0], wearing[name]) : null; },
     face(angle) { group.rotation.y = angle; },
     // happy, oops, type, or sleep
     feel(name, seconds = 1.6) { mood = name; until = now + seconds; if (name === 'type') paw ^= 1; },

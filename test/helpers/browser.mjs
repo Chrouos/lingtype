@@ -19,7 +19,7 @@ export class Browser {
     if (!executable) throw new Error('Chrome or Chromium not found. Set CHROME_PATH to its executable.');
     if (typeof WebSocket === 'undefined') throw new Error('Browser checks require Node.js 22 or later.');
     const profile = await mkdtemp(join(tmpdir(), 'lingtype-chrome-'));
-    const child = spawn(executable, ['--headless=new', '--no-first-run', '--no-default-browser-check', ...(no3d ? ['--disable-3d-apis'] : []), '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio:'ignore' });
+    const child = spawn(executable, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-dev-shm-usage', ...(no3d ? ['--disable-3d-apis'] : []), '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio:'ignore' });
     const browser = new Browser(child, profile);
     try {
       let port;
@@ -34,7 +34,7 @@ export class Browser {
   }
   constructor(child, profile) { this.child = child; this.profile = profile; this.pages = new Set(); }
   async newPage() {
-    const response = await fetch(`${this.base}/json/new?about:blank`, { method:'PUT' });
+    const response = await fetch(`${this.base}/json/new?about:blank`, { method:'PUT', signal:AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error(`Could not create Chrome tab: ${response.status}`);
     const target = await response.json();
     const page = await Page.connect(target.webSocketDebuggerUrl);
@@ -55,7 +55,7 @@ export class Browser {
 class Page {
   static async connect(url) {
     const socket = new WebSocket(url);
-    await new Promise((resolve, reject) => { socket.addEventListener('open', resolve, { once:true }); socket.addEventListener('error', reject, { once:true }); });
+    await new Promise((resolve, reject) => { const late = setTimeout(() => reject(new Error('Chrome did not open its tab within 30 seconds')), 30000); socket.addEventListener('open', () => { clearTimeout(late); resolve(); }, { once:true }); socket.addEventListener('error', error => { clearTimeout(late); reject(error); }, { once:true }); });
     const page = new Page(socket);
     await Promise.all([page.send('Page.enable'), page.send('Runtime.enable')]);
     await page.send('Page.setLifecycleEventsEnabled', { enabled:true });

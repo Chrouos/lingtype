@@ -21,6 +21,7 @@ export const PICTURES = {
   play:['..yy.......', '..yyyy.....', '..yyyyyy...', '..yyyyyyyy.', '..yyyyyyyyy', '..yyyyyyyy.', '..yyyyyy...', '..yyyy.....', '..yy.......'],
   lamp:['...yyyyy...', '..yywwwyy..', '.yywwwwwyy.', '.yyyyyyyyy.', '.....n.....', '.....n.....', '.....n.....', '.....n.....', '...nnnnn...'],
   hut:['.....r.....', '....rrr.oo.', '...rrrrroo.', '..rrrrrrro.', '.rrrrrrrrr.', 'rrrrrrrrrrr', '.nnnnnnnnn.', '.nyynnnoon.', '.nyynnnoon.', '.nnnnnnoon.'],
+  hear:['.....y...y.', '...yyy.y..y', '.yyyyy..y.y', '.yyyyy..y.y', '.yyyyy..y.y', '...yyy.y..y', '.....y...y.'],
   more:['...........', '...........', '...........', '.yy.yy.yy..', '.yy.yy.yy..', '...........', '...........', '...........'],
 };
 // Things for sale. The letters f and d take the colours of the thing.

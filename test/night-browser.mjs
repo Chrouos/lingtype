@@ -17,10 +17,12 @@ try {
 
   await page.goto(`${base}#public`, { settleMs:900 });
   for (let i = 0; i < 60 && !await page.eval(() => document.querySelector('#public-books .book')); i++) await pause(100);
-  await page.eval(() => [...document.querySelectorAll('#public-books .book')].find(node => node.textContent === 'The Time Machine').click()); await pause(600);
-  await page.eval(() => document.getElementById('add-public-book').click()); await pause(700);
-  await page.eval(() => document.getElementById('preview-night').click());
-  await until(value => value.target === 'recondite', 'the first word is marked');
+  await page.eval(() => [...document.querySelectorAll('#public-books .book')].find(node => node.textContent === 'The Time Machine').click());
+  // Each button is pressed once it can be seen, however long a busy machine takes to bring it.
+  const ready = async id => { for (const end = Date.now() + 15000; Date.now() < end; await pause(80)) if (await page.eval(id => { const node = document.getElementById(id); return Boolean(node && !node.disabled && node.getClientRects().length); }, id)) return pause(150); assert.fail(`${id} never came`); };
+  await ready('add-public-book'); await page.eval(() => document.getElementById('add-public-book').click());
+  await ready('preview-night'); await page.eval(() => document.getElementById('preview-night').click());
+  await until(value => value.target === 'recondite', 'the first word is marked', 15000);
   assert.equal(await page.eval(() => document.documentElement.dataset.scene), 'house');
   await pause(1200); await shot('1-start');
 

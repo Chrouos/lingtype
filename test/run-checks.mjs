@@ -66,7 +66,9 @@ async function check(file) {
     }
   } finally { if (test) stop(test); stop(server); await server.done; }
   console.log(`${problem ? 'FAIL' : 'ok  '} ${file} ${((Date.now() - began) / 1000).toFixed(1)}s${problem && ` (${problem})`}`);
-  if (problem) { let text = ''; try { text = readFileSync(test ? log : serverLog, 'utf8'); } catch { /* nothing was written */ } console.log(`${text.slice(-3000)}\nLogs: ${folder}\n`); }
+  if (problem) { let text = ''; try { text = readFileSync(test ? log : serverLog, 'utf8'); } catch { /* nothing was written */ } console.log(`${text.slice(-3000)}\nLogs: ${folder}\n`);
+    // GitHub shows this beside the run, also to whoever cannot open the log.
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=${file}::${`${problem}\n${text.slice(-1500)}`.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`); }
   else rmSync(folder, { recursive:true, force:true, maxRetries:3 });
   return !problem;
 }

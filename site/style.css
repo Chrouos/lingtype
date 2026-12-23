@@ -579,7 +579,7 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 
 
 /* Community */
-.cover-picture{position:absolute;left:14%;right:8%;top:19%;width:78%;opacity:.42}
+.cover-picture{position:absolute;left:0;top:18%;width:100%;height:42%;box-shadow:0 0 0 2px rgb(0 0 0/.35)}
 .cover>.cover-title{position:relative}
 .quoted{margin:6px 0;padding:2px 0 2px 12px;border-left:2px solid var(--hue);color:var(--text);font:15px/1.6 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
 .activity-list .quoted{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
@@ -610,7 +610,9 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 }
 
 /* The house read in at night stands beside the text; on a phone, under it. */
-:root[data-scene="house"]{--ground:#12142b;--surface:#1f2145;--raised:#2a2d59;--muted:#bcbfdf;--faint:#9499c4;--ghost:#7d83b0;--hue:#ffc776;--hue-soft:rgb(255 190 105/.18);--sky:linear-gradient(#0c0e22,#181a3c 60%,#26274f)}
+:root[data-scene="house"]{--ground:#12142b;--surface:#1f2145;--raised:#2a2d59;--muted:#bcbfdf;--faint:#9499c4;--ghost:#7d83b0;--hue:#ffc776;--hue-soft:rgb(255 190 105/.18);--sky:linear-gradient(#0d0f26,#1b1c44 45%,#3a3168 78%,#5a4378)}
+:root[data-scene="house"] body{background:var(--sky) fixed}
+:root[data-scene="house"] .workspace-head{background:linear-gradient(#14163080,#14163000)}
 #house{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
 :root:not([data-scene="house"]) :is(#house,#house-label){display:none}
 .house-label{position:fixed;z-index:3;transform:translate(-50%,-130%);padding:3px 10px;border-radius:var(--radius-control);background:var(--hue);color:#241a10;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none}
@@ -644,7 +646,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 :root:is([data-scene="train"],[data-scene="house"]) #exercise .btn-quiet:not([hidden]){background:var(--surface)}
 @media(min-width:901px){
   /* The sky is quiet behind the text. */
-  :root[data-place="reading"] #house{-webkit-mask:linear-gradient(90deg,rgb(0 0 0/.28) 40%,#000 56%);mask:linear-gradient(90deg,rgb(0 0 0/.28) 40%,#000 56%)}
+  :root[data-place="reading"] #house{-webkit-mask:linear-gradient(90deg,transparent 46%,#000 58%);mask:linear-gradient(90deg,transparent 46%,#000 58%)}
   :root[data-scene="house"] #practice-content{max-width:none;margin:0;width:min(46vw,900px)}
   :root[data-scene="house"] .recall{margin:auto auto 9vh max(24px,4vw)}
 }
@@ -781,7 +783,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 .tag-said{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;width:max-content;max-width:min(220px,58vw)!important;margin:-4px 0 6px;padding:5px 10px;background:#fffdf5;color:#2b2118;font-size:14px;font-weight:600;line-height:1.35;white-space:pre-line;overflow-wrap:anywhere;box-shadow:0 3px 0 #2b1d1a,0 0 0 2px #2b1d1a}
 .tag-done{color:#ffd66e;font-weight:600}.tag-done .pixels{width:13px;margin-right:4px;vertical-align:-2px}
 .thing.self:not(.near,:focus-visible,:has(.tag-said,.tag-note)){opacity:0}
-.thing.self .tag-name{display:none}
+.thing.self:not(:has(.tag-said,.tag-note)) .tag-name{display:none}
 /* The names of places in sight, like signs on the way. The pet goes without one, or it would seem to be the reader's. */
 .world-things[data-quiet] .thing.sign{opacity:1;background:rgb(43 29 26/.85);color:#ffe6b0}
 .world-things:has(.thing.self) .thing[data-thing="cat"]:not(.near,:focus-visible){opacity:0}
@@ -803,7 +805,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
   .talk-log,:root[data-place="reading"] .talk-log{left:12px;right:12px;bottom:calc(128px + var(--keys,0px));width:auto;font-size:13px}
   .talk-log:not(.whole) li:not(.past,:nth-last-child(-n+3)){display:none}
   :root:has(#world-ring:not([hidden])) .talk-log{display:none}
-  .lead{top:132px;max-width:calc(100vw - 24px)}
+  .lead{top:146px;max-width:calc(100vw - 24px)}
   /* On a phone talk has a strip of its own under the text, once there is some, and never lies over the book. */
   :root[data-place="reading"]:has(#talk-log:not([hidden])){--strip:114px}
   :root[data-place="reading"]:has(#talk-log:not([hidden])) body::after{content:"";position:fixed;left:0;right:0;bottom:var(--keys,0px);z-index:3;height:var(--strip);background:#14102a;border-top:3px solid #3a3164}
@@ -891,7 +893,8 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .world-ring details{font-size:14px}.world-ring summary{cursor:pointer;color:#ffcf5c}
 
 .cat-says{position:fixed;z-index:4;right:24px;bottom:28px;margin:0;padding:5px 12px;background:#fdf7e9;color:#2b2118;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 3px 0 #2b1d1a}
-.cat-says[style*="left"]{right:auto;bottom:auto;transform:translate(-50%,calc(-100% - 10px))}
+.cat-says[style*="left"]{right:auto;bottom:auto;transform:translate(-50%,calc(-100% - 16px))}
+.cat-says[style*="left"]::after{content:"";position:absolute;left:calc(50% - 6px);top:100%;width:12px;height:9px;background:#fdf7e9;clip-path:polygon(0 0,100% 0,100% 33%,75% 33%,75% 66%,50% 66%,50% 100%,25% 100%,25% 33%,0 33%)}
 .reading-friends{margin:0;color:var(--muted);font-size:12px}
 .sound-toggle{position:fixed;z-index:6;right:20px;bottom:20px;width:36px;height:36px;border:0;background:var(--night);cursor:pointer}
 :root[data-place="world"] .sound-toggle{box-shadow:var(--frame)}
@@ -982,6 +985,10 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 :root:not([data-scene="paper"]) ::-webkit-scrollbar{width:14px;height:14px}
 :root:not([data-scene="paper"]) ::-webkit-scrollbar-track{background:rgb(43 29 26/.22)}
 :root:not([data-scene="paper"]) ::-webkit-scrollbar-thumb{background:#a8683c;box-shadow:inset 3px 3px 0 #d39a5e,inset -3px -3px 0 #6d3f22}
+/* Beside a text it keeps quiet. */
+:root[data-place="reading"]:not([data-scene="paper"]) body::-webkit-scrollbar{width:8px}
+:root[data-place="reading"]:not([data-scene="paper"]) body::-webkit-scrollbar-track{background:none}
+:root[data-place="reading"]:not([data-scene="paper"]) body::-webkit-scrollbar-thumb{background:#3a3164;box-shadow:none}
 .wear{padding:4px!important}.wardrobe{gap:8px}
 /* The stall and the coins */
 .purse{display:none}
@@ -1006,7 +1013,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .ring-tabs{display:flex;flex-wrap:wrap;gap:6px}
 .ring-tabs button{flex:1 1 auto;padding:0 12px}
 .ring-tabs button[aria-pressed="true"]{background:#e08a2c;color:#23140c;font-weight:700;box-shadow:inset 0 3px 0 #ffc46b,inset 0 -5px 0 #9c4f16}
-.ring-choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;max-height:112px;padding:3px;overflow:auto}
+.ring-choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));align-content:start;gap:8px;min-height:112px;max-height:112px;padding:3px;overflow:auto}
 .world-ring .ring-choices button{display:grid;place-items:center;height:48px;padding:5px;background:#1a1433;box-shadow:inset 0 0 0 3px #3a3164}
 .world-ring .ring-choices button[aria-pressed="true"]{box-shadow:inset 0 0 0 3px #ffcf5c}
 .ring-choices .pixels{height:36px;max-width:100%}
@@ -1015,11 +1022,11 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 
 /* The book in hand */
 .carried{display:none}
-:root[data-place="world"] .carried:not([hidden]){display:flex;align-items:center;gap:10px;min-width:0;max-width:min(320px,34vw);padding:6px 14px;border:0;border-radius:0;background:var(--night);color:#fff1cf;text-align:left;cursor:pointer;box-shadow:var(--frame)}
+:root[data-place="world"] .carried:not([hidden]){display:flex;align-items:center;gap:10px;min-width:0;max-width:min(320px,34vw);height:40px;padding:2px 14px;border:0;border-radius:0;background:var(--night);color:#fff1cf;text-align:left;cursor:pointer;box-shadow:var(--frame)}
 :root[data-place="world"] .carried:hover{background:#3a3164}
 .carried .pixels{flex:none;width:28px}
 .carried .cover,.hand .cover{flex:none;border-radius:0;box-shadow:inset 3px 0 0 rgb(0 0 0/.25),0 0 0 2px #0c0918}
-.carried .cover{width:27px;padding:0}.carried :is(.cover-title,.cover-tag){display:none}.carried .cover-picture{left:6%;top:16%;width:88%;opacity:.8}
+.carried .cover{width:22px;padding:0}.carried :is(.cover-title,.cover-tag){display:none}.carried .cover-picture{top:0;height:100%;box-shadow:none}
 .carried span{display:grid;min-width:0;line-height:1.25}
 .carried small{color:#c9bfe0;font-size:11px}
 .carried b{overflow:hidden;color:#ffcf5c;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
@@ -1154,6 +1161,8 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 /* The scene is under the text here, so the text brings its own ground. */
 @media(max-width:900px){
   :root:not([data-scene="paper"]) :is(.practice:not(:has(#result:not([hidden]))),#practice-content>.panel){margin-inline:-16px;padding-inline:16px;background:color-mix(in srgb,var(--ground) 82%,transparent)}
+  :root[data-scene="house"] :is(.practice:not(:has(#result:not([hidden]))),#practice-content>.panel){background:none}
+  :root[data-scene="house"] #view-practice{isolation:isolate}:root[data-scene="house"] #view-practice::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgb(18 18 44/.86) 48%,transparent 74%);pointer-events:none}
   :root:not([data-scene="paper"]) .result-first>:not(.result-down){width:fit-content;background:color-mix(in srgb,var(--ground) 82%,transparent)}
   :root[data-place="reading"] .thing{display:none}
 }
@@ -1204,3 +1213,58 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 
 /* On the way out to the map nothing is named until it stands still. */
 #world-things.waiting .thing{opacity:0!important}
+
+.lead span{display:inline-block}.lead span+span{margin-left:1em}
+/* Words over a head leave no room for the book as well; it is told when the reader is pointed at. */
+.thing:has(.tag-said,.tag-note):not(.near,:focus-visible) .tag-book{display:none}
+/* The book reached with the keyboard is framed by its cover, which already says its name. */
+:root[data-place="world"] :is(#shelf-books,#public-books) .shelf-book:not(:has(.cover img)) h3:has(:focus-visible){opacity:0}
+.shelf-book:has(:focus-visible) .cover{outline:3px solid #ffcf5c;outline-offset:2px}
+#translation-progress button{border:1px solid var(--border);background:none;color:var(--accent);padding:3px 10px;border-radius:var(--radius-control)}
+/* On a phone only a finger opens the keyboard, so the first press is asked for where it is seen. */
+:root[data-ask-keys] .typing-stage .focus-veil{position:fixed;left:50%;bottom:calc(var(--strip,0px) + 28px);width:max-content;max-width:calc(100vw - 32px);margin:0;transform:translate(-50%,0);opacity:1;pointer-events:auto}
+/* What can be pressed stays at the foot of the list, so that no later line pushes it away from under the pointer. */
+.talk-log:not(.whole) li:has([data-join]){order:1}
+
+/* Open in another tab already: said in the world's own night. */
+.lock-page{display:grid;place-content:center;justify-items:center;min-height:100dvh;margin:0;padding:24px;background:linear-gradient(#0d0f26,#1b1c44 45%,#3a3168 78%,#5a4378) fixed}
+:root body.lock-page main{display:grid;justify-items:center;gap:18px;width:auto;max-width:440px;padding:32px 28px;background:#1a1433;color:#fff1cf;text-align:center;box-shadow:var(--frame,0 0 0 4px #ffe6b0)}
+.lock-page p{margin:0;font-size:16px;line-height:1.7}.lock-page .pixels{width:72px}
+.lock-page .btn{padding:10px 24px;border:0;border-radius:0;background:#e08a2c;color:#23140c;font-weight:700;cursor:pointer;box-shadow:inset 0 3px 0 #ffc46b,inset 0 -5px 0 #9c4f16}
+.notebook-empty .btn{margin-top:18px}
+
+/* Hearing the English, where the device has a voice for it. */
+:root:not([data-voice]) .needs-voice{display:none!important}
+.hear{display:inline-grid;place-items:center;min-width:32px;min-height:32px;padding:4px;border:0;background:none;color:inherit;cursor:pointer;opacity:.7}
+.hear:is(:hover,:focus-visible){opacity:1}.hear .pixels{width:22px}
+.para.current .hear{margin:4px 0 0 -6px}
+.note-word .hear{min-width:28px;min-height:28px}.note-word .hear .pixels{width:18px;filter:brightness(.55) saturate(1.3)}
+.cover-tag{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cover-level{position:absolute;right:0;bottom:0;left:0;z-index:1;padding:2px 7px;text-align:center;background:#ffcf5c;color:#23140c;font-size:11px;font-weight:700;line-height:1.4}
+:is(.carried,.hand,.continue-card,.continue-cover) .cover-level{display:none}
+.pick-chip small{margin-left:4px;opacity:.75;font-size:.85em}
+.recall-list q{grid-column:1/-1;margin-top:4px;font:15px/1.5 Georgia,serif;quotes:none;color:var(--text)}.recall-list q b{color:var(--hue)}
+.recall-end section q{display:block;font:14px/1.5 Georgia,serif;quotes:none;color:var(--muted)}
+
+/* Saying a line after somebody, and the signatures it earns. */
+.echo{display:grid;gap:4px;margin:8px 0;padding:10px 12px;background:rgb(255 255 255/.07)}.echo label{font-size:13px;color:var(--hue,#ffcf5c)}
+.echo .echo-line{margin:0}.echo details{margin:0 0 6px}.echo-line b{color:#ffcf5c;font-weight:400}.echo.slip .echo-line span::first-letter{color:#ff8f7a;text-decoration:underline}.echo input{box-sizing:border-box;width:100%;min-height:40px;padding:6px 12px;border:0;border-radius:0;background:#120e2a;box-shadow:inset 0 0 0 2px #57507f;color:#fff6dc;font:16px/1.4 Georgia,serif}.echo input:focus{outline:0;box-shadow:inset 0 0 0 2px #ffcf5c}.echo input::placeholder{color:#a9a2cc;font-family:inherit}
+.board .sign-note{color:#fff6dc;font-size:13px}.board-title small{margin-left:6px;font-size:13px;font-variant-numeric:tabular-nums}
+.signatures h3{margin:6px 0;color:#fff6dc;font:600 14px/1.3 Georgia,serif}.signatures ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.signatures li{display:grid;justify-items:center;gap:4px;padding:10px 4px 8px;background:var(--surface);text-align:center}.signatures b{font-size:13px;line-height:1.3}
+.face{width:48px;height:48px;background:#3a2f5c}.signatures li:not(.signed){background:#cdb78c}.signatures li:not(.signed) .face{background:#b9a27a}.signatures li:not(.signed) .face rect{fill:#8a7656}
+
+.cover.cover:has(.cover-level){padding-bottom:22px!important}.cover .cover-tag{position:relative;opacity:.9}.cover-level{font-size:10px;background:rgb(0 0 0/.38);color:#ffd98a}
+.cover:not(.large):has(.cover-picture) .cover-title{-webkit-line-clamp:3}
+:root[data-place="world"] :is(#shelf-books,#public-books) .cover:has(.cover-level) .cover-title{font-size:11px;line-height:1.22}
+:root[data-place="world"] :is(#shelf-books,#public-books) .cover:has(.cover-level) .cover-picture{top:16%;height:39%}
+
+.note-word:has(.hear){grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:6px}.note-word:has(.hear)>:not(strong,.hear){grid-column:1/-1}.note-word .hear{justify-self:start}
+:root:not([data-voice]) .note-word:has(.hear)>strong{grid-column:1/-1}
+
+@media(max-width:700px){.thing.person:not(.near) .tag-page{display:none}}
+.thing.person:has(.tag-said){background:none;box-shadow:none}.thing.person:has(.tag-said) .tag-name{padding:2px 8px;background:rgb(20 14 40/.78)}
+
+.recall-list q i{font-style:normal;white-space:nowrap;opacity:.6}.recall-list q b{white-space:nowrap}
+
+@media(max-width:700px){:root[data-scene="house"] #vocab-list>div>*{padding:1px 6px;margin-inline:-6px;background:rgb(18 16 40/.8)}}

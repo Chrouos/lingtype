@@ -18,7 +18,7 @@ export function placeAt(x, z, room = 1) {
 }
 function ground(x, z, shore) {
   if (Math.hypot((x - TOWN[0]) / TOWN[2], (z - TOWN[1]) / TOWN[3]) < .95 || shore(x, z) < .93) return true;
-  for (const [name, { at:[gx, gz], sea }] of Object.entries(GROUNDS)) if (name !== 'library' && ((x - gx) / 84) ** 2 + ((z - gz - 2) / 66) ** 2 < (sea ? .92 : .95)) return true;
+  for (const [name, { at:[gx, gz] }] of Object.entries(GROUNDS)) if (name !== 'library' && ((x - gx) / 84) ** 2 + ((z - gz - 2) / 66) ** 2 < (streetAt(x, z, 'way') < 18 ? .95 : .86)) return true;
   return rooms.some(room => within(room, x, z, 9)) || streetAt(x, z, 'way') < BRIDGE;
 }
 

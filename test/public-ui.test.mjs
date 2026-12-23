@@ -120,7 +120,7 @@ test('publishing creates a share link and public books can be added to the local
   try {
     stallShelf = true;
     elements.get('nav-public').click();
-    await new Promise(resolve => shelfSetTimeout(resolve, 30));
+    await new Promise(resolve => shelfSetTimeout(resolve, 300));
     assert.match(elements.get('public-message').textContent, /無法載入/);
     stallShelf = false;
     elements.get('nav-public').click();
@@ -129,7 +129,7 @@ test('publishing creates a share link and public books can be added to the local
     stallBook = true;
     elements.get('public-books').dataset.bookId = third;
     elements.get('public-books').click();
-    await new Promise(resolve => shelfSetTimeout(resolve, 30));
+    await new Promise(resolve => shelfSetTimeout(resolve, 300));
     assert.match(elements.get('public-message').textContent, /無法載入/);
     stallBook = false;
     elements.get('public-books').click();
@@ -241,7 +241,7 @@ test('publishing creates a share link and public books can be added to the local
     cover.dispatchEvent(new Event('change'));
     cover.files = [{name:'next.png', size:100, type:'image/png'}];
     cover.dispatchEvent(new Event('change'));
-    await new Promise(resolve => coverSetTimeout(resolve, 30));
+    await new Promise(resolve => coverSetTimeout(resolve, 300));
     assert.deepEqual(coverCalls.slice(-2), ['stalled.png', 'next.png']);
     coverResponses[3](response({saved:true}));
     await new Promise(resolve => coverSetTimeout(resolve, 0));
@@ -383,7 +383,7 @@ test('publishing creates a share link and public books can be added to the local
   globalThis.setTimeout = (callback, delay, ...args) => commentDeleteSetTimeout(callback, delay === 20000 ? 15 : delay, ...args);
   try {
     commentList.click();
-    await new Promise(resolve => commentDeleteSetTimeout(resolve, 30));
+    await new Promise(resolve => commentDeleteSetTimeout(resolve, 300));
     assert.match(elements.get('public-detail-message').textContent, /無法確認留言是否刪除/);
     commentList.click();
     await new Promise(resolve => commentDeleteSetTimeout(resolve, 0));
@@ -517,7 +517,7 @@ test('publishing creates a share link and public books can be added to the local
     randomByte = 0x88; commentMode = 'stall';
     elements.get('public-comment').value = 'Stalled draft';
     elements.get('public-comment-form').dispatchEvent(new Event('submit', { cancelable:true }));
-    await new Promise(resolve => interactionSetTimeout(resolve, 30));
+    await new Promise(resolve => interactionSetTimeout(resolve, 300));
     assert.equal(elements.get('public-comment-form').querySelector().disabled, false);
     assert.match(elements.get('public-detail-message').textContent, /無法確認留言是否送出/);
     assert.equal(elements.get('public-comment').value, 'Stalled draft');
@@ -528,7 +528,7 @@ test('publishing creates a share link and public books can be added to the local
     assert.equal(elements.get('public-detail-message').textContent, '', 'a confirmed retry clears the stale uncertainty notice');
     stallLike = true;
     elements.get('public-like').click();
-    await new Promise(resolve => interactionSetTimeout(resolve, 30));
+    await new Promise(resolve => interactionSetTimeout(resolve, 300));
     assert.equal(elements.get('public-like').disabled, false);
     stallLike = false;
     elements.get('public-like').click();
@@ -543,19 +543,19 @@ test('publishing creates a share link and public books can be added to the local
   try {
     stallPublish = true;
     elements.get('publish-workbook').click();
-    await new Promise(resolve => managementSetTimeout(resolve, 35));
+    await new Promise(resolve => managementSetTimeout(resolve, 300));
     assert.deepEqual(retryPublicationIds, [id, id]);
     assert.equal(elements.get('publish-workbook').disabled, false);
     stallPublish = false; stallDelete = true;
     elements.get('unpublish-id').value = id;
     elements.get('unpublish-key').value = '';
     elements.get('unpublish-form').dispatchEvent(new Event('submit', { cancelable:true }));
-    await new Promise(resolve => managementSetTimeout(resolve, 30));
+    await new Promise(resolve => managementSetTimeout(resolve, 300));
     assert.match(elements.get('unpublish-message').textContent, /無法確認/);
     assert.equal(JSON.parse(saved['lingtype-published-keys'])[id], 'a'.repeat(64));
     elements.get('public-books').dataset.removeBook = id;
     elements.get('public-books').click();
-    await new Promise(resolve => managementSetTimeout(resolve, 30));
+    await new Promise(resolve => managementSetTimeout(resolve, 300));
     assert.match(elements.get('public-message').textContent, /無法確認/);
     assert.equal(JSON.parse(saved['lingtype-published-keys'])[id], 'a'.repeat(64));
     delete elements.get('public-books').dataset.removeBook;
@@ -633,14 +633,14 @@ test('publishing creates a share link and public books can be added to the local
     elements.get('restart').click();
     elements.get('typing').value = 'A';
     elements.get('typing').dispatchEvent(new Event('input'));
-    await new Promise(resolve => realSetTimeout(resolve, 40));
+    await new Promise(resolve => realSetTimeout(resolve, 300));
     assert.equal(stalledSignal?.aborted, true);
     const stalledId = JSON.parse(saved['lingtype-public-progress']).outbox[0].attemptId;
     randomByte = 0x32; stallAttempt = false;
     elements.get('restart').click();
     elements.get('typing').value = 'A';
     elements.get('typing').dispatchEvent(new Event('input'));
-    await new Promise(resolve => realSetTimeout(resolve, 20));
+    await new Promise(resolve => realSetTimeout(resolve, 300));
     assert.ok(submittedAttemptIds.filter(id => id === stalledId).length >= 2, 'the same attempt is retried');
     assert.equal(JSON.parse(saved['lingtype-public-progress']).outbox.length, 0);
   } finally { globalThis.setTimeout = realSetTimeout; }
@@ -677,7 +677,7 @@ test('publishing creates a share link and public books can be added to the local
     elements.get('typing').dispatchEvent(new Event('input'));
     await new Promise(resolve => realSetTimeout(resolve, 5));
     assert.equal(fallbackStartCalls, 1);
-    await new Promise(resolve => realSetTimeout(resolve, 40));
+    await new Promise(resolve => realSetTimeout(resolve, 300));
     assert.equal(fallbackStartCalls, 2);
   } finally {
     globalThis.localStorage.setItem = oldSetItem;

@@ -67,11 +67,13 @@ export function createTranslationCache(storage, request, existing) {
   }
   async function prefetch(sentences, language, onProgress = () => {}) {
     const unique = [...new Set(sentences.filter(Boolean))];
-    let failed = 0;
+    let failed = 0, empty = 0;
     for (let i = 0; i < unique.length; i += 8) {
       const result = await translate(unique.slice(i, i + 8), language);
       failed += result.filter(value => !value).length;
-      onProgress({ done:Math.min(i + 8, unique.length), total:unique.length, failed });
+      // Twice nothing at all: there is no translator to be had, and the rest is left for another try.
+      empty = result.some(Boolean) ? 0 : empty + 1; const over = empty === 2; if (over) failed += Math.max(0, unique.length - i - 8);
+      onProgress({ done:over ? unique.length : Math.min(i + 8, unique.length), total:unique.length, failed }); if (over) break;
     }
     return failed === 0;
   }

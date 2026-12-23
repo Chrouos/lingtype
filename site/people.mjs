@@ -1,13 +1,14 @@
 // Readers built from cubes, with parts that move: what someone is doing can be seen, not only read.
 import * as THREE from './vendor/three/three.mjs';
 import { outline, scatter, stack as blocks } from './cubes.mjs';
+import { DYES, SKINS, TOPS } from './faces.mjs';
 
 const IRON = '#3c3a52', BOOKS = ['#d9604f', '#e9b44f', '#5b86c4', '#7fae6a', '#a27bc0', '#f0dcb4', '#c97a4a', '#4f8f8a'];
 export const bookColor = title => title ? BOOKS[[...title].reduce((sum, char) => sum + char.codePointAt(0), 0) % BOOKS.length] : null;
 // A look is six digits, each up to f: skin, hair, its colour, top, trousers, and what is on the head.
 const looks = {
-  skin:['#f3d3b8', '#e9c0a0', '#d9a883', '#c18a63', '#9c6b4a', '#7a5038', '#f8e0cf', '#b57c58'], dye:['#2f2530', '#5a3a2e', '#8f5a38', '#d8a24e', '#b5482f', '#b9b4c4', '#5b6fa8', '#d98aa8', '#27406b', '#2f7a72', '#7b5ea8', '#c23b4e', '#f0e2c8', '#3f7a4c', '#e8762c', '#8fd0e8'],
-  top:['#5b86c4', '#d9604f', '#5f8f63', '#e9b44f', '#7b5ea8', '#3f8d84', '#f0e2c8', '#4a4868',
+  skin:SKINS, dye:DYES,
+  top:[...TOPS,
     // From the shop: patterns, by the place of each cube.
     (x, y) => y & 1 ? '#f6ecd6' : '#5b86c4', (x, y) => y <= 5 && Math.abs(x) <= 2 || Math.abs(x) === 2 ? '#4a6fa8' : '#f6ecd6', (x, y) => y === 5 ? '#f6ecd6' : y === 3 ? '#6bb06a' : '#b5423f', (x, y, z) => (x * 3 + y * 5 + z) % 11 === 0 ? '#ffcf5c' : '#4a3d8a',
     // A checked shirt, a suit with a tie, a robe that crosses over with a sash, and a jacket with bright bands.

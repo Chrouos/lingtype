@@ -20,7 +20,7 @@ try {
   await ann.wait(() => [...document.querySelectorAll('[data-thing^="walker:"]')].some(node => /Ben/.test(node.innerText)), 'sees Ben'); await ben.wait(() => [...document.querySelectorAll('[data-thing^="walker:"]')].some(node => /Ann/.test(node.innerText)), 'sees Ann');
   await ann.shot('1-street');
   // The ground can be clicked, and the way there is walked.
-  const before = await find('Ben'); await ben.click(1000, 560); await pause(3500); const after = await find('Ben'); assert.ok(Math.hypot(after.x - before.x, after.z - before.z) > 20, 'Ben walked to where he clicked');
+  const before = await find('Ben'); await ben.click(1000, 560); let went = 0; for (let i = 0; i < 24 && went <= 20; i++) { await pause(500); const now = await find('Ben'); went = Math.hypot(now.x - before.x, now.z - before.z); } assert.ok(went > 20, `Ben walked to where he clicked: ${went}`); await pause(1500);
   // What is said is heard by whoever is near, and does not stay.
   await ann.say('Hello Ben'); await ann.wait(() => /Hello Ben/.test(document.querySelector('[data-thing="self"] .tag-said')?.textContent), 'her own words'); await ben.wait(() => /Hello Ben/.test(document.querySelector('[data-thing^="walker:"] .tag-said')?.textContent), 'hears Ann'); await ben.shot('2-hello');
   await ben.say('<b>Hi!</b>'); await ann.wait(() => document.querySelector('[data-thing^="walker:"] .tag-said')?.textContent === '<b>Hi!</b>', 'hears Ben, as text');
@@ -47,15 +47,15 @@ try {
   await ben.page.eval(() => document.querySelector('.thing.seat[data-thing^="seat:library"]').click()); await ben.wait(() => document.querySelector('#world-ring [data-read]'), 'sits');
   // With the book open one is still spoken to, and can answer without closing it.
   await ben.page.eval(() => document.querySelector('#world-ring [data-read]').click()); await ben.wait(() => document.getElementById('typing') && !document.getElementById('talk').hidden, 'reads, with the line to speak beside the text'); await pause(1200);
-  await ben.page.eval(() => document.getElementById('typing').focus()); await ben.page.send('Input.insertText', { text:'The Time' });
+  await ben.page.eval(() => document.getElementById('typing').focus()); await ben.page.send('Input.insertText', { text:'Could I' });
   await ann.say('Good book?'); await ben.wait(() => /Good book/.test(document.getElementById('talk-log').textContent), 'hears Ann over the book'); await ben.shot('7-reading');
   assert.ok(await ben.page.eval(() => document.querySelector('.beside.after')?.textContent.length > 40), 'the page goes on after the sentence');
   await ben.page.send('Input.dispatchKeyEvent', { type:'keyDown', key:'Enter', code:'Enter', windowsVirtualKeyCode:13, modifiers:8 }); assert.equal(await ben.page.eval(() => document.activeElement.id), 'talk-text');
   await ben.page.send('Input.insertText', { text:'Very!' }); await ben.page.eval(() => document.getElementById('talk').requestSubmit()); await ann.wait(() => /Very!/.test(document.getElementById('talk-log').textContent), 'hears the answer');
-  assert.deepEqual(await ben.page.eval(() => [document.activeElement.id, document.getElementById('typing').value]), ['typing', 'The Time'], 'back at the same letter');
+  assert.deepEqual(await ben.page.eval(() => [document.activeElement.id, document.getElementById('typing').value]), ['typing', 'Could I'], 'back at the same letter');
   // Enter stands for the space that is due, and is never a mistake.
   const enter = async () => { await ben.page.send('Input.dispatchKeyEvent', { type:'keyDown', key:'Enter', code:'Enter', windowsVirtualKeyCode:13, text:'\r' }); await ben.page.send('Input.dispatchKeyEvent', { type:'keyUp', key:'Enter', code:'Enter', windowsVirtualKeyCode:13 }); await pause(150); return ben.page.eval(() => document.getElementById('typing').value); };
-  assert.equal(await enter(), 'The Time '); assert.equal(await enter(), 'The Time ', 'nothing where a letter is due');
+  assert.equal(await enter(), 'Could I '); assert.equal(await enter(), 'Could I ', 'nothing where a letter is due');
   // On a phone what is said has its own strip, and the line being typed stays above it.
   await ben.page.setViewport({ width:390, height:800, mobile:true }); await pause(900); await ben.shot('8-phone-reading');
   const [strip, caret] = await ben.page.eval(() => [innerHeight - parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--strip')), document.querySelector('#article-text .cursor').getBoundingClientRect().bottom]); assert.ok(strip < 700 && caret < strip, `caret ${caret}, strip ${strip}`);

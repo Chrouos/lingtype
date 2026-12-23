@@ -81,11 +81,9 @@ try {
   // Finishing the article shows its result before explicitly moving on.
   assert.equal(await page.eval(`document.getElementById('result').hidden`), false);
   assert.match(await text('result'), /完成/);
-  await page.eval(`document.getElementById('next-action').click()`);
-  // The end of a book returns to its page; the next book is chosen on the shelf.
-  assert.equal(await page.eval(`document.getElementById('lesson-chooser').hidden`), false);
-  assert.equal(await text('preview-start'), '再讀一次');
-  await page.eval(`(() => { document.getElementById('nav-shelf').click(); [...document.querySelectorAll('#shelf-books .book')].find(node => node.textContent === 'A small garden').click(); document.getElementById('preview-start').click(); })()`);
+  // A short text of the house leads on to the next one, which is named; the end of a book returns to its page instead.
+  assert.match(await text('next-action'), /A small garden/);
+  await page.eval(`document.getElementById('next-action').click()`); await pause(400);
   assert.equal(await page.eval(`document.getElementById('lesson').selectedOptions[0].textContent`), 'A small garden');
   assert.equal(await page.eval(`document.activeElement.id`), 'typing');
   await type('Every weekend, Noah');

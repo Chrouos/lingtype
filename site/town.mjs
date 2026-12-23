@@ -143,15 +143,19 @@ export function buildTown(away, shore) {
 
   // Smoke from the chimneys, water in the fountain, and people out for a walk.
   const puffs = new THREE.InstancedMesh(cube, new THREE.MeshLambertMaterial({ color:'#a9a4c4', transparent:true, opacity:.55 }), homes.length * 4), drops = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ color:'#a9dcf0' }), 24); puffs.frustumCulled = drops.frustumCulled = false; root.add(puffs, drops);
-  const folk = ['022100', '731602', '154310', '415520', '260435'].map((look, i) => { const one = buildReader(look, i % 2 ? '#d9604f' : null, away); one.scale.setScalar(FIGURE * .95); root.add(one); return { one, from:i * 1.31 + .4, way:i % 2 ? 1 : -1, pace:.036 + i * .004, pause:i * 9 }; });
+  const folk = ['022100', '731602', '154310', '415520', '260435'].map((look, i) => { const one = buildReader(look, i % 2 ? '#d9604f' : null, away); one.scale.setScalar(FIGURE * .95); root.add(one); return { one, from:i * 1.31 + .4, way:i % 2 ? 1 : -1, pace:.036 + i * .004, pause:i * 9, until:0, to:null }; }); let clock = 0;
   function animate(time) {
     homes.forEach(({ x, z, wide, turned, high }, i) => { for (let k = 0; k < 4; k++) { const t = (time * .16 + k / 4 + i * .13) % 1, u = -wide / 2 + 7, sway = Math.sin(t * 5 + i) * 1.5 + t * 6, scale = i % 3 === 1 ? 0 : 1.2 + t * 3.2 * (1 - t * .5); puffs.setMatrixAt(i * 4 + k, matrix.makeScale(scale, scale, scale).setPosition((turned ? x - 7 : x + u) + sway, high + 17 + t * 24, turned ? z - u : z - 7)); } }); puffs.instanceMatrix.needsUpdate = true;
     for (let k = 0; k < 24; k++) { const t = (time * .8 + k / 24 * 3) % 1, a = k * .785, r = 1 + t * 6; drops.setMatrixAt(k, matrix.makeScale(.9, .9, .9).setPosition(px + Math.cos(a) * r, 13 + t * 7 - t * t * 23, pz + Math.sin(a) * r)); } drops.instanceMatrix.needsUpdate = true;
-    for (const { one, from, way, pace, pause } of folk) {
+    const passed = Math.max(0, time - clock); clock = time;
+    for (const it of folk) {
+      // Spoken to, one stops and turns round, and goes on later from the same step.
+      if (time < it.until) { it.pause -= passed; it.one.rotation.y = Math.atan2(it.to[0] - it.one.position.x, it.to[1] - it.one.position.z); it.one.animate('wave', time); continue; }
+      const { one, from, way, pace, pause } = it;
       // Each walks a while, stops to look about, and goes on.
       const t = time + pause, gone = Math.floor(t / 26) * 20 + Math.min(20, t % 26), a = from + way * gone * pace, [x, z] = onRing(a), nx = Math.cos(a) / RX, nz = Math.sin(a) / RZ, far = Math.hypot(nx, nz);
       one.position.set(x + nx / far * way * 4, -3.5, z + nz / far * way * 4); one.rotation.y = Math.atan2(-Math.sin(a) * RX * way, Math.cos(a) * RZ * way); one.animate(t % 26 < 20 ? 'walk' : 'stand', time);
     }
   }
-  animate(0); return Object.assign(root, { animate, homes });
+  animate(0); return Object.assign(root, { animate, homes, folk:folk.map(({ one }) => one), greet(i, to) { folk[i].until = clock + 7; folk[i].to = to; } });
 }

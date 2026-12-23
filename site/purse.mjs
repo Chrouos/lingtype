@@ -3,9 +3,9 @@ import { FREE, PAINT, PLACE, codeOf, pieceOf, placeOf, put } from './decor.mjs';
 
 export const LOOK = /^[0-7][0-9a-f]{5}$/;
 const KEY = 'lingtype-purse', CHARS_PER_COIN = 20, PAID_KEPT = 500;
-export const REWARDS = { goal:20, note:15, share:50, relay:10 };
+export const REWARDS = { goal:20, note:15, share:50, relay:10, sign:5, well:3 };
 // So that sharing for its own sake does not pay.
-const PER_DAY = { goal:1, note:5, share:3, relay:3 };
+const PER_DAY = { goal:1, note:5, share:3, relay:3, sign:23, well:1 };
 // `kind` says what a thing is used for. Whatever costs nothing is there from the start.
 // `digit` is how a piece of clothing is written in a look.
 export const WARES = [

@@ -98,6 +98,8 @@ class Relay:
         if visitor not in self.players or self.phase == 'done': return
         at = self.players.index(visitor)
         self.players.remove(visitor)
+        # Whoever typed nothing leaves no trace.
+        if not self.letters.get(visitor): self.letters.pop(visitor, None); self.names.pop(visitor, None)
         if at < self.who: self.who -= 1
         elif at == self.who: self.typed = 0
         if self.players: self.who %= len(self.players)
@@ -142,4 +144,4 @@ class Relay:
         return {'id':self.id, 'version':self.version, 'title':self.title, 'phase':self.phase, 'pieces':self.pieces, 'turn':self.turn, 'typed':self.typed,
                 'who':self.who, 'me':self.players.index(visitor) if visitor in self.players else None, 'seconds':seconds,
                 'left':max(0, round(AWAY_SECONDS - (now - self.touched))) if self.phase == 'play' else None,
-                'players':[shown(who) for who in self.players], 'gone':[shown(who) for who, letters in self.letters.items() if letters and who not in self.players]}
+                'players':[shown(who) for who in self.players], 'gone':[shown(who) for who, letters in self.letters.items() if letters and who not in self.players][-PLAYERS:]}

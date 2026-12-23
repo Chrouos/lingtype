@@ -3,14 +3,14 @@ const KEY = 'lingtype-mood';
 export const scenes = ['house', 'train', 'paper'];
 export const keySounds = ['soft', 'typewriter', 'bubble', 'music', 'off'];
 // `recall` lets sentences come back with a word missing; `sound` is the sound of the place;
-// `around` shows the sentences before and after the one being typed.
-export const defaultMood = { scene:'house', recall:false, keys:'soft', keyVolume:60, sceneVolume:40, sound:true, companion:true, around:true };
+// `around` shows the sentences before and after the one being typed; `voice` reads each new sentence aloud.
+export const defaultMood = { scene:'house', recall:false, keys:'soft', keyVolume:60, sceneVolume:40, sound:true, companion:true, around:true, voice:false };
 
 const volume = value => Number.isInteger(value) && value >= 0 && value <= 100, flag = value => typeof value === 'boolean';
-const valid = { scene:value => scenes.includes(value), recall:flag, keys:value => keySounds.includes(value), keyVolume:volume, sceneVolume:volume, sound:flag, companion:flag, around:flag };
+const valid = { scene:value => scenes.includes(value), recall:flag, keys:value => keySounds.includes(value), keyVolume:volume, sceneVolume:volume, sound:flag, companion:flag, around:flag, voice:flag };
 // A backup made before a field existed is still a good one, and so is one that names a scene since retired.
 export function validMood(value) {
-  return Boolean(value) && typeof value === 'object' && typeof value.scene === 'string' && Object.entries(valid).every(([field, check]) => field === 'scene' || value[field] === undefined && ['recall', 'sound', 'around'].includes(field) || check(value[field]));
+  return Boolean(value) && typeof value === 'object' && typeof value.scene === 'string' && Object.entries(valid).every(([field, check]) => field === 'scene' || value[field] === undefined && ['recall', 'sound', 'around', 'voice'].includes(field) || check(value[field]));
 }
 export function readMood(storage) {
   let saved;

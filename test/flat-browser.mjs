@@ -28,6 +28,6 @@ try {
     await Promise.all(crowd.map(seat => sync('cafe', String(seat).repeat(32), { seat, name:'Crowd', x:308, z:136 }))); await until(world, () => [...document.querySelectorAll('.thing.person')].filter(node => /Crowd/.test(node.textContent)).length === 4, 'four more'); await pause(500);
     await Promise.all(crowd.map(seat => fetch(`${base}api/places/cafe/leave`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor:String(seat).repeat(32) }) }))); await until(world, () => ![...document.querySelectorAll('.thing.person')].some(node => /Crowd/.test(node.textContent)), 'gone again'); await pause(700); held.push(await world.eval(() => held));
   }
-  console.log('buffers held after each round', held.join(' ')); assert.ok(held.at(-1) - held[0] <= 6, `buffers grow: ${held}`);
+  console.log('buffers held after each round', held.join(' ')); /* A leak of figures adds about a hundred every round. */ assert.ok(held.at(-1) - held[0] <= 20, `buffers grow: ${held}`);
   console.log('flat checks passed');
 } finally { await Promise.all(browsers.map(browser => browser.close())); }

@@ -1,6 +1,7 @@
 // What the words of a chapter mean where they stand. A dictionary gives "radiation" for the soft
 // radiance of a lamp, so the words a night asks for in this chapter are explained by hand: zh, ja, ko.
 const timeMachine = `
+traveller|旅行者|旅行者|여행자
 recondite|深奧難懂的|難解な|난해한
 twinkled|閃閃發亮|きらきら輝いた|반짝였다
 flushed|泛紅的|紅潮した|상기된
