@@ -46,6 +46,7 @@ try {
   const meet = () => page.eval(name => [...document.querySelectorAll('.thing.resident')].find(node => node.textContent.includes(name)).click(), one.name);
   await meet(); await pause(300); await shot('c4-meet');
   assert.match(await page.eval(() => document.getElementById('world-ring').textContent), /Read slowly\..*The Time Machine/s);
+  assert.ok(await page.eval(() => { const box = document.getElementById('world-ring').getBoundingClientRect(); return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight; }), 'what can be done is seen whole');
   await press('#world-ring [data-open]'); await wait(() => !document.getElementById('public-detail').hidden && /The Time Machine/.test(document.getElementById('public-detail').textContent), 'its book opens');
   assert.equal(await page.eval(() => document.querySelectorAll('.thing').length), 0);
 

@@ -795,6 +795,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 /* What can be done from a seat, or beside someone */
 .world-ring{position:absolute;z-index:3;display:grid;gap:8px;width:min(348px,calc(100vw - 16px));padding:10px;transform:translate(-50%,14px);background:#f6e8c8;color:#2b2118;box-shadow:0 0 0 3px #2b1d1a,0 6px 0 3px #2b1d1a;animation:rise .18s}
 .world-ring[hidden]{display:none}
+:root:not([data-built]) .world-ring{left:50%;top:50%;transform:translate(-50%,-50%);animation:none}
 .world-ring p{margin:0}
 .world-ring button{min-height:40px;border:0;border-radius:0;background:#e6d3a6;color:#2b2118;font:inherit;font-size:14px;cursor:pointer}
 .world-ring button:hover{background:#ffd98a}

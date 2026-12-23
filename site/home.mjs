@@ -48,7 +48,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     ring(null); settle();
   }
   function settle() {
-    if (!world) return;
+    // Where nothing can be drawn there is still the list of things to go to.
+    if (!world) return paint();
     // From a seat every page opens over the place itself.
     world.go(page === 'world' || inPlace() ? spot() : page === 'practice' ? 'home' : BESIDE[page] || 'home');
     atmosphere.at(inPlace() || spot() === 'map' ? spot() : null);
@@ -142,7 +143,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   // Names stay with their things while the view moves.
   function follow() {
     cancelAnimationFrame(following);
-    if (!targets.length && panel.hidden) return;
+    if (!world || !targets.length && panel.hidden) return;
     // A name that would cover another moves up above it; the lowest keep their places.
     const placed = [];
     for (const [node, x, y] of [...box.children].map(node => [node, ...world.top(node.dataset.thing)]).sort((a, b) => b[2] - a[2])) {
