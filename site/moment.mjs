@@ -41,6 +41,11 @@ export function residentsIn(place, places, seats, slot) {
   const mine = dice(slot * 97 + at), chairs = Array.from({ length:seats }, (_, i) => [mine(), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
   return order.filter((_, i) => i % places.length === at).map((one, i) => ({ ...one, wish:chairs[i], status:one.does[Math.floor(mine() * one.does.length)], chairs }));
 }
+// Half of those about are out of books and half were made by readers, as far as there are any.
+export function guestsIn(place, places, seats, slot, made = []) {
+  const all = residentsIn(place, places, seats, slot), told = made.length ? all.slice(0, 2) : all, { chairs } = all[0], roll = dice(slot * 53 + places.indexOf(place));
+  return [...told, ...made.map((one, i) => ({ ...one, made:true, wish:chairs[told.length + i], chairs, status:one.does[Math.floor(roll() * one.does.length)] }))];
+}
 // Whoever is really there keeps the seat; a person out of a book moves over or stays away.
 export function seated(people, guests) {
   const taken = new Set(people.map(person => person.seat));

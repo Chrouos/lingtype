@@ -29,6 +29,20 @@ try {
   assert.equal(await page.eval(() => [...document.querySelectorAll('.nav button')].filter(button => button.offsetWidth > 1).length), 0);
   await wait(() => /The Time Machine/.test(document.querySelector('[data-thing="chair"]')?.textContent), 'a first book');
 
+  // The wheel brings the view nearer to what is under it, dragging moves it, and neither opens anything.
+  const spots = () => page.eval(() => Object.fromEntries(['shelf', 'fire', 'board'].map(id => [id, (box => [box.left + box.width / 2, box.bottom])(document.querySelector(`[data-thing="${id}"]`).getBoundingClientRect())])));
+  const apart = at => Math.hypot(at.shelf[0] - at.board[0], at.shelf[1] - at.board[1]), wheel = (deltaY, [x, y]) => page.send('Input.dispatchMouseEvent', { type:'mouseWheel', x, y, deltaX:0, deltaY });
+  const far = await spots(), aim = far.fire;
+  for (let i = 0; i < 3; i++) await wheel(-120, aim); await pause(900);
+  const close = await spots(); await shot('h0b-near');
+  assert.ok(apart(close) > apart(far) * 1.6, `nearer: ${apart(far)} to ${apart(close)}`); assert.ok(Math.hypot(close.fire[0] - aim[0], close.fire[1] - aim[1]) < 40, `what is pointed at stays: ${aim} to ${close.fire}`);
+  await page.send('Input.dispatchMouseEvent', { type:'mousePressed', x:700, y:500, button:'left', clickCount:1 });
+  for (const x of [720, 760, 800]) await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x, y:500, button:'left', buttons:1 });
+  await page.send('Input.dispatchMouseEvent', { type:'mouseReleased', x:800, y:500, button:'left', clickCount:1 }); await pause(900);
+  const moved = await spots(); assert.ok(Math.abs(moved.fire[0] - close.fire[0] - 100) < 30, `dragged: ${close.fire} to ${moved.fire}`); assert.equal(await page.eval(() => document.getElementById('view-world').hidden), false, 'a drag opens nothing');
+  for (let i = 0; i < 6; i++) await wheel(120, aim); await wheel(-120, aim); await pause(900);
+  assert.ok(apart(await spots()) < apart(far) * 1.1, 'and back again');
+
   // Going up to the bookcase opens it; Escape and a click on the world beside it both go back.
   await click('shelf'); await pause(500); assert.equal(await hash(), '#shelf'); await shot('h1-shelf');
   await escape(); await pause(200); assert.equal(await hash(), '#world');
@@ -61,7 +75,7 @@ try {
   assert.match(await page.eval(() => document.getElementById('home-message').textContent), /The Time Machine/); assert.equal(await page.eval(() => document.querySelectorAll('[data-thing^="ground:"]').length), 11); await pause(2200); await shot('h3-map');
   await click('ground:classroom'); await pause(600); assert.equal(await page.eval(() => document.querySelectorAll('.thing').length), 0, 'on the way nothing is asked');
   await wait(() => /Weena/.test(document.querySelector('[data-thing="seat:classroom:1"]')?.textContent), 'the other reader'); await pause(2200);
-  assert.match(await name(at(1)), /So good!.*🍵.*Weena.*The Time Machine.*3.*52/);
+  assert.match(await name(at(1)), /So good!.*Weena.*The Time Machine.*3.*52/);
   assert.ok(await page.eval(() => document.querySelectorAll('.thing.resident').length) <= 3);
   const seat = await page.eval(() => Number([...document.querySelectorAll('.thing.seat')].at(-1).dataset.thing.split(':')[2]));
   await click(at(seat)); await wait(() => !document.getElementById('world-ring').hidden, 'seated'); await pause(1500); await shot('h4-classroom');
@@ -83,6 +97,10 @@ try {
   await go(at(1)); await page.eval(() => document.querySelector('[data-hush]').click());
   // Reading from the seat: the text comes first, and the others see how far it is. Their next page is seen here.
   await go(at(seat)); await page.eval(() => document.querySelector('[data-read]').click()); await pause(1800); await shot('h5-reading');
+  // The book's own page covers the place, so nobody's name may lie over it.
+  await page.eval(() => document.getElementById('choose-lesson').click()); await pause(600); await shot('h5-book-page');
+  assert.equal(await page.eval(() => document.querySelectorAll('.thing').length), 0, 'no names over the book\'s page');
+  await page.eval(() => document.getElementById('preview-start').click()); await pause(900);
   assert.equal(await hash(), '#practice'); assert.equal(await page.eval(() => document.documentElement.dataset.scene), 'house');
   await place('classroom', 'sync', { ...other, at:4 }); await wait(() => /4.*52/.test(document.querySelector('[data-thing="seat:classroom:1"] .tag-page')?.textContent), 'the page turns for everyone');
   mine = mineIn(await place('classroom', 'sync', other)); assert.deepEqual([mine.title, mine.at, mine.of], ['The Time Machine', 1, 52]);
@@ -124,6 +142,10 @@ try {
   await page.setViewport({ width:390, height:844 }); await page.goto(`${base}?phone`, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built, 'built on a phone'); await pause(2200); await shot('h7-phone');
   const boxes = await page.eval(() => [...document.querySelectorAll('.thing')].map(node => { const box = node.getBoundingClientRect(); return [box.left, box.top, box.right, box.bottom]; }));
   for (const [i, a] of boxes.entries()) { assert.ok(a[0] >= 0 && a[2] <= 390 && a[1] >= 0 && a[3] <= 844, `name ${i} is on the screen`); for (const b of boxes.slice(i + 1)) assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], `name ${i} is clear`); }
+  // Two fingers moving apart bring the view nearer.
+  const touch = (type, points) => page.send('Input.dispatchTouchEvent', { type, touchPoints:points.map((x, id) => ({ x, y:420, id })) }), wide = at => Math.hypot(at.shelf[0] - at.fire[0], at.shelf[1] - at.fire[1]), before2 = wide(await spots());
+  await touch('touchStart', [180]); await touch('touchStart', [180, 220]); for (const by of [5, 10, 15, 20]) await touch('touchMove', [180 - by, 220 + by]); await touch('touchEnd', []); await pause(900);
+  const after2 = wide(await spots()); assert.ok(after2 > before2 * 1.3, `two fingers: ${before2} to ${after2}`);
   for (const view of ['public', 'shelf', 'history', 'notebook', 'cat', 'import']) { await page.goto(`${base}?${view}#${view}`, { settleMs:500 }); assert.equal(await page.eval(() => document.documentElement.scrollWidth <= 390), true, `${view} fits a phone`); }
   assert.deepEqual(page.consoleErrors, []);
   console.log('home-browser: ok');

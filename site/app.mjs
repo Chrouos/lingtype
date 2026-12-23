@@ -30,6 +30,7 @@ import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
 import { createHome } from './home.mjs';
 import { createParlour } from './parlour.mjs';
+import { createCast } from './cast.mjs';
 import { createCompany } from './company.mjs';
 import { glossed } from './glossary.mjs';
 import { gap as cutOut, hasPeople } from './recall.mjs';
@@ -116,7 +117,12 @@ const parlour = createParlour({ storage:local, describe() {
   const days = Object.values(readActivity(storage)).filter(day => day.ms > 0), companion = readCompanion(storage);
   return { name:readerName(), look:look.read(), worn:companion.worn, books:[...new Set(lessons.map(item => item.publicId).filter(id => BOOK_ID.test(id || '')))].slice(0, 60), stats:{ chars:companion.chars, minutes:Math.floor(days.reduce((sum, day) => sum + day.ms, 0) / 60000), days:days.length } };
 } });
-const home = createHome({ get:$, t, language:() => language.value, atmosphere, company, look, parlour, acts:{
+// A character recommends a book from the library: one the reader shared, or one on their shelf.
+const cast = createCast({ get:$, t, storage:local, look, visitor, changed:() => home.changed(), books() {
+  const owners = readOwnerKeys(), titles = new Map([...shelf.books.map(book => [book.id, book.title]), ...lessons.filter(item => BOOK_ID.test(item.publicId || '')).map(item => [item.publicId, item.title])]);
+  return [...Object.keys(owners).filter(id => BOOK_ID.test(id)).map(id => ({ id, title:titles.get(id) || id.slice(0, 8), own:true })), ...[...titles].filter(([id]) => !owners[id]).map(([id, title]) => ({ id, title, own:false }))];
+} });
+const home = createHome({ get:$, t, language:() => language.value, atmosphere, company, cast, parlour, acts:{
   copy:text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false),
   page:name => $(`nav-${name}`)?.click(), book:id => openPublicBook(id), read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
@@ -2626,7 +2632,7 @@ if ($('lesson-chooser')) {
   lessonPreview.open(Number(lessonSelect.value), false, false);
 }
 // The scene and its sound follow the reader itself, however it is opened or left.
-function syncReading() { atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); if (atmosphere.reading()) night.enter(); else home.light(); }
+function syncReading() { atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); if (atmosphere.reading()) night.enter(); else home.light(); home.changed(); }
 if (globalThis.MutationObserver) {
   const observer = new MutationObserver(syncReading);
   for (const id of ['view-practice', 'lesson-chooser']) if ($(id)) observer.observe($(id), { attributes:true, attributeFilter:['hidden'] });

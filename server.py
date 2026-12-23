@@ -21,8 +21,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from arxiv_import import canonical_url, parse_article
 from importers import extract_file, fetch_article, youtube_id, youtube_transcript, PdfPageLimitError, EpubSpineError
-from places import PLACES, PlaceError, Places
-from public_library import check_publishable, PublicLibrary, StorageFullError, CommentRemovedError, CoverConflictError
+from places import PLACES, PUBLIC, PlaceError, Places
+from public_library import SLOT_SECONDS, check_publishable, PublicLibrary, StorageFullError, CommentRemovedError, CoverConflictError
 sys.path.insert(0, str(Path(__file__).resolve().parent / '.deps'))
 from translate import translate_sentences
 
@@ -261,6 +261,10 @@ class Handler(SimpleHTTPRequestHandler):
         return vars(server).get('places') or vars(server).setdefault('places', Places(
             lambda book: (server.library.heading(book) or (None,))[0], homes=lambda code: server.library.has_home(code)))
 
+    def characters(self):
+        slot = int(time.time() // SLOT_SECONDS)
+        return {'slot':slot, 'places':self.server.library.characters(PUBLIC, slot)}
+
     def _reported(self, place, visitor, room, person):
         target, words = self.places().report(place, visitor, room, person, self.client())
         return target, visitor, words
@@ -279,7 +283,7 @@ class Handler(SimpleHTTPRequestHandler):
         community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/(like|comments|react|report|attempts|read|start|presence)', path)
         cover = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/cover', path)
         place = re.fullmatch(rf'/api/places/({"|".join(PLACES)})/(sync|say|leave|report)', path)
-        if path not in ('/api/translate', '/api/workbooks', '/api/extract', '/api/homes', '/api/homes/close') and not community and not cover and not place:
+        if path not in ('/api/translate', '/api/workbooks', '/api/extract', '/api/homes', '/api/homes/close', '/api/characters', '/api/characters/report') and not community and not cover and not place:
             self.send_error(404)
             return
         if not self.same_origin():
@@ -294,6 +298,16 @@ class Handler(SimpleHTTPRequestHandler):
             if path == '/api/homes':
                 home = self.read_small_json(length, 100_000)
                 self.send_json({'code':self.server.library.save_home(home.get('ownerKey'), home.get('name', ''), home.get('look'), home.get('worn', ''), home.get('books', []), home.get('stats'))})
+                return
+            if path == '/api/characters':
+                made = self.read_small_json(length, 10_000)
+                ids = self.server.library.save_characters(made.get('ownerKey'), made.get('characters'), made.get('chosen'))
+                self.send_json({'ids':ids, **self.characters()})
+                return
+            if path == '/api/characters/report':
+                objection = self.read_small_json(length, 10_000)
+                self.server.library.report_character(objection.get('id'), objection.get('visitor'), self.client())
+                self.send_json({'reported':True})
                 return
             if path == '/api/homes/close':
                 code = self.server.library.close_home(self.read_small_json(length, 10_000).get('ownerKey'))
@@ -437,6 +451,9 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError as error: self.send_json({'error':str(error)}, 404)
             except sqlite3.Error: self.send_json({'error':'無法讀取社群資料。'}, 500)
             return
+        if request.path == '/api/characters':
+            try: return self.send_json(self.characters())
+            except sqlite3.Error: return self.send_json({'error':'無法讀取角色。'}, 500)
         home = re.fullmatch(r'/api/homes/([a-z0-9]{8})', request.path)
         if home:
             try: found = self.server.library.home(home.group(1))

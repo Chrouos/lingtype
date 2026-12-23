@@ -87,6 +87,17 @@ CODE = re.compile(r'[a-z0-9]{8}')
 WORN = ('', 'scarf', 'glasses', 'bow', 'nightcap', 'flower', 'crown')
 # Beyond what anyone can type, so only nonsense is refused.
 HOME_STATS = {'chars':1_000_000_000, 'minutes':10_000_000, 'days':36_500}
+# What someone sitting in a place can be seen doing.
+EMOTES = ('book', 'tea', 'think', 'write', 'music', 'stretch', 'wave', 'heart', 'laugh', 'cheer', 'dance', 'sleep')
+CHARACTER = re.compile(r'[0-9a-f]{16}')
+MAX_CHARACTERS = 5
+CHARACTER_LINE = 60
+# Characters change places when the clock enters the next slot, as the people out of books do (site/moment.mjs).
+SLOT_SECONDS = 20 * 60
+CHARACTERS_PER_PLACE = 2
+# Readers at this many addresses have to object before a character stays away for a day.
+REPORTS_TO_HIDE = 2
+HIDE_SECONDS = 24 * 3600
 REACTIONS = ('heart', 'clap', 'laugh', 'idea')
 # Control characters, line breaks and text direction overrides would disturb
 # everyone else's page, and an unpaired surrogate cannot be sent as UTF-8.
@@ -190,6 +201,7 @@ def _usage_expression(table, row):
         'comments': ('id', 'book_id', 'author', 'text', 'created', 'quote', 'look', 'parent'),
         'reactions': ('comment_id', 'visitor', 'kind'),
         'homes': ('code', 'owner_hash', 'name', 'look', 'worn', 'books', 'stats', 'updated'),
+        'characters': ('id', 'owner_hash', 'name', 'look', 'line', 'does', 'book', 'updated'),
         'retired_comments': ('id', 'book_id'),
         'attempts': ('id', 'book_id', 'author', 'created', 'visitor'),
     }[table]
@@ -216,6 +228,10 @@ class PublicLibrary:
         self.path = Path(path)
         self.max_bytes = max_bytes
         self.presence = Presence(clock)
+        self.clock = clock
+        # Who objected to which character, and until when it stays away; kept only in memory.
+        self.objections, self.hidden = {}, {}
+        self.characters_lock = threading.Lock()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -233,6 +249,9 @@ class PublicLibrary:
                 for event in ('insert', 'delete', 'update'): db.execute(f'DROP TRIGGER IF EXISTS usage_comments_{event}')
             db.execute('CREATE TABLE IF NOT EXISTS reactions (comment_id TEXT NOT NULL, visitor TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (comment_id, kind, visitor))')
             db.execute('CREATE TABLE IF NOT EXISTS homes (code TEXT PRIMARY KEY, owner_hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, look TEXT NOT NULL, worn TEXT NOT NULL, books TEXT NOT NULL, stats TEXT NOT NULL, updated TEXT NOT NULL)')
+            # Every character with out = 1 may be the one its maker sends into the world.
+            db.execute('CREATE TABLE IF NOT EXISTS characters (id TEXT PRIMARY KEY, owner_hash TEXT NOT NULL, name TEXT NOT NULL, look TEXT NOT NULL, line TEXT NOT NULL, does TEXT NOT NULL, book TEXT NOT NULL, out INTEGER NOT NULL, updated TEXT NOT NULL)')
+            db.execute('CREATE INDEX IF NOT EXISTS characters_owner ON characters (owner_hash)')
             db.execute('CREATE TABLE IF NOT EXISTS reports (kind TEXT NOT NULL, target TEXT NOT NULL, visitor TEXT NOT NULL, words TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY (kind, target, visitor))')
             db.execute('CREATE TABLE IF NOT EXISTS retired_comments (id TEXT PRIMARY KEY, book_id TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, author TEXT NOT NULL, wpm REAL NOT NULL, accuracy REAL NOT NULL, created TEXT NOT NULL)')
@@ -273,7 +292,7 @@ class PublicLibrary:
             # Triggers keep accounting correct across inserts, updates, deletions,
             # retries and multiple server processes, without scanning every table
             # on each community request. Existing databases are counted once.
-            tables = ('books', 'retired_books', 'covers', 'likes', 'reads', 'starts', 'comments', 'reactions', 'retired_comments', 'attempts', 'homes')
+            tables = ('books', 'retired_books', 'covers', 'likes', 'reads', 'starts', 'comments', 'reactions', 'retired_comments', 'attempts', 'homes', 'characters')
             db.execute('CREATE TABLE IF NOT EXISTS content_usage (id INTEGER PRIMARY KEY CHECK(id = 1), bytes INTEGER NOT NULL)')
             if not db.execute('SELECT 1 FROM content_usage WHERE id = 1').fetchone():
                 used = sum(db.execute(f'SELECT COALESCE(SUM({_usage_expression(table, table)}), 0) FROM {table}').fetchone()[0] for table in tables)
@@ -631,6 +650,76 @@ class PublicLibrary:
         # The numbers change while the owner reads; the name is the only text they wrote.
         with closing(sqlite3.connect(self.path)) as db, db:
             return db.execute('DELETE FROM homes WHERE code = ? AND name = ?', (record['code'], record['name'])).rowcount == 1
+
+    def save_characters(self, owner_key, characters, chosen=None):
+        """Replace everything a reader made. One goes out: the chosen one, or without a choice another each time. Returns their IDs in order."""
+        owner_hash, now = _home_owner(owner_key), datetime.now(timezone.utc).isoformat()
+        if not isinstance(characters, list) or len(characters) > MAX_CHARACTERS: raise ValueError(f'最多 {MAX_CHARACTERS} 個角色。')
+        if chosen is not None and (type(chosen) is not int or not 0 <= chosen < len(characters)): raise ValueError('角色資料無效。')
+        rows = []
+        for index, one in enumerate(characters):
+            if not isinstance(one, dict): raise ValueError('角色資料無效。')
+            name, line, does, book = one.get('name'), one.get('line', ''), one.get('does'), one.get('bookId') or ''
+            if not isinstance(name, str) or not printable(name).strip(): raise ValueError('角色需要名字。')
+            line = ' '.join(printable(line).split()) if isinstance(line, str) else None
+            if line is None or len(line) > CHARACTER_LINE: raise ValueError(f'座右銘最多 {CHARACTER_LINE} 字。')
+            if not isinstance(one.get('look'), str) or not LOOK.fullmatch(one['look']): raise ValueError('人物外觀無效。')
+            if not isinstance(does, list) or not 1 <= len(does) <= 2 or any(kind not in EMOTES for kind in does): raise ValueError('角色動作無效。')
+            if not isinstance(book, str) or book and not VISITOR.fullmatch(book): raise ValueError('書籍資料無效。')
+            # The same place in the list keeps its ID, so an edit does not escape earlier reports.
+            identifier = hashlib.sha256(f'{owner_hash}:{index}'.encode()).hexdigest()[:16]
+            rows.append((identifier, owner_hash, reader_name(name), one['look'], line, ' '.join(does), book, now, int(chosen in (None, index))))
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            used = db.execute(f'SELECT COALESCE(SUM({_usage_expression("characters", "characters")}), 0) FROM characters WHERE owner_hash = ?', (owner_hash,)).fetchone()[0]
+            _check_capacity(db, self.max_bytes, sum(sum(map(_bytes, row[:-1])) + 64 for row in rows) - used)
+            db.execute('DELETE FROM characters WHERE owner_hash = ?', (owner_hash,))
+            db.executemany('INSERT INTO characters (id, owner_hash, name, look, line, does, book, updated, out) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', rows)
+        return [row[0] for row in rows]
+
+    def characters(self, places, slot):
+        """Who is out in this slot, by place. It follows from the slot, so everyone sees the same."""
+        def draw(*seed): return hashlib.sha256(':'.join(map(str, (slot, *seed))).encode()).digest()
+        with self.characters_lock:
+            now = self.clock()
+            self.hidden = {identifier:until for identifier, until in self.hidden.items() if until > now}
+            hidden = set(self.hidden)
+        with closing(sqlite3.connect(self.path)) as db:
+            mine = {}
+            for identifier, owner in db.execute('SELECT id, owner_hash FROM characters WHERE out = 1'):
+                if identifier not in hidden: mine.setdefault(owner, []).append(identifier)
+            out = sorted((min(own, key=draw) for own in mine.values()), key=lambda identifier: draw('out', identifier))[:len(places) * CHARACTERS_PER_PLACE]
+            # Places take turns in an order of their own, so a few characters are not always found in the same ones.
+            order, found = sorted(places, key=lambda place: draw('place', place)), {place:[] for place in places}
+            rows = {row[0]:row for row in db.execute('SELECT c.id, c.name, c.look, c.line, c.does, b.id, b.title FROM json_each(?) chosen JOIN characters c ON c.id = chosen.value LEFT JOIN books b ON b.id = c.book', (json.dumps(out),))}
+        for turn, identifier in enumerate(out):
+            if identifier not in rows: continue
+            _, name, look, line, does, book, title = rows[identifier]
+            found[order[turn % len(order)]].append({'id':identifier, 'name':name, 'look':look, 'line':line, 'does':does.split(), 'bookId':book, 'title':title or ''})
+        return found
+
+    def character(self, identifier):
+        if not isinstance(identifier, str) or not CHARACTER.fullmatch(identifier): raise ValueError('角色 ID 無效。')
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute('SELECT id, name, look, line, does, book, out, updated FROM characters WHERE id = ?', (identifier,)).fetchone()
+        return dict(zip(('id', 'name', 'look', 'line', 'does', 'bookId', 'out', 'updatedAt'), row)) if row else None
+
+    def report_character(self, identifier, visitor, address=''):
+        """Keep the objection for the operator; after enough of them the character stays away for a day."""
+        if not isinstance(visitor, str) or not VISITOR.fullmatch(visitor): raise ValueError('讀者資料無效。')
+        found = self.character(identifier)
+        if not found: raise ValueError('找不到這個角色。')
+        self.report('character', identifier, visitor, f"{found['name']}：{found['line']}")
+        with self.characters_lock:
+            objected = self.objections.setdefault(identifier, set())
+            objected.add(address or visitor)
+            if len(objected) >= REPORTS_TO_HIDE:
+                self.hidden[identifier] = self.clock() + HIDE_SECONDS
+                del self.objections[identifier]
+
+    def moderation_remove_character(self, record):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            return db.execute('DELETE FROM characters WHERE id = ? AND name = ? AND line = ?', (record['id'], record['name'], record['line'])).rowcount == 1
 
     def community(self, identifier, visitor=''):
         with closing(sqlite3.connect(self.path)) as db:

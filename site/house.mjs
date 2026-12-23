@@ -202,24 +202,33 @@ export function createHouse(canvas) {
   };
   for (const [name, { at:[x, z] }] of Object.entries(GROUNDS)) SPOTS[name] = { at:[x, 13, z + 3], size:[172, 114], tall:150 };
   let spot = 'home', aside = false;
-  let viewGoal = VIEWS.room, view = null, size = [0, 0];
+  let viewGoal = VIEWS.room, view = null, size = [0, 0], lifted = false;
+  // How near the reader has brought the view, and how far they have moved it across and up. A smaller scale is nearer.
+  const eye = { scale:1, u:0, v:0 }, eyeGoal = { scale:1, u:0, v:0 };
+  function look3(scale, u, v) {
+    const room = Math.max(0, 1 - scale) / 2, wide = (view?.across || 0) * room, high = wide * size[1] / (size[0] || 1);
+    Object.assign(eyeGoal, { scale, u:Math.max(-wide, Math.min(wide, u)), v:Math.max(-high, Math.min(high, v)) });
+    if (still?.matches) draw(0, true);
+  }
   // What the camera should show: a part of the world, or the place read in beside or under a text.
   function goal(w, h) {
     const { at, size:[wide, high], tall, near:upright = at } = SPOTS[walking ? 'road' : spot], beside = w > 900;
-    if (!aside) return { across:w > h ? Math.max(wide, high * w / h) : tall || wide * .8, left:.5, rise:w > h ? .5 : .42, at:w > h ? at : upright };
+    // While something is chosen at the foot of the window, the place moves up out of its way.
+    if (!aside) return { across:w > h ? Math.max(wide, high * w / h) : tall || wide * .8, left:.5, rise:(w > h ? .5 : .42) - (lifted ? .1 : 0), at:w > h ? at : upright };
     // Beside a text a place takes the room the house would.
     if (GROUNDS[spot]) return { across:beside ? 324 : 158, left:beside ? .775 : .5, rise:.5, at };
     return { across:beside ? viewGoal.wide : viewGoal.narrow, left:beside ? .73 : .5, rise:viewGoal.rise, at:viewGoal.at };
   }
   // Moves the camera part of the way there; k = 1 goes at once.
-  function frame(k = 0) {
+  function frame(k = 0, swift = k) {
     const { clientWidth:w, clientHeight:h } = canvas; if (!w || !h) return;
-    if (size[0] !== w || size[1] !== h) { renderer.setPixelRatio(1); renderer.setSize(Math.round(w / 2), Math.round(h / 2), false); size = [w, h]; k = 1; }
+    if (size[0] !== w || size[1] !== h) { renderer.setPixelRatio(1); renderer.setSize(Math.round(w / 2), Math.round(h / 2), false); size = [w, h]; k = swift = 1; }
     const to = goal(w, h); view ||= { ...to, at:[...to.at] };
     for (const key of ['across', 'left', 'rise']) view[key] += (to[key] - view[key]) * k;
     view.at = view.at.map((value, i) => value + (to.at[i] - value) * k);
-    const { across, left, rise } = view, high = across * h / w;
-    camera.position.set(...view.at.map((value, i) => value + dir[i] * 620)); camera.lookAt(...view.at);
+    for (const key of ['scale', 'u', 'v']) eye[key] += (eyeGoal[key] - eye[key]) * swift;
+    const { left, rise } = view, across = view.across * eye.scale, high = across * h / w, at = along(view.at, eye.u, eye.v);
+    camera.position.set(...at.map((value, i) => value + dir[i] * 620)); camera.lookAt(...at);
     Object.assign(camera, { left:-across * left, right:across * (1 - left), top:high * rise, bottom:-high * (1 - rise), near:1, far:1800 }); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
 
@@ -319,7 +328,7 @@ export function createHouse(canvas) {
   let marked = [], pointed = null;
   const boxOf = id => id === 'cat' ? [[cat.position.x - 4, cat.position.y, cat.position.z - 3], [cat.position.x + 5, cat.position.y + 13, cat.position.z + 5]] : WAYS[id] || WAYS.chair;
   function signs() {
-    const unit = Math.max(1.6, view.across / 150); gems.count = 0;
+    const unit = Math.max(1.6, view.across / 150) * Math.min(1, eye.scale * 1.4); gems.count = 0;
     marked.forEach((id, i) => {
       if (id === pointed || i >= 32) return;
       const [a, b] = boxOf(id); at3.set((a[0] + b[0]) / 2, b[1] + unit * 2.2 + Math.round(Math.sin(time * 2.4 + i) * 2) * unit * .3, (a[2] + b[2]) / 2);
@@ -360,7 +369,7 @@ export function createHouse(canvas) {
     if (figure?.visible) { if (walking) stride(dt); if (figure) settleIn(dt); }
     weather.animate(time);
     travel.position.y = 4 + Math.round(Math.sin(time * .9) * 3) * .5;
-    frame(instant ? 1 : Math.min(1, dt * 2.6)); if (view) signs(); renderer.render(scene, camera);
+    frame(instant ? 1 : Math.min(1, dt * 2.6), instant ? 1 : Math.min(1, dt * 14)); if (view) signs(); renderer.render(scene, camera);
   }
   // Someone in a place: on the way to the seat, or in it and turned to whoever they are with.
   const kept = new Map(), lookOf = reader => `${reader.look}${reader.title}${reader.color || ''}`; let settled = null;
@@ -405,7 +414,7 @@ export function createHouse(canvas) {
     show(value) { if (shown === value) return; shown = value; run(); },
     // Goes to a part of the world; aside leaves room for a text.
     go(name) {
-      if (!SPOTS[name]) return; open(name); const was = spot; spot = name;
+      if (!SPOTS[name]) return; open(name); const was = spot; spot = name; if (was !== name) look3(1, 0, 0);
       const place = GROUNDS[name] ? name : name === 'map' ? here : 'home';
       if (!walking && (here !== place || was === 'map')) { here = place; seated = false; if (name !== 'map') { catState.from = catState.to = this.beside(null); catState.t = 1; momo.face(0); } }
       stand3(); cloud(); settle();
@@ -413,7 +422,7 @@ export function createHouse(canvas) {
     // Along the road to another place; the promise is kept on arrival. A second call hurries.
     walk(name) {
       if (walking) { walking.pace *= 6; return walking.promise; }
-      open('map'); open(name); const points = route(here, name), legs = points.slice(1).map((b, i) => ({ a:points[i], b, long:Math.hypot(b[0] - points[i][0], b[1] - points[i][1]) })), long = legs.reduce((sum, leg) => sum + leg.long, 0);
+      look3(1, 0, 0); open('map'); open(name); const points = route(here, name), legs = points.slice(1).map((b, i) => ({ a:points[i], b, long:Math.hypot(b[0] - points[i][0], b[1] - points[i][1]) })), long = legs.reduce((sum, leg) => sum + leg.long, 0);
       if (!figure || still?.matches || !shown) { here = name; return Promise.resolve(); }
       const w = walking = { legs, long, done:0, pace:Math.max(90, long / 5.5) }; figure.visible = true; seated = false; w.promise = new Promise(done => { w.arrived = () => { here = name; done(); }; }); return w.promise;
     },
@@ -422,7 +431,7 @@ export function createHouse(canvas) {
     beside(seat) { if (here === 'home') return REST; if (seat === null || !SEATS[here]?.[seat]) { const [x, z] = arrival(here); return [x + 13, -4, z]; } const [x, y, z] = seatAt(here, seat); return [x + 11, y < 2 ? -4 : 0, z + 5]; },
     weather(name) { if (name === sky3) return; sky3 = name; cloud(); if (still?.matches) draw(0, true); },
     momo:{ dress:momo.dress, feel:momo.feel, show(value) { cat.visible = value; } },
-    stand(value) { if (aside === value) return; aside = value; stand3(); cloud(); settle(); },
+    stand(value) { if (aside === value) return; aside = value; look3(1, 0, 0); stand3(); cloud(); settle(); },
     // The readers in a place, each in their seat with the book they brought.
     seat(name, readers) {
       const mine = readers.find(reader => reader.mine), first = settled !== name; settled = name;
@@ -456,7 +465,14 @@ export function createHouse(canvas) {
       for (const id of marked) { const [a, b] = boxOf(id); box.min.set(...a).addScalar(-1.5); box.max.set(...b).addScalar(1.5); if (!ray.intersectBox(box, hit)) continue; const far = hit.distanceTo(ray.origin); if (far < best) { best = far; found = id; } }
       return found;
     },
-    foot(id) { const [a, b] = boxOf(id); return this.where([(a[0] + b[0]) / 2, a[1], b[2]]); },
+    lift(value) { if (lifted === value) return; lifted = value; if (still?.matches) draw(0, true); },
+    // Nearer or further by a factor, while what is at this point of the window stays there.
+    zoom(factor, x, y) {
+      const area = canvas.getBoundingClientRect(); if (!view || !area.width) return;
+      const { scale, u, v } = eyeGoal, next = Math.max(.25, Math.min(1.3, scale * factor)), moved = scale - next;
+      look3(next, u + ((x - area.left) / area.width - view.left) * view.across * moved, v + (view.rise - (y - area.top) / area.height) * view.across * area.height / area.width * moved);
+    },
+    pan(dx, dy) { if (!view || !size[0]) return; const unit = view.across * eyeGoal.scale / size[0]; look3(eyeGoal.scale, eyeGoal.u - dx * unit, eyeGoal.v + dy * unit); },
     top(id) { const [a, b] = boxOf(id); return this.where([(a[0] + b[0]) / 2, b[1] + 1, (a[2] + b[2]) / 2]); },
     // Without motion nothing eases, so every change is drawn at once.
     light(id, goal) { const one = things[id]; if (!one) return; one.goal = goal; if (goal > 0) one.met = true; if (still?.matches) draw(0, true); },

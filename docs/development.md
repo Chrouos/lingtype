@@ -48,6 +48,8 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `translate.py` | 免費翻譯服務的備援順序 |
 | `site/app.mjs` | 頁面進入點，連接其他模組 |
 | `site/home.mjs`、`site/house.mjs`、`site/grounds.mjs` | 世界的物件、小屋和其他地點 |
+| `site/pixels.mjs` | 選單和名牌上的像素圖示 |
+| `site/moment.mjs`、`site/cast.mjs` | 天氣、書中人物和讀者的 NPC |
 | `site/night.mjs`、`site/recall.mjs` | 夜讀和靠記憶複習 |
 | `site/sentences.mjs`、`site/typing.mjs` | 打字判定和成績 |
 | `site/storage.mjs`、`site/backup.mjs` | IndexedDB、localStorage 和備份 |

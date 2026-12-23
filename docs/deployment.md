@@ -57,9 +57,10 @@ python3 moderate.py show-comment 留言ID
 python3 moderate.py remove-comment 留言ID
 ```
 
-`show-book`、`remove-book`、`show-home` 和 `remove-home` 用法相同。移除前會先顯示內容，並要求你輸入完整 ID。資料目錄不在預設位置時，在動作前加上 `--data-dir /資料目錄`。
+`show-book`、`remove-book`、`show-home`、`remove-home`、`show-character` 和 `remove-character` 用法相同。移除前會先顯示內容，並要求你輸入完整 ID。資料目錄不在預設位置時，在動作前加上 `--data-dir /資料目錄`。
 
 - 移除文章會一併刪除它的封面、留言和互動紀錄。
 - 移除的隨附書在重新啟動後不會再出現。
 - 同一個人被兩個不同位址檢舉後，名字和話會隱藏一小時。
+- NPC 被兩個不同位址檢舉後，會離開一天。要永久移除，請用 `remove-character`。
 - 伺服器只保留最新 2,000 筆檢舉。
