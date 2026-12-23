@@ -6,6 +6,8 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const browser = await Browser.launch();
 try {
   const page = await browser.newPage();
+  // Without a meaning a due word cannot be asked for, so it is typed. A translation that came in time would change that.
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source:`{ const real = window.fetch; window.fetch = (url, ...rest) => String(url).includes('/api/translate') ? Promise.reject(new Error('offline')) : real(url, ...rest); }` });
   let navigation = 0;
   async function open() {
     const url = new URL(base); url.searchParams.set('scope-test', String(++navigation));
@@ -27,8 +29,7 @@ try {
   await open();
   await page.eval(() => { window.confirm = () => true; document.getElementById('preview-start').click(); document.getElementById('nav-notebook').click(); document.getElementById('notebook-words').click(); });
   await page.send('Input.insertText', {text:'al'});
-  // Without a meaning a due word cannot be asked for, so it is typed.
-  await page.eval(() => { const real = window.fetch; window.fetch = (url, ...rest) => String(url).includes('/api/translate') ? Promise.reject(new Error('offline')) : real(url, ...rest); document.getElementById('nav-notebook').click(); document.getElementById('notebook-due').click(); });
+  await page.eval(() => { document.getElementById('nav-notebook').click(); document.getElementById('notebook-due').click(); });
   for (let i = 0; i < 100 && await page.eval(() => document.getElementById('word-text').textContent) !== 'bravo'; i++) await sleep(100);
   assert.equal(await page.eval(() => document.getElementById('word-text').textContent), 'bravo');
   await page.send('Input.insertText', {text:'br'});

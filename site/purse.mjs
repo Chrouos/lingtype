@@ -1,5 +1,5 @@
 // Coins earned by reading, sharing and writing, and what they have bought. Kept in this browser, like the reading record.
-import { PAINT } from './decor.mjs';
+import { FREE, PAINT, PLACE, codeOf, pieceOf, placeOf, put } from './decor.mjs';
 
 export const LOOK = /^[0-7]{3}[0-9ab][0-7][0-9ab]$/;
 const KEY = 'lingtype-purse', CHARS_PER_COIN = 20, PAID_KEPT = 500;
@@ -15,26 +15,28 @@ export const WARES = [
   ['chairs', 'chairs', 0], ['chairs-forest', 'chairs', 120], ['chairs-navy', 'chairs', 120], ['chairs-honey', 'chairs', 120],
   ['rug', 'rug', 0], ['rug-ocean', 'rug', 100], ['rug-moss', 'rug', 100], ['rug-stars', 'rug', 180],
   ['wall', 'wall', 0], ['wall-rose', 'wall', 150], ['wall-sage', 'wall', 150], ['wall-dusk', 'wall', 150],
-  ['corner', 'corner', 0], ['corner-globe', 'corner', 150], ['corner-tank', 'corner', 260], ['corner-gramophone', 'corner', 320],
+  ['petbed', 'piece', 120], ['corner-globe', 'piece', 150], ['telescope', 'piece', 240], ['corner-tank', 'piece', 260], ['clock', 'piece', 280], ['corner-gramophone', 'piece', 320],
 ].map(([id, kind, price, digit]) => ({ id, kind, price, digit }));
-export const ROOM = ['chairs', 'rug', 'wall', 'corner'];
+export const ROOM = ['chairs', 'rug', 'wall'];
 const wareOf = id => WARES.find(ware => ware.id === id), isKind = (id, kind) => wareOf(id)?.kind === kind;
 const whole = value => Number.isSafeInteger(value) && value >= 0;
 
+// Everything bought that stands in the room is owned, and stands there once.
+const stands = (place, has) => [...place].every((code, i) => parseInt(code, 16) < FREE || has(pieceOf(code)) && place.indexOf(code) === i);
 export function validPurse(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || !whole(value.coins) || !whole(value.rest) || value.rest >= CHARS_PER_COIN) return false;
   if (![value.owned, value.paid].every(list => Array.isArray(list) && list.length <= PAID_KEPT && list.every(id => typeof id === 'string' && id.length < 200)) || !value.owned.every(id => wareOf(id))) return false;
   const has = id => wareOf(id)?.price === 0 || value.owned.includes(id);
-  return isKind(value.pet, 'pet') && has(value.pet) && Boolean(value.room) && typeof value.room === 'object' && ROOM.every(kind => isKind(value.room[kind], kind) && has(value.room[kind])) && (value.room.paint === undefined || PAINT.test(value.room.paint));
+  return isKind(value.pet, 'pet') && has(value.pet) && Boolean(value.room) && typeof value.room === 'object' && ROOM.every(kind => isKind(value.room[kind], kind) && has(value.room[kind])) && (value.room.paint === undefined || PAINT.test(value.room.paint)) && (value.room.place === undefined || PLACE.test(value.room.place) && stands(value.room.place, has));
 }
-const pick = ({ coins, rest, owned, paid, pet, room }, paint) => ({ coins, rest, owned:[...owned], paid:[...paid], pet, room:{ ...Object.fromEntries(ROOM.map(kind => [kind, room[kind]])), paint:room.paint || paint } });
+const pick = ({ coins, rest, owned, paid, pet, room }, paint, place) => ({ coins, rest, owned:[...owned], paid:[...paid], pet, room:{ ...Object.fromEntries(ROOM.map(kind => [kind, room[kind]])), paint:room.paint || paint, place:placeOf(room, place) } });
 
 // Whoever read before there were coins starts with some for what they have typed.
-export function createPurse({ storage, chars = 0, today, paint = '0000' }) {
+export function createPurse({ storage, chars = 0, today, paint = '0000', place = '000000' }) {
   let state;
-  try { const saved = JSON.parse(storage?.getItem(KEY)); if (validPurse(saved)) state = pick(saved, paint); } catch { /* a new purse */ }
+  try { const saved = JSON.parse(storage?.getItem(KEY)); if (validPurse(saved)) state = pick(saved, paint, place); } catch { /* a new purse */ }
   const fresh = !state;
-  state ||= pick({ coins:Math.min(500, Math.floor(chars / CHARS_PER_COIN)), rest:0, owned:[], paid:[], pet:'cat', room:Object.fromEntries(ROOM.map(kind => [kind, kind])) }, paint);
+  state ||= pick({ coins:Math.min(500, Math.floor(chars / CHARS_PER_COIN)), rest:0, owned:[], paid:[], pet:'cat', room:Object.fromEntries(ROOM.map(kind => [kind, kind])) }, paint, place);
   const save = next => { state = next; try { storage?.setItem(KEY, JSON.stringify(state)); } catch { /* it lasts as long as the page */ } };
   if (fresh && state.coins) save(state);
   const owns = id => wareOf(id)?.price === 0 || state.owned.includes(id);
@@ -58,9 +60,10 @@ export function createPurse({ storage, chars = 0, today, paint = '0000' }) {
     },
     use(id) {
       const ware = wareOf(id); if (!ware || !owns(id)) return false;
-      if (ware.kind === 'pet') save({ ...state, pet:id }); else if (ROOM.includes(ware.kind)) save({ ...state, room:{ ...state.room, [ware.kind]:id } });
+      if (ware.kind === 'pet') save({ ...state, pet:id }); else if (ROOM.includes(ware.kind)) save({ ...state, room:{ ...state.room, [ware.kind]:id } }); else if (ware.kind === 'piece') this.arrange(put(state.room.place, codeOf(id)));
       return true;
     },
+    arrange(place) { if (PLACE.test(place) && stands(place, owns)) save({ ...state, room:{ ...state.room, place } }); },
     // Paint costs nothing. It goes over a wallpaper, which stays owned.
     paint(value, wall = false) { if (PAINT.test(value)) save({ ...state, room:{ ...state.room, paint:value, ...(wall ? { wall:'wall' } : {}) } }); },
     // What a part of the reader's look can be: eight to begin with, and what was bought.

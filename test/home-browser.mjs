@@ -116,6 +116,9 @@ try {
   const room = () => page.eval(() => JSON.parse(localStorage.getItem('lingtype-purse') || '{}').room);
   await go('room'); await wait(() => document.querySelector('[data-paint="8"]'), 'the paints'); await pause(1500); await page.eval(() => document.querySelector('[data-paint="8"]').click()); assert.equal((await room()).paint[0], '8');
   await page.eval(() => document.querySelector('[data-doing="floor"]').click()); await page.eval(() => document.querySelector('[data-paint="3"]').click()); assert.match((await room()).paint, /^8.3.$/); await pause(800); await shot('h5b-room');
+  // Things are put in a place chosen in the room itself, or from the panel.
+  const press = selector => page.eval(selector => document.querySelector(selector).click(), selector); await press('[data-doing="place"]'); await wait(() => document.querySelector('[data-thing="spot:4"]'), 'the places'); await go('spot:4'); await press('[data-piece="1"]'); assert.equal((await room()).place[4], '1'); await press('[data-spot="1"]'); await press('[data-piece="3"]'); assert.equal((await room()).place.slice(4), '13'); await pause(800); await shot('h5b-place');
+  await press('[data-mix]'); assert.match((await room()).place, /^[0-5]{6}$/); await press('[data-doing="floor"]'); assert.ok(await name('shelf'), 'the room is as it was');
   await page.eval(() => document.querySelector('[data-furnish]').click()); await wait(() => document.querySelector('[data-counter="furniture"][aria-pressed="true"]'), 'furniture for sale'); await escape(); await pause(300);
   assert.ok(await page.eval(() => document.querySelector('[data-thing="room"]') !== null && !document.querySelector('[data-thing="me"]')), 'back inside'); await escape(); await pause(300); assert.ok(await name('me'), 'outside again');
 
@@ -130,7 +133,7 @@ try {
   await go('door2'); await pause(200); await page.eval(() => document.querySelector('[data-shut]').click()); await wait(() => !JSON.parse(localStorage.getItem('lingtype-home')).code, 'the door is shut');
   assert.equal((await fetch(`${base}api/homes/${code}`)).status, 404);
   // Someone else's, by link.
-  const theirs = await fetch(`${base}api/homes`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ ownerKey:'k'.repeat(40), name:'Filby', look:guestLook, worn:'', books:[id], stats:{ chars:10, minutes:5, days:2 }, room:{ pet:'fox', chairs:'chairs-navy', rug:'rug-ocean', wall:'wall', corner:'corner-tank', paint:'7134' } }) }).then(response => response.json());
+  const theirs = await fetch(`${base}api/homes`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ ownerKey:'k'.repeat(40), name:'Filby', look:guestLook, worn:'', books:[id], stats:{ chars:10, minutes:5, days:2 }, room:{ pet:'fox', chairs:'chairs-navy', rug:'rug-ocean', wall:'wall', place:'719b3a', paint:'7134' } }) }).then(response => response.json());
   await page.eval(code => { location.hash = `home-${code}`; }, theirs.code); await wait(() => /Filby.*1/.test(document.querySelector('[data-thing="case"]')?.textContent), "a friend's shelf");
   await pause(1500); await shot('h5d-friends-room'); assert.match(await name('friend'), /楓糖/); await go('friend'); assert.match(await page.eval(() => document.getElementById('home-message').textContent), /楓糖/);
   await go('case'); await pause(200); assert.match(await page.eval(() => document.getElementById('world-ring').textContent), /Filby.*The Time Machine/s); await shot('h5d-friend');

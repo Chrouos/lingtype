@@ -52,7 +52,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/pixels.mjs` | 選單和名牌上的像素圖示 |
 | `site/moment.mjs`、`site/cast.mjs` | 書中人物、讀者的 NPC 和現在的天氣 |
 | `site/weather.mjs`、`site/cubes.mjs` | 空中的天氣，以及地面的積雪、積水和落花 |
-| `site/decor.mjs` | 油漆、家具配色和掛畫 |
+| `site/decor.mjs` | 油漆、家具配色、掛畫，以及每個位置的擺設 |
 | `site/night.mjs`、`site/recall.mjs` | 夜讀和靠記憶複習 |
 | `site/sentences.mjs`、`site/typing.mjs` | 打字判定和成績 |
 | `site/storage.mjs`、`site/backup.mjs` | IndexedDB、localStorage 和備份 |

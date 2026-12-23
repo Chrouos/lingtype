@@ -6,7 +6,7 @@ import { GROUNDS, ROOM, SEATS, arrival, buildGround, buildRoads, onFloor, route,
 import { bookColor, buildReader } from './people.mjs';
 import { createCat } from './cat.mjs';
 import { createWeather } from './weather.mjs';
-import { colours, corner, roomOf } from './decor.mjs';
+import { HOUSE_SPOTS, colours, furniture, roomOf } from './decor.mjs';
 
 
 let roll = scatter(11);
@@ -81,15 +81,13 @@ function room(style) {
   // Chairs that embrace. Two guests on the left, and the reader's own chair facing the fire.
   const [cloth] = seats; armchair(s, 9, 14, seats); armchair(s, 9, 35, seats);
   s.fill(46, 58, 0, 5, 49, 60, cloth).fill(46, 58, 6, 13, 58, 60, cloth).fill(46, 47, 6, 9, 49, 57, cloth).fill(57, 58, 6, 9, 49, 57, cloth);
-  corner(s, style.corner);
+  furniture(s, style.place, HOUSE_SPOTS);
   // The paint last used, with its brush.
   s.fill(90, 94, 0, 5, 54, 58, SILVER).fill(91, 93, 5, 5, 55, 57, paper).set(94, 4, 58, paper).set(94, 3, 58, paper).fill(92, 92, 6, 9, 56, 56, OAK).fill(91, 93, 6, 6, 56, 56, paper);
-  // Plants in pots, vines over the walls, and books that found no room on the shelf.
-  const plant = (x, z, tall, wide) => { s.fill(x - 2, x + 2, 0, 4, z - 2, z + 2, '#b5654a').fill(x - 3, x + 3, 5, 5, z - 3, z + 3, '#cf7d58').fill(x, x, 6, tall - 3, z, z, '#5d4038'); for (let i = 0; i < wide * 26; i++) { const a = chance() * 6.3, r = chance() * wide; s.set(x + Math.round(Math.cos(a) * r), Math.round(tall - r * .7 - chance() * 5), z + Math.round(Math.sin(a) * r), pick(LEAVES)); } };
-  plant(104, 54, 17, 5); plant(21, 62, 9, 3); plant(6, 60, 15, 4);
+  // Vines over the walls, and books that found no room on the shelf.
   for (let x = 88; x <= 111; x++) s.fill(x, x, 47 - Math.floor(chance() * (x - 82) * .55), 48, 0, 0, () => chance() > .2 ? pick(LEAVES) : null);
   for (let z = 36; z <= 63; z++) s.fill(0, 0, 47 - Math.floor(chance() * 8), 48, z, z, () => chance() > .25 ? pick(LEAVES) : null);
-  for (const [x, z, high] of [[8, 8, 4], [24, 30, 3], [70, 46, 5]]) for (let i = 0; i < high; i++) s.fill(x + i % 2, x + 5 + i % 2, i, i, z, z + 3, pick(BOOKS));
+  for (const [x, z, high] of [[24, 30, 3], [70, 46, 5]]) for (let i = 0; i < high; i++) s.fill(x + i % 2, x + 5 + i % 2, i, i, z, z + 3, pick(BOOKS));
   s.fill(48, 50, 24, 26, 3, 5, '#e9b44f').set(51, 25, 4, '#e9b44f').fill(33, 37, 24, 24, 2, 5, '#5b86c4').fill(33, 37, 25, 25, 2, 5, '#d9604f');
   // The lantern the reader carried in.
   s.fill(63, 65, 0, 0, 55, 57, IRON).fill(63, 65, 5, 5, 55, 57, IRON).set(64, 6, 56, IRON);
@@ -145,6 +143,7 @@ const WAYS = {
   shelves:[[GROUNDS.bookstore.at[0] - 58, 0, GROUNDS.bookstore.at[1] - 40], [GROUNDS.bookstore.at[0] + 58, 43, GROUNDS.bookstore.at[1] - 34]],
 };
 for (const [name, { at:[x, z] }] of Object.entries(GROUNDS)) WAYS[`ground:${name}`] = [[x - 62, -8, z - 42], [x + 62, 46, z + 48]];
+HOUSE_SPOTS.forEach(([x, z], i) => { WAYS[`spot:${i}`] = [[x - 7, 0, z - 5], [x + 7, 12, z + 5]]; });
 for (const [name, seats] of Object.entries(SEATS)) seats.forEach((_, i) => { const [x, y, z] = seatAt(name, i); WAYS[`seat:${name}:${i}`] = [[x - 6, y - 6, z - 4], [x + 6, y + 17, z + 9]]; });
 function hill() {
   const group = new THREE.Group(), matrix = new THREE.Matrix4(), color = new THREE.Color(), grass = [], rock = [];
