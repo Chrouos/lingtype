@@ -32,8 +32,8 @@ jobs:
           PYTHONPATH: .deps
 
   browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: macos-latest # has a GPU; drawing the 3D scenes on a CPU takes many times longer
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
