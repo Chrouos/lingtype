@@ -1,0 +1,67 @@
+# 開發
+
+前端是不需要建置的 ES modules，後端是 Python 標準函式庫的 HTTP 伺服器加 SQLite。
+
+## 測試
+
+```sh
+node --test test/*.test.mjs
+PYTHONPATH=.deps python3 -m unittest discover -s test -p 'test_*.py'
+```
+
+瀏覽器測試是 `test/` 中檔名有 `browser` 的 `.mjs` 檔，需要 Node.js 22 以上和 Chrome 或 Chromium。各檔預設的連接埠不同，所以請指定 `LINGTYPE_URL`。先用獨立的資料目錄啟動伺服器：
+
+```sh
+LINGTYPE_PORT=8766 LINGTYPE_DATA_DIR=/tmp/lingtype-test python3 server.py
+```
+
+再於另一個終端機執行測試：
+
+```sh
+LINGTYPE_URL=http://127.0.0.1:8766/ LINGTYPE_SKIP_NETWORK=1 node test/browser-e2e.mjs
+```
+
+測試使用暫存的瀏覽器資料，不會動到你自己的。截圖存在 `.taste-skill/`。
+
+| 變數 | 用途 |
+|---|---|
+| `LINGTYPE_SKIP_NETWORK` | 設為 `1` 時，`browser-e2e.mjs` 略過 YouTube 匯入 |
+| `CHROME_PATH` | Chrome 不在一般安裝位置時，指定執行檔 |
+| `LINGTYPE_SHOTS`、`HOME_SHOTS`、`NIGHT_SHOTS` | 指定部分測試的截圖資料夾 |
+| `LINGTYPE_ARXIV`、`LINGTYPE_PDF` | `paper-browser.mjs` 使用的論文和 PDF |
+
+`community-browser.mjs` 會把最短的書打完，所以伺服器上要先有至少兩本短書，且至少一本有排行成績。
+
+## 程式結構
+
+| 檔案 | 內容 |
+|---|---|
+| `server.py` | HTTP 路由、連線限制和安全標頭 |
+| `public_library.py` | 公開的書、留言、排行和客廳的 SQLite 儲存 |
+| `places.py` | 座位和同座的人，只存在記憶體 |
+| `importers.py`、`arxiv_import.py` | 把檔案、網頁、字幕和論文轉成文字 |
+| `translate.py` | 免費翻譯服務的備援順序 |
+| `site/app.mjs` | 頁面進入點，連接其他模組 |
+| `site/home.mjs`、`site/house.mjs`、`site/grounds.mjs` | 世界的物件、小屋和其他地點 |
+| `site/night.mjs`、`site/recall.mjs` | 夜讀和靠記憶複習 |
+| `site/sentences.mjs`、`site/typing.mjs` | 打字判定和成績 |
+| `site/storage.mjs`、`site/backup.mjs` | IndexedDB、localStorage 和備份 |
+
+不容易從單一檔案看出的規則：
+
+- 不能打的公式在文字中是一個私用區字元 `U+E000+n`，對應 `lesson.formulas[n]`。游標會跳過它，不計分。
+- 匯入的 PDF 原檔存在 IndexedDB，顯示到某一頁時才用 pdf.js 繪製。練習冊和公開分享不包含 PDF 頁面。
+- 內容安全政策只允許本站的程式。`index.html` 的 import map 改動後，伺服器會自動更新雜湊值。
+- `site/moment.mjs` 中書中人物說的話必須是隨附書的原句，`test/moment.test.mjs` 會核對。
+
+## 重建圖書館
+
+增減書目時，編輯 `build_library.py` 後執行：
+
+```sh
+PYTHONPATH=.deps python3 build_library.py
+```
+
+後面加上書名代號，就只重建那幾本。小說來自 Project Gutenberg。論文只收 CC BY 或 CC0，腳本會先檢查 arXiv 頁面上的授權。
+
+伺服器下次啟動時會用新檔案取代舊文字，並保留按讚、留言和排行。
