@@ -46,8 +46,9 @@ try {
   await page.send('Emulation.setEmulatedMedia', { features:[{ name:'prefers-reduced-motion', value:'reduce' }] });
   await press('book-shut'); assert.equal(await moving(), 0, 'nothing moves for who asked for stillness');
   await page.send('Emulation.setEmulatedMedia', { features:[] });
-  for (const [width, height, mobile] of [[390, 800, true], [1200, 640, false]]) {
-    await page.setViewport({ width, height, mobile }); await press('book-open'); await pause(300); await shot(`open-${width}-${height}`);
+  // The last two have no pointer, so the signs carry their names.
+  for (const [width, height, mobile, touch] of [[390, 800, true], [1200, 640, false], [1024, 768, true, true], [390, 664, true, true]]) {
+    await page.setViewport({ width, height, mobile }); await page.send('Emulation.setTouchEmulationEnabled', { enabled:Boolean(touch) }); await press('book-open'); await pause(300); await shot(`open-${width}-${height}`);
     assert.ok(await page.eval(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
     assert.ok(await page.eval(() => { const view = document.getElementById('view-practice'); return view.scrollHeight <= view.clientHeight + 1; }), 'the open book fits its window');
     await press('book-shut'); await pause(300); await shot(`closed-${width}-${height}`);

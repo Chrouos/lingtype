@@ -31,7 +31,7 @@ export function createLeaves({ get, t, plain }) {
   const across = () => globalThis.matchMedia?.('(min-width:861px)').matches ? 2 : 1, laid = () => {
     // As much as the page on this window holds; see .leaf in the styles.
     const two = across() === 2, { innerWidth:w = 1200, innerHeight:h = 800 } = globalThis, wide = Math.max(20, Math.floor((two ? (Math.min(1000, w - 32) - 120) / 2 - 8 : w - 56) / 9));
-    const lines = Math.max(4, Math.floor(((h <= 520 ? h - 215 : Math.max(150, Math.min(440, h - 340)) - 30) - 44) / 29.75)), key = `${wide}/${lines}`;
+    const lines = Math.max(4, Math.floor(((h <= 520 ? h - 215 : Math.max(150, Math.min(440, h - (globalThis.matchMedia?.('(hover:none)').matches ? 364 : 340))) - 30) - 44) / 29.75)), key = `${wide}/${lines}`;
     if (!pages || key !== measure) { const stood = pages?.[at]?.parts[0]; pages = paginate(item, { wide, lines }, plain); measure = key; if (stood) at = pageOf(pages, stood); }
     return pages;
   };
