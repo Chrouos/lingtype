@@ -949,3 +949,5 @@ main:has(#world-ring:not([hidden])){position:relative;z-index:3}
 .world-ring .ring-choices button{display:grid;place-items:center;height:48px;padding:5px;background:#1a1433;box-shadow:inset 0 0 0 3px #3a3164}
 .world-ring .ring-choices button[aria-pressed="true"]{box-shadow:inset 0 0 0 3px #ffcf5c}
 .ring-choices .pixels{height:36px;max-width:100%}
+.ring-spot{display:flex;align-items:center;gap:10px}.ring-spot button{flex:none;width:44px}.ring-spot p{flex:1;text-align:center}
+@media(max-width:700px){.world-ring:has(.ring-tabs){bottom:72px}.ring-tabs{display:grid;grid-template-columns:repeat(3,1fr)}.companion-hello{flex:1 0 100%}}

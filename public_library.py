@@ -85,7 +85,7 @@ LOOK = re.compile(r'[0-7]{3}[0-9ab][0-7][0-9ab]')
 # A reader's pet and how their room is done up, as in site/decor.mjs and site/purse.mjs.
 ROOM = {part:re.compile(allowed) for part, allowed in {
     'pet':'cat|shiba|rabbit|fox|penguin|owl', 'chairs':'chairs(-(forest|navy|honey))?', 'rug':'rug(-(ocean|moss|stars))?',
-    'wall':'wall(-(rose|sage|dusk))?', 'corner':'corner(-(globe|tank|gramophone))?', 'paint':'[0-9a][0-5][0-4][0-5]'}.items()}
+    'wall':'wall(-(rose|sage|dusk))?', 'place':'[0-9ab]{6}', 'paint':'[0-9a][0-5][0-4][0-5]'}.items()}
 # What readers pass to each other to meet: a private room or a home.
 MAX_REPORTS = 2000
 CODE = re.compile(r'[a-z0-9]{8}')

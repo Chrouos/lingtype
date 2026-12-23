@@ -167,10 +167,10 @@ class HomeTests(LibraryTestCase):
         self.assertEqual(self.sql('SELECT COUNT(*) FROM homes'), [(0,)])
 
     def test_guests_see_the_room_as_it_is_done_up(self):
-        room = {'pet':'fox', 'chairs':'chairs-navy', 'rug':'rug', 'wall':'wall-rose', 'corner':'corner-tank', 'paint':'a543'}
+        room = {'pet':'fox', 'chairs':'chairs-navy', 'rug':'rug', 'wall':'wall-rose', 'place':'70a100', 'paint':'a543'}
         code = self.save(room=room)
         self.assertEqual(self.library.home(code)['room'], room)
-        for change in ({'pet':'dragon'}, {'paint':'b000'}, {'paint':'0000\n'}, {'wall':None}, {'wall':'wall-rose<'}, {'more':'x'}):
+        for change in ({'pet':'dragon'}, {'paint':'b000'}, {'place':'00000'}, {'place':'00000c'}, {'paint':'0000\n'}, {'wall':None}, {'wall':'wall-rose<'}, {'more':'x'}):
             with self.subTest(change=change), self.assertRaises(ValueError): self.save(room={**room, **change})
         with self.assertRaises(ValueError): self.save(room={'pet':'fox'})
         with self.assertRaises(ValueError): self.save(room=[])
@@ -183,7 +183,7 @@ class HomeTests(LibraryTestCase):
             db.execute('ALTER TABLE homes DROP COLUMN room')
         self.library, before = PublicLibrary(self.path), self.used()
         self.assertIsNone(self.library.home(code)['room'])
-        room = {'pet':'cat', 'chairs':'chairs', 'rug':'rug', 'wall':'wall', 'corner':'corner', 'paint':'0000'}
+        room = {'pet':'cat', 'chairs':'chairs', 'rug':'rug', 'wall':'wall', 'place':'000000', 'paint':'0000'}
         self.save(room=room)
         self.assertEqual(self.used() - before, len(json.dumps(room)))
 

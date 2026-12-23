@@ -186,7 +186,7 @@ test('publishing creates a share link and public books can be added to the local
   try {
     elements.get('public-books').dataset.bookId = sixth;
     elements.get('public-books').click();
-    await new Promise(resolve => readSetTimeout(resolve, 50));
+    for (let i = 0; i < 200 && (readRetryCalls < 2 || JSON.parse(saved['lingtype-public-progress']).reads.some(item => item.bookId === sixth)); i++) await new Promise(resolve => readSetTimeout(resolve, 10));
     assert.equal(readRetryCalls, 2);
     assert.ok(!JSON.parse(saved['lingtype-public-progress']).reads.some(item => item.bookId === sixth));
   } finally { globalThis.setTimeout = readSetTimeout; }
@@ -197,7 +197,7 @@ test('publishing creates a share link and public books can be added to the local
   try {
     stallCommunity = true;
     elements.get('public-books').click();
-    await new Promise(resolve => socialSetTimeout(resolve, 35));
+    for (let i = 0; i < 200 && !/重試/.test(elements.get('public-like').textContent); i++) await new Promise(resolve => socialSetTimeout(resolve, 10));
     assert.equal(elements.get('public-like').disabled, false);
     assert.match(elements.get('public-like').textContent, /重試/);
     assert.match(elements.get('public-detail-message').textContent, /無法載入/);

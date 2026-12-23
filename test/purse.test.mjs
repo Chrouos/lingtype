@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK, WARES, createPurse, validPurse } from '../site/purse.mjs';
+import { put } from '../site/decor.mjs';
 import { GOODS, picture } from '../site/pixels.mjs';
 import { languages, messages } from '../site/i18n.mjs';
 
@@ -47,4 +48,12 @@ test('paint is free, goes over a wallpaper that stays owned, and earlier purses 
   purse.paint('5120'); assert.deepEqual([purse.room.paint, purse.room.wall], ['5120', 'wall-rose']); purse.paint('6120', true); assert.equal(purse.room.wall, 'wall'); assert.ok(purse.owns('wall-rose')); purse.paint('9999'); assert.equal(purse.room.paint, '6120'); assert.equal(purse.coins, coins);
   const saved = JSON.parse(storage.data['lingtype-purse']); assert.ok(validPurse(saved)); assert.equal(validPurse({ ...saved, room:{ ...saved.room, paint:'x' } }), false);
   delete saved.room.paint; assert.ok(validPurse(saved)); assert.equal(createPurse({ storage:memory({ 'lingtype-purse':JSON.stringify(saved) }), today:() => '', paint:'3210' }).room.paint, '3210');
+});
+test('a thing stands only where it is put, once, and only when it is owned', () => {
+  const storage = memory(), purse = open(storage, 1e6); purse.arrange('600000'); assert.equal(purse.room.place, '000000'); purse.buy('corner-globe'); purse.use('corner-globe'); assert.equal(purse.room.place, '600000');
+  purse.arrange(put(purse.room.place, '6', 3)); assert.equal(purse.room.place, '000600'); purse.arrange('600600'); assert.equal(purse.room.place, '000600'); purse.arrange(put(purse.room.place, '1', 0)); purse.arrange(put(purse.room.place, '1', 5)); assert.equal(purse.room.place, '100601');
+  assert.equal(put('111111', '7'), '711111'); assert.equal(put('100000', '1', 2), '101000');
+  const saved = JSON.parse(storage.data['lingtype-purse']); assert.ok(validPurse(saved)); assert.equal(validPurse({ ...saved, room:{ ...saved.room, place:'000070' } }), false);
+  // A globe bought when only the window had room is still there.
+  delete saved.room.place; saved.room.corner = 'corner-globe'; assert.ok(validPurse(saved)); assert.equal(createPurse({ storage:memory({ 'lingtype-purse':JSON.stringify(saved) }), today:() => '', place:'012345' }).room.place, '612345');
 });

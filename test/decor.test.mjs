@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PAINT, PARTS, choiceOf, colours, firstPaint, painted, roomOf, swatch } from '../site/decor.mjs';
+import { HOUSE_SPOTS, PAINT, PARLOUR_SPOTS, PARTS, PLACE, choiceOf, codeOf, colours, firstPaint, firstPlace, furniture, painted, pieceOf, roomOf, swatch } from '../site/decor.mjs';
 import { ROOM, WARES } from '../site/purse.mjs';
 
 test('houses differ from the start, and the same reader always finds the same one', () => {
@@ -18,4 +18,13 @@ test('each part is painted without touching the others, and every choice is allo
 test('everything sold for a room can be drawn, and anything unknown becomes the plain room', () => {
   for (const { id, kind } of WARES) if (ROOM.includes(kind)) { const room = roomOf({ [kind]:id }); assert.equal(room[kind], id); assert.ok(Object.values(colours(room)).every(Boolean), id); }
   assert.deepEqual(roomOf({ wall:'<img>', rug:7, paint:'zzzz' }), roomOf(null));
+});
+test('everything that can stand in a room keeps to its place, on the floor', () => {
+  for (const { id, kind } of WARES) if (kind === 'piece') assert.equal(pieceOf(codeOf(id)), id);
+  for (let code = 0; code < 12; code++) {
+    const cells = [], s = { set(x, y, z, color) { if (color) cells.push([x, y, z]); return s; }, fill(x0, x1, y0, y1, z0, z1, color) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) s.set(x, y, z, typeof color === 'function' ? color(x, y, z) : color); return s; } };
+    furniture(s, `000${code.toString(16)}00`, HOUSE_SPOTS); const [cx, cz] = HOUSE_SPOTS[3]; assert.equal(cells.length > 0, code > 0);
+    for (const [x, y, z] of cells) assert.ok(Math.abs(x - cx) <= 7 && Math.abs(z - cz) <= 6 && y >= 0, `${code}: ${x - cx} ${y} ${z - cz}`);
+  }
+  assert.match(firstPlace('0123456789abcdef0123456789abcdef'), PLACE); assert.equal(PARLOUR_SPOTS.length, HOUSE_SPOTS.length);
 });

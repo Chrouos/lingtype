@@ -32,7 +32,7 @@ import { createHome } from './home.mjs';
 import { createParlour } from './parlour.mjs';
 import { createCast } from './cast.mjs';
 import { createPurse, LOOK, ROOM, WARES } from './purse.mjs';
-import { firstPaint } from './decor.mjs';
+import { firstPaint, firstPlace } from './decor.mjs';
 import { createShop } from './shop.mjs';
 import { picture } from './pixels.mjs';
 import { createCompany } from './company.mjs';
@@ -107,7 +107,7 @@ const look = {
   save(value) { try { storage?.setItem('lingtype-look', value); } catch { /* it lasts as long as the page */ } },
 };
 // Coins for reading and sharing. What is earned while typing is told once the reader is back in the world.
-const purse = createPurse({ storage:local, chars:readCompanion(storage).chars, today:dayKey, paint:firstPaint(visitor) });
+const purse = createPurse({ storage:local, chars:readCompanion(storage).chars, today:dayKey, paint:firstPaint(visitor), place:firstPlace(visitor) });
 let earned = 0;
 const petName = () => t(`ware.${purse.pet}`);
 function paintPurse() { const box = $('purse'); if (box) box.innerHTML = `${picture('coin')}<b>${purse.coins.toLocaleString(dateLocale[language.value])}</b>`; }
@@ -142,7 +142,7 @@ const cast = createCast({ get:$, t, storage:local, look, visitor, changed:() => 
 } });
 const home = createHome({ get:$, t, language:() => language.value, atmosphere, company, cast, parlour, acts:{
   petName, choices:purse.choices, trying:() => shopkeeper.look(), shopSpot:() => shopkeeper.spot(),
-  room:() => purse.room, owned:() => WARES.filter(({ id, kind }) => ROOM.includes(kind) && purse.owns(id)),
+  room:() => purse.room, owned:() => WARES.filter(({ id, kind }) => [...ROOM, 'piece'].includes(kind) && purse.owns(id)), arrange(place) { purse.arrange(place); redecorated(); },
   paint(value, wall) { purse.paint(value, wall); redecorated(); }, use(id) { purse.use(id); redecorated(); },
   furniture() { $('nav-shop')?.click(); shopkeeper.open('furniture'); },
   copy:text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false),
@@ -156,7 +156,7 @@ const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), noteboo
   ready:() => currentView === 'practice' && !finished && !paused && $('lesson-chooser')?.hidden !== false && !globalThis.document?.querySelector?.('dialog[open]'),
   explain:words => translationService.translate(words, language.value).catch(() => []),
   translation:async sentence => (await translationService.translate([sentence], language.value))[0] || '' });
-atmosphere.dress(readCompanion(storage).worn); atmosphere.keep({ pet:purse.pet, room:purse.room });
+atmosphere.dress(readCompanion(storage).worn); atmosphere.keep({ pet:purse.pet, room:purse.room }); tidied();
 // A visit opens in the world; pages open over it. A book being read opens from the shelf.
 const initialHash = globalThis.location?.hash.slice(1) || 'world';
 const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : /^home-[a-z0-9]{8}$/.test(initialHash) ? 'world' : initialHash;

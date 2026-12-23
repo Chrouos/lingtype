@@ -2,19 +2,20 @@
 import { escapeHtml } from './data.mjs';
 import { picture } from './pixels.mjs';
 import { ROOM, WARES } from './purse.mjs';
+import { codeOf, put } from './decor.mjs';
 
-const COUNTERS = { pets:['pet'], clothes:['top', 'hat'], furniture:ROOM }, AT = { top:3, hat:5 };
+const COUNTERS = { pets:['pet'], clothes:['top', 'hat'], furniture:[...ROOM, 'piece'] }, AT = { top:3, hat:5 };
 const SPOTS = { pets:'cat', clothes:'me', furniture:'room' };
 
 export function createShop({ get, t, number, purse, look, atmosphere, changed }) {
   let counter = 'pets', picked = null, message = '';
   const ware = () => WARES.find(one => one.id === picked), say = (key, values) => escapeHtml(t(key, values));
-  const worn = (one, value = look.read()) => one.kind === 'pet' ? purse.pet === one.id : ROOM.includes(one.kind) ? purse.room[one.kind] === one.id : value[AT[one.kind]] === one.digit;
+  const worn = (one, value = look.read()) => one.kind === 'pet' ? purse.pet === one.id : ROOM.includes(one.kind) ? purse.room[one.kind] === one.id : one.kind === 'piece' ? purse.room.place.includes(codeOf(one.id)) : value[AT[one.kind]] === one.digit;
   const wearing = one => { const parts = [...look.read()]; parts[AT[one.kind]] = one.digit; return parts.join(''); };
   // The world as it is, with the picked thing in it.
   function show() {
     const one = ware();
-    atmosphere.keep({ pet:one?.kind === 'pet' ? one.id : purse.pet, room:{ ...purse.room, ...(one && ROOM.includes(one.kind) ? { [one.kind]:one.id } : {}) } });
+    atmosphere.keep({ pet:one?.kind === 'pet' ? one.id : purse.pet, room:{ ...purse.room, ...(one && ROOM.includes(one.kind) ? { [one.kind]:one.id } : one?.kind === 'piece' ? { place:put(purse.room.place, codeOf(one.id)) } : {}) } });
     changed();
   }
   function paint() {

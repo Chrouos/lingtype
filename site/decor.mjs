@@ -3,7 +3,6 @@ export const CHAIRS = { chairs:['#7b3f4d', '#96505a'], 'chairs-forest':['#3f7a5c
 export const RUGS = { rug:['#d2b184', '#c48a5c', '#9c4a52', '#86404b'], 'rug-ocean':['#cfe3e6', '#5f9fb8', '#3f6f9a', '#35608c'], 'rug-moss':['#e0dcb0', '#9ab06a', '#5f8a52', '#527a48'], 'rug-stars':['#f0d9a4', '#8a78c8', '#ffe08a', '#3a3470'] };
 // A wallpaper covers the paint; `wall` itself is the painted wall.
 const PAPERS = { 'wall-rose':['#c98a94', '#a9626e'], 'wall-sage':['#93ad7c', '#6f8c5e'], 'wall-dusk':['#8f7cc0', '#5b4a8f'] };
-const CORNERS = ['corner', 'corner-globe', 'corner-tank', 'corner-gramophone'];
 // A picture is drawn from its colour at u across and v up, both from 0 to 1.
 const PICTURES = [
   (u, v) => v < .3 ? '#2f5a4a' : v < .5 ? '#3f6f8a' : Math.hypot(u - .68, v - .76) < .1 ? '#f1e9c9' : '#22345a',
@@ -21,15 +20,18 @@ export const PARTS = {
   picture:PICTURES,
 };
 export const PAINT = /^[0-9a][0-5][0-4][0-5]$/;
-const NAMES = Object.keys(PARTS), PLAIN = { chairs:'chairs', rug:'rug', wall:'wall', corner:'corner', paint:'0000' };
+const NAMES = Object.keys(PARTS), PLAIN = { chairs:'chairs', rug:'rug', wall:'wall', paint:'0000' };
 // Until it is painted, a house follows from its reader's own number, so that no street looks the same.
 export const firstPaint = number => NAMES.map((name, i) => (parseInt(String(number).slice(8 + i * 2, 10 + i * 2), 16) || 0) % PARTS[name].length).map(n => n.toString(16)).join('');
 export const painted = (paint, part, choice) => [...paint].map((digit, i) => NAMES[i] === part ? choice.toString(16) : digit).join('');
 export const choiceOf = (paint, part) => parseInt(paint[NAMES.indexOf(part)], 16);
+// Before there were six places there was only the one under the window.
+const earlier = (room, rest = '000000') => `${codeOf(room?.corner) || '0'}${rest.slice(1)}`;
+export const placeOf = (room, rest) => PLACE.test(room?.place || '') ? room.place : earlier(room, rest);
 // A room as it was sent, with the plain one in place of anything unknown.
 export function roomOf(value) {
-  const known = { chairs:Object.keys(CHAIRS), rug:Object.keys(RUGS), wall:['wall', ...Object.keys(PAPERS)], corner:CORNERS };
-  return { ...Object.fromEntries(Object.keys(known).map(kind => [kind, known[kind].includes(value?.[kind]) ? value[kind] : PLAIN[kind]])), paint:PAINT.test(value?.paint || '') ? value.paint : PLAIN.paint };
+  const known = { chairs:Object.keys(CHAIRS), rug:Object.keys(RUGS), wall:['wall', ...Object.keys(PAPERS)] };
+  return { ...Object.fromEntries(Object.keys(known).map(kind => [kind, known[kind].includes(value?.[kind]) ? value[kind] : PLAIN[kind]])), paint:PAINT.test(value?.paint || '') ? value.paint : PLAIN.paint, place:placeOf(value) };
 }
 export const colours = room => ({ chairs:CHAIRS[room.chairs], rug:RUGS[room.rug], wall:PAPERS[room.wall] || PARTS.wall[choiceOf(room.paint, 'wall')], trim:PARTS.trim[choiceOf(room.paint, 'trim')], floor:PARTS.floor[choiceOf(room.paint, 'floor')], picture:PICTURES[choiceOf(room.paint, 'picture')] });
 // What a choice looks like on a button.
@@ -37,16 +39,44 @@ export function swatch(part, i) {
   const cell = part === 'picture' ? (x, y) => PICTURES[i]((x + .5) / 12, 1 - (y + .5) / 8) : part === 'floor' ? (x, y) => PARTS.floor[i][(Math.floor(y / 2) + (x === y * 5 % 12 ? 1 : 0)) % 4] : part === 'trim' ? (x, y) => PARTS.trim[i][y < 1 ? 2 : x % 4 ? 0 : 1] : (x, y) => PARTS.wall[i][x % 4 === 1 && y % 4 === 1 ? 0 : 1];
   return `<svg class="pixels" viewBox="0 0 12 8" aria-hidden="true" shape-rendering="crispEdges">${Array.from({ length:96 }, (_, n) => `<path fill="${cell(n % 12, Math.floor(n / 12))}" d="M${n % 12} ${Math.floor(n / 12)}h1v1h-1z"/>`).join('')}</svg>`;
 }
-// Under the window there is room for one more thing. Drawn into cubes, moved by dx and dz.
-export function corner(s, name, dx = 0, dz = 0) {
-  const WOOD = '#7a4a3a', OAK = '#a8683c', COPPER = '#d0804f', IRON = '#3c3a52', DARK = '#29283d';
-  const at = { set(x, y, z, ...rest) { s.set(x + dx, y, z + dz, ...rest); return at; }, fill(x0, x1, y0, y1, z0, z1, ...rest) { s.fill(x0 + dx, x1 + dx, y0, y1, z0 + dz, z1 + dz, ...rest); return at; } };
-  ({
-    'corner-globe'(s) { s.fill(83, 91, 0, 0, 3, 9, WOOD).fill(87, 87, 1, 5, 6, 6, WOOD).fill(80, 80, 8, 14, 6, 6, COPPER); for (let x = -6; x <= 6; x++) for (let y = -6; y <= 6; y++) for (let z = -6; z <= 6; z++) if (Math.hypot(x, y, z) < 6.3) s.set(87 + x, 12 + y, 8 + z, Math.sin(x * .8 + y * .5) + Math.cos(z * .7 - y * .6) > .5 ? '#6bb06a' : '#4f86c4'); },
-    'corner-tank'(s) {
-      s.fill(79, 97, 0, 5, 3, 9, WOOD).fill(80, 96, 6, 7, 3, 9, '#e0c38f').fill(80, 96, 8, 15, 3, 9, '#6fb6d8').fill(79, 97, 16, 16, 3, 9, IRON).fill(79, 97, 6, 6, 3, 9, IRON);
-      for (const [x, y, c] of [[83, 13, '#ff9a4a'], [90, 10, '#ffd36e'], [93, 14, '#ff7a8a']]) s.fill(x, x + 2, y, y + 1, 10, 10, c, true).set(x + 3, y + 1, 10, c, true).set(x + 3, y, 10, c, true); for (const [x, h] of [[81, 4], [87, 3], [95, 5]]) s.fill(x, x, 8, 7 + h, 10, 10, '#4f9a5f');
-    },
-    'corner-gramophone'(s) { s.fill(82, 92, 0, 8, 3, 10, WOOD).fill(83, 91, 2, 6, 11, 11, OAK).fill(83, 91, 9, 9, 3, 10, DARK).set(87, 10, 6, '#d9604f').fill(91, 91, 10, 14, 5, 5, COPPER); for (let i = 0; i < 6; i++) { const r = i * .85; for (let y = -5; y <= 5; y++) for (let z = -5; z <= 5; z++) { const far = Math.hypot(y, z); if (far <= r + .5 && (far > r - .8 || i === 0)) s.set(90 - i, 17 + y, 6 + z, i === 5 ? '#ffd36e' : '#e0a83c'); } } },
-  })[name]?.(at);
+// ---- what stands about the room
+// Six places can each hold one thing, written as one digit a place. The first is under the window.
+export const PLACE = /^[0-9ab]{6}$/, SPOTS = 6;
+// From nothing at all to a stool with tea: these are free, and there may be several of each. From FREE on they are bought, one of each.
+export const FREE = 6;
+const BOUGHT = { 'corner-globe':'6', 'corner-tank':'7', 'corner-gramophone':'8', clock:'9', telescope:'a', petbed:'b' };
+export const codeOf = id => BOUGHT[id], pieceOf = code => Object.keys(BOUGHT).find(id => BOUGHT[id] === code);
+export const firstPlace = number => `0${Array.from({ length:SPOTS - 1 }, (_, i) => (parseInt(String(number).slice(16 + i * 2, 18 + i * 2), 16) || 0) % FREE).join('')}`;
+// Puts a thing somewhere: where it is asked for, else where it stands, else the first empty place. What was bought is only in one place at a time.
+export function put(place, code, spot = place.includes(code) ? place.indexOf(code) : Math.max(0, place.indexOf('0'))) {
+  return [...place].map((old, i) => i === spot ? code : old === code && parseInt(code, 16) >= FREE ? '0' : old).join('');
+}
+// Where the places are, from the middle of each: in the house, and in the living room friends come to.
+export const HOUSE_SPOTS = [[88, 7], [18, 7], [12, 56], [30, 20], [72, 28], [104, 55]], PARLOUR_SPOTS = [[46, -34], [-49, -30], [-51, 37], [52, 23], [-4, -14], [52, 40]];
+// Each is drawn around the middle of its place, at most seven to either side and five to the back and front.
+const WOOD = '#7a4a3a', OAK = '#a8683c', COPPER = '#d0804f', IRON = '#3c3a52', DARK = '#29283d', CREAM = '#efe4cf', GOLD = '#e9b44f', GREENS = ['#4f9a5f', '#3f8458', '#6bb06a', '#2f6e50'];
+const speck = (x, y, z) => Math.abs(Math.sin(x * 12.9 + y * 78.2 + z * 37.7) * 43758.5) % 1;
+const ball = (s, cx, cy, cz, r, color) => { const n = Math.ceil(r); for (let x = -n; x <= n; x++) for (let y = -n; y <= n; y++) for (let z = -n; z <= n; z++) if (Math.hypot(x, y, z) <= r) { const c = color(x, y, z); if (c) s.set(cx + x, cy + y, cz + z, c); } };
+const PIECES = [
+  () => {},
+  s => { s.fill(-3, 3, 0, 5, -3, 3, '#b5654a').fill(-4, 4, 5, 6, -4, 4, '#cf7d58').fill(0, 0, 7, 12, 0, 0, '#5d4038'); ball(s, 0, 16, 0, 5.6, (x, y, z) => speck(x, y, z) < .72 ? GREENS[Math.floor(speck(z, x, y) * 4)] : null); },
+  s => { s.fill(-3, 3, 0, 3, -3, 3, '#5b86c4').fill(-2, 2, 4, 6, -2, 2, '#7ea2d8').fill(-3, 3, 7, 7, -3, 3, '#5b86c4'); for (const [x, z, h, c] of [[-3, 0, 13, '#e9695c'], [0, -2, 16, '#ffd36e'], [3, 1, 12, '#ff9fb4'], [0, 3, 11, '#fff1dc'], [-1, 1, 14, '#b9a2f2']]) s.fill(x, x, 8, h, z, z, GREENS[1]).fill(x - 1, x + 1, h, h + 1, z - 1, z + 1, c).set(x, h + 1, z, GOLD); },
+  s => ['#d9604f', '#5b86c4', GOLD, '#7fae6a', '#a27bc0', '#f0dcb4', '#c97a4a'].forEach((color, i) => s.fill(-5 + i * 3 % 4, 3 + i * 3 % 4, i * 2, i * 2 + 1, -3 + i % 2, 2 + i % 2, (x, y, z) => z === 2 + i % 2 && y % 2 === 0 ? CREAM : color)),
+  s => { s.fill(-7, 2, 0, 3, -4, 4, '#a27bc0').fill(-6, 1, 4, 4, -3, 3, '#b993d4').fill(-1, 7, 0, 2, -1, 5, GOLD).fill(0, 6, 3, 3, 0, 4, '#f3c878').fill(-4, 3, 5, 7, -3, 2, '#5f9a8c').fill(-3, 2, 8, 8, -2, 1, '#7cb5a7'); },
+  s => { s.fill(-5, 5, 7, 8, -4, 4, OAK); for (const x of [-4, 4]) for (const z of [-3, 3]) s.fill(x, x, 0, 6, z, z, WOOD); s.fill(-4, 1, 9, 12, -2, 2, CREAM).fill(-3, 0, 13, 13, -1, 1, CREAM).set(-1, 14, 0, '#d9604f').fill(2, 2, 11, 12, 0, 0, CREAM).fill(3, 5, 9, 10, 1, 3, '#d9604f').set(4, 10, 2, WOOD); },
+  s => { s.fill(-4, 4, 0, 0, -3, 3, WOOD).fill(0, 0, 1, 5, 0, 0, WOOD).fill(-7, -7, 8, 14, 0, 0, COPPER); ball(s, 0, 12, 0, 6.3, (x, y, z) => Math.sin(x * .8 + y * .5) + Math.cos(z * .7 - y * .6) > .5 ? '#6bb06a' : '#4f86c4'); },
+  s => {
+    s.fill(-7, 7, 0, 5, -3, 3, WOOD).fill(-6, 6, 6, 7, -3, 3, '#e0c38f').fill(-6, 6, 8, 15, -3, 3, '#6fb6d8').fill(-7, 7, 16, 16, -3, 3, IRON).fill(-7, 7, 6, 6, -3, 3, IRON);
+    for (const [x, y, c] of [[-5, 13, '#ff9a4a'], [0, 10, '#ffd36e'], [2, 14, '#ff7a8a']]) s.fill(x, x + 2, y, y + 1, 4, 4, c, true).set(x + 3, y + 1, 4, c, true).set(x + 3, y, 4, c, true); for (const [x, h] of [[-5, 4], [-1, 2], [5, 5]]) s.fill(x, x, 8, 7 + h, 4, 4, GREENS[0]);
+  },
+  s => { s.fill(-5, 5, 0, 8, -4, 4, WOOD).fill(-4, 4, 2, 6, 5, 5, OAK).fill(-4, 4, 9, 9, -4, 4, DARK).set(0, 10, 0, '#d9604f').fill(4, 4, 10, 14, -1, -1, COPPER); for (let i = 0; i < 6; i++) { const r = i * .85; for (let y = -5; y <= 5; y++) for (let z = -5; z <= 5; z++) { const far = Math.hypot(y, z); if (far <= r + .5 && (far > r - .8 || i === 0)) s.set(3 - i, 17 + y, z, i === 5 ? '#ffd36e' : '#e0a83c'); } } },
+  s => { s.fill(-5, 5, 0, 3, -3, 3, WOOD).fill(-4, 4, 4, 20, -2, 2, OAK).fill(-5, 5, 21, 31, -3, 3, WOOD).fill(-3, 3, 32, 33, -2, 2, WOOD).fill(-2, 2, 6, 18, 3, 3, DARK).fill(0, 0, 9, 18, 4, 4, GOLD).fill(-1, 1, 7, 9, 4, 4, GOLD).fill(-3, 3, 23, 29, 4, 4, CREAM).fill(0, 0, 26, 28, 5, 5, DARK).fill(0, 2, 26, 26, 5, 5, DARK); },
+  s => { for (let i = 0; i <= 12; i++) { const k = 1 - i / 12; for (const [x, z] of [[-5, 3], [5, 3], [0, -5]]) s.set(Math.round(x * k), i, Math.round(z * k), OAK); } for (let i = -6; i <= 6; i++) { const wide = i > 2 ? 2 : 1; s.fill(i, i, 15 + Math.round(i * .7) - wide, 15 + Math.round(i * .7) + wide, -wide, wide, i === 6 ? '#9fd0f0' : i % 4 === 3 ? GOLD : '#3f5490'); } },
+  s => { s.fill(-7, 7, 0, 4, -5, 5, (x, y, z) => { const far = Math.hypot(x / 7.4, z / 5.4); return far > 1 ? null : far > .72 ? y > 3 ? '#c98f5c' : OAK : y < 2 ? '#f0dcb4' : null; }).fill(-3, 1, 2, 3, -1, 2, '#e9695c'); },
+];
+export function furniture(s, place, spots) {
+  spots.forEach(([dx, dz], i) => {
+    const at = { set(x, y, z, ...rest) { s.set(x + dx, y, z + dz, ...rest); return at; }, fill(x0, x1, y0, y1, z0, z1, color, lit) { s.fill(x0 + dx, x1 + dx, y0, y1, z0 + dz, z1 + dz, typeof color === 'function' ? (x, y, z) => color(x - dx, y, z - dz) : color, lit); return at; } };
+    PIECES[parseInt(place[i], 16)](at);
+  });
 }
