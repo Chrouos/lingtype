@@ -9,7 +9,6 @@
 
 ## 可以做
 
-- 用指令一次跑完所有瀏覽器測試，並設定 CI。
 - YouTube 影片沒有人工的中、日、韓文字幕時，使用 YouTube 的自動翻譯字幕。
 - 讓架設者選擇填入 DeepL 或 Google Cloud Translation 的 API 金鑰。
 - 單獨匯出和匯入單字本。

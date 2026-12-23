@@ -1,10 +1,19 @@
-// Run against a server with a few shared books, e.g. LINGTYPE_PORT=8766 python server.py; set LINGTYPE_URL to change the address.
+// Shares two short books, each already finished once, then reads the shelf as a visitor and types the shortest book.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { Browser } from './helpers/browser.mjs';
 
 const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8766/';
 await mkdir('.taste-skill', { recursive:true });
+async function post(path, body) {
+  const response = await fetch(new URL(path, base), { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) });
+  assert.equal(response.status, 201, `${path}: ${await response.clone().text()}`);
+  return response.json();
+}
+for (const [title, text] of [['A quiet morning', 'The cat sat by the window and watched the rain.'], ['A long walk', 'We walked along the river until the sun went down.']]) {
+  const { id } = await post('api/workbooks', { format:'lingtype-workbook', version:1, lesson:{ title, text, words:[], translations:{}, language:'en', license:'CC0' } });
+  await post(`api/workbooks/${id}/community/attempts`, { author:'Reader', wpm:42.5, accuracy:95 });
+}
 const browser = await Browser.launch();
 try {
   const page = await browser.newPage();
