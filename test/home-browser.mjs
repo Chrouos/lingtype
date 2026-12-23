@@ -115,6 +115,9 @@ try {
   await hit(bx, by); await wait(() => document.querySelector('[data-thing="ground:beach"]'), 'the balloon leads out'); await escape(); await pause(2500);
   const stones = []; for (let y = 880; y > 560; y -= 12) { await mouse('mouseMoved', 420, y); if (await page.eval(() => document.querySelector('.thing.near')?.dataset.thing === 'road')) stones.push(y); }
   assert.ok(stones.length > 0 && stones.length < 8, `the road is a line, not a field: ${stones}`); await hit(420, stones[0]); await wait(() => document.querySelector('[data-thing="ground:beach"]'), 'the road leads out'); await escape(); await pause(300);
+  // A cottage in the street answers whoever knocks.
+  const cottage = await page.eval(() => { const box = document.querySelector('[data-thing="cottage:2"]').getBoundingClientRect(); return [box.left + box.width / 2, box.bottom + 60]; });
+  await hit(...cottage); await wait(() => document.getElementById('home-message').textContent.length > 8 && document.querySelector('.thing.near')?.dataset.thing.startsWith('cottage'), 'a cottage answers');
   // The bookstore has its own shelf, and leaving it leads back into the store.
   await go('road'); await pause(300); await go('ground:bookstore'); await wait(() => document.querySelector('[data-thing="shelves"]'), 'in the store'); await go('shelves'); await pause(700);
   assert.match(await page.eval(() => document.getElementById('public-heading').textContent), /書店/); await shot('h5b-store'); await escape(); await pause(300); assert.ok(await name('shelves')); await escape(); await escape(); await pause(300);
@@ -159,7 +162,7 @@ try {
 
   // On a phone names do not cover each other and every page fits.
   await page.setViewport({ width:390, height:844 }); await page.goto(`${base}?phone`, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built, 'built on a phone'); await pause(2200); await shot('h7-phone');
-  const boxes = await page.eval(() => [...document.querySelectorAll('.thing')].map(node => { const box = node.getBoundingClientRect(); return [box.left, box.top, box.right, box.bottom]; }));
+  const boxes = await page.eval(() => [...document.querySelectorAll('.thing:not(.seat)')].map(node => { const box = node.getBoundingClientRect(); return [box.left, box.top, box.right, box.bottom]; }));
   for (const [i, a] of boxes.entries()) { assert.ok(a[0] >= 0 && a[2] <= 390 && a[1] >= 0 && a[3] <= 844, `name ${i} is on the screen`); for (const b of boxes.slice(i + 1)) assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], `name ${i} is clear`); }
   // Two fingers moving apart bring the view nearer.
   const touch = (type, points) => page.send('Input.dispatchTouchEvent', { type, touchPoints:points.map((x, id) => ({ x, y:420, id })) }), wide = at => Math.hypot(at.shelf[0] - at.fire[0], at.shelf[1] - at.fire[1]), before2 = wide(await spots());

@@ -2,7 +2,8 @@
 // Every thing has a level from 0 (dark) to 1 (lit). The night sets goals; the room eases to them.
 import * as THREE from './vendor/three/three.mjs';
 import { climate, cube, scatter, stack as blocks, weathered } from './cubes.mjs';
-import { GROUNDS, ROOM, SEATS, arrival, buildGround, buildRoads, onFloor, onRoad, route, seatAt, seatTurn } from './grounds.mjs';
+import { buildClouds, buildTown } from './town.mjs';
+import { GROUNDS, ROOM, SEATS, arrival, buildGround, onFloor, onRoad, route, seatAt, seatTurn } from './grounds.mjs';
 import { bookColor, buildReader } from './people.mjs';
 import { createCat } from './cat.mjs';
 import { createWeather } from './weather.mjs';
@@ -108,7 +109,7 @@ function company() {
 
 // The hilltop the room stands on, with nothing around it but sky.
 // Two islands: the house, and the public library a short bridge away.
-const shore = (x, z) => Math.min(((x - 56) / 106) ** 2 + ((z - 34) / 80) ** 2, ((x + 114) / 56) ** 2 + ((z + 18) / 56) ** 2);
+export const shore = (x, z) => Math.min(((x - 56) / 106) ** 2 + ((z - 34) / 80) ** 2, ((x + 114) / 56) ** 2 + ((z + 18) / 56) ** 2);
 // The library everyone shares: steps, columns, tall windows with light behind them, and a book over the door.
 function library(s) {
   const wall = '#d9cfc0', shade = '#b9ad9f', roof = '#3f6d78', lit = '#ffd98a';
@@ -122,7 +123,6 @@ function library(s) {
   s.fill(-119, -115, 30, 34, -10, -10, '#fff6e2').fill(-113, -109, 30, 34, -10, -10, '#fff6e2').fill(-114, -114, 29, 33, -10, -10, '#d9604f').fill(-119, -109, 29, 29, -10, -10, '#d9604f');
   for (let i = 0; i < 3; i++) s.fill(-122, -106, -4, -3 + i, -7 - i, -5 - i, '#cfc4d6');
   for (const x of [-132, -98]) s.fill(x - 3, x + 3, -4, 0, -5, -1, '#2f6e50').fill(x - 2, x + 2, 1, 2, -4, -2, () => pick(LEAVES));
-  for (let i = 0; i < 9; i++) s.fill(-69 + i * 3, -67 + i * 3, -3, -3, -14 + i * 3, -5 + i * 3, i % 2 ? '#a8683c' : '#8f5a38');
 }
 // A balloon tied up beside the island, to go to the other places in.
 function balloon() {
@@ -301,7 +301,7 @@ export function createHouse(canvas) {
   // Beside a text only the place read in is drawn, so nothing stands behind the words.
   const layerOf = name => 2 + Object.keys(GROUNDS).indexOf(name), onLayer = (object, layer) => object.traverse(one => { if (one.isMesh) one.layers.set(layer); });
   function looking() {
-    camera.layers.enableAll(); if (!aside || !GROUNDS[spot]) return;
+    camera.layers.enableAll(); if (aside) camera.layers.disable(TOWN); if (!aside || !GROUNDS[spot]) return;
     camera.layers.set(0); camera.layers.enable(layerOf(spot)); if (spot === 'library') camera.layers.enable(1);
   }
   function open(name) {
@@ -319,7 +319,8 @@ export function createHouse(canvas) {
 
   const travel = balloon(); travel.position.set(120, 12, -75); scene.add(travel);
   let figure = null, dressed = '', here = 'home', walking = null, seated = false;
-  const roads = buildRoads(AWAY); scene.add(roads);
+  const town = buildTown(AWAY, shore), TOWN = 2 + Object.keys(GROUNDS).length, clouds = buildClouds(); scene.add(town, clouds);
+  town.homes.forEach(({ box:[x0, x1, z0, z1], high }, i) => { WAYS[`cottage:${i}`] = [[x0, -4, z0], [x1, high + 12, z1]]; });
   const weather = createWeather(right, up, dir); let sky3 = 'clear'; climate.dry(Object.values(GROUNDS).filter(one => one.dry).map(({ at:[x, z] }) => [x + ROOM[0], x + ROOM[1], z + ROOM[2], z + ROOM[3]]));
   function cloud() {
     const ground = GROUNDS[spot], [x, z] = ground?.at || [30, 20], [x0, x1, z0, z1] = ROOM;
@@ -344,7 +345,7 @@ export function createHouse(canvas) {
   function signs() {
     const unit = Math.max(1.6, view.across / 150) * Math.min(1, eye.scale * 1.4); gems.count = 0;
     marked.forEach((id, i) => {
-      if (id === pointed || i >= 32) return;
+      if (id === pointed || i >= 32 || id.startsWith('cottage')) return;
       const [a, b] = boxOf(id); at3.set((a[0] + b[0]) / 2, b[1] + unit * 2.2 + Math.round(Math.sin(time * 2.4 + i) * 2) * unit * .3, (a[2] + b[2]) / 2);
       gems.setMatrixAt(gems.count++, spare.compose(at3, turn, size3.setScalar(unit)));
     });
@@ -383,7 +384,8 @@ export function createHouse(canvas) {
     if (figure?.visible) { if (walking) stride(dt); if (figure) settleIn(dt); }
     const { wet, snow } = weather.animate(time, dt, instant || still?.matches, still?.matches);
     hemi.intensity *= 1 - wet * .16 + snow * .16; moon.intensity = .8 * (1 - wet * .3 + snow * .25);
-    if (friend.group.visible) friend.animate(time);
+    if (friend.group.visible) friend.animate(time); if (!aside) clouds.animate(time);
+    if (!aside && ['home', 'map', 'road', 'board'].includes(spot) || walking) town.animate(time);
     travel.position.y = 4 + Math.round(Math.sin(time * .9) * 3) * .5;
     frame(instant ? 1 : Math.min(1, dt * 2.6), instant ? 1 : Math.min(1, dt * 14)); if (view) signs(); renderer.render(scene, camera);
   }
@@ -424,7 +426,7 @@ export function createHouse(canvas) {
   }
   people(false);
   scene.add(weather.mesh);
-  for (const child of scene.children) if (![...sky, gems, frames, cat, weather.mesh].includes(child)) onLayer(child, 1);
+  for (const child of scene.children) if (![...sky, gems, frames, cat, weather.mesh].includes(child)) onLayer(child, child === town || child === clouds ? TOWN : 1);
 
   let inside = null, done = '';
   function clean(group) { scene.remove(group); group.traverse(one => { if (one.isMesh) { one.dispose?.(); one.material.dispose(); } }); }
@@ -481,7 +483,7 @@ export function createHouse(canvas) {
       const sat = Boolean(mine); if (sat !== Boolean(seated) || sat && mine.seat !== seated.seat) { seated = sat && { seat:mine.seat }; if (here === name) send(this.beside(mine ? mine.seat : null)); }
       stand3(); if (still?.matches) draw(0, true);
     },
-    away:() => Boolean(GROUNDS[spot]),
+    away:() => Boolean(GROUNDS[spot]), cottages:town.homes.map((_, i) => `cottage:${i}`),
     // The reader's own figure, on the log by the house.
     me(look, title) { const key = `${look}${title}`; if (key === dressed) return; const old = figure; if (old) scene.remove(old); dressed = key; figure = buildReader(look, bookColor(title) || '#d9604f', AWAY); if (old) { figure.position.copy(old.position); figure.rotation.y = old.rotation.y; figure.placed = old.placed; } onLayer(figure, 1); scene.add(figure); stand3(); if (still?.matches) draw(0, true); },
     mark(ids) { marked = ids; if (!ids.includes(pointed)) this.hover(null); },
