@@ -44,6 +44,21 @@ class ServerLimitsTests(unittest.TestCase):
         self.assertEqual(handler.client(), '10.0.0.1')
         with patch.dict('os.environ', {'LINGTYPE_TRUST_PROXY':'1'}): self.assertEqual(handler.client(), '1.2.3.4')
 
+    def test_a_page_can_ask_for_all_its_modules_at_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'index.html').write_text('ready')
+            server = BoundedHTTPServer(('127.0.0.1', 0), partial(Handler, directory=folder))
+            self.addCleanup(server.server_close)
+            server.library = PublicLibrary(Path(folder) / 'books.db')
+            # Everything arrives before the server accepts its first connection.
+            waiting = [socket.create_connection(server.server_address, timeout=2) for _ in range(50)]
+            for client in waiting: self.addCleanup(client.close)
+            thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+            self.addCleanup(lambda: (server.shutdown(), thread.join()))
+            for client in waiting:
+                client.sendall(b'GET / HTTP/1.0\r\n\r\n')
+                self.assertIn(b' 200 ', client.recv(1024))
+
     def wait_for_slots(self, server, expected):
         end = time.monotonic() + 4
         while server._slots._value != expected and time.monotonic() < end:
