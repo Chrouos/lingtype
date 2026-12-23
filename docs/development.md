@@ -35,7 +35,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `LINGTYPE_SHOTS`、`HOME_SHOTS`、`NIGHT_SHOTS` | 指定部分測試的截圖資料夾 |
 | `LINGTYPE_ARXIV`、`LINGTYPE_PDF` | `paper-browser.mjs` 使用的論文和 PDF |
 
-推送到 `main` 和開 PR 時，`.github/workflows/test.yml` 會在 GitHub 上執行全部測試。
+推送到 `main` 和開 PR 時，`.github/workflows/test.yml` 會在 GitHub 上執行單元測試和大部分瀏覽器測試。GitHub 的機器沒有顯示卡，所以用 `--no-3d` 略過 `home-browser`、`night-browser` 和 `immersive-browser`。改動場景時，請在自己的電腦上執行全部測試。
 
 ## 程式結構
 

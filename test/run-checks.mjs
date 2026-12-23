@@ -1,5 +1,5 @@
 // Runs the browser checks side by side, each with its own server, port and data folder.
-//   node test/run-checks.mjs [--jobs=4] [--shard=1/3] [part of a file name ...]
+//   node test/run-checks.mjs [--jobs=4] [--shard=1/3] [--no-3d] [part of a file name ...]
 import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -10,10 +10,13 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const LIMIT_MS = 180_000;
 // Started first, so that a long check is not left running alone at the end.
+// These are about the 3D scenes, so --no-3d leaves them out.
+const NEEDS_3D = ['home-browser.mjs', 'night-browser.mjs', 'immersive-browser.mjs'];
 const LONGEST = ['home-browser.mjs', 'night-browser.mjs', 'browser-e2e.mjs'];
 
 const args = process.argv.slice(2), names = args.filter(arg => !arg.startsWith('--'));
 const option = (name, fallback) => args.find(arg => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
+const no3d = args.includes('--no-3d');
 const jobs = Number(option('jobs', Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)))));
 const [shard, shards] = option('shard', '1/1').split('/').map(Number);
 if (!(Number.isInteger(jobs) && jobs > 0 && Number.isInteger(shard) && Number.isInteger(shards) && shard > 0 && shard <= shards)) throw new Error('Use --jobs=4 and --shard=1/3.');
@@ -26,6 +29,7 @@ if (!python) throw new Error('No Python 3.10 or later can load the packages in .
 
 const rank = file => (LONGEST.indexOf(file) + 1) || LONGEST.length + 1;
 const queue = readdirSync(join(root, 'test')).filter(file => /browser.*\.mjs$/.test(file))
+  .filter(file => !no3d || !NEEDS_3D.includes(file))
   .filter(file => !names.length || names.some(name => file.includes(name)))
   .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).filter((_, index) => index % shards === shard - 1);
 if (!queue.length) throw new Error('No browser check matches.');
@@ -55,7 +59,7 @@ async function check(file) {
     let ready = false;
     for (let i = 0; i < 200 && !ready && server.exitCode === null; i++) { try { ready = (await fetch(url)).ok; } catch { await sleep(100); } }
     if (ready) {
-      test = start(process.execPath, [join('test', file)], { LINGTYPE_URL:url, LINGTYPE_SKIP_NETWORK:process.env.LINGTYPE_SKIP_NETWORK ?? '1' }, log);
+      test = start(process.execPath, [join('test', file)], { LINGTYPE_URL:url, ...(no3d ? { LINGTYPE_NO_3D:'1' } : {}), LINGTYPE_SKIP_NETWORK:process.env.LINGTYPE_SKIP_NETWORK ?? '1' }, log);
       let timer; const late = new Promise(resolve => { timer = setTimeout(resolve, LIMIT_MS, 'late'); });
       const code = await Promise.race([test.done, late]); clearTimeout(timer);
       problem = code === 'late' ? `still running after ${LIMIT_MS / 1000}s` : code ? `exit code ${code}` : '';
