@@ -93,7 +93,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
       { id:'fire', name:state.due ? t('home.due', { n:state.due }) : t('world.fire', { n:state.minutes }), act:state.due ? acts.review : null },
       { id:'cat', name:acts.petName(), act:() => { atmosphere.pet(); acts.page('cat'); } },
       spot() === 'room' ? { id:'room', name:t('decor.title'), act:decorate } : { id:'room', name:t('decor.enter'), act:() => go('room') },
-      ...(spot() === 'room' ? [] : [{ id:'board', name:t('home.board'), act:() => acts.page('history') }, { id:'me', name:t('world.me'), act:() => go('me') }, { id:'stall', name:t('shop.title'), act:() => acts.page('shop') }, { id:'library', name:t('public.title'), act:() => travel('library') }, { id:'road', name:t('world.road'), act:() => go('map') }]),
+      ...(spot() === 'room' ? [] : [{ id:'board', name:t('home.board'), act:() => acts.page('history') }, { id:'me', name:t('world.me'), act:() => go('me') }, { id:'stall', name:t('shop.title'), act:() => acts.page('shop') }, { id:'library', name:t('public.title'), act:() => travel('library') }, { id:'road', name:t('world.road'), act:() => go('map') }, { id:'balloon', name:t('world.balloon'), way:true, act:() => go('map') }]),
     ];
   }
   function parlourThings() {
@@ -150,7 +150,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (inPlace()) greetings();
     if (PLACES.includes(spot())) cast.refresh();
     targets = list();
-    const html = targets.map(target => `<button type="button" class="thing${target.person ? ' person' : ''}${target.person?.resident ? ' resident' : ''}${target.seat ? ' seat' : ''}" data-thing="${target.id}">${tag(target)}</button>`).join('');
+    const html = targets.map(target => `<button type="button" class="thing${target.person ? ' person' : ''}${target.person?.resident ? ' resident' : ''}${target.seat ? ' seat' : ''}${target.way ? ' way' : ''}" data-thing="${target.id}">${tag(target)}</button>`).join('');
     if (html !== painted) {
       const focused = document.activeElement?.dataset?.thing; box.innerHTML = painted = html;
       if (focused) box.querySelector(`[data-thing="${focused}"]`)?.focus({ preventScroll:true });

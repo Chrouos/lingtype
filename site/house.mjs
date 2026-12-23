@@ -2,7 +2,7 @@
 // Every thing has a level from 0 (dark) to 1 (lit). The night sets goals; the room eases to them.
 import * as THREE from './vendor/three/three.mjs';
 import { climate, cube, scatter, stack as blocks, weathered } from './cubes.mjs';
-import { GROUNDS, ROOM, SEATS, arrival, buildGround, buildRoads, onFloor, route, seatAt, seatTurn } from './grounds.mjs';
+import { GROUNDS, ROOM, SEATS, arrival, buildGround, buildRoads, onFloor, onRoad, route, seatAt, seatTurn } from './grounds.mjs';
 import { bookColor, buildReader } from './people.mjs';
 import { createCat } from './cat.mjs';
 import { createWeather } from './weather.mjs';
@@ -137,7 +137,7 @@ function balloon() {
 }
 // What can be gone up to, as boxes from corner to corner.
 const WAYS = {
-  room:[[88, 0, 52], [96, 10, 60]], shelf:[[0, 0, 3], [7, 43, 34]], slate:[[0, 13, 40], [3, 34, 57]], chair:[[44, 0, 46], [60, 22, 63]], fire:[[31, 0, 0], [57, 31, 9]], board:[[115, -4, 76], [137, 17, 81]],
+  balloon:[[104, 8, -91], [136, 62, -59]], room:[[88, 0, 52], [96, 10, 60]], shelf:[[0, 0, 3], [7, 43, 34]], slate:[[0, 13, 40], [3, 34, 57]], chair:[[44, 0, 46], [60, 22, 63]], fire:[[31, 0, 0], [57, 31, 9]], board:[[115, -4, 76], [137, 17, 81]],
   me:[[25, -4, 84], [37, 19, 99]], library:[[-141, -4, -46], [-87, 38, -5]], door:[[-141, -4, -46], [-87, 38, -5]], road:[[70, -4, 88], [88, 22, 94]], stall:[[96, -4, 92], [114, 20, 107]], 'ground:home':[[-20, -8, -14], [120, 44, 90]],
   case:[[GROUNDS.parlour.at[0] - 58, 0, GROUNDS.parlour.at[1] - 40], [GROUNDS.parlour.at[0] - 9, 41, GROUNDS.parlour.at[1] - 35]], door2:[[GROUNDS.parlour.at[0] - 61, 0, GROUNDS.parlour.at[1] + 3], [GROUNDS.parlour.at[0] - 50, 33, GROUNDS.parlour.at[1] + 25]],
   shelves:[[GROUNDS.bookstore.at[0] - 58, 0, GROUNDS.bookstore.at[1] - 40], [GROUNDS.bookstore.at[0] + 58, 43, GROUNDS.bookstore.at[1] - 34]],
@@ -495,6 +495,8 @@ export function createHouse(canvas) {
       const area = canvas.getBoundingClientRect(), box = new THREE.Box3(), hit = new THREE.Vector3(); let best = Infinity, found = null;
       ray.origin.set((x - area.left) / area.width * 2 - 1, 1 - (y - area.top) / area.height * 2, -1).unproject(camera); ray.direction.set(...dir).negate();
       for (const id of marked) { const [a, b] = boxOf(id); box.min.set(...a).addScalar(-1.5); box.max.set(...b).addScalar(1.5); if (!ray.intersectBox(box, hit)) continue; const far = hit.distanceTo(ray.origin); if (far < best) { best = far; found = id; } }
+      // Any stone of the road will do for the signpost.
+      if (!found && marked.includes('road')) { const k = (-4 - ray.origin.y) / ray.direction.y; if (onRoad(ray.origin.x + ray.direction.x * k, ray.origin.z + ray.direction.z * k)) return 'road'; }
       return found;
     },
     // Someone trying clothes on puts the book down and stands in some light.

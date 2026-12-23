@@ -221,6 +221,11 @@ function wayOut(name) {
   const door = doors.reduce((best, one) => far(one) < far(best) ? one : best), way = door === doors[0] ? [] : [[door[0], z + 40]];
   return [arrival(name), ...way, door, road(door)];
 }
+// Whether a point on the ground is on the road round the house, or on one of the ways that leave it.
+export function onRoad(x, z) {
+  if (Math.abs(Math.hypot((x - RING[0]) / RING[2], (z - RING[1]) / RING[3]) - 1) < .06) return true;
+  return ['home', ...PLACES.filter(one => one !== 'library')].some(name => { const way = wayOut(name), [a, b] = [way.at(-2), way.at(-1)], long = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / long ** 2)); return Math.hypot(x - a[0] - (b[0] - a[0]) * k, z - a[1] - (b[1] - a[1]) * k) < 9; });
+}
 export function route(from, to) {
   if (from === 'home' && to === 'library') return [[31, 92], [-30, 70], arrival(to)];
   if (from === 'library' && to === 'home') return [arrival(from), [-30, 70], [31, 92]];

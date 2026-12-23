@@ -108,6 +108,13 @@ try {
   await page.eval(() => document.getElementById('nav-world').click()); await pause(400); assert.ok(await page.eval(seat => document.querySelector(`[data-thing="seat:classroom:${seat}"].person`) !== null, seat));
   await escape(); await pause(400); assert.equal((await place('classroom', 'sync', other)).people.length, 1);
   await escape(); await pause(300); assert.ok(await name('shelf')); assert.equal(await page.eval(() => document.getElementById('nav-world').hidden), true);
+  // What looks like a way out is one: the balloon, and any stone of the road.
+  const mouse = async (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button:type === 'mouseMoved' ? 'none' : 'left', clickCount:type === 'mouseMoved' ? 0 : 1 }), hit = async (x, y) => { await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); };
+  await pause(6000); await shot('h5a-ways'); assert.equal(await page.eval(() => getComputedStyle(document.querySelector('[data-thing="balloon"]')).opacity), '1', 'the balloon keeps its name');
+  const [bx, by] = await page.eval(() => { const box = document.querySelector('[data-thing="balloon"]').getBoundingClientRect(); return [box.left + box.width / 2, box.bottom + 40]; });
+  await hit(bx, by); await wait(() => document.querySelector('[data-thing="ground:beach"]'), 'the balloon leads out'); await escape(); await pause(2500);
+  const stones = []; for (let y = 880; y > 560; y -= 12) { await mouse('mouseMoved', 420, y); if (await page.eval(() => document.querySelector('.thing.near')?.dataset.thing === 'road')) stones.push(y); }
+  assert.ok(stones.length > 0 && stones.length < 8, `the road is a line, not a field: ${stones}`); await hit(420, stones[0]); await wait(() => document.querySelector('[data-thing="ground:beach"]'), 'the road leads out'); await escape(); await pause(300);
   // The bookstore has its own shelf, and leaving it leads back into the store.
   await go('road'); await pause(300); await go('ground:bookstore'); await wait(() => document.querySelector('[data-thing="shelves"]'), 'in the store'); await go('shelves'); await pause(700);
   assert.match(await page.eval(() => document.getElementById('public-heading').textContent), /書店/); await shot('h5b-store'); await escape(); await pause(300); assert.ok(await name('shelves')); await escape(); await escape(); await pause(300);
