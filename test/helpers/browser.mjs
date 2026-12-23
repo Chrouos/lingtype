@@ -8,6 +8,8 @@ import { dirname, join } from 'node:path';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const candidates = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].filter(Boolean);
 
+// Without a graphics card the site shows lists in place of its 3D scenes. three.js reports that as an error.
+const no3d = process.env.LINGTYPE_NO_3D === '1';
 export class Browser {
   static async launch() {
     let executable;
@@ -17,8 +19,7 @@ export class Browser {
     if (!executable) throw new Error('Chrome or Chromium not found. Set CHROME_PATH to its executable.');
     if (typeof WebSocket === 'undefined') throw new Error('Browser checks require Node.js 22 or later.');
     const profile = await mkdtemp(join(tmpdir(), 'lingtype-chrome-'));
-    // SwiftShader draws the 3D scenes on machines without a graphics card, such as GitHub's.
-    const child = spawn(executable, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--enable-unsafe-swiftshader', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio:'ignore' });
+    const child = spawn(executable, ['--headless=new', '--no-first-run', '--no-default-browser-check', ...(no3d ? ['--disable-3d-apis'] : []), '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio:'ignore' });
     const browser = new Browser(child, profile);
     try {
       let port;
@@ -73,7 +74,8 @@ class Page {
       } else if (message.method === 'Runtime.exceptionThrown') {
         this.consoleErrors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
       } else if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
-        this.consoleErrors.push(message.params.args.map(arg => arg.value ?? arg.description).join(' '));
+        const text = message.params.args.map(arg => arg.value ?? arg.description).join(' ');
+        if (!no3d || !text.startsWith('THREE.WebGLRenderer: ')) this.consoleErrors.push(text);
       }
     });
     socket.addEventListener('close', () => { for (const pending of this.pending.values()) { clearTimeout(pending.timer); pending.reject(new Error('Chrome connection closed')); } this.pending.clear(); });

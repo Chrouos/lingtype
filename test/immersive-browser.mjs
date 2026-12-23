@@ -73,7 +73,8 @@ try {
   const text = await page.eval(() => document.querySelector('.para .en').textContent);
   for (const key of text.slice(0, 40)) await press(key);
   await wait(() => window.heard.loops >= 1, 'the place is heard');
-  assert.ok(await page.eval(() => window.heard.tones >= 40 && window.heard.noises >= 40), 'every key is heard');
+  const { tones, noises, typed } = await page.eval(() => ({ ...window.heard, typed:document.getElementById('typing').value.length }));
+  assert.ok(tones >= 40 && noises >= 40, `every key is heard: ${tones} tones and ${noises} noises for ${typed} characters`);
   await wait(() => !document.getElementById('reading-friends').hidden, 'company');
   assert.match(await page.eval(() => document.getElementById('reading-friends').textContent), /1/);
   await shot('reading');
