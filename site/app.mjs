@@ -2709,7 +2709,8 @@ $('shelf-books')?.addEventListener('click', event => {
   if (!event.target.closest?.('#shelf-import')) return;
   showView('import'); currentView = 'import'; globalThis.history?.replaceState(null, '', '#import'); });
 $('import-back')?.addEventListener('click', () => $('nav-shelf')?.click());
-if (['shelf', 'world'].includes(initialView)) renderMyShelf();
+if (['shelf', 'world', 'cat'].includes(initialView)) renderMyShelf();
+if (initialView === 'notebook') renderNotebook();
 if (initialView === 'world') loadPublicBooks();
 if (initialHash.startsWith('home-') && initialView === 'world') home.call(initialHash.slice(5));
 renderHistory();
