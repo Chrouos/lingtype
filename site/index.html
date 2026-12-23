@@ -65,7 +65,7 @@
         <p class="muted small" data-i18n="book.contentsHelp">點一段就從那裡開始讀，一直讀到這一章結束。</p>
         <div id="lesson-preview" class="toc"></div>
       </div>
-      <div class="book-tools">
+      <div class="book-tools signs">
         <button id="book-shut" type="button" data-i18n-aria="book.shut" aria-label="闔上"><span data-picture="book"></span></button>
         <button id="book-contents" type="button" data-i18n-aria="book.contents" aria-label="目錄"><span data-picture="contents"></span></button>
         <button id="preview-out" type="button" data-i18n-aria="book.out" aria-label="帶出門讀"><span data-picture="door"></span></button>
@@ -87,19 +87,7 @@
     </section>
     <div id="practice-content">
     <p id="workspace-notice" class="notice" role="status" hidden></p>
-    <p id="translation-progress" class="notice" role="status" hidden><span id="translation-progress-text"></span> <button id="translation-retry" type="button" data-i18n="translation.retry" hidden>重試翻譯</button></p>
-    <div class="practice-head">
-      <div class="reader-title">
-        <h1 class="lesson-heading"><span id="reader-title"></span><label hidden><span data-i18n="lesson">教材</span><select id="lesson"></select></label></h1>
-        <p id="reader-crumb" class="reader-crumb"></p>
-      </div>
-      <button id="choose-lesson" class="btn" type="button"><span class="icon" data-icon="table-of-contents" aria-hidden="true"></span><span data-i18n="book.contents">目錄</span></button>
-      <div class="segmented" role="group" data-i18n-aria="mode.label" aria-label="練習模式">
-        <button id="article-mode" type="button" class="mode active" aria-pressed="true" data-i18n="mode.article">文章</button>
-        <button id="word-mode" type="button" class="mode" aria-pressed="false" data-i18n="mode.word">單字</button>
-      </div>
-    </div>
-    <div id="scope-settings" class="scope-settings">
+    <div id="scope-settings" class="scope-settings" hidden>
     <div class="scope">
       <div hidden>
       <span id="category" hidden></span>
@@ -108,24 +96,21 @@
       <label id="passage-choice-label" class="chip-select" hidden><span class="sr-only" data-i18n="passage.choose">選擇段落</span><select id="passage-choice"></select></label>
       <span id="passage-navigation" class="chip-select" hidden><label><input id="passage-saved-only" type="checkbox"><span data-i18n="passage.onlySaved">只看有進度</span></label><button type="button" id="passage-prev" data-i18n="passage.previous">上一頁</button><span id="passage-page" aria-live="polite"></span><button type="button" id="passage-next" data-i18n="passage.next">下一頁</button><label><span class="sr-only" data-i18n="passage.number">段落編號</span><input id="passage-number" type="number" min="1" inputmode="numeric"></label><button type="button" id="passage-go" data-i18n="passage.go">前往段落</button></span>
       </div>
-      <span id="source-info" class="source" hidden></span>
     </div>
     </div>
 
     <section class="workspace" data-i18n-aria="nav.practice" aria-label="練習">
       <div class="workspace-head">
-        <div class="metrics">
-          <div class="metric"><span data-i18n="metric.time">時間</span><strong id="live-time">0:00</strong></div>
-          <div class="metric"><span data-i18n="metric.wpm">WPM</span><strong id="live-wpm">0</strong></div>
-          <div class="metric"><span id="live-accuracy-label" data-i18n="metric.accuracy">正確率</span><strong id="live-accuracy">—</strong></div>
-          <div class="metric"><span data-i18n="metric.progress">進度</span><strong id="live-progress">0%</strong></div>
-          <span id="progress" class="counter"></span>
-          <div class="actions">
-            <button class="btn" id="finish-now" type="button"><span data-i18n="action.finish">結束</span><kbd>Esc</kbd></button>
-            <button class="btn" id="pause" type="button" data-i18n="action.pause">暫停</button>
-            <button class="btn" id="restart" type="button" data-i18n="action.restart">重新開始</button>
+        <div class="head-row">
+      <div class="reader-title">
+        <h1 class="lesson-heading"><span id="reader-title"></span><label hidden><span data-i18n="lesson">教材</span><select id="lesson"></select></label></h1>
+        <p id="reader-crumb" class="reader-crumb"></p>
+      </div>
+          <div class="actions signs">
+            <button id="choose-lesson" type="button" data-i18n-aria="book.contents" aria-label="目錄"><span data-picture="contents"></span></button>
+            <button id="pause" type="button">暫停</button>
             <details class="menu mood" id="mood-menu">
-              <summary class="btn" data-i18n="mood.open">氛圍</summary>
+              <summary data-i18n-aria="mood.open" aria-label="氛圍"><span data-picture="lamp"></span></summary>
               <div class="menu-list mood-list">
                 <h2 data-i18n="mood.scene">場景</h2>
                 <div class="mood-scenes" role="group" data-i18n-aria="mood.scene" aria-label="場景"><button type="button" data-mood="scene" data-value="house" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.house">夜讀小屋</span></button><button type="button" data-mood="scene" data-value="train" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.train">讀書列車</span></button><button type="button" data-mood="scene" data-value="paper" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.paper">素紙</span></button></div>
@@ -137,24 +122,41 @@
               </div>
             </details>
             <details class="menu" id="more-menu">
-              <summary class="btn" data-i18n="action.more">更多</summary>
+              <summary data-i18n-aria="action.more" aria-label="更多"><span data-picture="more"></span></summary>
               <div class="menu-list">
+      <div class="segmented" role="group" data-i18n-aria="mode.label" aria-label="練習模式">
+        <button id="article-mode" type="button" class="mode active" aria-pressed="true" data-i18n="mode.article">文章</button>
+        <button id="word-mode" type="button" class="mode" aria-pressed="false" data-i18n="mode.word">單字</button>
+      </div>
+                <button id="finish-now" type="button"><span data-i18n="action.finish">結束</span><kbd>Esc</kbd></button>
+                <button id="restart" type="button" data-i18n="action.restart">重新開始</button>
                 <button id="export-workbook" type="button" data-i18n="action.export">匯出練習冊</button>
                 <button id="publish-workbook" type="button" data-i18n="action.publish">公開分享</button>
                 <button id="edit-lesson" type="button" data-i18n="lessonEdit.open">編輯並另存教材</button>
-                <button id="menu-restart" type="button" data-i18n="action.restart">重新開始</button>
                 <button id="delete-lesson" type="button" class="danger" hidden data-i18n="action.delete">刪除教材</button>
+      <span id="source-info" class="source" hidden></span>
               </div>
             </details>
           </div>
         </div>
         <progress id="progress-bar" max="100" value="0" data-i18n-aria="metric.progress" aria-label="進度"></progress>
-        <p id="hint" class="hint" aria-live="polite"></p>
+        <div class="head-foot">
+          <p id="hint" class="hint" aria-live="polite"></p>
+          <div class="metrics">
+          <div class="metric"><span data-i18n="metric.time">時間</span><strong id="live-time">0:00</strong></div>
+          <div class="metric"><span data-i18n="metric.wpm">WPM</span><strong id="live-wpm">0</strong></div>
+          <div class="metric"><span id="live-accuracy-label" data-i18n="metric.accuracy">正確率</span><strong id="live-accuracy">—</strong></div>
+          <div class="metric"><span data-i18n="metric.progress">進度</span><strong id="live-progress">0%</strong></div>
+          <span id="progress" class="counter"></span>
+          </div>
+        </div>
       </div>
       <div class="practice" id="practice"><div id="exercise"></div><div id="result" hidden></div>
         <p id="reading-friends" class="reading-friends" role="status" hidden></p>
       </div>
     </section>
+
+    <p id="translation-progress" class="notice" role="status" hidden><span id="translation-progress-text"></span> <button id="translation-retry" type="button" data-i18n="translation.retry" hidden>重試翻譯</button></p>
 
     <section class="panel vocab" id="lesson-vocab" hidden aria-labelledby="vocab-heading">
       <h2 id="vocab-heading"><span data-i18n="vocab.title">本課單字</span><span class="count" id="vocab-count"></span></h2>

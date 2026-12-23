@@ -451,7 +451,7 @@ function restart() {
   loadPractice(false, repeat, sameArticle, samePosition, activeSettings.wordScope);
 }
 function setMode(value) { if (value === mode && !finished) return; if (!saveProgress()) return; mode = value; if (mode === 'article') restoreArticleScope(lesson()); loadPractice(); }
-function updatePause() { if (!$('pause')) return; $('pause').textContent = t(paused ? 'action.resume' : 'action.pause'); $('pause').disabled = finished; $('pause').hidden = finished; if ($('finish-now')) { $('finish-now').disabled = finished; $('finish-now').hidden = finished; } if ($('edit-translation')) $('edit-translation').disabled = finished || (mode === 'word' && !currentWords()?.[wordIndex]); if ($('typing')) $('typing').disabled = paused; if ($('focus-veil')) $('focus-veil').textContent = t(paused ? 'hint.paused' : 'focus.click'); }
+function updatePause() { if (!$('pause')) return; const label = t(paused ? 'action.resume' : 'action.pause'); $('pause').textContent = label; $('pause').setAttribute?.('aria-label', label); if ($('pause').dataset) $('pause').dataset.paused = String(paused); $('pause').insertAdjacentHTML?.('afterbegin', picture(paused ? 'play' : 'pause')); $('pause').disabled = finished; $('pause').hidden = finished; if ($('finish-now')) { $('finish-now').disabled = finished; $('finish-now').hidden = finished; } if ($('edit-translation')) $('edit-translation').disabled = finished || (mode === 'word' && !currentWords()?.[wordIndex]); if ($('typing')) $('typing').disabled = paused; if ($('focus-veil')) $('focus-veil').textContent = t(paused ? 'hint.paused' : 'focus.click'); }
 function renderPassageChoices() {
   const select = $('passage-choice'), label = $('passage-choice-label'), navigation = $('passage-navigation');
   if (!select || !label || !navigation) return;
@@ -1060,8 +1060,8 @@ globalThis.document?.addEventListener?.('selectionchange', () => {
   button.style.left = `${Math.max(0, Math.min(box.left - frame.left + box.width / 2 - 60, frame.width - 140))}px`;
   button.style.top = `${box.top - frame.top - 46}px`;
 });
-$('word-mode').addEventListener('click', () => setMode('word'));
-$('article-mode').addEventListener('click', () => setMode('article'));
+$('word-mode').addEventListener('click', () => { closeMenu(); setMode('word'); });
+$('article-mode').addEventListener('click', () => { closeMenu(); setMode('article'); });
 let saveTranslation = null;
 function openTranslationEditor(original, value, save) {
   const dialog = $('translation-dialog');
@@ -1100,9 +1100,8 @@ exercise.addEventListener('click', event => {
   const entry = currentWords()?.[wordIndex];
   if (entry) editWordTranslation(entry[0], entry[languageIndex()] || '');
 });
-$('restart').addEventListener('click', restart);
-$('menu-restart')?.addEventListener('click', () => { closeMenu(); restart(); });
-$('finish-now')?.addEventListener('click', finishEarly);
+$('restart').addEventListener('click', () => { closeMenu(); restart(); });
+$('finish-now')?.addEventListener('click', () => { closeMenu(); finishEarly(); });
 function resumePractice() {
   paused = false;
   setHint(baseHint()); updatePause(); $('typing')?.focus();

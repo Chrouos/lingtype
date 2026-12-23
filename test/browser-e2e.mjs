@@ -262,7 +262,8 @@ try {
   assert.match(await text('article-text'), /Sentence number 1 is here\./);
   assert.doesNotMatch(await text('article-text'), /Sentence number 30 is here\./);
   assert.equal(await page.eval(`document.querySelectorAll('#article-text .para').length`), 1);
-  await click('#article-text');
+  await pause(300); await click('#article-text');
+  assert.equal(await page.eval(`document.activeElement.id`), 'typing', 'a click on the text starts the typing');
   for (let i = 1; i <= 20; i++) await type(`Sentence number ${i} is here. `);
   await pause(700);
   assert.equal(await text('reader-crumb'), '第 21／30 句');
@@ -296,7 +297,8 @@ try {
     const { root } = await page.send('DOM.getDocument', { depth:1 });
     const { nodeId } = await page.send('DOM.querySelector', { nodeId:root.nodeId, selector:'#document-file' });
     await page.send('DOM.setFileInputFiles', { nodeId, files:[resolve(path)] });
-    for (let i = 0; i < 40 && await page.eval(`document.getElementById('view-practice').hidden`); i++) await pause(250);
+    for (let i = 0; i < 120 && await page.eval(`document.getElementById('view-practice').hidden`); i++) await pause(250);
+    assert.equal(await page.eval(`document.getElementById('view-practice').hidden`), false, `${path} was read`);
     await page.eval(`document.getElementById('preview-start').click()`);
   };
   await page.eval(`(() => { window.confirm = () => true; document.getElementById('nav-shelf').click(); document.getElementById('shelf-import').click(); })()`);
@@ -336,9 +338,9 @@ try {
   // Phone layout has no horizontal scroll.
   await page.setViewport({ width:390, height:844, mobile:true });
   await pause(200);
-  assert.equal(await page.eval(`getComputedStyle(document.getElementById('restart')).display`), 'none');
+  assert.equal(await page.eval(`document.getElementById('restart').checkVisibility()`), false);
   await page.eval(`document.getElementById('more-menu').open = true`);
-  assert.notEqual(await page.eval(`getComputedStyle(document.getElementById('menu-restart')).display`), 'none');
+  assert.equal(await page.eval(`document.getElementById('restart').checkVisibility()`), true);
   await page.eval(`document.getElementById('more-menu').open = false`);
   const overflow = () => page.eval(`[...document.querySelectorAll('body *')].filter(n => n.getBoundingClientRect().right > 391 && getComputedStyle(n).position !== 'fixed').slice(0, 5).map(n => n.tagName + '#' + n.id + '.' + n.className + ' ' + Math.round(n.getBoundingClientRect().right)).join(', ')`);
   assert.ok(await page.eval(`document.documentElement.scrollWidth <= 390`), `no horizontal scroll on a phone: ${await overflow()}`);
