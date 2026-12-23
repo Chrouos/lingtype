@@ -63,8 +63,9 @@ try {
 
   // Legacy snapshots lack a frozen list. If the notebook has since shrunk,
   // an out-of-range index starts a safe fresh practice instead of crashing.
+  // Written from a page without the app, which would save its own state over it.
+  await page.goto(new URL('about.html', base).href, { settleMs:200 });
   await page.eval(() => {
-    document.getElementById('finish-now').click(); // prevent pagehide from saving over the fixture
     localStorage.setItem('lingtype-notebook', JSON.stringify([{word:'bravo', translations:{}, sentences:[], added:1, practiced:0, missed:0}]));
     localStorage.setItem('lingtype-last-practice', JSON.stringify({id:'notebook', mode:'word', section:'all', passage:'full'}));
     localStorage.setItem('lingtype-progress', JSON.stringify({[JSON.stringify(['notebook', 'word', 'all', 'full'])]:{input:'', wordIndex:1, errors:0, elapsed:1000, articleText:'bravo', wrongWords:[]}}));

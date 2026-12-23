@@ -50,7 +50,6 @@ main:focus{outline:0}
 h1{font-size:var(--fs-title);font-weight:600;letter-spacing:-.015em;line-height:1.25;margin:16px 0 20px}
 
 /* Practice header */
-.practice-head{display:flex;align-items:center;gap:16px;margin-top:8px}
 .lesson-heading{margin:0;min-width:0;flex:1}
 .lesson-heading select{appearance:none;max-width:100%;border:0;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 4px center;padding:4px 26px 4px 0;font-size:var(--fs-title);font-weight:600;letter-spacing:-.015em;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;field-sizing:content}
 .lesson-heading select option{font-size:15px;font-weight:400}
@@ -71,11 +70,6 @@ h1{font-size:var(--fs-title);font-weight:600;letter-spacing:-.015em;line-height:
 
 /* The practice row sticks to the top while the text scrolls under it. */
 .workspace-head{position:sticky;top:0;z-index:6;background:var(--ground);padding:14px 0 10px;margin-top:12px}
-.metrics{display:flex;align-items:flex-end;gap:36px;padding-bottom:12px}
-.metric{display:grid;gap:2px}
-.metric span{font-size:var(--fs-small);color:var(--muted)}
-.metric strong{font-size:20px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.counter{margin-left:auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;align-self:center}
 .actions{display:flex;gap:8px;align-items:center}
 #progress-bar{display:block;width:100%;height:3px;appearance:none;border:0;border-radius:3px;background:var(--border);overflow:hidden}
 #progress-bar::-webkit-progress-bar{background:var(--border)}
@@ -149,8 +143,8 @@ h1{font-size:var(--fs-title);font-weight:600;letter-spacing:-.015em;line-height:
 .error-note{min-height:20px;margin:12px 0 0;color:var(--negative);font-size:13px}
 
 /* Focus: typing fades everything around the text; away from it, the text dims and a prompt waits at the bottom. */
-.bar,.practice-head,.scope-settings,.workspace-head,.panel,.notice{transition:opacity .25s}
-body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,.panel,.notice){opacity:.18}
+.bar,.scope-settings,.workspace-head,.panel,.notice{transition:opacity .25s}
+body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice){opacity:.18}
 .focus-veil{position:fixed;left:50%;bottom:28px;z-index:7;max-width:calc(100vw - 32px);transform:translate(-50%,8px);pointer-events:none;opacity:0;transition:opacity .2s,transform .2s}
 .focus-veil span{display:block;padding:10px 18px;background:var(--accent);color:var(--on-accent);border-radius:var(--radius-control);box-shadow:0 8px 24px rgb(0 0 0/.18);font-size:14px;font-weight:500;text-align:center;overflow-wrap:anywhere}
 .typing-stage:not(:focus-within) .focus-veil{opacity:1;transform:translate(-50%,0)}
@@ -294,7 +288,6 @@ body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,
 .note-word span{color:var(--muted)}
 .note-word button{justify-self:start;margin-left:-8px}
 .translation-edit{margin:4px 0 0 -8px}
-#menu-restart{display:none}
 #translation-dialog,#lesson-edit-dialog,#rename-dialog{width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:24px}
 #translation-dialog::backdrop,#lesson-edit-dialog::backdrop,#rename-dialog::backdrop{background:rgb(0 0 0 / .45)}
 #translation-dialog h2,#lesson-edit-dialog h2,#rename-dialog h2{margin:0 0 12px;font-size:20px}
@@ -448,10 +441,8 @@ body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,
 
 /* Phone */
 @media (max-width:720px){
-  /* On a phone the sticky row contains the only visible pause and finish controls. */
+  /* On a phone the sticky row has the only way to pause. */
   body:has(#typing:focus) .workspace-head{opacity:1}
-  #restart{display:none}
-  #menu-restart{display:block}
   .scope-settings:not(:has(.scope> :not([hidden]))){display:none}
   .scope-settings>summary{display:list-item;cursor:pointer;color:var(--muted);font-size:13px;margin-top:10px}
   #lesson-edit-text{height:clamp(120px,30vh,220px)}
@@ -461,26 +452,19 @@ body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,
   .bar-inner{height:auto;flex-wrap:wrap;gap:0 12px;padding:10px 16px 0}
   .nav{order:3;width:100%;margin:6px -12px 0;padding-bottom:6px;overflow-x:auto}
   main{padding:8px 16px 96px}
-  .practice-head{flex-wrap:wrap;gap:12px}
   .lesson-heading{flex-basis:100%}
   .lesson-heading select{font-size:20px}
   h1{font-size:20px}
-  .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 8px;padding:0 0 10px}
-  .metric strong{font-size:18px;overflow-wrap:anywhere}
-  .counter{grid-column:1/-1;grid-row:1;margin:0 0 4px}
   .practice{margin-top:20px;min-height:240px}
   .para .en,.word-text{font-size:20px}
   .para .tr,.translation,.article-translation{font-size:15px}
   .workspace-head{padding:10px 0 8px}
-  .metrics .actions{grid-column:1/-1;grid-row:3;width:100%}
-  .metrics .actions .btn{flex:1}
-  .metrics .actions .menu{flex:1;display:flex}.metrics .actions .menu summary{width:100%}
   .notebook-head .actions{width:100%;flex-wrap:wrap}
   .notebook-head .actions .btn{flex:1 1 auto}
   .shelf-tools{flex-wrap:wrap}
   .shelf-tools input{flex-basis:100%}
   .shelf-tools .chip-select,.shelf-tools .chip-select select{width:100%}
-  .btn kbd{display:none}
+  .menu-list kbd,.btn kbd{display:none}
   /* Keep the prompt with the text, so it scrolls away instead of covering the picker. */
   .focus-veil,.typing-stage:not(:focus-within) .focus-veil{position:static;transform:none;max-width:100%;width:fit-content;margin-top:12px}
   .stats{gap:24px;flex-wrap:wrap}
@@ -546,7 +530,6 @@ body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,
   .continue-card .btn{grid-column:1/-1}
   .book-page h1{font-size:20px}
   .toc-part{grid-template-columns:2em minmax(0,1fr) auto;gap:8px;padding:10px 4px}
-  .reader-title{flex-basis:100%}
   .reader-title .lesson-heading{font-size:20px}
 }
 
@@ -570,7 +553,7 @@ body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,
 :root:not([data-scene="paper"]) .workspace-head{background:color-mix(in srgb,var(--ground) 82%,transparent);backdrop-filter:blur(10px)}
 /* A result has these numbers itself and scrolls as a page, so the row neither repeats them nor stays. */
 .workspace:has(#result:not([hidden])) .workspace-head{position:static;background:none;backdrop-filter:none}
-.workspace:has(#result:not([hidden])) :is(.metric,.counter,#restart,#progress-bar){display:none}
+.workspace:has(#result:not([hidden])) :is(.head-foot,#progress-bar){display:none}
 @media(max-width:720px){:root:not([data-scene="paper"]) #result{margin:0 -16px;padding-inline:16px;background:color-mix(in srgb,var(--ground) 86%,transparent)}}
 /* The reader fills the screen, so the word lists wait below it and the scene has room. */
 :root[data-scene] .practice:not(:has(#result:not([hidden]))){display:flex;flex-direction:column;min-height:max(300px,calc(100dvh - 330px))}
@@ -607,7 +590,6 @@ body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,
   /* A blurred row would hold the menu inside itself instead of the screen. */
   :root:not([data-scene="paper"]) .workspace-head{backdrop-filter:none;background:var(--ground)}
   .menu-list.mood-list{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto;max-height:calc(100dvh - 32px);overflow:auto;z-index:9}
-  .metrics .actions .btn{padding:0 6px}
 }
 
 /* The reading train runs along the foot of the page; the sky above it is for the text. */
@@ -658,8 +640,6 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 @media(min-width:901px){
   /* The sky is quiet behind the text. */
   :root[data-place="reading"] #house{-webkit-mask:linear-gradient(90deg,rgb(0 0 0/.28) 40%,#000 56%);mask:linear-gradient(90deg,rgb(0 0 0/.28) 40%,#000 56%)}
-  :root[data-scene="house"] .metrics{flex-wrap:wrap}
-  :root[data-scene="house"] .metrics>*{white-space:nowrap}
   :root[data-scene="house"] #practice-content{max-width:none;margin:0;width:min(52vw,900px)}
   :root[data-scene="house"] .recall{margin:auto auto 9vh max(24px,4vw)}
 }
@@ -1000,16 +980,17 @@ main:has(#world-ring:not([hidden])){position:relative;z-index:3}
 .leaf-turn:hover:not(:disabled){color:var(--hue)}
 .leaf-turn:disabled{opacity:.25;cursor:default}
 .book-tools{display:flex;justify-content:center;gap:14px;margin-top:22px}
-.book-tools :is(button,summary):not(.menu-list *){position:relative;display:grid;place-items:center;width:44px;height:40px;padding:0;border:0;border-radius:0;background:var(--night);cursor:pointer;box-shadow:0 0 0 2px #f0d9a4,0 0 0 4px #0c0918}
-.book-tools :is(button,summary):not(.menu-list *):is(:hover,:focus-visible){background:#3a3164}
-.book-tools .pixels{width:24px}
-.book-tools :is(button,summary):not(.menu-list *)::after{content:attr(aria-label);position:absolute;top:calc(100% + 8px);left:50%;translate:-50%;padding:1px 8px;background:rgb(18 16 40/.9);color:#fff1cf;font-size:12px;white-space:nowrap;opacity:0;pointer-events:none}
-.book-tools :is(button,summary):not(.menu-list *):is(:hover,:focus-visible)::after{opacity:1}
-@media(hover:none){.book-tools{margin-bottom:26px}.book-tools :is(button,summary):not(.menu-list *)::after{opacity:1}}
-.book-tools .menu-list{top:auto;right:50%;bottom:calc(100% + 10px);translate:50%;padding:8px;border:0;border-radius:0;background:var(--night);box-shadow:var(--frame)}
-.book-tools .menu-list button{min-height:38px;border-radius:0;color:#fff1cf;font-size:14px;white-space:nowrap}
-.book-tools .menu-list button:hover{background:#3a3164}
-.book-tools .menu-list .danger{color:#ff9a92}
+.signs :is(button,summary):not(.menu-list *){position:relative;display:grid;place-items:center;width:44px;height:40px;padding:0;border:0;border-radius:0;background:var(--night);cursor:pointer;box-shadow:0 0 0 2px #f0d9a4,0 0 0 4px #0c0918}
+.signs :is(button,summary):not(.menu-list *):is(:hover,:focus-visible){background:#3a3164}
+.signs .pixels{width:24px}
+.signs :is(button,summary):not(.menu-list *)::after{content:attr(aria-label);position:absolute;top:calc(100% + 8px);left:50%;translate:-50%;padding:1px 8px;background:rgb(18 16 40/.9);color:#fff1cf;font-size:12px;white-space:nowrap;opacity:0;pointer-events:none}
+.signs :is(button,summary):not(.menu-list *):is(:hover,:focus-visible)::after{opacity:1}
+@media(hover:none){.book-tools{margin-bottom:26px}.signs :is(button,summary):not(.menu-list *)::after{opacity:1}}
+.book-tools .menu-list{top:auto;right:50%;bottom:calc(100% + 10px);translate:50%}
+.signs .menu-list{padding:8px;border:0;border-radius:0;background:var(--night);box-shadow:var(--frame)}
+.signs .menu-list button{min-height:38px;border-radius:0;color:#fff1cf;font-size:14px;white-space:nowrap}
+.signs .menu-list button:hover{background:#3a3164}
+.signs .menu-list .danger{color:#ff9a92}
 .book-tools .book-manage{display:grid;margin:4px 0 0;padding:4px 0 0;border-top:2px solid #3a3164}.book-tools .book-manage[hidden]{display:none}
 :root[data-place="world"] .book-page:not([hidden]){min-height:0}
 :root[data-place="world"] main>#view-practice:has(>.book-page[data-leaf="closed"]:not([hidden])),:root[data-place="world"] main>#view-practice:has(.book-page[data-leaf="closed"]:not([hidden])){width:340px;max-width:calc(100% - 32px);max-height:none;overflow:visible;background:none!important;box-shadow:none}
@@ -1031,3 +1012,40 @@ main:has(#world-ring:not([hidden])){position:relative;z-index:3}
 :root:is([data-built],[data-plain]) .world-waiting{display:none}
 :root:not([data-built],[data-plain]) :is(.world-things,#home-message){visibility:hidden}
 @media(prefers-reduced-motion:reduce){.world-waiting,.world-waiting .pixels{animation:none}}
+
+/* Reading: the text, a line that fills, and four signs. The numbers come when one looks for them, or pauses. */
+.head-row{display:flex;align-items:flex-start;gap:16px;padding-bottom:12px}
+.workspace-head .actions{display:flex;flex:none;gap:14px;margin:4px 4px 0 0}
+.signs #pause{font-size:0}
+.head-foot{display:flex;align-items:baseline;gap:20px;min-height:26px;padding-top:6px}
+.head-foot .hint{flex:1;min-width:0;margin:0}
+.metrics{display:flex;gap:16px;opacity:0;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;transition:opacity .15s}
+/* The line shows how far it is. */
+.metric:has(#live-progress){display:none}
+.metric strong{margin-left:5px;color:var(--text);font-weight:600}
+.workspace-head:is(:hover,:has(:focus-visible),:has(#pause[data-paused="true"])) .metrics{opacity:1}
+@media(hover:none){body:not(:has(#typing:focus)) .metrics{opacity:1}}
+@media(hover:hover){body:has(#typing:focus) .workspace-head:hover{opacity:1}
+  #exercise .btn-quiet{opacity:0;transition:opacity .15s}
+  .practice:hover #exercise .btn-quiet,#exercise .btn-quiet:focus-visible{opacity:1}
+}
+@media(min-width:721px){.workspace-head .menu-list{top:calc(100% + 14px)}}
+.workspace-head .menu-list:not(.mood-list){top:calc(100% + 14px);min-width:210px;max-height:calc(100dvh - 120px);overflow:auto}
+.signs .menu-list{--text:#fff1cf;--muted:#c9c4e8;--border:#4a4080;--rule:#3a3164;--surface:#3a3164;--raised:#2a2350;color:var(--text);color-scheme:dark}
+.workspace-head .segmented{display:flex;margin-bottom:4px;border-radius:0}
+.signs .segmented button{flex:1;text-align:center}.signs .segmented .active{background:var(--surface)}
+.signs #finish-now{display:flex;justify-content:space-between;gap:12px}
+.signs .source{max-width:260px;padding:8px 10px 4px;border-top:2px solid var(--rule);color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+#translation-progress{margin:0 0 16px;padding:0;background:none;color:var(--muted);font-size:12px}
+.focus-veil span{border-radius:0;background:var(--night);color:#fff1cf;box-shadow:var(--frame)}
+@media(max-width:720px){
+  .head-row{gap:10px}.workspace-head .actions{gap:11px}.workspace-head .signs :is(button,summary):not(.menu-list *),.workspace-head .signs>:is(button,details>summary){width:36px;height:36px}
+  .workspace-head .signs>button::after,.workspace-head .signs summary::after{display:none!important}
+  .workspace-head .reader-title .lesson-heading{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px}
+  /* One line is enough for a hint or the numbers. */
+  .head-foot{display:grid}.head-foot>*{grid-area:1/1}.metrics{gap:12px}
+  body:not(:has(#typing:focus)) .head-foot .hint{opacity:0}
+  .focus-veil span{padding:8px 14px}
+  /* The scene is under the text, so the text brings its own ground. */
+  :root:not([data-scene="paper"]) :is(.practice:not(:has(#result:not([hidden]))),#practice-content>.panel){margin-inline:-16px;padding-inline:16px;background:color-mix(in srgb,var(--ground) 78%,transparent)}
+}

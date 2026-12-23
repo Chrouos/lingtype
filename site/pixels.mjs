@@ -15,6 +15,9 @@ export const PICTURES = {
   sleep:['bbbbbb.....', '....bb.....', '...bb......', '..bb...bbbb', '.bb......bb', 'bbbbbb..bb.', '.......bbbb', '..bbb......', '...b.......', '..bbb......'],
   contents:['ooooooooooo', 'owwwwwwwwwo', 'owrwccccwwo', 'owwwwwwwwwo', 'owrwcccccwo', 'owwwwwwwwwo', 'owrwcccwwwo', 'owwwwwwwwwo', 'ooooooooooo'],
   door:['.nnnnnnn...', '.nyyyyyn...', '.nyyyyyn.r.', '.nyyyyyn.rr', '.nyyrrrrrrr', '.nyyyyyn.rr', '.nyyyyyn.r.', '.nyyyyyn...', '.nyyyyyn...', 'nnnnnnnnn..'],
+  pause:['...........', '.yyy...yyy.', '.yyy...yyy.', '.yyy...yyy.', '.yyy...yyy.', '.yyy...yyy.', '.yyy...yyy.', '.yyy...yyy.', '...........'],
+  play:['..yy.......', '..yyyy.....', '..yyyyyy...', '..yyyyyyyy.', '..yyyyyyyyy', '..yyyyyyyy.', '..yyyyyy...', '..yyyy.....', '..yy.......'],
+  lamp:['...yyyyy...', '..yywwwyy..', '.yywwwwwyy.', '.yyyyyyyyy.', '.....n.....', '.....n.....', '.....n.....', '.....n.....', '...nnnnn...'],
   hut:['.....r.....', '....rrr.oo.', '...rrrrroo.', '..rrrrrrro.', '.rrrrrrrrr.', 'rrrrrrrrrrr', '.nnnnnnnnn.', '.nyynnnoon.', '.nyynnnoon.', '.nnnnnnoon.'],
   more:['...........', '...........', '...........', '.yy.yy.yy..', '.yy.yy.yy..', '...........', '...........', '...........'],
 };
