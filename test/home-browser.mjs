@@ -43,6 +43,18 @@ try {
   for (let i = 0; i < 6; i++) await wheel(120, aim); await wheel(-120, aim); await pause(900);
   assert.ok(apart(await spots()) < apart(far) * 1.1, 'and back again');
 
+  // Without coming nearer, a click on empty ground takes the view there, and opens nothing.
+  const tap = async (x, y, from = [x, y]) => { await page.send('Input.dispatchMouseEvent', { type:'mousePressed', x:from[0], y:from[1], button:'left', clickCount:1 }); if (from[0] !== x) for (const k of [.3, .6, 1]) await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x:from[0] + (x - from[0]) * k, y, button:'left', buttons:1 }); await page.send('Input.dispatchMouseEvent', { type:'mouseReleased', x, y, button:'left', clickCount:1 }); await pause(1800); };
+  const still = await spots(), lawn = await page.eval(() => { const { left, bottom } = document.querySelector('[data-thing="me"]').getBoundingClientRect(); return [left - 190, bottom + 70]; });
+  await tap(...lawn); const went = await spots(); assert.ok(went.fire[0] - still.fire[0] > 120, `the view went to the lawn: ${still.fire} to ${went.fire}`); assert.ok(await page.eval(() => document.querySelector('[data-thing="stall"]') && document.getElementById('world-ring').hidden), 'nothing opened');
+  await tap(lawn[0] - 100, lawn[1], lawn); assert.ok(Math.abs((await spots()).fire[0] - went.fire[0] + 100) < 30, 'dragging works without coming nearer');
+  for (let i = 0; i < 8; i++) await wheel(120, aim); await pause(300); for (let i = 0; i < 2; i++) await wheel(-120, aim); await pause(1200);
+
+  // The book in hand is on show, and can be read or changed from there.
+  assert.match(await page.eval(() => document.getElementById('carried').textContent), new RegExp(await page.eval(() => document.getElementById('carried').title)));
+  assert.ok(await page.eval(() => document.getElementById('carried').title.length > 0 && document.getElementById('carried').getBoundingClientRect().width > 80), 'the book in hand is shown');
+  await page.eval(() => document.getElementById('carried').click()); assert.ok(await page.eval(() => document.querySelector('#world-ring [data-read]') && document.querySelector('#world-ring [data-swap]')), 'read it or change it'); await page.eval(() => document.getElementById('carried').click()); assert.equal(await page.eval(() => document.getElementById('world-ring').hidden), true);
+
   // Going up to the bookcase opens it; Escape and a click on the world beside it both go back.
   await click('shelf'); await pause(500); assert.equal(await hash(), '#shelf'); await shot('h1-shelf');
   await escape(); await pause(200); assert.equal(await hash(), '#world');
