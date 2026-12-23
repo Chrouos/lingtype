@@ -2626,7 +2626,7 @@ if ($('lesson-chooser')) {
   lessonPreview.open(Number(lessonSelect.value), false, false);
 }
 // The scene and its sound follow the reader itself, however it is opened or left.
-function syncReading() { atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); if (atmosphere.reading()) night.enter(); else home.light(); }
+function syncReading() { atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); if (atmosphere.reading()) night.enter(); else home.light(); home.changed(); }
 if (globalThis.MutationObserver) {
   const observer = new MutationObserver(syncReading);
   for (const id of ['view-practice', 'lesson-chooser']) if ($(id)) observer.observe($(id), { attributes:true, attributeFilter:['hidden'] });

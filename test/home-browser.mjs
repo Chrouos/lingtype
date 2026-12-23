@@ -83,6 +83,10 @@ try {
   await go(at(1)); await page.eval(() => document.querySelector('[data-hush]').click());
   // Reading from the seat: the text comes first, and the others see how far it is. Their next page is seen here.
   await go(at(seat)); await page.eval(() => document.querySelector('[data-read]').click()); await pause(1800); await shot('h5-reading');
+  // The book's own page covers the place, so nobody's name may lie over it.
+  await page.eval(() => document.getElementById('choose-lesson').click()); await pause(600); await shot('h5-book-page');
+  assert.equal(await page.eval(() => document.querySelectorAll('.thing').length), 0, 'no names over the book\'s page');
+  await page.eval(() => document.getElementById('preview-start').click()); await pause(900);
   assert.equal(await hash(), '#practice'); assert.equal(await page.eval(() => document.documentElement.dataset.scene), 'house');
   await place('classroom', 'sync', { ...other, at:4 }); await wait(() => /4.*52/.test(document.querySelector('[data-thing="seat:classroom:1"] .tag-page')?.textContent), 'the page turns for everyone');
   mine = mineIn(await place('classroom', 'sync', other)); assert.deepEqual([mine.title, mine.at, mine.of], ['The Time Machine', 1, 52]);

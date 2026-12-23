@@ -66,7 +66,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, look, 
   function people() { return everyone().map(person => ({ id:`seat:${spot()}:${person.seat}`, person, name:person.name, act:() => ring(person) })); }
   function list() {
     if (travelling) return [];
-    if (page !== 'world') return page === 'practice' && inPlace() ? people() : [];
+    // A book's own page counts as the reader too, but lies over the place.
+    if (page !== 'world') return page === 'practice' && atmosphere.reading() && inPlace() ? people() : [];
     if (spot() === 'map') return [{ id:'ground:home', name:t('world.title'), act:() => travel('home') }, ...PLACES.map(name => ({ id:`ground:${name}`, name:[t(`place.${name}`), counts[name] ? t('place.count', { n:counts[name] }) : ''].filter(Boolean).join(' · '), act:() => travel(name) })), { id:'ground:parlour', name:t(parlour.code ? 'parlour.mineOpen' : 'parlour.mine'), act:() => travel('parlour') }];
     if (inPlace()) {
       const here = people(), taken = new Set(here.map(one => one.person.seat));
