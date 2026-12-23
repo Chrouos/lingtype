@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LOOK, WARES, createPurse, validPurse } from '../site/purse.mjs';
+import { GOODS, picture } from '../site/pixels.mjs';
+import { languages, messages } from '../site/i18n.mjs';
+
+const memory = (data = {}) => ({ data, getItem:key => data[key] ?? null, setItem(key, value) { data[key] = value; } });
+const open = (storage = memory(), chars = 0, day = '2026-12-23') => createPurse({ storage, chars, today:() => day });
+
+test('typing pays by the character, and nothing is lost between sittings', () => {
+  const storage = memory(); let purse = open(storage);
+  assert.equal(purse.typed(19), 0); purse = open(storage); assert.equal(purse.typed(1), 1); assert.equal(purse.typed(45), 2); assert.equal(purse.coins, 3);
+  assert.equal(purse.typed(-9), 0); assert.equal(purse.typed(NaN), 0); assert.equal(purse.coins, 3);
+});
+test('earlier reading is paid once, up to a limit', () => {
+  const storage = memory(); assert.equal(open(storage, 2000).coins, 100); assert.equal(open(storage, 9000).coins, 100); assert.equal(open(memory(), 1e6).coins, 500);
+});
+test('sharing and writing pay once for each book and a few times a day', () => {
+  const storage = memory(), purse = open(storage);
+  assert.equal(purse.reward('share', 'a'), 50); assert.equal(purse.reward('share', 'a'), 0);
+  assert.equal(purse.reward('share', 'b'), 50); assert.equal(purse.reward('share', 'c'), 50); assert.equal(purse.reward('share', 'd'), 0); assert.equal(purse.reward('note', 'a'), 15);
+  const later = open(storage, 0, '2026-12-24'); assert.equal(later.reward('share', 'd'), 50); assert.equal(later.reward('share', 'a'), 0);
+});
+test('a thing is bought once, used only when owned, and never on credit', () => {
+  const storage = memory(), purse = open(storage, 3200);
+  assert.equal(purse.coins, 160); assert.equal(purse.use('fox'), false); assert.equal(purse.buy('fox'), false); assert.equal(purse.buy('shiba'), true); assert.equal(purse.buy('shiba'), false); assert.equal(purse.coins, 10);
+  assert.equal(purse.pet, 'cat'); assert.equal(purse.use('shiba'), true); assert.equal(open(storage).pet, 'shiba'); assert.equal(purse.use('cat'), true); assert.equal(purse.buy('nothing'), false);
+  assert.deepEqual(purse.choices('top'), [...'01234567']);
+  const rich = open(memory(), 1e6); rich.buy('robe'); assert.deepEqual(rich.choices('top'), [...'01234567b']); assert.deepEqual(rich.choices('hat'), [...'01234567']);
+});
+test('a damaged or invented purse is not believed', () => {
+  const storage = memory(); open(storage, 2000); const good = JSON.parse(storage.data['lingtype-purse']); assert.ok(validPurse(good));
+  for (const change of [{ coins:-1 }, { coins:1.5 }, { rest:20 }, { pet:'fox' }, { pet:'rug' }, { owned:['gold'] }, { owned:'fox' }, { room:null }, { room:{ ...good.room, wall:'wall-rose' } }, { paid:[5] }]) assert.equal(validPurse({ ...good, ...change }), false, JSON.stringify(change));
+  assert.ok(validPurse({ ...good, owned:['fox'], pet:'fox' })); assert.equal(open(memory({ 'lingtype-purse':'{' })).coins, 0);
+});
+test('everything for sale has a picture, a name in each language, and a look that is allowed', () => {
+  for (const { id, kind, digit } of WARES) {
+    assert.ok(picture(id), id); for (const language of languages) assert.ok(messages[language][`ware.${id}`], `${language} ${id}`);
+    if (digit) assert.match(kind === 'top' ? `000${digit}00` : `00000${digit}`, LOOK);
+  }
+  for (const [id, [rows]] of Object.entries(GOODS)) assert.equal(new Set(rows.map(row => row.length)).size, 1, id);
+  for (const id of Object.keys(GOODS)) assert.ok(!picture(id).includes('undefined'), id);
+  assert.doesNotMatch('800000', LOOK); assert.doesNotMatch('000c00', LOOK);
+});

@@ -5,7 +5,7 @@ import { readNotebook, saveNotebook, sentenceWith, addWord, removeWord, recordPr
 import { readCustomLessons, addCustomLesson, persistLessonRemoval, persistEditedCopy, readBuiltinWords, saveBuiltinWords } from './library.mjs';
 import { editableLessonText, createEditedLessonCopy } from './lesson-edit.mjs';
 import { readHistory, saveResult } from './history.mjs';
-import { readActivity, recordActivity, activitySummary, longestStreak } from './activity.mjs';
+import { dayKey, readActivity, recordActivity, activitySummary, longestStreak } from './activity.mjs';
 import { snapshotKey, saveSnapshot, readSnapshot, hasSnapshot, clearSnapshot, clearModeSnapshots, hasModeSnapshots, lastArticleScope, randomPassageSnapshots, wrongWordAt, comparison, bestResult, saveBest, passageId } from './practice.mjs';
 import { setupViews } from './views.mjs';
 import { sentenceAt, createSentenceInput, passageTranslations, separatorPositions, typeable } from './sentences.mjs';
@@ -31,6 +31,9 @@ import { createNight } from './night.mjs';
 import { createHome } from './home.mjs';
 import { createParlour } from './parlour.mjs';
 import { createCast } from './cast.mjs';
+import { createPurse, LOOK } from './purse.mjs';
+import { createShop } from './shop.mjs';
+import { picture } from './pixels.mjs';
 import { createCompany } from './company.mjs';
 import { glossed } from './glossary.mjs';
 import { gap as cutOut, hasPeople } from './recall.mjs';
@@ -99,9 +102,19 @@ const atmosphere = setupAtmosphere({ get:$, storage, t, returnToText:() => { if 
 const visitor = readVisitor(storage);
 // The reader's figure: one digit for each of its parts. Until it is dressed it follows from the visitor's own number.
 const look = {
-  read() { let saved; try { saved = storage?.getItem('lingtype-look'); } catch { /* storage is off */ } return /^[0-7]{6}$/.test(saved || '') ? saved : [...visitor.slice(0, 6)].map(digit => parseInt(digit, 16) % 8).join(''); },
+  read() { let saved; try { saved = storage?.getItem('lingtype-look'); } catch { /* storage is off */ } return LOOK.test(saved || '') ? saved : [...visitor.slice(0, 6)].map(digit => parseInt(digit, 16) % 8).join(''); },
   save(value) { try { storage?.setItem('lingtype-look', value); } catch { /* it lasts as long as the page */ } },
 };
+// Coins for reading and sharing. What is earned while typing is told once the reader is back in the world.
+const purse = createPurse({ storage:local, chars:readCompanion(storage).chars, today:dayKey });
+let earned = 0;
+const petName = () => t(`ware.${purse.pet}`);
+function paintPurse() { const box = $('purse'); if (box) box.innerHTML = `${picture('coin')}<b>${purse.coins.toLocaleString(dateLocale[language.value])}</b>`; }
+function reward(kind, id) {
+  const coins = purse.reward(kind, id); if (!coins) return;
+  paintPurse(); waitingNews.push(t(`coins.${kind}`, { n:coins })); tellNews();
+}
+const shopkeeper = createShop({ get:$, t, number:value => value.toLocaleString(dateLocale[language.value]), purse, look, atmosphere, changed:() => { paintPurse(); home.moved(); } });
 // The book in the reader's hands and how far into it they are, for those sitting with them.
 let carried = { bookId:null, at:0, of:0 }, chosen = null;
 // The bookstore shows what is new on its own shelves; the library shows everything.
@@ -123,6 +136,7 @@ const cast = createCast({ get:$, t, storage:local, look, visitor, changed:() => 
   return [...Object.keys(owners).filter(id => BOOK_ID.test(id)).map(id => ({ id, title:titles.get(id) || id.slice(0, 8), own:true })), ...[...titles].filter(([id]) => !owners[id]).map(([id, title]) => ({ id, title, own:false }))];
 } });
 const home = createHome({ get:$, t, language:() => language.value, atmosphere, company, cast, parlour, acts:{
+  petName, choices:purse.choices, trying:() => shopkeeper.look(), shopSpot:() => shopkeeper.spot(),
   copy:text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false),
   page:name => $(`nav-${name}`)?.click(), book:id => openPublicBook(id), read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
@@ -134,7 +148,7 @@ const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), noteboo
   ready:() => currentView === 'practice' && !finished && !paused && $('lesson-chooser')?.hidden !== false && !globalThis.document?.querySelector?.('dialog[open]'),
   explain:words => translationService.translate(words, language.value).catch(() => []),
   translation:async sentence => (await translationService.translate([sentence], language.value))[0] || '' });
-atmosphere.dress(readCompanion(storage).worn);
+atmosphere.dress(readCompanion(storage).worn); atmosphere.keep({ pet:purse.pet, room:purse.room });
 // A visit opens in the world; pages open over it. A book being read opens from the shelf.
 const initialHash = globalThis.location?.hash.slice(1) || 'world';
 const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : /^home-[a-z0-9]{8}$/.test(initialHash) ? 'world' : initialHash;
@@ -154,6 +168,8 @@ function enterView(name) {
   if (name === 'public') { showShelf(true); loadPublicBooks(); }
   if (name === 'shelf' || name === 'world') renderMyShelf();
   if (name === 'cat') renderCompanionCard();
+  if (name === 'shop') shopkeeper.open(); else shopkeeper.close();
+  if (name === 'world' && earned) { home.tell('coins.typed', { n:earned }); earned = 0; }
   // Charts are drawn at the page's width, known once it is shown; leaving a run above also counted its time.
   if (name === 'history') renderHistory();
   if (globalThis.location && globalThis.history) globalThis.history.replaceState(null, '', `#${name}`);
@@ -781,13 +797,14 @@ const waitingNews = [];
 function rewardTyping(before, chars, ms) {
   const { companion, arrived } = feed(before, chars);
   saveCompanion(storage, companion);
+  earned += purse.typed(chars); paintPurse();
   const today = activitySummary(readActivity(storage)).today.ms, goal = companion.goal * 60000;
   const news = [
     ...(today >= goal && today - ms < goal ? [t('cat.goalDone')] : []),
-    ...arrived.map(({ id }) => t('cat.arrived', { present:t(`cat.present.${id}`) })),
+    ...arrived.map(({ id }) => t('cat.arrived', { name:petName(), present:t(`cat.present.${id}`) })),
   ];
   atmosphere.dress(companion.worn);
-  waitingNews.push(...news); tellNews();
+  waitingNews.push(...news); if (today >= goal) reward('goal', dayKey()); tellNews();
 }
 // Leaving the tab also counts the typing so far; news from it waits until the reader is back.
 function tellNews() {
@@ -1611,6 +1628,7 @@ async function publishLesson(item, category = '', license = '') {
     if (!data) throw Object.assign(new Error('Publication response was not confirmed'), { publicationId:id });
     // Each publication is a separate snapshot. Practising it from the shelf
     // uses its own local copy without reassigning the original lesson.
+    reward('share', item.id);
     return { data, canUnpublish:true };
   } finally { publishingCount--; }
 }
@@ -2168,6 +2186,8 @@ async function sendComment(id, { author, text, quote = '' }) {
     if (!response.ok) throw Object.assign(new Error(data.error || ''), {definitive:(response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)) || response.status === 507});
     if (data.id !== commentId) throw new Error('Comment response was not confirmed');
     commentTracker.confirm(id, commentId);
+    // A few words of one's own, once for each book.
+    if ([...text].length >= 10) reward('note', id);
     return 'sent';
   } finally { postingCommentCount--; }
 }
@@ -2529,13 +2549,14 @@ function renderCompanionCard() {
   const hello = met ? 'cat.goalDone' : summary.active ? 'cat.helloToday' : companion.chars ? 'cat.helloBack' : 'cat.helloNew';
   const name = present => t(`cat.present.${present.id}`), number = value => value.toLocaleString(dateLocale[language.value]);
   const option = (id, label, note, locked) => `<button type="button" class="wear" data-wear="${id}" aria-pressed="${companion.worn === id}"${locked ? ' disabled' : ''}><b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</button>`;
-  card.innerHTML = `<div class="companion-top"><p class="companion-hello">${escapeHtml(t(hello))}</p><button type="button" class="btn" data-pet>${escapeHtml(t('cat.pet'))}</button></div>
+  card.innerHTML = `<div class="companion-top"><p class="companion-hello">${escapeHtml(t(hello, { name:petName() }))}</p><button type="button" class="btn" data-pet>${escapeHtml(t('cat.pet', { name:petName() }))}</button><button type="button" class="btn" data-shop>${escapeHtml(t('shop.otherPet'))}</button></div>
 <div class="companion-goal"><progress max="${companion.goal * 60000}" value="${Math.min(summary.today.ms, companion.goal * 60000)}" aria-label="${escapeHtml(t('cat.goal'))}"></progress><span>${escapeHtml([t('cat.today', { n:minutes, goal:companion.goal }), summary.streak ? t('cat.streak', { n:summary.streak }) : ''].filter(Boolean).join(' · '))}</span><label class="chip-select"><span class="sr-only">${escapeHtml(t('cat.goal'))}</span><select id="companion-goal">${goals.map(goal => `<option value="${goal}"${goal === companion.goal ? ' selected' : ''}>${escapeHtml(`${t('cat.goal')} ${t('cat.minutes', { n:goal })}`)}</option>`).join('')}</select></label></div>
-<div class="wardrobe" role="group" aria-label="${escapeHtml(t('cat.wardrobe'))}">${option('', t('cat.none'), '', false)}${presents.map(present => { const locked = present.at > companion.chars; return option(present.id, name(present), locked ? t('cat.left', { n:number(present.at - companion.chars) }) : '', locked); }).join('')}</div>`;
+<div class="wardrobe" role="group" aria-label="${escapeHtml(t('cat.wardrobe', { name:petName() }))}">${option('', t('cat.none'), '', false)}${presents.map(present => { const locked = present.at > companion.chars; return option(present.id, name(present), locked ? t('cat.left', { n:number(present.at - companion.chars) }) : '', locked); }).join('')}</div>`;
 }
 $('companion-card')?.addEventListener('click', event => {
   const wear = event.target.closest?.('[data-wear]')?.dataset.wear;
   if (event.target.closest?.('[data-pet]')) { atmosphere.pet(); return; }
+  if (event.target.closest?.('[data-shop]')) { $('nav-shop').click(); return; }
   if (wear === undefined) return;
   saveCompanion(storage, { ...readCompanion(storage), worn:wear }); atmosphere.dress(wear); renderCompanionCard();
   document.querySelector(`#companion-card [data-wear="${wear}"]`)?.focus();
@@ -2603,7 +2624,7 @@ globalThis.addEventListener?.('hashchange', () => {
   const friend = /^home-([a-z0-9]{8})$/.exec(hash);
   if (match) openPublicBook(match[1]);
   else if (friend) { $('nav-world').click(); home.call(friend[1]); }
-  else if (['world', 'cat', 'public', 'shelf', 'notebook', 'history', 'practice', 'import'].includes(hash) && hash !== currentView) { showView(hash); enterView(hash); }
+  else if (['world', 'cat', 'shop', 'public', 'shelf', 'notebook', 'history', 'practice', 'import'].includes(hash) && hash !== currentView) { showView(hash); enterView(hash); }
 });
 // Outside a page lies the world: a click there goes back to it.
 globalThis.document?.addEventListener?.('click', event => { if (currentView !== 'world' && !atmosphere.reading() && [document.documentElement, document.body, $('main-content')].includes(event.target)) $('nav-world')?.click(); });
@@ -2711,6 +2732,8 @@ $('shelf-books')?.addEventListener('click', event => {
 $('import-back')?.addEventListener('click', () => $('nav-shelf')?.click());
 if (['shelf', 'world', 'cat'].includes(initialView)) renderMyShelf();
 if (initialView === 'notebook') renderNotebook();
+if (initialView === 'shop') { shopkeeper.open(); loadPublicBooks(); }
+paintPurse(); $('purse')?.addEventListener('click', () => $('nav-shop').click());
 if (initialView === 'world') loadPublicBooks();
 if (initialHash.startsWith('home-') && initialView === 'world') home.call(initialHash.slice(5));
 renderHistory();

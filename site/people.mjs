@@ -7,7 +7,9 @@ export const bookColor = title => title ? BOOKS[[...title].reduce((sum, char) =>
 // A look is six digits: skin, hair, its colour, top, trousers, and what is on the head.
 const looks = {
   skin:['#f3d3b8', '#e9c0a0', '#d9a883', '#c18a63', '#9c6b4a', '#7a5038', '#f8e0cf', '#b57c58'], dye:['#2f2530', '#5a3a2e', '#8f5a38', '#d8a24e', '#b5482f', '#b9b4c4', '#5b6fa8', '#d98aa8'],
-  top:['#5b86c4', '#d9604f', '#5f8f63', '#e9b44f', '#7b5ea8', '#3f8d84', '#f0e2c8', '#4a4868'], legs:['#4a4868', '#4a5a7a', '#6d4738', '#7a7568', '#2f5a4a', '#7b3f4d', '#b9a587', '#34324a'],
+  top:['#5b86c4', '#d9604f', '#5f8f63', '#e9b44f', '#7b5ea8', '#3f8d84', '#f0e2c8', '#4a4868',
+    // From the shop: patterns, by the place of each cube.
+    (x, y) => y & 1 ? '#f6ecd6' : '#5b86c4', (x, y) => y <= 5 && Math.abs(x) <= 2 || Math.abs(x) === 2 ? '#4a6fa8' : '#f6ecd6', (x, y) => y === 5 ? '#f6ecd6' : y === 3 ? '#6bb06a' : '#b5423f', (x, y, z) => (x * 3 + y * 5 + z) % 11 === 0 ? '#ffcf5c' : '#4a3d8a'], legs:['#4a4868', '#4a5a7a', '#6d4738', '#7a7568', '#2f5a4a', '#7b3f4d', '#b9a587', '#34324a'],
 };
 const hairs = [
   () => {}, (s, c) => s.fill(-2, -2, 2, 5, 0, 2, c).fill(2, 2, 2, 5, 0, 2, c),
@@ -20,6 +22,11 @@ const hats = [
   () => {}, s => s.fill(-3, 3, 7, 8, -1, 4, '#d9604f').set(0, 9, 1, '#d9604f'), s => s.fill(-4, 4, 7, 7, -2, 5, '#e0c38f').fill(-2, 2, 8, 9, 0, 3, '#e0c38f').fill(-2, 2, 8, 8, 4, 4, '#d9604f'),
   s => { for (const x of [-2, 1]) s.fill(x, x + 1, 7, 12, 1, 1, '#f6f0ea').fill(x, x, 8, 11, 2, 2, '#f0a9b4'); }, headphones,
   s => { for (const [x, z, c] of [[-2, 4, '#ff9fb4'], [0, 4, '#ffd36e'], [2, 4, '#8fa8f2'], [-3, 2, '#ffd36e'], [3, 2, '#ff9fb4']]) s.set(x, 6, z, c); }, s => { for (let i = 0; i < 6; i++) { const r = Math.round((5 - i) / 1.7); s.fill(-r, r, 7 + i, 7 + i, 1 - r, 1 + r, '#5b4a8f'); } s.fill(-4, 4, 6, 6, -3, 5, '#5b4a8f'); }, s => s.fill(-3, 3, 7, 8, -1, 3, '#5b86c4').fill(-3, 3, 7, 7, 4, 6, '#3f6d9f'),
+  // From the shop.
+  s => { s.fill(-3, 3, 7, 7, -1, 4, '#f2c14e'); for (const [x, z] of [[-3, -1], [0, -1], [3, -1], [-3, 2], [3, 2], [-3, 4], [0, 4], [3, 4]]) s.fill(x, x, 8, 9, z, z, '#f2c14e'); s.set(0, 7, 4, '#d9604f').set(-2, 7, 4, '#5b86c4').set(2, 7, 4, '#5b86c4'); },
+  s => s.fill(-4, 4, 7, 7, -2, 5, '#3c3a52').fill(-2, 2, 8, 13, 0, 3, '#3c3a52').fill(-2, 2, 8, 8, 0, 3, '#d9604f'),
+  s => { for (const x of [-3, 2]) s.fill(x, x + 1, 7, 8, 1, 2, '#57506f').set(x < 0 ? x : x + 1, 9, 1, '#57506f').set(x < 0 ? x + 1 : x, 7, 2, '#f0a0a8'); s.fill(-3, 3, 6, 6, 1, 1, '#57506f'); },
+  s => { for (let x = -3; x <= 3; x++) for (let z = -1; z <= 5; z++) { const far = Math.hypot(x, z - 2); if (far > 2.2 && far < 3.5) s.set(x, 11, z, '#ffe08a'); } },
 ];
 const SIGNS = {
   heart:['#ff6f7d', '.#.#.', '#####', '#####', '.###.', '..#..'], sleep:['#bcd0ff', '####', '..#.', '.#..', '####'], think:['#ffe08a', '.##.', '#..#', '..#.', '....', '..#.'],
@@ -45,7 +52,7 @@ const DOING = {
   walk:t => ({ lift:Math.abs(Math.sin(t * 9)) * 1.4, left:{ x:Math.sin(t * 9) * .7 }, body:{ z:Math.sin(t * 9) * .05 } }),
 };
 export function buildReader(look, book, away, { floor = false } = {}) {
-  const [skin, hair, dye, top, legs, hat] = [...look].map(Number), color = name => looks[name][{ skin, dye, top, legs }[name]], stack = () => blocks(scatter(5));
+  const [skin, hair, dye, top, legs, hat] = [...look].map(digit => parseInt(digit, 16)), color = name => looks[name][{ skin, dye, top, legs }[name]], stack = () => blocks(scatter(5));
   const root = new THREE.Group(), body = new THREE.Group(), all = {};
   const part = (parent, at, make) => { const s = stack(); make(s); const group = s.build(true, away); group.position.set(...at); parent.add(group); return group; };
   root.add(body);
@@ -67,7 +74,7 @@ export function buildReader(look, book, away, { floor = false } = {}) {
   // Little signs rise from the head while a feeling lasts.
   const signs = {}, facing = Math.atan2(-away[0], -away[2]);
   for (const [name, [hex, ...rows]] of Object.entries(SIGNS)) { signs[name] = [0, 1].map(() => { const s = stack(); rows.forEach((row, y) => [...row].forEach((cell, x) => { if (cell === '#') s.set(x - 2, rows.length - y, 0, hex, true); })); const sign = s.build(false); sign.rotation.y = facing; sign.visible = false; root.add(sign); return sign; }); }
-  const beat = [...look].reduce((sum, digit) => sum * 3 + Number(digit), 0) % 40;
+  const beat = [...look].reduce((sum, digit) => sum * 3 + parseInt(digit, 16), 0) % 40;
   let doing = null, now = null;
   function animate(status, time, instant) {
     const t = time + beat, up = status === 'dance' || status === 'walk' || status === 'stand', next = { ...still, ...(DOING[status] || DOING.book)(t) };

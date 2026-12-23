@@ -1,0 +1,65 @@
+// Coins earned by reading, sharing and writing, and what they have bought. Kept in this browser, like the reading record.
+export const LOOK = /^[0-7]{3}[0-9ab][0-7][0-9ab]$/;
+const KEY = 'lingtype-purse', CHARS_PER_COIN = 20, PAID_KEPT = 500;
+export const REWARDS = { goal:20, note:15, share:50 };
+// So that sharing for its own sake does not pay.
+const PER_DAY = { goal:1, note:5, share:3 };
+// `kind` says what a thing is used for. Whatever costs nothing is there from the start.
+// `digit` is how a piece of clothing is written in a look.
+export const WARES = [
+  ['cat', 'pet', 0], ['shiba', 'pet', 150], ['rabbit', 'pet', 150], ['fox', 'pet', 250], ['penguin', 'pet', 300], ['owl', 'pet', 400],
+  ['stripes', 'top', 80, '8'], ['overalls', 'top', 100, '9'], ['knit', 'top', 120, 'a'], ['robe', 'top', 200, 'b'],
+  ['ears', 'hat', 80, 'a'], ['tophat', 'hat', 120, '9'], ['halo', 'hat', 160, 'b'], ['goldcrown', 'hat', 300, '8'],
+  ['chairs', 'chairs', 0], ['chairs-forest', 'chairs', 120], ['chairs-navy', 'chairs', 120], ['chairs-honey', 'chairs', 120],
+  ['rug', 'rug', 0], ['rug-ocean', 'rug', 100], ['rug-moss', 'rug', 100], ['rug-stars', 'rug', 180],
+  ['wall', 'wall', 0], ['wall-rose', 'wall', 150], ['wall-sage', 'wall', 150], ['wall-dusk', 'wall', 150],
+  ['corner', 'corner', 0], ['corner-globe', 'corner', 150], ['corner-tank', 'corner', 260], ['corner-gramophone', 'corner', 320],
+].map(([id, kind, price, digit]) => ({ id, kind, price, digit }));
+export const ROOM = ['chairs', 'rug', 'wall', 'corner'];
+const wareOf = id => WARES.find(ware => ware.id === id), isKind = (id, kind) => wareOf(id)?.kind === kind;
+const whole = value => Number.isSafeInteger(value) && value >= 0;
+
+export function validPurse(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !whole(value.coins) || !whole(value.rest) || value.rest >= CHARS_PER_COIN) return false;
+  if (![value.owned, value.paid].every(list => Array.isArray(list) && list.length <= PAID_KEPT && list.every(id => typeof id === 'string' && id.length < 200)) || !value.owned.every(id => wareOf(id))) return false;
+  const has = id => wareOf(id)?.price === 0 || value.owned.includes(id);
+  return isKind(value.pet, 'pet') && has(value.pet) && Boolean(value.room) && typeof value.room === 'object' && ROOM.every(kind => isKind(value.room[kind], kind) && has(value.room[kind]));
+}
+const pick = ({ coins, rest, owned, paid, pet, room }) => ({ coins, rest, owned:[...owned], paid:[...paid], pet, room:Object.fromEntries(ROOM.map(kind => [kind, room[kind]])) });
+
+// Whoever read before there were coins starts with some for what they have typed.
+export function createPurse({ storage, chars = 0, today }) {
+  let state;
+  try { const saved = JSON.parse(storage?.getItem(KEY)); if (validPurse(saved)) state = pick(saved); } catch { /* a new purse */ }
+  const fresh = !state;
+  state ||= pick({ coins:Math.min(500, Math.floor(chars / CHARS_PER_COIN)), rest:0, owned:[], paid:[], pet:'cat', room:Object.fromEntries(ROOM.map(kind => [kind, kind])) });
+  const save = next => { state = next; try { storage?.setItem(KEY, JSON.stringify(state)); } catch { /* it lasts as long as the page */ } };
+  if (fresh && state.coins) save(state);
+  const owns = id => wareOf(id)?.price === 0 || state.owned.includes(id);
+  return {
+    get coins() { return state.coins; }, get pet() { return state.pet; }, get room() { return { ...state.room }; }, owns,
+    typed(count) {
+      const total = state.rest + Math.max(0, Math.round(count) || 0), coins = Math.floor(total / CHARS_PER_COIN);
+      if (total !== state.rest) save({ ...state, coins:state.coins + coins, rest:total % CHARS_PER_COIN });
+      return coins;
+    },
+    // Paid once for each thing, and a few times a day.
+    reward(kind, id) {
+      const day = today(), name = `${kind}:${id}`, paid = state.paid.map(entry => entry.split('@'));
+      if (paid.some(([key]) => key === name) || paid.filter(([key, when]) => key.startsWith(`${kind}:`) && when === day).length >= PER_DAY[kind]) return 0;
+      save({ ...state, coins:state.coins + REWARDS[kind], paid:[...state.paid, `${name}@${day}`].slice(-PAID_KEPT) });
+      return REWARDS[kind];
+    },
+    buy(id) {
+      const ware = wareOf(id); if (!ware || owns(id) || ware.price > state.coins) return false;
+      save({ ...state, coins:state.coins - ware.price, owned:[...state.owned, id] }); return true;
+    },
+    use(id) {
+      const ware = wareOf(id); if (!ware || !owns(id)) return false;
+      if (ware.kind === 'pet') save({ ...state, pet:id }); else if (ROOM.includes(ware.kind)) save({ ...state, room:{ ...state.room, [ware.kind]:id } });
+      return true;
+    },
+    // What a part of the reader's look can be: eight to begin with, and what was bought.
+    choices:part => [...'01234567', ...WARES.filter(ware => ware.kind === part && owns(ware.id)).map(ware => ware.digit)],
+  };
+}
