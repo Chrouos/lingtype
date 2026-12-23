@@ -15,6 +15,7 @@ export const PICTURES = {
   sleep:['bbbbbb.....', '....bb.....', '...bb......', '..bb...bbbb', '.bb......bb', 'bbbbbb..bb.', '.......bbbb', '..bbb......', '...b.......', '..bbb......'],
   contents:['ooooooooooo', 'owwwwwwwwwo', 'owrwccccwwo', 'owwwwwwwwwo', 'owrwcccccwo', 'owwwwwwwwwo', 'owrwcccwwwo', 'owwwwwwwwwo', 'ooooooooooo'],
   door:['.nnnnnnn...', '.nyyyyyn...', '.nyyyyyn.r.', '.nyyyyyn.rr', '.nyyrrrrrrr', '.nyyyyyn.rr', '.nyyyyyn.r.', '.nyyyyyn...', '.nyyyyyn...', 'nnnnnnnnn..'],
+  hut:['.....r.....', '....rrr.oo.', '...rrrrroo.', '..rrrrrrro.', '.rrrrrrrrr.', 'rrrrrrrrrrr', '.nnnnnnnnn.', '.nyynnnoon.', '.nyynnnoon.', '.nnnnnnoon.'],
   more:['...........', '...........', '...........', '.yy.yy.yy..', '.yy.yy.yy..', '...........', '...........', '...........'],
 };
 // Things for sale. The letters f and d take the colours of the thing.

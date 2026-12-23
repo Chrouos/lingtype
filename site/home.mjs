@@ -278,7 +278,9 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     const node = get('wardrobe-parts'); if (!node) return;
     node.innerHTML = PARTS.map(part => `<li><button type="button" data-part="${part}" data-step="-1" aria-label="${escapeHtml(`${t(`look.${part}`)} −`)}">◀</button><span>${escapeHtml(t(`look.${part}`))}</span><button type="button" data-part="${part}" data-step="1" aria-label="${escapeHtml(`${t(`look.${part}`)} +`)}">▶</button></li>`).join('');
   }
-  atmosphere.world()?.then(made => { if (!made || !view) return; world = made; document.documentElement.dataset.built = 'true'; light(); settle(); });
+  // Its things are a plain list only where the world cannot be drawn, or takes too long to come.
+  const plain = () => { if (!world && view) document.documentElement.dataset.plain = 'true'; }, late = setTimeout(plain, 15000); late.unref?.();
+  atmosphere.world()?.then(made => { clearTimeout(late); if (!made || !view) { plain(); return; } world = made; delete document.documentElement.dataset.plain; document.documentElement.dataset.built = 'true'; light(); settle(); });
   return {
     light, changed:paint, moved:settle, tell, away:inPlace,
     // Out of the door with a book in hand.
