@@ -57,6 +57,9 @@ places_limiter = RequestLimiter(limit=400)
 class BoundedHTTPServer(ThreadingHTTPServer):
     """Bound active connections and close clients that stall or drip data."""
     daemon_threads = True
+    # A page asks for about 40 modules at once. The default of 5 waiting
+    # connections resets the rest, and one missing module stops the whole site.
+    request_queue_size = 128
 
     def __init__(self, address, handler, *, max_workers=64, max_large_uploads=4, idle_timeout=15, header_timeout=30, request_timeout=300):
         if max_workers < 1 or max_large_uploads < 1 or any(not math.isfinite(value) or value <= 0 for value in (idle_timeout, header_timeout, request_timeout)):
