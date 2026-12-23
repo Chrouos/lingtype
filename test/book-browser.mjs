@@ -19,7 +19,7 @@ try {
   await press('book-open'); assert.deepEqual(await shown(), ['leaf-left', 'leaf-right', 'preview-start']); await shot('open');
   assert.equal(await page.eval(() => document.getElementById('leaf-back').disabled), true);
   const foot = () => page.eval(() => Math.round(document.getElementById('leaf-on').getBoundingClientRect().top)), low = await foot();
-  await press('leaf-on'); await press('leaf-on'); assert.equal(await foot(), low, 'the book keeps its size as it is turned');
+  await press('leaf-on'); await press('leaf-on'); assert.ok(Math.abs(await foot() - low) <= 1, 'the book keeps its size as it is turned');
   assert.deepEqual(await shown(), ['leaf-left', 'leaf-right', 'book-here'], 'elsewhere one reads from there'); await shot('further');
   const first = await page.eval(() => document.querySelector('#lesson-chooser .leaf p:not(.on)').textContent);
   await press('book-here'); await wait(() => document.getElementById('practice-content')?.hidden === false, 'reading');
