@@ -567,7 +567,11 @@ body:has(#typing:focus) :is(.bar,.practice-head,.scope-settings,.workspace-head,
 }
 :root:not([data-scene="paper"]) :is(.bar,.workspace-head){background:none}
 /* Text that scrolls under the sticky row stays readable on a scene. */
-:root[data-scene="train"] .workspace-head{backdrop-filter:blur(10px)}
+:root:not([data-scene="paper"]) .workspace-head{background:color-mix(in srgb,var(--ground) 82%,transparent);backdrop-filter:blur(10px)}
+/* A result has these numbers itself and scrolls as a page, so the row neither repeats them nor stays. */
+.workspace:has(#result:not([hidden])) .workspace-head{position:static;background:none;backdrop-filter:none}
+.workspace:has(#result:not([hidden])) :is(.metric,.counter,#restart,#progress-bar){display:none}
+@media(max-width:720px){:root:not([data-scene="paper"]) #result{margin:0 -16px;padding-inline:16px;background:color-mix(in srgb,var(--ground) 86%,transparent)}}
 /* The reader fills the screen, so the word lists wait below it and the scene has room. */
 :root[data-scene] .practice:not(:has(#result:not([hidden]))){display:flex;flex-direction:column;min-height:max(300px,calc(100dvh - 330px))}
 
@@ -961,3 +965,17 @@ main:has(#world-ring:not([hidden])){position:relative;z-index:3}
 .carried small{color:#c9bfe0;font-size:11px}
 .carried b{overflow:hidden;color:#ffcf5c;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:700px){:root[data-place="world"] .carried:not([hidden]){position:fixed;top:74px;left:14px;max-width:calc(100vw - 28px)}}
+
+/* A question from the game itself, the same over the world, a page or a book */
+.ask{width:min(440px,calc(100vw - 48px));padding:22px;border:0;border-radius:0;background:var(--night);color:#fff1cf;box-shadow:var(--frame)}
+.ask[open]{animation:rise .18s steps(3)}
+.ask::backdrop{background:rgb(10 8 24/.6)}
+.ask p{margin:0 0 20px;font-size:16px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.ask-row{display:flex;gap:10px}
+.ask-row button{flex:1;min-height:44px;padding:0 14px;border:0;border-radius:0;background:#3a3164;color:#fff1cf;font:inherit;font-size:15px;cursor:pointer;box-shadow:inset 0 3px 0 #5b4f92,inset 0 -5px 0 #241d45}
+.ask-row button:is(:hover,:focus-visible){background:#4d4283}
+.ask-row button.main{background:#e08a2c;color:#23140c;font-weight:700;box-shadow:inset 0 3px 0 #ffc46b,inset 0 -5px 0 #9c4f16}
+.ask-row button.main:is(:hover,:focus-visible){background:#f3a044}
+.ask-row button:active{translate:0 2px}
+.ask-row button:focus-visible{outline:3px solid #fff6e0;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.ask[open]{animation:none}}
