@@ -44,9 +44,13 @@ class ReplyTests(LibraryTestCase):
         for parent in (reply, C, 'bad', None, 5):
             with self.subTest(parent=parent), self.assertRaises(ValueError): self.reply(parent)
         with self.assertRaises(ValueError): self.reply(top, book=self.other)
-        for look in ('01234', '01234g', None):
+        for look in ('01234', '01234z', None):
             with self.subTest(look=look), self.assertRaises(ValueError): self.library.add_comment(self.book, 'R', 'Text', look=look)
         self.assertEqual(len(self.comments()), 2)
+        # Hair and hats go further into the alphabet than the other parts.
+        self.library.add_comment(self.book, 'R', 'Text', look='0k000i')
+        for look in ('0l0000', '00g000', '00000j'):
+            with self.subTest(look=look), self.assertRaises(ValueError): self.library.add_comment(self.book, 'R', 'Text', look=look)
 
     def test_retry_compares_the_parent_but_not_the_look(self):
         top = self.library.add_comment(self.book, 'R', 'Top')

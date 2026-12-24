@@ -563,7 +563,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     const node = get('wardrobe-parts'); if (!node) return;
     node.innerHTML = PARTS.map(part => `<li><button type="button" data-part="${part}" data-step="-1" aria-label="${escapeHtml(`${t(`look.${part}`)} −`)}">◀</button><span>${escapeHtml(t(`look.${part}`))}<small data-of="${part}"></small></span><button type="button" data-part="${part}" data-step="1" aria-label="${escapeHtml(`${t(`look.${part}`)} +`)}">▶</button></li>`).join(''); count();
   }
-  function count() { const digits = cast.look(); for (const node of get('wardrobe-parts')?.querySelectorAll?.('[data-of]') || []) { const choices = acts.choices(node.dataset.of); node.textContent = `${Math.max(0, choices.indexOf(digits[ORDER.indexOf(node.dataset.of)])) + 1}／${choices.length}`; } }
+  function count() { const digits = cast.look(); for (const node of get('wardrobe-parts')?.querySelectorAll?.('[data-of]') || []) { const choices = acts.choices(node.dataset.of); const part = node.dataset.of, digit = digits[ORDER.indexOf(part)]; node.textContent = part === 'hat' || part === 'hair' ? t(`${part}.${digit}`) : `${Math.max(0, choices.indexOf(digit)) + 1}／${choices.length}`; } }
   // Its things are a plain list only where the world cannot be drawn, or takes too long to come.
   const plain = () => { if (!world && view) document.documentElement.dataset.plain = 'true'; }, late = setTimeout(plain, 15000); late.unref?.();
   atmosphere.world()?.then(made => { clearTimeout(late); if (!made || !view) { plain(); return; } world = made; delete document.documentElement.dataset.plain; light(); settle();

@@ -1,7 +1,7 @@
 // Coins earned by reading, sharing and writing, and what they have bought. Kept in this browser, like the reading record.
 import { FREE, PAINT, PLACE, codeOf, pieceOf, placeOf, put } from './decor.mjs';
 
-export const LOOK = /^[0-7][0-9a-f]{5}$/;
+export const LOOK = /^[0-7][0-9a-k][0-9a-f]{3}[0-9a-i]$/;
 const KEY = 'lingtype-purse', CHARS_PER_COIN = 20, PAID_KEPT = 500;
 export const REWARDS = { goal:20, note:15, share:50, relay:10, sign:5, well:3 };
 // So that sharing for its own sake does not pay.
@@ -18,7 +18,8 @@ export const WARES = [
   ['petbed', 'piece', 120], ['corner-globe', 'piece', 150], ['telescope', 'piece', 240], ['corner-tank', 'piece', 260], ['clock', 'piece', 280], ['corner-gramophone', 'piece', 320],
 ].map(([id, kind, price, digit]) => ({ id, kind, price, digit }));
 export const ROOM = ['chairs', 'rug', 'wall'];
-const FREE_LOOKS = { skin:'01234567', hair:'0123456789abcdef', dye:'0123456789abcdef', legs:'0123456789abcdef', top:'01234567cdef', hat:'01234567cdef' };
+// Hair goes from short to long, and hats of a kind are side by side.
+const FREE_LOOKS = { skin:'01234567', hair:'01ghijk6a7f29b3d5e4c8', dye:'0123456789abcdef', legs:'0123456789abcdef', top:'01234567cdef', hat:'07gh4i1c26f53ed' };
 // A look for somebody new, out of what is free.
 export const anyLook = () => ['skin', 'hair', 'dye', 'top', 'legs', 'hat'].map(part => FREE_LOOKS[part][Math.floor(Math.random() * FREE_LOOKS[part].length)]).join('');
 const wareOf = id => WARES.find(ware => ware.id === id), isKind = (id, kind) => wareOf(id)?.kind === kind;

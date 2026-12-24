@@ -72,7 +72,7 @@ try {
   await go('me'); await pause(300);
   const before = await page.eval(() => localStorage.getItem('lingtype-look'));
   await page.eval(() => { document.querySelector('[data-part="hat"][data-step="1"]').click(); const name = document.getElementById('look-name'); name.value = 'Mina'; name.dispatchEvent(new Event('change', { bubbles:true })); });
-  const look = await page.eval(() => localStorage.getItem('lingtype-look')); assert.match(look, /^[0-7][0-9a-f]{5}$/); assert.notEqual(look, before); await pause(900); await shot('h2-me');
+  const look = await page.eval(() => localStorage.getItem('lingtype-look')); assert.match(look, /^[0-7][0-9a-k][0-9a-f]{3}[0-9a-i]$/); assert.notEqual(look, before); await pause(900); await shot('h2-me');
   await escape(); await pause(200); assert.equal(await page.eval(() => document.getElementById('wardrobe').hidden), true);
 
   // A library book, begun, is the one the chair goes on with.

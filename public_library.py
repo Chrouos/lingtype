@@ -81,7 +81,7 @@ def check_publishable(workbook):
 VISITOR = re.compile(r'[0-9a-f]{32}')
 # A character's look: one digit for each part of the figure.
 # One digit for each part; tops and hats also have four from the shop (site/purse.mjs).
-LOOK = re.compile(r'[0-7][0-9a-f]{5}')
+LOOK = re.compile(r'[0-7][0-9a-k][0-9a-f]{3}[0-9a-i]')
 # A reader's pet and how their room is done up, as in site/decor.mjs and site/purse.mjs.
 ROOM = {part:re.compile(allowed) for part, allowed in {
     'pet':'cat|shiba|rabbit|fox|penguin|owl', 'chairs':'chairs(-(forest|navy|honey))?', 'rug':'rug(-(ocean|moss|stars))?',

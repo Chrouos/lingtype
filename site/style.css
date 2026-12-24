@@ -273,10 +273,6 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .form{display:grid;gap:16px}
 .field{display:grid;gap:6px;font-weight:500;font-size:13px}
 .field input[type=file]{height:auto;padding:8px}
-.file-link{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text);cursor:pointer;width:fit-content}
-.file-link input{position:absolute;opacity:0;width:1px;height:1px}
-.file-link span:first-child{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--control)}
-.file-link:focus-within{outline:2px solid var(--hue);outline-offset:2px;border-radius:4px}
 .backup-import:focus-within{outline:2px solid var(--hue);outline-offset:2px}
 .form-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .message{color:var(--muted);font-size:13px}
@@ -426,21 +422,14 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
   .cover.large{padding:12px}.cover.large .cover-title{font-size:15px}
   .public-detail h2{font-size:20px}
 }
-.table-card{overflow-x:auto}
 .history{width:100%;border-collapse:collapse;font-size:14px}
-.history:has(.history-empty) thead{display:none}
 /* Daily practice on the history page */
-.section-title{margin:28px 0 10px;font-size:15px;font-weight:600}
 /* The day's band under the marks takes the pointer, so hovering a bar or dot still shows its day. */
 .history th{text-align:left;font-weight:500;font-size:var(--fs-small);color:var(--muted);padding:10px 16px 10px 0;border-bottom:1px solid var(--border);white-space:nowrap}
 .history td{padding:14px 16px 14px 0;border-top:1px solid var(--rule);vertical-align:top}
 .history tr:first-child td{border-top:0}
-.history .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .history td:first-child{font-weight:500;overflow-wrap:anywhere}
 .history td.meta{color:var(--muted);white-space:nowrap}
-.history-empty td{padding:48px 16px;text-align:center}
-.history-empty strong{display:block;font-size:16px;font-weight:600}
-.history-empty span{display:block;color:var(--muted);margin:4px 0 16px}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -490,7 +479,6 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .book-progress{display:flex;align-items:center;gap:12px;margin:0 0 6px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .book-progress progress,.shelf-book progress,.continue-card progress{flex:1;max-width:280px;height:6px;accent-color:var(--hue)}
 #book-where{margin:0 0 18px}
-.preview-actions{display:flex;gap:8px;flex-wrap:wrap}
 .book-manage{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 0 -8px}
 .btn-quiet.danger{color:var(--negative)}
 .btn-quiet.danger:hover{background:var(--negative-soft);color:var(--negative)}
@@ -748,7 +736,6 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 :root[data-place="world"] main>#view-cat{top:auto;bottom:48px;transform:translateX(-50%);width:min(620px,calc(100% - 32px));padding:6px}
 :root[data-place="world"] main>#view-shop{top:auto;bottom:24px;transform:translateX(-50%);width:min(760px,calc(100% - 32px));max-height:46dvh;padding:14px 18px}
 :root[data-place="world"] main>#view-history{border:16px solid #7a4a3a;padding:0;background:#b98a5a}
-#view-history .history-empty{--text:#f6e8c8;--muted:#f1dcb8;color:#f6e8c8}
 #view-history>h1{position:absolute;opacity:0;pointer-events:none}
 #view-history>.board{border:0;border-radius:0;box-shadow:none}
 #view-history>.panel{margin:0;padding:18px 24px;border:0;border-radius:0}
@@ -765,8 +752,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 /* The records are notices pinned to a wooden board */
 .board{--surface:#fbf3de;--text:#2b2118;--muted:#6a5846;--faint:#85715c;--border:#dcc9a0;--rule:#e8dbbc;--control:#b79f77;--hue:#a3461f;--positive:#2e6b32;--negative:#a8261f;--accent:#2b2118;--on-accent:#fff;--raised:#f1e4c4;
   color:var(--text);padding:22px;border:8px solid #5a3a2b;border-radius:6px;background:repeating-linear-gradient(#00000000 0 58px,#3b231a66 58px 60px),linear-gradient(90deg,#8f5f42,#9c6a4a 40%,#8a5a3e);box-shadow:inset 0 0 0 3px #3b231a}
-.board :is(.board-title,.section-title){display:inline-block;margin:0 0 14px;padding:4px 14px;background:#3b231a;color:#f6e8c8;font-size:15px;font-weight:600;border-radius:3px}
-.board .section-title{margin-top:24px}
+.board .board-title{display:inline-block;margin:0 0 14px;padding:4px 14px;background:#3b231a;color:#f6e8c8;font-size:15px;font-weight:600;border-radius:3px}
 .stamp{padding:2px 12px;border:2px solid var(--positive);border-radius:3px;color:var(--positive);font-weight:700;transform:rotate(-4deg)}
 .board .message{color:#f6e8c8}
 
@@ -979,7 +965,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 :root[data-place="world"] :is(#shelf-books,#public-books) .cover,:root[data-place="world"] .cover.large{border-radius:0;box-shadow:0 0 0 2px #1d110c,inset 6px 0 0 rgb(0 0 0/.22),inset 0 3px 0 rgb(255 255 255/.16)}
 :root[data-place="world"] :is(#shelf-books,#public-books) .cover-button:hover .cover{transition-timing-function:steps(3)}
 :root[data-place="world"] .shelf-space{border-radius:0}
-:root[data-place="world"] :is(.shelf-group h2,.count,.board-title,.section-title){border-radius:0}
+:root[data-place="world"] :is(.shelf-group h2,.count,.board-title){border-radius:0}
 :root[data-place] dialog:not(.recall){color-scheme:light;--ground:#f4ead6;--surface:#fdf7e9;--raised:#eadfc6;--border:#dccfb2;--rule:#e6dbc2;--control:#b8a684;--text:#2b2118;--muted:#6a5846;--faint:#85715c;--accent:#2b2118;--on-accent:#fff;--hue:#a3461f;--negative:#a8261f;border:0;border-radius:0;background:#f4ead6;color:#2b2118;box-shadow:0 -4px 0 #2b1d1a,0 4px 0 #2b1d1a,-4px 0 0 #2b1d1a,4px 0 0 #2b1d1a}
 /* The bar beside a long page, in blocks */
 :root:not([data-scene="paper"]) ::-webkit-scrollbar{width:14px;height:14px}
@@ -1268,3 +1254,16 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .recall-list q i{font-style:normal;white-space:nowrap;opacity:.6}.recall-list q b{white-space:nowrap}
 
 @media(max-width:700px){:root[data-scene="house"] #vocab-list>div>*{padding:1px 6px;margin-inline:-6px;background:rgb(18 16 40/.8)}}
+
+/* A book of the library: the cover beside its name, and the text and buttons across the whole page. */
+:root[data-place="world"] .public-detail>.detail-top{display:block}
+:root[data-place="world"] .public-detail .detail-cover{float:left;width:112px;margin:0 20px 16px 0}
+:root[data-place="world"] .public-detail .cover.large{padding:8px 8px 22px 12px}
+:root[data-place="world"] .public-detail .cover.large .cover-title{font-size:11px;line-height:1.22;zoom:var(--fit,1);-webkit-line-clamp:4}
+:root[data-place="world"] .public-detail .cover.large .cover-picture{top:16%;height:37%}
+:root[data-place="world"] .public-detail h2{font-size:22px}
+.public-detail-text{clear:both}
+.comment-form textarea{field-sizing:content;min-height:60px;max-height:200px}
+.comment-form .form-foot{flex-wrap:nowrap;gap:8px}
+.comment-form .form-foot input{flex:1;width:auto;min-width:0}
+.comment-form .form-foot .btn{flex:none}

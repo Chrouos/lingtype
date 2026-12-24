@@ -27,7 +27,7 @@ test('a thing is bought once, used only when owned, and never on credit', () => 
   assert.equal(purse.coins, 160); assert.equal(purse.use('fox'), false); assert.equal(purse.buy('fox'), false); assert.equal(purse.buy('shiba'), true); assert.equal(purse.buy('shiba'), false); assert.equal(purse.coins, 10);
   assert.equal(purse.pet, 'cat'); assert.equal(purse.use('shiba'), true); assert.equal(open(storage).pet, 'shiba'); assert.equal(purse.use('cat'), true); assert.equal(purse.buy('nothing'), false);
   assert.deepEqual(purse.choices('top'), [...'01234567cdef']);
-  const rich = open(memory(), 1e6); rich.buy('robe'); assert.deepEqual(rich.choices('top'), [...'01234567cdefb']); assert.deepEqual(rich.choices('hat'), [...'01234567cdef']);
+  const rich = open(memory(), 1e6); rich.buy('robe'); assert.deepEqual(rich.choices('top'), [...'01234567cdefb']); assert.deepEqual(rich.choices('hat'), [...'07gh4i1c26f53ed']);
 });
 test('a damaged or invented purse is not believed', () => {
   const storage = memory(); open(storage, 2000); const good = JSON.parse(storage.data['lingtype-purse']); assert.ok(validPurse(good));
@@ -41,6 +41,8 @@ test('everything for sale has a picture, a name in each language, and a look tha
   }
   for (const [id, [rows]] of Object.entries(GOODS)) assert.equal(new Set(rows.map(row => row.length)).size, 1, id);
   for (const id of Object.keys(GOODS)) assert.ok(!picture(id).includes('undefined'), id);
+  for (const language of languages) for (const part of ['hair', 'hat']) for (const digit of [...open(memory(), 0).choices(part), ...WARES.filter(ware => ware.kind === part).map(ware => ware.digit)]) { assert.ok(messages[language][`${part}.${digit}`], `${language} ${part} ${digit}`); assert.match(part === 'hair' ? `0${digit}0000` : `00000${digit}`, LOOK); }
+  assert.doesNotMatch('0l0000', LOOK); assert.doesNotMatch('00000j', LOOK);
   assert.doesNotMatch('800000', LOOK); assert.doesNotMatch('000g00', LOOK);
 });
 test('paint is free, goes over a wallpaper that stays owned, and earlier purses get their own', () => {
