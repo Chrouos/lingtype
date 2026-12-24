@@ -8,6 +8,8 @@ import { LANGUAGES, answers, guestsIn, seated, sights, slotOf } from './moment.m
 import { escapeHtml } from './data.mjs';
 import { picture } from './pixels.mjs';
 import { createRelay } from './relay.mjs';
+import { arrange, spread, turns } from './tags.mjs';
+import { faceHtml } from './faces.mjs';
 import { MOODS, ROUND, TASKS, clockFace, didRound, poseOf, roundAt } from './studying.mjs';
 import { createDuel, echo, folk } from './village.mjs';
 import { FIXTURES, FREE, PARTS as PAINTED, SPOTS, choiceOf, codeOf, fixed, fixtureLook, mixedSet, optionsOf, pieceOf, refit, put, painted as paintedWith, swatch } from './decor.mjs';
@@ -173,7 +175,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     ring(null); settle(); if (spot() === 'room') decorate();
   }
   // While something is chosen at the foot of the window, the place moves up out of its way.
-  const raise = () => world?.lift(page === 'shop' ? acts.shopSpot() === 'cat' ? .04 : .24 : page === 'world' && spot() === 'me' ? globalThis.innerWidth < 700 && innerHeight > innerWidth ? .26 : 0 : relay.shown ? .16 : page === 'world' && spot() === 'room' ? .16 : page === 'world' && open?.id && !open.mine && !open.thing && innerWidth > 700 ? .16 : 0);
+  const raise = () => world?.lift(page === 'shop' ? acts.shopSpot() === 'cat' ? .04 : .24 : page === 'world' && spot() === 'me' ? globalThis.innerWidth < 700 && innerHeight > innerWidth ? .26 : 0 : relay.shown ? .16 : page === 'world' && spot() === 'map' && globalThis.innerWidth <= 700 ? .12 : page === 'world' && spot() === 'room' ? .16 : page === 'world' && open?.id && !open.mine && !open.thing && innerWidth > 700 ? .16 : 0);
   function settle() {
     // Where nothing can be drawn there is still the list of things to go to.
     if (!world) return paint();
@@ -202,7 +204,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   const elsewhere = () => { const at = me(); return at ? PLACES.filter(name => name !== here() && name !== 'parlour' && world.far(`ground:${name}`, at) < 260).map(name => [name, [...company.around.filter(person => person.place === name && person.seat !== null), ...guests(name)]]) : []; };
   const me = () => walking() ? world?.at() : company.seat !== null && inPlace() && spot() !== 'parlour' ? world?.seatAt(spot(), company.seat) : null;
   const onSeats = () => here() ? [...present(here()).map(person => ({ ...person, mine:person.id === company.you })), ...guests()] : [];
-  const walkers = () => inPlace() || walking() ? company.around.filter(person => person.seat === null).map(person => ({ ...person, onFoot:true })) : [];
+  const walkers = () => inPlace() || walking() ? spread(company.around.filter(person => person.seat === null), walking() ? world?.at() : null).map(person => ({ ...person, onFoot:true })) : [];
   const myself = () => walking() ? [{ id:company.you || 'me', mine:true, onFoot:true, name:t('world.me'), status:company.status, note:company.note, mood:company.mood, seat:null, of:0, title:'' }] : [];
   const everyone = () => [...onSeats(), ...walkers(), ...myself()];
   function people() { return everyone().filter(person => !(walking() && world?.homely) || person.mine || person.onFoot && world.homelike(person.x, person.z)).map(person => ({ id:person.onFoot ? person.mine ? 'self' : `walker:${person.id}` : `seat:${here()}:${person.seat}`, person, name:person.name, act:() => ring(person) })); }
@@ -320,8 +322,21 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     const quiet = hushed() && !person.mine, said = quiet ? '' : company.saying(person.id), last = said ? '' : !quiet && company.last(person.id) || person.note, done = finished.has(person.id);
     const at = person.task && person.seat !== null ? t('task.for', { task:t(`task.${person.task}`), n:person.minutes || 0 }) : '', own = at && person.task !== 'read';
     const book = person.folk || own ? '' : person.resident ? t(person.made ? 'person.made' : 'person.fromBook') : bookOf(person);
-    return `${said ? `<span class="tag-said">${escapeHtml(said)}</span>` : ''}${done ? `<span class="tag-done">${picture('cheer')}${say(person.mine ? 'person.doneMine' : 'person.done')}</span>` : ''}${last || person.mood ? `<span class="tag-note">${person.mood ? picture(`mood-${person.mood}`) : ''}${escapeHtml(last)}</span>` : ''}<span class="tag-name">${picture(person.status)}${escapeHtml(person.mine ? t('world.me') : name)}</span>${at ? `<span class="tag-task">${escapeHtml(at)}</span>` : ''}${book ? `<span class="tag-book">${escapeHtml(book)}</span>` : ''}${person.of && !own ? `<span class="tag-page">${say('book.partOf', { n:person.at, total:person.of })}</span>` : ''}`;
+    return `${said ? `<span class="tag-said">${escapeHtml(said)}</span>` : ''}${done ? `<span class="tag-done">${picture('cheer')}${say(person.mine ? 'person.doneMine' : 'person.done')}</span>` : ''}${last || person.mood ? `<span class="tag-note">${person.mood ? picture(`mood-${person.mood}`) : ''}${escapeHtml(last)}</span>` : ''}<span class="tag-name">${person.mood ? `<i class="tag-mood">${picture(`mood-${person.mood}`)}</i>` : ''}${picture(person.status)}${escapeHtml(person.mine ? t('world.me') : name)}</span>${at ? `<span class="tag-task">${escapeHtml(at)}</span>` : ''}${book ? `<span class="tag-book">${escapeHtml(book)}</span>` : ''}${person.of && !own ? `<span class="tag-page">${say('book.partOf', { n:person.at, total:person.of })}</span>` : ''}`;
   }
+  // With many about, names are short, and each in turn shows what they are at and how they feel.
+  function crowd() {
+    const about = targets.filter(target => target.person && !target.person.mine).map(target => target.person), narrow = globalThis.innerWidth < 700, brief = new Set(about.length > (narrow ? 2 : 5) ? about.map(person => person.id) : []);
+    return { brief, now:turns(about.filter(person => brief.has(person.id) && (person.note || person.mood)).map(person => person.id), narrow ? 1 : 2) };
+  }
+  // A narrow window cannot show every island at once, so there they are listed as well, the liveliest first.
+  let listed = '';
+  function mapList() {
+    const list = get('map-list'); if (!list) return; list.hidden = !(page === 'world' && spot() === 'map' && !travelling);
+    const html = list.hidden ? '' : [...PLACES].sort((a, b) => (counts[b] || 0) - (counts[a] || 0) || (b === 'classroom') - (a === 'classroom')).concat('parlour', 'home').map(name => `<button type="button" data-goto="${name}"${name === lively().name ? ' class="main"' : ''}><span>${say(name === 'home' ? 'world.title' : name === 'parlour' ? 'parlour.mine' : `place.${name}`)}</span>${counts[name] ? `<small>${say('place.count', { n:counts[name] })}</small>` : ''}</button>`).join('');
+    if (html === listed) return; const focused = list.contains?.(document.activeElement) && document.activeElement.dataset.goto; list.innerHTML = listed = html; if (focused) list.querySelector(`[data-goto="${focused}"]`)?.focus({ preventScroll:true });
+  }
+  get('map-list')?.addEventListener?.('click', event => { const name = event.target.closest('[data-goto]')?.dataset.goto; if (name) targets.find(target => target.id === `ground:${name}`)?.act(); });
   function message() {
     if (page !== 'world' || travelling) return '';
     if (told) return told;
@@ -350,8 +365,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     crew = running && { id:running.id, players:running.players };
     if (game) { called.add(game.id); company.mention(game.players[0].id, '', t('relay.opened', { name:opener() })); }
     if (PLACES.includes(here())) cast.refresh();
-    targets = list();
-    const html = targets.map(target => `<button type="button" class="thing${target.person ? ' person' : ''}${target.person?.resident ? ' resident' : ''}${target.seat ? ' seat' : ''}${target.sign ? ' sign' : ''}${target.id === 'self' ? ' self' : ''}${finished.has(target.person?.id) ? ' done' : ''}${target.way ? ' way' : ''}" data-thing="${target.id}"${target.aside ? ' tabindex="-1"' : ''}>${tag(target)}</button>`).join('');
+    targets = list(); const { brief, now } = crowd(); mapList();
+    const html = targets.map(target => `<button type="button" class="thing${target.person ? ' person' : ''}${target.person?.resident ? ' resident' : ''}${brief.has(target.person?.id) ? now.has(target.person.id) ? ' turn' : ' brief' : ''}${target.seat ? ' seat' : ''}${target.sign ? ' sign' : ''}${target.id === 'self' ? ' self' : ''}${finished.has(target.person?.id) ? ' done' : ''}${target.way ? ' way' : ''}" data-thing="${target.id}"${target.aside ? ' tabindex="-1"' : ''}>${tag(target)}</button>`).join('');
     if (html !== painted) {
       const focused = document.activeElement?.dataset?.thing; box.innerHTML = painted = html;
       if (focused) box.querySelector(`[data-thing="${focused}"]`)?.focus({ preventScroll:true });
@@ -361,7 +376,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     get('home-message').textContent = message(); inHand();
     const offer = open?.mine && panel?.querySelector?.('[data-relay]'); if (offer) offer.textContent = t(joinable() ? 'relay.joinIt' : 'relay.title');
     const playing = relay.shown; if (relay.paint(current(), page === 'world' && canPlay() && !travelling && !open) !== playing) raise();
-    talk(); wind();
+    talk(); wind(); rewho();
     get('wardrobe').hidden = !(page === 'world' && spot() === 'me');
     if (open && !open.thing && !everyone().some(person => person.id === open.id)) ring(null);
     if (!world) return;
@@ -423,22 +438,21 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     cancelAnimationFrame(following); if (world) box.classList.toggle('waiting', world.gliding);
     if (walking() && page === 'world') lookAbout();
     if (!world || !targets.length) return;
-    // A name that would cover another moves up above it; the lowest keep their places.
-    const placed = []; let at = ''; labels = [];
-    for (const [node, x, y] of [...box.children].map(node => [node, ...world.top(node.dataset.thing)]).sort((a, b) => b[2] - a[2])) {
-      const half = node.offsetWidth / 2, high = node.offsetHeight, left = Math.max(half + 4, Math.min(innerWidth - half - 4, x)); let foot = y;
-      if (!node.classList.contains('seat')) { for (const other of placed) if (Math.abs(other.left - left) < other.half + half && foot > other.foot - other.high - 2 && foot - high < other.foot) foot = other.foot - other.high - 2; }
+    // What stands along the top, which no name goes under.
+    const signs = ['carried', 'lead', 'nav-world', 'focus-clock'].map(id => get(id)).filter(one => one && !one.hidden).map(one => one.getBoundingClientRect()), outside = walking() || inPlace(), settled = ['home', 'room', 'map'].includes(spot());
+    let at = ''; labels = [];
+    const tags = [...box.children].map(node => {
+      const [x, y] = world.top(node.dataset.thing), half = node.offsetWidth / 2, high = node.offsetHeight, left = Math.max(half + 4, Math.min(innerWidth - half - 4, x)), has = name => node.classList.contains(name);
+      const roof = y <= 0 ? -Infinity : outside ? signs.filter(one => one.right > left - half && one.left < left + half).reduce((most, one) => Math.max(most, one.bottom), 62) : settled ? 68 : -Infinity;
       // Out walking, whoever is out of the picture keeps their name there too.
-      node.style.visibility = (walking() || spot() === 'map') && (x < 0 || x > innerWidth || y < 0 || y > innerHeight - 70) ? 'hidden' : '';
-      // Nothing is pushed out at the top, or in under the buttons there.
-      if (foot - high < 190 && y > 0 && (walking() || inPlace())) {
-        const roof = ['carried', 'lead', 'nav-world'].map(id => get(id)).filter(one => one && !one.hidden).map(one => one.getBoundingClientRect()).filter(one => one.right > left - half && one.left < left + half).reduce((most, one) => Math.max(most, one.bottom), 62);
-        if (foot - high - 12 < roof) foot = Math.min(innerHeight, high + roof + 24);
-      }
-      // Nor is a name in the house or on the map lost behind the buttons along the top.
-      else if (y > 0 && foot - high - 12 < 68 && ['home', 'room', 'map'].includes(spot())) foot = high + 80;
-      if (!node.classList.contains('seat')) placed.push({ left, half, foot, high });
-      if (node.style.visibility !== 'hidden') labels.push({ node, left, half, foot, high });
+      const gone = (walking() || spot() === 'map') && (x < 0 || x > innerWidth || y < 0 || y > innerHeight - 70);
+      return { node, x, y, half, high, left, foot:y, roof, gone, seat:has('seat'), person:has('person'), first:has('near') || has('turn') || has('self') && has('person') || Boolean(node.querySelector('.tag-said,.tag-done')) || node === document.activeElement };
+    }), put = new Map(), counted = tags.filter(tag => !tag.seat && !tag.gone);
+    arrange(counted).forEach((place, i) => put.set(counted[i], place));
+    for (const tag of tags) {
+      const { node, left, half, high, x, y } = tag, { foot, out } = put.get(tag) || { foot:y, out:false };
+      node.style.visibility = tag.gone ? 'hidden' : ''; node.classList.toggle('out', out);
+      if (!tag.gone && !out) labels.push({ node, left, half, foot, high });
       node.style.left = `${Math.round(left)}px`; node.style.top = `${Math.round(foot)}px`; at += `${Math.round(x)},${Math.round(y)} `;
     }
     if (at !== lay) { lay = at; if (mouse) repoint(); }
@@ -476,6 +490,21 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   const hushed = () => company.seat !== null && inPlace() && Boolean(company.task) && roundAt().focus;
   // In the break the words of the whole round are there, however long ago they were said.
   const heardNow = () => { if (hushed()) return company.said().filter(line => line.mine || line.did); const { focus, left } = roundAt(); return !focus && company.task && company.seat !== null && page === 'world' ? company.history().filter(line => line.at >= Date.now() + left - ROUND) : company.said(); };
+  // What others gave the reader in this round. It is kept for them by the server until their page asks, however late.
+  let gifts = 0; const thanked = new Map();
+  function given({ id, name, kind }) { gifts++; company.mention(id, '', t(`greet.${kind}`, { name })); }
+  const together = () => company.people.filter(person => person.task).sort((a, b) => (b.id === company.you) - (a.id === company.you));
+  function whoHtml() {
+    const row = person => { const mine = person.id === company.you, sent = thanked.get(person.id) > Date.now(); return `<li>${faceHtml(person.look)}<div><b>${person.mood ? picture(`mood-${person.mood}`) : ''}${escapeHtml(mine ? t('world.me') : person.name)}</b><small>${say('task.for', { task:t(`task.${person.task}`), n:person.minutes || 0 })}</small>${person.note ? `<p>${escapeHtml(person.note)}</p>` : ''}</div>${mine ? '' : sent ? `<em>${say('give.sent')}</em>` : `<button type="button" data-give="cheer" data-to="${person.id}">${say('give.cheer')}</button><button type="button" data-give="tea" data-to="${person.id}">${say('give.tea')}</button>`}</li>`; }, all = together();
+    return `<p class="ring-name">${say('focus.title')}</p>${all.length ? `<ul class="ring-people">${all.map(row).join('')}</ul>` : ''}${all.some(person => person.id !== company.you) ? '' : `<p>${say('who.alone')}</p>`}${gifts ? `<p class="ring-gifts">${say('focus.gifts', { n:gifts })}</p>` : ''}<div class="ring-row"><button type="button" data-meet>${say('who.ask')}</button></div><details><summary>${say('focus.rules')}</summary>${['focus.how', 'focus.howOn', 'focus.howOff', 'focus.howCoins'].map(key => `<p>${say(key)}</p>`).join('')}</details>`;
+  }
+  // The list follows who comes and goes, without closing the rules or losing the place of the keyboard.
+  function rewho() {
+    if (open?.thing !== 'clock') return; const html = whoHtml(); if (html === open.html) return; open.html = html;
+    const at = panel.contains?.(document.activeElement) ? document.activeElement : null, shown = panel.querySelector('details')?.open, low = panel.querySelector('.ring-people')?.scrollTop || 0; panel.innerHTML = html;
+    if (shown) panel.querySelector('details').open = true; const people = panel.querySelector('.ring-people'); if (people) people.scrollTop = low;
+    if (at) (at.dataset.to && panel.querySelector(`[data-give="${at.dataset.give}"][data-to="${at.dataset.to}"]`) || panel.querySelector(at.matches('summary') ? 'summary' : '[data-meet]'))?.focus({ preventScroll:true });
+  }
   let ticking = null, focusing = null, since = null;
   function tick() {
     const clock = get('focus-clock'); if (!clock) return;
@@ -490,11 +519,11 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (was === null || was === focus) return;
     if (!focus && didRound(since)) acts.focused(round);
     // The bell rings for whoever is at something, also from a page left in the background.
-    if (company.task && company.seat !== null) { clearTimeout(answerTimer); world?.act(idle()); company.feel(idle()); atmosphere.chime(focus ? 'sentence' : 'present'); tell(focus ? 'focus.begins' : 'focus.ends'); } else paint();
+    if (company.task && company.seat !== null) { clearTimeout(answerTimer); world?.act(idle()); company.feel(idle()); atmosphere.chime(focus ? 'sentence' : 'present'); tell(focus ? 'focus.begins' : gifts ? 'focus.endsGifts' : 'focus.ends', { n:gifts }); if (focus) gifts = 0; } else paint();
   }
   // When the next part begins, by the clock on the reader's wall.
   const nextAt = () => new Date(Date.now() + roundAt().left).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
-  get('focus-clock')?.addEventListener?.('click', () => { if (open?.thing === 'clock') return ring(null); ring({ thing:'clock', html:`<p class="ring-name">${say('focus.title')}</p>${['focus.how', 'focus.howOn', 'focus.howOff', 'focus.howCoins'].map(key => `<p>${say(key)}</p>`).join('')}` }); });
+  get('focus-clock')?.addEventListener?.('click', () => { if (open?.thing === 'clock') return ring(null); ring({ thing:'clock', html:whoHtml() }); });
   function wind() { const on = inPlace(); if (!on) { clearInterval(ticking); ticking = focusing = since = null; } else ticking ||= setInterval(tick, 1000); tick(); }
   function answer(id, status) { answering.set(id, status); paint(); setTimeout(() => { answering.delete(id); paint(); }, 6300); }
   // One press on someone who has just finished a page is a cheer for them.
@@ -562,6 +591,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     // A second press takes it back. What is being written is not lost by it.
     if (on('task')) { const { task } = on('task').dataset, next = company.task === task ? '' : task; clearTimeout(answerTimer); company.work(next, poseOf(next, roundAt().focus)); world?.act(idle()); return again(`[data-task="${task}"]`); }
     if (on('mood')) { const { mood } = on('mood').dataset; company.share(company.mood === mood ? '' : mood, panel.querySelector('[data-note] input').value); return again(`[data-mood="${mood}"]`); }
+    if (on('give')) { const { give, to } = on('give').dataset, person = everyone().find(one => one.id === to); if (!person) return; greet(person, give); if (company.seat !== null) thanked.set(to, Date.now() + 60000); return rewho(); }
+    if (on('meet')) return void acts.copy(`${location.origin}/#meet-${spot()}`).then(done => tell(done ? 'who.copied' : 'share.copyFail', { url:`${location.origin}/#meet-${spot()}` })).then(() => ring(null));
     if (on('read')) { ring(null); return state.title ? acts.read() : acts.page('shelf'); }
     // With no chair at hand it is the place where the others are.
     if (on('seat')) { ring(null); const free = targets.find(target => target.seat && target.id.startsWith('seat:')); if (free) return free.act(); walked = true; going = null; world?.lead(lively().name); return company.sync(); }
@@ -619,7 +650,9 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     where:() => { if (walking()) { const at = world?.at(); return at ? { ...at, near:PLACES.find(name => standsAt(name)) || '' } : null; } const seat = company.seat, place = company.place; return seat !== null && PLACES.includes(place) ? { ...(world ? world.seatAt(place, seat) : { x:AT[place][0], z:AT[place][1], turn:0 }), moving:false } : null; },
     heard() { paint(); }, gone(one) { company.mention(one.id, company.hushed(one.id) ? '—' : one.name, t('talk.left')); },
     // Straight to a friend's living room, by its link.
-    call:visitHome,
+    call:visitHome, given,
+    // By a link to where friends meet: there one only has to sit down.
+    meet(name) { if (!PLACES.includes(name)) return; if (page !== 'world') acts.page('world'); path = ['home', 'map', name]; arrive(); },
     visit(name) { const again = page === 'world' && name === 'world'; page = name; if (again) back(); else { ring(null); settle(); paint(); tally(); if (name === 'world' && spot() === 'room') decorate(); } },
     paint(next) { state = next; dress(); light(); paint(); },
     // Out on foot there is nothing to step back from: going home is a choice of its own.

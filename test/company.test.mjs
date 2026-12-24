@@ -16,6 +16,14 @@ test('only the latest invitation of somebody can be answered', () => {
   assert.deepEqual(here.said().map(line => line.join), ['', 'home:abcd1234']);
 });
 
+test('encouragement is told once, however often the server repeats it', async t => {
+  const real = globalThis.fetch, told = [], sent = []; t.after(() => { globalThis.fetch = real; });
+  const gifts = [{ n:5, id:'b'.repeat(16), name:'Bea', kind:'tea' }, { n:6, id:'c'.repeat(16), name:'Cid', kind:'cheer' }];
+  globalThis.fetch = async (url, { body }) => { sent.push(JSON.parse(body).got); return { ok:true, status:200, json:async () => ({ you:'a'.repeat(16), seat:0, taken:false, people:[], messages:[], last:0, relay:null, around:[], gifts }) }; };
+  const here = createCompany({ visitor:'a'.repeat(32), name:() => 'R', look:() => '000000', carrying:() => ({}), given:gift => told.push(gift.name), changed() {} });
+  await here.enter('classroom'); await here.sync(); assert.deepEqual(told, ['Bea', 'Cid']); assert.deepEqual(sent, [0, 6]); here.leave();
+});
+
 test('a request nobody answers does not end the news for good', async t => {
   const real = { fetch:globalThis.fetch, timeout:AbortSignal.timeout }; let asked = 0;
   t.after(() => { globalThis.fetch = real.fetch; AbortSignal.timeout = real.timeout; });

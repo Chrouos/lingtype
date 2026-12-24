@@ -137,7 +137,7 @@ function carrying() {
   if (!carried.of) { const item = [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(Boolean), first = !item && firstStory(); if (item) carried = carriedFrom(item); else if (first) return { ...carriedFrom(first), typing:false }; }
   return { ...carried, typing:Boolean(reading && started !== null && !paused && !finished) };
 }
-const company = createCompany({ visitor, name:readerName, look:look.read, carrying, where:() => home.where(), pet:() => purse.pet, heard:words => home.heard(words), gone:one => home.gone(one), changed:() => home.changed() });
+const company = createCompany({ visitor, name:readerName, look:look.read, carrying, where:() => home.where(), pet:() => purse.pet, heard:words => home.heard(words), gone:one => home.gone(one), given:gift => home.given(gift), changed:() => home.changed() });
 // What friends find in the reader's living room.
 const parlour = createParlour({ storage:local, describe() {
   const days = Object.values(readActivity(storage)).filter(day => day.ms > 0), companion = readCompanion(storage);
@@ -176,7 +176,7 @@ const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), noteboo
 atmosphere.dress(readCompanion(storage).worn); atmosphere.keep({ pet:purse.pet, room:purse.room }); tidied();
 // A visit opens in the world; pages open over it. A book being read opens from the shelf.
 const initialHash = globalThis.location?.hash.slice(1) || 'world';
-const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : /^home-[a-z0-9]{8}$/.test(initialHash) ? 'world' : initialHash;
+const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : /^(home-[a-z0-9]{8}|meet-[a-z]+)$/.test(initialHash) ? 'world' : initialHash;
 let currentView = initialView;
 function keepShop() {
   if ($('view-public')?.dataset) $('view-public').dataset.shop = String(shop);
@@ -2330,6 +2330,7 @@ globalThis.addEventListener?.('hashchange', () => {
   const friend = /^home-([a-z0-9]{8})$/.exec(hash);
   if (match) openPublicBook(match[1]);
   else if (friend) { goWorld(); home.call(friend[1]); }
+  else if (/^meet-[a-z]+$/.test(hash)) { goWorld(); home.meet(hash.slice(5)); }
   else if (['world', 'cat', 'shop', 'public', 'shelf', 'notebook', 'history', 'practice', 'import'].includes(hash) && hash !== currentView) { showView(hash); enterView(hash); }
 });
 // Outside a page lies the world: a click there goes back to it.
@@ -2452,6 +2453,7 @@ if (initialView === 'shop') { shopkeeper.open(); loadPublicBooks(); }
 paintPurse(); $('purse')?.addEventListener('click', () => $('nav-shop').click());
 if (initialView === 'world') loadPublicBooks();
 if (initialHash.startsWith('home-') && initialView === 'world') home.call(initialHash.slice(5));
+if (initialHash.startsWith('meet-') && initialView === 'world') home.meet(initialHash.slice(5));
 renderHistory();
 if (initialView === 'public') {
   const match = /^book-([0-9a-f]{32})$/.exec(initialHash);
