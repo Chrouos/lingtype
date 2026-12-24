@@ -23,21 +23,19 @@ export class Gomoku {
 }
 
 // Whoever cannot move is passed over; when neither can, the game is over and the most discs win.
-const WAYS = [-1, 0, 1].flatMap(dx => [-1, 0, 1].map(dy => [dx, dy])).filter(([dx, dy]) => dx || dy);
+// How many of the other side's discs lie on a line before one of one's own.
+function held(cells, line, own) { for (let i = 0; i < line.length; i++) { const mark = cells[line[i]]; if (mark === '.') return 0; if (mark === own) return i; } return 0; }
 export class Reversi {
   size = 8; cells = Array.from({ length:64 }, (_, at) => ({ 27:'o', 28:'x', 35:'x', 36:'o' })[at] || '.'); turn = 0; over = null; claim = null; passed = false;
   name(at) { return `${String.fromCharCode(97 + at % 8)}${(at >> 3) + 1}`; }
   find(move) { return /^[a-h][1-8]$/.test(move) ? (move[1] - 1) * 8 + move.charCodeAt(0) - 97 : refuse(); }
   // The discs a move turns over; a move that turns none is not allowed.
   turned(at, side) {
-    if (this.cells[at] !== '.') return []; const own = 'xo'[side], other = 'xo'[side ^ 1], all = [];
-    for (const [dx, dy] of WAYS) {
-      let i = at % 8 + dx, j = (at >> 3) + dy; const line = []; for (; i >= 0 && i < 8 && j >= 0 && j < 8 && this.cells[j * 8 + i] === other; i += dx, j += dy) line.push(j * 8 + i);
-      if (line.length && i >= 0 && i < 8 && j >= 0 && j < 8 && this.cells[j * 8 + i] === own) all.push(...line);
-    }
+    const { cells } = this, all = []; if (cells[at] !== '.') return all; const own = 'xo'[side];
+    for (const line of QUEEN[at]) { const far = held(cells, line, own); for (let i = 0; i < far; i++) all.push(line[i]); }
     return all;
   }
-  open(side) { const all = []; for (let at = 0; at < 64; at++) if (this.turned(at, side).length) all.push(at); return all; }
+  open(side) { const own = 'xo'[side], all = []; for (let at = 0; at < 64; at++) if (this.cells[at] === '.' && QUEEN[at].some(line => held(this.cells, line, own))) all.push(at); return all; }
   legal() { return this.over ? [] : this.open(this.turn).map(at => this.name(at)); }
   play(move) { this.put(this.find(move)); return this; }
   put(at) {
