@@ -46,9 +46,12 @@ try {
     return {lessons:JSON.parse(await db.read('lingtype-custom-lessons')).map(item => item.id), pdf:await (await db.read('pdf:paper')).text()};
   });
   assert.deepEqual(original, {lessons:['paper','other'], pdf:'original PDF'});
-  await page.eval(() => {
+  await page.eval(async () => {
     IDBObjectStore.prototype.put = window.originalDeleteTestPut;
-    document.getElementById('delete-lesson').click();
+    const button = document.getElementById('delete-lesson'); button.click();
+    // The answer to the question arrives a moment later, and only then has the deletion begun.
+    for (let i = 0; i < 100 && !button.disabled; i++) await null;
+    if (!button.disabled) throw new Error('The deletion did not begin');
     document.getElementById('backup-export').click();
     const input = document.getElementById('backup-file'), files = new DataTransfer();
     files.items.add(new File([JSON.stringify({format:'lingtype-backup',version:1,data:{'lingtype-language':'ja'}})], 'backup.json'));
