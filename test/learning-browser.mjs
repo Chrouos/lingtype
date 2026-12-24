@@ -52,6 +52,7 @@ try {
   await page.eval(`document.getElementById('recall-skip').click()`);
   await pause(300);
   assert.equal(await page.eval(`JSON.parse(localStorage.getItem('lingtype-notebook'))[0].reviewIntervalDays`), 1);
+  assert.equal(await page.eval(`document.activeElement.id`), 'notebook-words', 'with nothing left to remember, the keyboard is at what can be done next');
   await page.eval(`document.getElementById('nav-notebook').click()`);
   assert.equal(await page.eval(`document.getElementById('notebook-due').disabled`), true);
   assert.match(await page.eval(`document.getElementById('notebook-review-note').textContent`), /下次複習/);

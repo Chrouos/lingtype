@@ -187,7 +187,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (spot() === 'parlour') { company.enter('home', parlour.room); if (parlour.room) takeSeat(); } else if (inPlace()) company.enter(spot()); else if (walking()) company.enter('town'); else company.leave();
     // Past the road, a friend's house is behind.
     if (['home', 'map', 'town'].includes(spot())) parlour.goHome();
-    if (spot() !== 'me') cast.done(); else cast.paint();
+    if (spot() !== 'me') cast.done(); else { cast.paint(); cast.refresh(); }
     tally();
     ring(null); settle(); if (spot() === 'room') decorate();
   }
@@ -389,6 +389,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   }
   // What there is, and what to press for it: a narrow window breaks the line between them, never inside.
   const both = (what, how) => [what, how].map(text => Object.assign(document.createElement('span'), { textContent:text }));
+  // Only what is new is put in, or a press begun before the latest news would end on something that is gone.
+  let ledBy = ''; const leadTo = (lead, ...words) => { if (ledBy !== (ledBy = words.join('\n'))) lead.replaceChildren(...both(...words)); };
   // The last things said nearby. On the reading page they stand beside the text, so nobody has to leave the book to answer.
   let whole = false; const pastRow = globalThis.document?.createElement?.('li'); if (pastRow) { pastRow.className = 'past'; pastRow.innerHTML = '<button type="button" data-past></button>'; }
   function showPast(value) { whole = value; for (const { node } of rows.values()) node.remove(); rows.clear(); talk(); const log = get('talk-log'); log.scrollTop = log.scrollHeight; }
@@ -421,7 +423,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   }
   // Where the others are, and a relay that can be joined. The relay is told of beside an open panel too, which then has no button of its own for it.
   function leading() {
-    const lead = get('lead'); if (!lead) return; const { name, key } = lively(), call = page === 'world' && canPlay() && joinable() && !travelling, show = page === 'world' && walking() && !travelling && !open && beside !== name, near = page === 'world' && !travelling ? nearCall() : null; lead.hidden = !show && !call && !near; const offer = open?.mine && panel?.querySelector?.('[data-relay]'); if (offer) offer.hidden = call; if (near) lead.replaceChildren(...both(t('relay.opened', { name:company.hushed(near.id) ? '—' : near.name }), t('relay.join'))); else if (call) lead.replaceChildren(...both(t('relay.opened', { name:opener() }), t('relay.join'))); else if (show) lead.replaceChildren(...both(`${t(key)}：${t(`place.${name}`)}`, t('walk.lead')));
+    const lead = get('lead'); if (!lead) return; const { name, key } = lively(), call = page === 'world' && canPlay() && joinable() && !travelling, show = page === 'world' && walking() && !travelling && !open && beside !== name, near = page === 'world' && !travelling ? nearCall() : null; lead.hidden = !show && !call && !near; const offer = open?.mine && panel?.querySelector?.('[data-relay]'); if (offer) offer.hidden = call; if (near) leadTo(lead, t('relay.opened', { name:company.hushed(near.id) ? '—' : near.name }), t('relay.join')); else if (call) leadTo(lead, t('relay.opened', { name:opener() }), t('relay.join')); else if (show) leadTo(lead, `${t(key)}：${t(`place.${name}`)}`, t('walk.lead'));
   }
   get('lead')?.addEventListener?.('click', () => { if (joinable()) return playRelay(); const near = nearCall(); if (near) return joinFrom(near.place); going = null; walked = true; world?.lead(lively().name); company.sync(); });
   // The book in hand is always on show, so nobody sits down to find another one open.

@@ -25,10 +25,12 @@ await Promise.all([['wide', 1280, 800, false], ['phone', 390, 800, true]].map(as
     await press('resume-early'); await wait(() => document.getElementById('result').hidden, 'on with it');
     await page.eval(() => document.getElementById('typing').focus());
     await type('The city was still quiet when Mia opened her window. A gentle breeze carried the scent of rain, and for a moment she simply watched the morning unfold.'.slice('The cjty was'.length));
-    await result('finished'); await first('finished'); await shot('finished');
+    // A space typed out of habit after the last sentence leaves the result where it is; later on it scrolls as ever.
+    await page.send('Input.dispatchKeyEvent', { type:'keyDown', key:' ', code:'Space', text:' ', windowsVirtualKeyCode:32 }); await result('finished'); await pause(400); await first('finished'); await shot('finished');
     await press('result-down'); await settled('#retry-errors', true, 'the mistakes'); await press('retry-errors'); await wait(() => document.getElementById('word-text'), 'a round of them');
     await page.eval(() => document.getElementById('typing').focus()); await type('x'); await type(await page.eval(() => document.getElementById('word-text').textContent)); await result('the round'); await shot('round');
     assert.equal(await page.eval(() => document.querySelectorAll('#result .result-first .btn').length), 1);
+    await press('replay-word'); assert.equal(await page.eval(() => document.activeElement.id), 'typing', 'once more, and typed at once');
   } finally { await browser.close(); }
 }));
 console.log('result browser checks passed');

@@ -544,7 +544,7 @@ function restart() {
   const exists = hasSnapshot(storage, activeKey);
   if (exists === null || (exists && !clearSnapshot(storage, activeKey))) { setHint('hint.saveFail'); return; }
   const repeat = retryWords, sameArticle = mode === 'article' ? articleText : null, samePosition = articlePassageIndex;
-  loadPractice(false, repeat, sameArticle, samePosition, activeSettings.wordScope);
+  loadPractice(false, repeat, sameArticle, samePosition, activeSettings.wordScope); $('typing')?.focus?.({ preventScroll:true });
 }
 function setMode(value) { if (value === mode && !finished) return; if (!saveProgress()) return; mode = value; if (mode === 'article') restoreArticleScope(lesson()); loadPractice(); }
 function updatePause() { if (!$('pause')) return; const label = t(paused ? 'action.resume' : 'action.pause'); $('pause').textContent = label; $('pause').setAttribute?.('aria-label', label); if ($('pause').dataset) $('pause').dataset.paused = String(paused); $('pause').insertAdjacentHTML?.('afterbegin', picture(paused ? 'play' : 'pause')); $('pause').disabled = finished; $('pause').hidden = finished; if ($('finish-now')) { $('finish-now').disabled = finished; $('finish-now').hidden = finished; } if ($('edit-translation')) $('edit-translation').disabled = finished || (mode === 'word' && !currentWords()?.[wordIndex]); if ($('typing')) $('typing').disabled = paused; if ($('focus-veil')) $('focus-veil').textContent = t(paused ? 'hint.paused' : 'focus.click'); }
@@ -1320,12 +1320,15 @@ language.addEventListener('change', () => {
   try { storage?.setItem('lingtype-language', language.value); } catch { /* the choice lasts for this visit */ }
   applyStatic(globalThis.document, language.value);
   const section = $('section-mode').value; updateSections(); $('section-mode').value = section;
+  // News of a translation into another language says nothing about this one.
+  if (preparing && preparing.code !== language.value) { unprepared = preparing; preparing = null; ++prefetchRun; if ($('translation-progress')) $('translation-progress').hidden = true; }
   syncNotebookLesson(); renderNotebook(); renderHistory(); renderMyShelf(); updatePause(); updateMetrics();
   if (lessonPreview?.isOpen()) lessonPreview.render();
   if (currentView === 'public' && $('public-detail')?.hidden) loadPublicBooks();
   atmosphere.friends();
   if (finished) { paintResult?.(); if (hintKey) setHint(...hintKey); return; }
   ++translationRun; sentenceTranslations = passageWithEdits(lesson());
+  if (unprepared?.lessonId === lesson().id && unprepared.code === language.value) prepareFullTranslation(unprepared.sentences, unprepared.code, unprepared.lessonId);
   render(); updatePause(); if (paused) setHint('hint.paused');
   if (mode === 'article' && translatable(lesson()) && !sentenceTranslations) prepareTranslation();
   else if (mode === 'word' && (translatable(lesson()) || retryWords)) translateWord(lesson(), currentWords()[wordIndex][0], language.value);
@@ -1373,6 +1376,8 @@ globalThis.document?.addEventListener?.('keydown', event => {
   }
   // From the result the next step back is the world.
   if (event.key === 'Escape' && !event.repeat && finished && currentView === 'practice') { event.preventDefault(); goWorld(); return; }
+  // The space or Enter after the last sentence, pressed out of habit, comes when the result is already there. It neither scrolls it away nor goes on.
+  if (finished && currentView === 'practice' && [' ', 'Enter'].includes(event.key) && resultKeys && resultKeys.next !== resumeEarly && globalThis.document.activeElement === result && performance.now() - lastKeyAt < 600) { event.preventDefault(); return; }
   if (finished && currentView === 'practice' && event.key === 'Enter' && resultKeys && !globalThis.document.activeElement?.matches?.('input,textarea,select,button,summary,a,[contenteditable]')) {
     event.preventDefault(); (event.shiftKey ? resultKeys.again : resultKeys.next)(); return;
   }
@@ -1515,7 +1520,7 @@ async function reviewDue(button, message, closed) {
   // The reader may have gone to another page while the meanings came.
   if (!asked && currentView === from) practiceNotebook('word', true);
 }
-$('notebook-due')?.addEventListener('click', event => reviewDue(event.currentTarget, 'notebook-message', () => $('notebook-due')?.focus()));
+$('notebook-due')?.addEventListener('click', event => reviewDue(event.currentTarget, 'notebook-message', () => ($('notebook-due')?.disabled ? $('notebook-words') : $('notebook-due'))?.focus()));
 // The short texts of the house, easiest first; whoever is new starts with them, and after the last comes a whole book.
 const STORIES = ['coffee', 'meeting', 'library', 'morning', 'garden', 'journey', 'inner-voice'];
 // A story that has been read is passed over, so the chair goes on to the next.
@@ -1654,7 +1659,7 @@ async function keepImported(item, message, from) {
   if (!saveCustom(item, message, false)) return false;
   announce(t('import.done', { title:item.title }), 5000); if (['world', 'shelf'].includes(currentView)) renderMyShelf(); return true;
 }
-let prefetchRun = 0, unprepared = null;
+let prefetchRun = 0, unprepared = null, preparing = null;
 function prepareFullTranslation(sentences, code, lessonId = lesson().id) {
   const run = ++prefetchRun, panel = $('translation-progress'), label = $('translation-progress-text'), retry = $('translation-retry');
   const title = lessons.find(item => item.id === lessonId)?.title || '';
@@ -1663,7 +1668,7 @@ function prepareFullTranslation(sentences, code, lessonId = lesson().id) {
   if (label) label.textContent = describe({done:0, total:new Set(sentences.filter(Boolean)).size});
   if (retry) retry.hidden = true;
   // Once the text has been open, opening another one ends its preparation, as does another language. It goes on when the text is opened again.
-  let opened = false; unprepared = null;
+  let opened = false; unprepared = null; preparing = { sentences, code, lessonId };
   const wanted = () => {
     const here = activeSettings?.id === lessonId, on = run === prefetchRun && language.value === code && ((opened ||= here) === here);
     if (!on && run === prefetchRun) unprepared = { sentences, code, lessonId };
@@ -1683,6 +1688,7 @@ function prepareFullTranslation(sentences, code, lessonId = lesson().id) {
     }
   }, wanted).then(complete => {
     if (run !== prefetchRun) return;
+    if (complete) preparing = null;
     if (panel) panel.hidden = complete;
     if (retry) { retry.hidden = complete; retry.onclick = () => prepareFullTranslation(sentences, code, lessonId); }
   });
@@ -2387,8 +2393,8 @@ function practicePublicBook(id, item) {
   }
   if (!saveProgress()) { if ($('public-detail-message')) $('public-detail-message').textContent = t('notice.storageFail'); return; }
   lessonSelect.value = String(index); updateSections(); pickerPage = 0; mode = 'article'; loadPractice();
-  showView('practice'); currentView = 'practice';
-  lessonPreview?.open(index, false);
+  // Opened before its page is shown, as from the shelf, so it lies closed and its cover can take the focus.
+  lessonPreview?.open(index, false); showView('practice'); currentView = 'practice'; if (adrift()) $('book-open')?.focus({ preventScroll:true });
   trail.to('practice');
 }
 let communityInfo = null, detailBook = null;
@@ -3057,6 +3063,8 @@ let clicked = null; globalThis.document?.addEventListener?.('click', event => {
   const on = event.target.closest?.('dialog,#world-ring,#wardrobe,#public-detail,#lesson-chooser,#result,main>.view') || null;
   if (event.detail < 2) clicked = on; else if (on !== clicked || event.target.closest?.('#carried,#book-contents')) { event.preventDefault(); event.stopImmediatePropagation(); }
 }, true);
+// In a low window the bar comes back as soon as the text is pressed and moves it from under the pointer: the click is still for the text.
+globalThis.document?.addEventListener?.('click', event => { if (event.detail === 1 && pressed?.isConnected && pressed.closest?.('#typing-stage') && !event.target.closest?.('#typing-stage') && !globalThis.getSelection?.().toString()) pressed.click?.(); });
 globalThis.document?.addEventListener?.('click', event => { if (event.detail < 2 && pressed === event.target && currentView !== 'world' && !atmosphere.reading() && [document.documentElement, document.body, $('main-content')].includes(event.target)) goWorld(); });
 $('brand')?.addEventListener('click', event => { event.preventDefault(); goWorld(); });
 let lastPractice;
@@ -3073,7 +3081,7 @@ updateSections();
 if (lastIndex >= 0) { $('section-mode').value = lastPractice.section || 'all'; $('passage-mode').value = lastPractice.passage || 'full'; }
 loadPractice(true, null, null, mode === 'article' && Number.isInteger(lastPractice?.passageIndex) ? lastPractice.passageIndex : null, mode === 'word' ? lastWordScope : null);
 if ($('lesson-chooser')) {
-  lessonPreview = setupLessonPreview({ select:$('preview-lesson'), start:$('preview-start'), back:$('preview-back'), preview:$('lesson-preview'), chooser:$('lesson-chooser'), practice:$('practice-content'), returnFocus:$('choose-lesson') }, () => lessons, continueReading,
+  lessonPreview = setupLessonPreview({ select:$('preview-lesson'), start:$('preview-start'), back:$('preview-back'), preview:$('lesson-preview'), chooser:$('lesson-chooser'), practice:$('practice-content'), returnFocus:$('choose-lesson') }, () => lessons, index => { if (continueReading(index) !== false) showReader(); },
     // Opening a book's page pauses the reading in progress; it is kept as it is.
     () => { holdClock(); return saveProgress(); }, () => document.createElement('option'), lessonLabel,
     { render:renderBookPage, onBack:() => $('nav-shelf')?.click(), focus:$('book-open') || $('preview-start') });

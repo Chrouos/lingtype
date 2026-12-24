@@ -500,6 +500,12 @@ class FileImportTests(unittest.TestCase):
         with patch.object(importers, 'MAX_UNZIPPED', 0):
             with self.assertRaises(ValueError): extract_file('big.docx', bomb)
 
+    def test_subtitles_leave_out_positions_and_take_long_recordings(self):
+        placed = '1\n0:00:01,000 --> 0:00:02,000\n{\\an8}Up here.\n\n2\n0:00:03,000 --> 0:00:04,000\n{\\pos(1,2)\\b1}Down {here}.\n'
+        self.assertEqual(extract_file('clip.srt', placed.encode())['text'], 'Up here. Down {here}.')
+        again = 'WEBVTT\n\n100:00:01.000 --> 100:00:02.000\nHello.\n\n100:00:01.000 --> 100:00:02.000\nHello.\n'
+        self.assertEqual(extract_file('clip.vtt', again.encode())['text'], 'Hello.')
+
     def test_subtitles_leave_out_lines_that_are_only_sounds(self):
         def read(*cues, kind='srt'):
             return extract_file('a.' + kind, ''.join(f'{i}\n00:00:{i:02},000 --> 00:00:{i:02},900\n{cue}\n\n'.replace(',', ',' if kind == 'srt' else '.') for i, cue in enumerate(cues)).encode())['text']
@@ -655,6 +661,7 @@ class WebAndYoutubeTests(unittest.TestCase):
         cues, spoken = [{'text': text, 'start': i, 'duration': 1} for i, text in enumerate(('Well...I am not sure.', 'Really?You said yes.'))], [{'text': text, 'start': i / 2, 'duration': .5} for i, text in enumerate(('嗯。', '不確定。', '真的？', '你說好。'))]
         self.assertEqual(list(importers.align_translations(cues, spoken)), ['Well...', 'Really?'])
         self.assertEqual(importers.typeable('A 2×3 of ﬁlms'), 'A 2x3 of films')
+        self.assertEqual(importers.typeable('a well\u2010known, non\u2011breaking one; it\u00b4s and it\u02bcs'), "a well-known, non-breaking one; it's and it's")
 
     def test_other_scripts_in_a_host_name_and_bad_addresses(self):
         self.assertEqual(importers.request_url('https://Bücher.example:8080/ä?ö'), 'https://xn--bcher-kva.example:8080/%C3%A4?%C3%B6')

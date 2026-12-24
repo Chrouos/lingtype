@@ -693,9 +693,12 @@ class PublicLibrary:
         owner_hash, now = _home_owner(owner_key), datetime.now(timezone.utc).isoformat()
         if not isinstance(characters, list) or len(characters) > MAX_CHARACTERS: raise ValueError(f'最多 {MAX_CHARACTERS} 個角色。')
         if chosen is not None and (type(chosen) is not int or not 0 <= chosen < len(characters)): raise ValueError('角色資料無效。')
-        rows = []
+        rows, numbers = [], set()
         for index, one in enumerate(characters):
             if not isinstance(one, dict): raise ValueError('角色資料無效。')
+            number = one.get('number', index)
+            if type(number) is not int or not 0 <= number < MAX_CHARACTERS or number in numbers: raise ValueError('角色資料無效。')
+            numbers.add(number)
             name, line, does, book = one.get('name'), one.get('line', ''), one.get('does'), one.get('bookId') or ''
             if not isinstance(name, str) or not printable(name).strip(): raise ValueError('角色需要名字。')
             line = ' '.join(printable(line).split()) if isinstance(line, str) else None
@@ -703,8 +706,9 @@ class PublicLibrary:
             if not isinstance(one.get('look'), str) or not LOOK.fullmatch(one['look']): raise ValueError('人物外觀無效。')
             if not isinstance(does, list) or not 1 <= len(does) <= 2 or any(kind not in EMOTES for kind in does): raise ValueError('角色動作無效。')
             if not isinstance(book, str) or book and not VISITOR.fullmatch(book): raise ValueError('書籍資料無效。')
-            # The same place in the list keeps its ID, so an edit does not escape earlier reports.
-            identifier = hashlib.sha256(f'{owner_hash}:{index}'.encode()).hexdigest()[:16]
+            # The same number keeps its ID, so an edit does not escape earlier reports and nobody else inherits them.
+            # There are only a few numbers, so making a character anew does not shake reports off for long either.
+            identifier = hashlib.sha256(f'{owner_hash}:{number}'.encode()).hexdigest()[:16]
             rows.append((identifier, owner_hash, reader_name(name), one['look'], line, ' '.join(does), book, now, int(chosen in (None, index))))
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN IMMEDIATE')

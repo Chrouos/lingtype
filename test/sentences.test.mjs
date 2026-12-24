@@ -57,6 +57,7 @@ test('typographic punctuation becomes what a keyboard types', async () => {
   const { typeable } = await import('../site/sentences.mjs');
   assert.equal(typeable('\u201cDon\u2019t stop\u2014ever\u2026\u201d she said\u00a0softly.'), '"Don\'t stop-ever..." she said softly.');
   assert.equal(typeable('plain text'), 'plain text');
+  assert.equal(typeable('a well\u2010known, non\u2011breaking one; it\u00b4s and it\u02bcs'), "a well-known, non-breaking one; it's and it's");
 });
 
 test('one letter left out or too many counts once, and what follows is right again', () => {

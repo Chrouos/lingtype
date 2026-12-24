@@ -51,3 +51,10 @@ test('brackets never closed are read in one pass', () => {
   for (const unit of ['[', '(', '- ', '\u200e', '[a]', '[a', '>>', '\u266a ', '[\n']) parseSubtitles(cues(unit.repeat(60000 / unit.length) + 'x'));
   assert.ok(process.cpuUsage().user - started < 3e6);
 });
+test('positions carried over from other formats are left out, words in braces are not', () => {
+  assert.equal(parseSubtitles(cues('{\\an8}Up here.', '{\\pos(1,2)\\b1}Down {here}.')), 'Up here.\n\nDown {here}.');
+});
+test('hours may have one digit, or three', () => {
+  assert.equal(parseSubtitles('1\n1:00:05,000 --> 1:00:06,000\nHello.'), 'Hello.');
+  assert.equal(parseSubtitles('WEBVTT\n\n100:00:01.000 --> 100:00:02.000\nHello.\n\n100:00:01.000 --> 100:00:02.000\nHello.'), 'Hello.');
+});

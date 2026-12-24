@@ -54,7 +54,10 @@ export function createRelay({ get, t, send, hushed = () => false, meaning = asyn
   function paint(next, visible) {
     // Out of a game that still goes on without having left it: that is said, not just shown by an empty place.
     // What is told paints again, so by then this has to be the game as it is.
-    const before = game; game = next; if (before?.id !== next?.id) silent = 0; if (next && next.me === null && closed === next.id && next.phase !== 'done') closed = null; if (game?.phase === 'done') pay(game);
+    const before = game; game = next; if (before?.id !== next?.id) silent = 0; if (next && next.me === null && closed === next.id && next.phase !== 'done') closed = null;
+    // Whoever has come back to a game is in it like anyone else.
+    if (next && left === next.id && before?.id === next.id && before.me === null && next.me !== null) left = null;
+    if (game?.phase === 'done') pay(game);
     if (next && before?.id === next.id && before.me !== null && next.me === null && left !== next.id) away();
     // One that waited too long to begin is put away by the server. One in the middle ends when the server starts afresh, or when nobody types any more.
     if (!next && before && before.phase !== 'done' && before.me !== null && left !== before.id) lapsed(before);

@@ -30,7 +30,9 @@ try {
   await press(ben, '#nav-world'); await pause(300); await ben.hold('KeyS', 250); await ben.wait(() => document.querySelector('[data-thing="self"]'), 'on foot');
   // One opens it, everyone in the place hears of it, and it starts with two.
   await press(ann, '#world-ring [data-relay]'); await ann.wait(() => !document.getElementById('relay').hidden, 'the panel'); assert.equal(await ann.page.eval(() => document.querySelector('[data-relay-act="start"]').disabled), true, 'not alone');
-  await ben.wait(() => /Ann.*打字接力/.test(document.getElementById('lead').textContent) && !document.getElementById('lead').hidden, 'is told'); await ben.page.eval(() => document.getElementById('lead').click());
+  await ben.wait(() => /Ann.*打字接力/.test(document.getElementById('lead').textContent) && !document.getElementById('lead').hidden, 'is told');
+  // News that comes while the button is held down does not take the press away.
+  const held = await ben.page.eval(() => { const box = document.querySelector('#lead span').getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; }); for (const [type, wait] of [['mouseMoved', 0], ['mousePressed', 2600], ['mouseReleased', 0]]) { await ben.page.send('Input.dispatchMouseEvent', { type, x:held[0], y:held[1], button:type === 'mouseMoved' ? 'none' : 'left', clickCount:type === 'mouseMoved' ? 0 : 1 }); await pause(wait); }
   await ann.wait(() => document.querySelector('[data-relay-act="start"]')?.disabled === false, 'Ben is in'); await ann.shot('r1-lobby'); await press(ann, '[data-relay-act="start"]');
   const at = await ben.page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => /我/.test(node.querySelector('.tag-name')?.textContent) && node.dataset.thing.startsWith('seat:cafe')).dataset.thing);
   const pieces = (await (await fetch(`${base}api/places/cafe/sync`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor:'e'.repeat(32), look:'000000', seat:null }) })).json()).relay.pieces.map(piece => piece.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[‒–—―]/g, '-').replace(/…/g, '...')); assert.ok(pieces.length > 2);
