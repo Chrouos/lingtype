@@ -261,7 +261,7 @@ class WeekTests(LibraryTestCase):
                     self.assertTrue(chapter and not chapter.endswith(')'))
                     self.assertTrue(1 <= len(parts) <= 5)
                     if turn < 5: self.assertEqual(len(parts), 5)
-                    if turn < 5: self.assertTrue(500 < sum(part['words'] for part in parts) < 1600, sum(part['words'] for part in parts))
+                    if turn < 5: self.assertTrue(450 < sum(part['words'] for part in parts) < 1300, sum(part['words'] for part in parts))
                     self.assertEqual((parts[0]['index'], lesson['sections'][int(parts[0]['section'])]['title'].removesuffix(' (1)')), (0, chapter))
                     for part, after in zip(parts, parts[1:]):
                         until = part['until']

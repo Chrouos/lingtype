@@ -1,4 +1,5 @@
 // Interface text follows the selected translation language.
+import marginWords from './margin-words.mjs';
 export const languages = ['zh', 'ja', 'ko'];
 export const htmlLang = { zh:'zh-Hant', ja:'ja', ko:'ko' };
 export const dateLocale = { zh:'zh-TW', ja:'ja-JP', ko:'ko-KR' };
@@ -329,6 +330,8 @@ export const messages = {
     'result.pickStorage':'저장할 수 없어 단어는 이번에만 유지됩니다.', 'figure.page':'{n}페이지', 'figure.pageLoading':'페이지를 불러오는 중…', 'figure.pageMissing':'이 브라우저에 원본 PDF가 없어 페이지를 표시할 수 없습니다.', 'figure.pageFail':'이 페이지를 표시할 수 없습니다. PDF가 손상되었을 수 있습니다.', 'figure.strip':'이 장의 그림과 표', 'figure.enlarge':'클릭하여 확대', 'figure.original':'원본 이미지 열기', 'figure.close':'닫기', 'figure.panel':'논문 그림과 표', 'figure.figure':'그림', 'figure.table':'표', 'source.link':'원문', 'source.original':'자체 제작 교재', 'source.innerVoice':'Ethan Kross의 TED 강연 주제를 바탕으로 새로 쓴 글이며, 영상의 녹취록이 아닙니다', 'source.license':'원문 라이선스 참조',
   },
 };
+
+for (const language of languages) Object.assign(messages[language], marginWords[language]);
 
 export function pickLanguage(stored, browser = '') {
   if (languages.includes(stored)) return stored;
