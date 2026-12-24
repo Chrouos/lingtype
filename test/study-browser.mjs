@@ -21,7 +21,11 @@ try {
   await click('.thing.seat'); await wait(() => document.querySelector('[data-task]'), 'what to do today'); await wait(() => !document.getElementById('focus-clock').hidden, 'the clock');
   assert.match(await text('#focus-clock'), /專注中\d\d:\d\d 後休息/); assert.match(await text('#focus-clock'), /1 人一起/);
 
-  await click('#focus-clock'); assert.match(await text('#world-ring'), /每個整點和半點/, 'the clock explains itself'); assert.match(await text('.ring-people'), /Bea/); await click('[data-give="cheer"]'); await wait(() => /送出了/.test(document.querySelector('.ring-people').textContent), 'given from the list'); await pause(300);
+  await click('#focus-clock');
+  { const [ring, talk, clock, wide] = await page.eval(() => [...['world-ring', 'talk', 'focus-clock'].map(id => { const { left, right, top, bottom } = document.getElementById(id).getBoundingClientRect(); return { left, right, top, bottom }; }), innerWidth]);
+    if (wide > 900) { assert.ok(ring.left > wide / 2 && ring.right <= wide, 'at the side, not over the people'); assert.ok(ring.bottom <= talk.top && ring.top >= clock.bottom, 'clear of the talk and the clock'); }
+    await click('[data-away]'); assert.ok(await page.eval(() => document.getElementById('world-ring').hidden && document.activeElement.id === 'focus-clock'), 'closed, back at the clock'); await click('#focus-clock'); }
+  assert.match(await text('#world-ring'), /每個整點和半點/, 'the clock explains itself'); assert.match(await text('.ring-people'), /Bea/); await click('[data-give="cheer"]'); await wait(() => /送出了/.test(document.querySelector('.ring-people').textContent), 'given from the list'); await pause(300);
   assert.equal((await place('sync', { ...friend })).gifts[0].kind, 'cheer'); await place('sync', { ...friend, got:Date.now() + 1000 }); await shot('clock'); await click('#focus-clock'); assert.equal(await page.eval(() => document.getElementById('world-ring').hidden), true);
   await page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => /我/.test(node.textContent)).click());
 
