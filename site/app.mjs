@@ -34,6 +34,7 @@ import { createPublicShelf } from './public-shelf.mjs';
 import { createParlour } from './parlour.mjs';
 import { createCast } from './cast.mjs';
 import { createPurse, LOOK, ROOM, WARES } from './purse.mjs';
+import { levelOf } from './level.mjs';
 import { firstPaint, firstPlace } from './decor.mjs';
 import { createShop } from './shop.mjs';
 import { picture } from './pixels.mjs';
@@ -116,7 +117,16 @@ const look = {
 const purse = createPurse({ storage:local, chars:readCompanion(storage).chars, today:dayKey, paint:firstPaint(visitor), place:firstPlace(visitor) });
 let earned = 0, sitting = { ms:0, chars:0 };
 const petName = () => t(`ware.${purse.pet}`);
-function paintPurse() { const box = $('purse'); if (box) box.innerHTML = `${picture('coin')}<b>${purse.coins.toLocaleString(dateLocale[language.value])}</b>`; }
+// Whoever read a great deal before there were coins keeps the level that reading gave them.
+const standing = () => levelOf(Math.max(purse.xp, readCompanion(storage).chars));
+let reached = standing().level;
+// Who the reader is and how far they have come.
+function hero() { const days = Object.values(readActivity(storage)).filter(day => day.ms > 0); return { name:readerName(), look:look.read(), ...standing(), coins:purse.coins, days:days.length, minutes:Math.floor(days.reduce((sum, day) => sum + day.ms, 0) / 60000) }; }
+function paintPurse() { grown(); const box = $('purse'); if (box) box.innerHTML = `${picture('coin')}<b>${purse.coins.toLocaleString(dateLocale[language.value])}</b>`; }
+function grown() {
+  const { level } = standing(); if (level > reached) { reached = level; waitingNews.push(t('level.up', { n:level })); globalThis.setTimeout(() => { tellNews(); home.grown(); }, 0); }
+  globalThis.setTimeout(() => home.plate(), 0);
+}
 function reward(kind, id) {
   const coins = purse.reward(kind, id); if (!coins) return;
   paintPurse(); waitingNews.push(t(`coins.${kind}`, { n:coins })); tellNews();
@@ -137,7 +147,7 @@ function carrying() {
   if (!carried.of) { const item = [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(Boolean), first = !item && firstStory(); if (item) carried = carriedFrom(item); else if (first) return { ...carriedFrom(first), typing:false }; }
   return { ...carried, typing:Boolean(reading && started !== null && !paused && !finished) };
 }
-const company = createCompany({ visitor, name:readerName, look:look.read, carrying, where:() => home.where(), pet:() => purse.pet, heard:words => home.heard(words), gone:one => home.gone(one), given:gift => home.given(gift), changed:() => home.changed() });
+const company = createCompany({ visitor, name:readerName, look:look.read, carrying, where:() => home.where(), pet:() => purse.pet, level:() => standing().level, heard:words => home.heard(words), gone:one => home.gone(one), given:gift => home.given(gift), changed:() => home.changed() });
 // What friends find in the reader's living room.
 const parlour = createParlour({ storage:local, describe() {
   const days = Object.values(readActivity(storage)).filter(day => day.ms > 0), companion = readCompanion(storage);
@@ -149,7 +159,7 @@ const cast = createCast({ get:$, t, storage:local, look, visitor, changed:() => 
   return [...Object.keys(owners).filter(id => BOOK_ID.test(id)).map(id => ({ id, title:titles.get(id) || id.slice(0, 8), own:true })), ...[...titles].filter(([id]) => !owners[id]).map(([id, title]) => ({ id, title, own:false }))];
 } });
 const home = createHome({ get:$, t, language:() => language.value, atmosphere, company, cast, parlour, acts:{
-  petName, choices:purse.choices, trying:() => shopkeeper.look(), shopSpot:() => shopkeeper.spot(),
+  petName, hero, choices:purse.choices, trying:() => shopkeeper.look(), shopSpot:() => shopkeeper.spot(),
   room:() => purse.room, owned:() => WARES.filter(({ id, kind }) => [...ROOM, 'piece'].includes(kind) && purse.owns(id)), arrange(place) { purse.arrange(place); redecorated(); }, fit(set) { purse.fit(set); redecorated(); },
   paint(value, wall) { purse.paint(value, wall); redecorated(); }, use(id) { purse.use(id); redecorated(); },
   furniture() { $('nav-shop')?.click(); shopkeeper.open('furniture'); },
@@ -1262,7 +1272,7 @@ function renderHistory() {
   const board = $('board'); if (!board) return;
   const locale = dateLocale[language.value], record = readActivity(storage), items = readHistory(storage), companion = readCompanion(storage);
   const history = items.map(item => `<li><i aria-hidden="true"></i><div><b>${escapeHtml(item.title)}</b><small>${escapeHtml([new Date(item.date).toLocaleDateString(locale), t(item.mode === 'word' ? 'mode.word' : 'mode.article'), formatTime(Number(item.seconds) || 0)].join(' · '))}</small></div><span class="log-score">${Number(item.wpm) || 0}<small> WPM</small></span><span class="log-score">${item.mode === 'article' ? `${Number(item.accuracy) || 0}%` : escapeHtml(t('history.errors', { n:Number(item.errors) || 0 }))}</span></li>`).join('');
-  board.innerHTML = boardHtml({ t, number:value => value.toLocaleString(locale), name:readerName(), chars:companion.chars, bestStreak:longestStreak(record), summary:activitySummary(record), goal:companion.goal,
+  board.innerHTML = boardHtml({ t, number:value => value.toLocaleString(locale), name:readerName(), xp:Math.max(purse.xp, readCompanion(storage).chars), chars:companion.chars, bestStreak:longestStreak(record), summary:activitySummary(record), goal:companion.goal,
     known:notebook.filter(entry => entry.recalled).length, words:notebook.length, quests:questsHtml(), signatures:signaturesHtml({ signed:readSigned(storage), face:faceHtml, t, index:Math.max(0, ['zh', 'ja', 'ko'].indexOf(language.value)) }), history, day:activityTip, minutes:activityMinutes });
 }
 const activityMinutes = ms => ms > 0 && ms < 60000 ? '<1' : String(Math.round(ms / 60000));

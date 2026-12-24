@@ -33,6 +33,7 @@ SAY_SECONDS = 1.5
 # What can be given to somebody. It is kept for them until their page has fetched it, for that may be in the background.
 GIFTS = ('cheer', 'tea', 'heart')
 MAX_GIFTS = 30
+MAX_LEVEL = 999
 GIFT_SECONDS = 10
 # Distances in the world, as the pages measure them (site/grounds.mjs): how far away people are seen and heard.
 EDGE = 600
@@ -97,6 +98,7 @@ class Sitter:
     near: str = ''  # the place a walker is standing in
     task: str = ''
     mood: str = ''
+    level: int = 0  # as their own page counts it; 0 is unknown
     began: float = 0  # when they took up the task
     gifts: deque = field(default_factory=lambda: deque(maxlen=MAX_GIFTS))
     gift: int = 0  # the number of the last one
@@ -146,7 +148,7 @@ class Places:
             afoot = [self.sitters[who].near for who in self.rooms[TOWN, ''].seats.values()]
             return {'places':{place:len(self.rooms[place, ''].seats) + afoot.count(place) for place in PUBLIC}}
 
-    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to='', address='', x=None, z=None, turn=0, pet='', invite='', near='', task='', mood='', got=0):
+    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to='', address='', x=None, z=None, turn=0, pet='', invite='', near='', task='', mood='', got=0, level=0):
         """Heartbeat and poll in one: sit, walk or go away, and see who is about."""
         _check_visitor(visitor)
         if seat is not None and (type(seat) is not int or not 0 <= seat < SEATS): raise ValueError('座位無效。')
@@ -161,6 +163,7 @@ class Places:
         if not isinstance(to, str) or to and not SITTING.fullmatch(to): raise ValueError('對象無效。')
         if (x is None) != (z is None) or x is not None and not (_number(x, EDGE) and _number(z, EDGE)) or not _number(turn, 1000): raise ValueError('位置無效。')
         if type(got) is not int or got < 0: raise ValueError('訊息位置無效。')
+        if type(level) is not int or not 0 <= level <= MAX_LEVEL: raise ValueError('等級無效。')
         if task and task not in TASKS or mood and mood not in MOODS: raise ValueError('正在做的事或心情無效。')
         if not isinstance(pet, str) or pet and not ROOM['pet'].fullmatch(pet): raise ValueError('寵物無效。')
         # Where in which book someone is asked to come and read along.
@@ -201,6 +204,7 @@ class Places:
             if sitter:
                 sitter.name, sitter.look, sitter.book, sitter.title, sitter.typing, sitter.at, sitter.of, sitter.status, sitter.note, sitter.to, sitter.seen = name, look, book_id, title, typing, at, of, status, note, to, now
                 sitter.x, sitter.z, sitter.turn, sitter.pet, sitter.invite, sitter.near = x, z, turn, pet, invite, near if near in PUBLIC else ''
+                sitter.level = level
                 while sitter.gifts and sitter.gifts[0]['n'] <= got: sitter.gifts.popleft()
                 if to and status in GIFTS: self._give(sitter, to, status, now)
                 if sitter.task != task: sitter.began = now
@@ -407,7 +411,7 @@ class Places:
         last = self._last(room)
         # A number above the last one is from before a restart.
         if after > last: after = 0
-        def shown(p): return {'id':p.id, 'seat':p.seat, 'name':p.name, 'look':p.look, 'bookId':p.book, 'title':p.title, 'typing':p.typing, 'at':p.at, 'of':p.of, 'status':p.status, 'note':p.note, 'task':p.task, 'mood':p.mood, 'minutes':int((self.clock() - p.began) // 60) if p.task else 0, 'to':p.to, 'invite':p.invite if you and (p is you or p.to == you.id) else ''}
+        def shown(p): return {'id':p.id, 'seat':p.seat, 'name':p.name, 'look':p.look, 'bookId':p.book, 'title':p.title, 'typing':p.typing, 'at':p.at, 'of':p.of, 'status':p.status, 'note':p.note, 'task':p.task, 'mood':p.mood, 'level':p.level, 'minutes':int((self.clock() - p.began) // 60) if p.task else 0, 'to':p.to, 'invite':p.invite if you and (p is you or p.to == you.id) else ''}
         state = {'you':you.id if you else None, 'seat':you.seat if you else None, 'taken':taken, 'gifts':list(you.gifts) if you else [],
                  'people':[] if place == TOWN else [shown(self.sitters[who]) for _, who in sorted(room.seats.items())],
                  'messages':sorted(self._heard(room, you, after), key=lambda message: message['n']), 'last':last}

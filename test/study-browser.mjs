@@ -3,19 +3,22 @@ import assert from 'node:assert/strict';
 import { Browser } from './helpers/browser.mjs';
 const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8791/', shots = process.env.STUDY_SHOTS, pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 // The page's clock is set so that its round is where the check needs it.
-const clock = { source:`{ const real = Date.now.bind(Date), round = 30 * 60000; let ahead = 0; window.roundTo = minutes => { ahead += (minutes * 60000 - (real() + ahead) % round + round) % round; }; Date.now = () => real() + ahead; roundTo(2); }` };
+const clock = { source:`{ const real = Date.now.bind(Date), round = 30 * 60000; let ahead = 0; window.roundTo = minutes => { ahead += (minutes * 60000 - (real() + ahead) % round + round) % round; }; Date.now = () => real() + ahead; roundTo(2); }
+// A few coins from before: one more round is enough for the second level.
+try { if (!localStorage.getItem('lingtype-purse')) localStorage.setItem('lingtype-purse', JSON.stringify({ coins:5, rest:0, owned:[], paid:[], pet:'cat', room:{ chairs:'chairs', rug:'rug', wall:'wall' } })); } catch { /* not a page yet */ }` };
 const browser = await Browser.launch();
 try {
   const page = await browser.newPage(); await page.send('Page.addScriptToEvaluateOnNewDocument', clock); await page.setViewport({ width:1280, height:800 });
   const wait = async (check, what, ...more) => { for (let i = 0; i < 100; i++) { if (await page.eval(check, ...more)) return; await pause(100); } assert.fail(what); };
   const shot = name => shots ? page.screenshot({ path:`${shots}/${name}.png` }) : null, click = selector => page.eval(selector => document.querySelector(selector).click(), selector), text = selector => page.eval(selector => document.querySelector(selector)?.textContent ?? '', selector);
-  const friend = { visitor:'d'.repeat(32), room:'', seat:1, name:'Bea', look:'124103', task:'draw', mood:'happy', note:'a cat', x:308, z:-117, after:0 };
+  const friend = { level:7, visitor:'d'.repeat(32), room:'', seat:1, name:'Bea', look:'124103', task:'draw', mood:'happy', note:'a cat', x:308, z:-117, after:0 };
   const place = (action, body) => fetch(`${base}api/places/classroom/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) }).then(response => response.json());
   const mine = state => state.people.find(person => person.id !== state.you);
   await place('sync', friend);
   await page.goto(base, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built || document.documentElement.hasAttribute('data-plain'), 'the world is there'); await pause(1500);
   await click('[data-thing="balloon"]'); await wait(() => document.querySelector('[data-thing="ground:classroom"]'), 'the map'); await pause(1200); await click('[data-thing="ground:classroom"]');
   await wait(() => /Bea/.test(document.querySelector('[data-thing="seat:classroom:1"]')?.textContent), 'a friend at work');
+  assert.equal(await text('[data-thing="seat:classroom:1"] .tag-level'), 'Lv 7'); assert.equal(await text('#plate small'), 'Lv 1');
   assert.match(await text('[data-thing="seat:classroom:1"] .tag-task'), /畫畫 · 0 分鐘/); assert.ok(await page.eval(() => document.querySelector('[data-thing="seat:classroom:1"] .tag-note svg')), 'with a mood');
   assert.equal(await page.eval(() => document.getElementById('focus-clock').hidden), true, 'no clock before one sits');
   await click('.thing.seat'); await wait(() => document.querySelector('[data-task]'), 'what to do today'); await wait(() => !document.getElementById('focus-clock').hidden, 'the clock');
@@ -48,7 +51,9 @@ try {
   assert.match(await page.eval(() => document.getElementById('talk-text').placeholder), /專注中/);
   await place('sync', friend); await page.eval(() => roundTo(24.96)); await wait(() => /休息/.test(document.getElementById('focus-clock').textContent), 'the break');
   await wait(() => /收到 1 個鼓勵.*休息 5 分鐘/.test(document.getElementById('home-message').textContent), 'said once, with what was given'); assert.match(await text('#talk-log'), /Done soon/, 'now it is heard'); await pause(900); await shot('rest');
-  assert.equal(await text('#purse b'), '5', 'the round is paid for');
+  assert.equal(await text('#purse b'), '10', 'the round is paid for');
+  await wait(() => document.querySelector('#plate small').textContent === 'Lv 2', 'and brings the next level'); await click('#plate'); assert.match(await text('#world-ring'), /等級 2 · 見習讀者.*經驗 50 \//); await click('[data-away]');
+  assert.equal(await page.eval(() => document.activeElement.id), 'plate');
   assert.equal(mine(await place('sync', friend)).status, 'stretch');
 
   // Who sits down in the break is told when it goes on, and nobody is together with themselves alone.

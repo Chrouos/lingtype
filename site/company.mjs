@@ -8,7 +8,7 @@ const CLOSED = 'home', HEARD_FOR = 9000;
 // Farther off than this somebody may have run out of sight before the next news.
 const NEARBY = 80;
 
-export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', heard = () => {}, gone = () => {}, given = () => {}, changed }) {
+export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', level = () => 0, heard = () => {}, gone = () => {}, given = () => {}, changed }) {
   let place = null, room = '', seat = null, status = 'book', note = '', task = '', mood = '', began = 0, got = 0, to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null;
   // People whose words the reader would rather not see, for as long as this page is open.
   const quiet = new Set(), words = new Map(), noted = new Map(), log = [];
@@ -35,9 +35,9 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     clearTimeout(timer); if (!place) return;
     const mine = ++run, asked = last, moves = moved;
     // A living room whose door is shut is the reader's alone.
-    if (place === 'home' && !room) { you = 'me'; people = seat === null ? [] : [{ ...carrying(), id:you, seat, name:name(), look:look(), status, note, ...doing(), to }]; problem = ''; changed(); return; }
+    if (place === 'home' && !room) { you = 'me'; people = seat === null ? [] : [{ ...carrying(), id:you, seat, name:name(), look:look(), level:level(), status, note, ...doing(), to }]; problem = ''; changed(); return; }
     try {
-      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, task, mood, got, to, invite, pet:pet(), after:last ?? 0, ...spot(), ...carrying() }); if (mine !== run) return;
+      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, task, mood, got, to, invite, pet:pet(), level:level(), after:last ?? 0, ...spot(), ...carrying() }); if (mine !== run) return;
       // Too many requests from one address: whoever already has the seat keeps it and asks again a little later.
       if (response.status === 429) { if (seat === null || seat !== held) { seat = you = held = null; people = []; } problem = 'place.busy'; changed(); timer = setTimeout(sync, 15000); return; }
       if (!response.ok) throw new Error();
@@ -55,7 +55,7 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     } catch {
       if (mine !== run) return;
       // Without the server the seat still holds, alone.
-      if (seat !== null) { you ||= 'me'; people = [{ ...people.find(person => person.id === you), ...carrying(), id:you, seat, name:name(), look:look(), status, note, ...doing() }]; } else people = []; around = [];
+      if (seat !== null) { you ||= 'me'; people = [{ ...people.find(person => person.id === you), ...carrying(), id:you, seat, name:name(), look:look(), level:level(), status, note, ...doing() }]; } else people = []; around = [];
       problem = 'place.offline';
     }
     changed(); timer = setTimeout(sync, pace());

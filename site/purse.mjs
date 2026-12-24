@@ -45,7 +45,10 @@ export function createPurse({ storage, chars = 0, today, paint = '0000', place =
   if (fresh && state.coins) save(state);
   const owns = id => wareOf(id)?.price === 0 || state.owned.includes(id);
   return {
-    get coins() { return state.coins; }, get pet() { return state.pet; }, get room() { return { ...state.room }; }, owns,
+    get coins() { return state.coins; },
+    // All that was ever earned, counted in letters.
+    get xp() { return (state.coins + state.owned.reduce((sum, id) => sum + wareOf(id).price, 0)) * CHARS_PER_COIN + state.rest; },
+    get pet() { return state.pet; }, get room() { return { ...state.room }; }, owns,
     typed(count) {
       const total = state.rest + Math.max(0, Math.round(count) || 0), coins = Math.floor(total / CHARS_PER_COIN);
       if (total !== state.rest) save({ ...state, coins:state.coins + coins, rest:total % CHARS_PER_COIN });

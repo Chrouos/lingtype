@@ -51,6 +51,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/home.mjs`、`site/house.mjs`、`site/grounds.mjs` | 世界的物件、小屋和其他地點 |
 | `site/footing.mjs` | 哪裡可以走，以及繞過東西的路 |
 | `site/studying.mjs` | 自習時可以做的事、心情，以及大家共用的專注時鐘。事情和心情的清單要和 `places.py` 一致，`test/studying.test.mjs` 會核對 |
+| `site/level.mjs` | 等級，由賺過的所有錢幣算出 |
 | `site/daylight.mjs` | 世界的日夜：一小時一天，只看時鐘，所以大家一樣 |
 | `site/tags.mjs` | 頭上名牌的排列、人多時輪流顯示，以及路上的人不要站在同一點 |
 | `site/company.mjs` | 和伺服器同步附近的人、位置和說的話 |
