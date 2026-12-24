@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { answers, sights, residents, residentsIn, seated, slotOf, weatherOf } from '../site/moment.mjs';
 import { PLACES } from '../site/home.mjs';
-import { boardHtml, levelOf, medals, needed } from '../site/board.mjs';
+import { boardHtml, medals } from '../site/board.mjs';
+import { levelOf, needed } from '../site/level.mjs';
 import { longestStreak } from '../site/activity.mjs';
 
 const texts = Object.fromEntries(readdirSync('library').filter(name => name.endsWith('.json')).map(name => { const book = JSON.parse(readFileSync(`library/${name}`, 'utf8')); return [(book.lesson ?? book).title, JSON.stringify(book)]; }));
@@ -45,7 +46,7 @@ test('the longest streak counts days in a row, over the end of a month', () => {
   assert.equal(longestStreak({ '2026-01-30':day(5), '2026-01-31':day(5), '2026-02-01':day(5), '2026-02-03':day(5), '2026-02-04':day(0) }), 3); assert.equal(longestStreak({}), 0);
 });
 test('a name on the board is shown as text', () => {
-  const none = { ms:0, chars:0, wpm:null }, html = boardHtml({ t:key => key, number:String, name:'<img src=x>', chars:0, bestStreak:0, summary:{ week:none, previousWeek:none, streak:0, active:false, days:[] }, goal:10, known:0, words:0, quests:'', history:'', day:() => '', minutes:String });
+  const none = { ms:0, chars:0, wpm:null }, html = boardHtml({ t:key => key, number:String, name:'<img src=x>', xp:0, chars:0, bestStreak:0, summary:{ week:none, previousWeek:none, streak:0, active:false, days:[] }, goal:10, known:0, words:0, quests:'', history:'', day:() => '', minutes:String });
   assert.ok(!html.includes('<img')); assert.ok(html.includes('&lt;img'));
 });
 

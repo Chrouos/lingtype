@@ -42,8 +42,8 @@ class PlacesTests(unittest.TestCase):
         bob = self.sit(B, 0, name='', book_id='f' * 32)
         self.assertEqual((ann['seat'], ann['taken'], bob['seat']), (2, False, 0))
         self.assertEqual(bob['people'], [
-            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'status':'', 'note':'', 'to':'', 'invite':'', 'task':'', 'mood':'', 'minutes':0},
-            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'status':'tea', 'note':'so funny', 'to':'', 'invite':'', 'task':'', 'mood':'', 'minutes':0}])
+            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'status':'', 'note':'', 'to':'', 'invite':'', 'task':'', 'mood':'', 'level':0, 'minutes':0},
+            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'status':'tea', 'note':'so funny', 'to':'', 'invite':'', 'task':'', 'mood':'', 'level':0, 'minutes':0}])
         self.assertNotEqual(ann['you'], bob['you'])
         for who in (A, B): self.assertNotIn(who, json.dumps(bob))
         self.assertEqual(self.places.counts(), {'places':{**dict.fromkeys(PUBLIC, 0), 'library':2}})
@@ -109,6 +109,12 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual(self.seated(), [(1, 'B')])
         self.assertEqual(self.places.counts()['places']['library'], 1)
         self.assertFalse(self.sit(C, 0)['taken'])
+
+    def test_a_level_is_shown_to_others(self):
+        self.sit(A, 0, name='Ann', level=7)
+        self.assertEqual([p['level'] for p in self.sit(B, 1, name='Bob')['people']], [7, 0])
+        for wrong in (-1, 1000, '7', True):
+            with self.assertRaises(ValueError): self.sit(A, 0, level=wrong)
 
     def test_encouragement_is_kept_until_the_page_has_fetched_it(self):
         bob = self.sit(B, 1, name='Bob')['you']
