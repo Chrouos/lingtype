@@ -9,11 +9,11 @@ const CLOSED = 'home', HEARD_FOR = 9000;
 const NEARBY = 80;
 
 export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', level = () => 0, heard = () => {}, gone = () => {}, given = () => {}, changed }) {
-  let place = null, room = '', seat = null, status = 'book', note = '', task = '', mood = '', began = 0, got = 0, to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null;
+  let place = null, room = '', seat = null, status = 'book', note = '', task = '', mood = '', began = 0, got = 0, wide = 0, to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null;
   // People whose words the reader would rather not see, for as long as this page is open.
   const quiet = new Set(), words = new Map(), noted = new Map(), log = [];
   // What was said lately, kept to be read after the words over a head are gone.
-  function put(line) { log.push({ ...line, key:`${Date.now()}-${log.length ? log.at(-1).order + 1 : 0}`, order:log.length ? log.at(-1).order + 1 : 0, at:Date.now() }); if (log.length > 100) log.shift(); }
+  function put(line) { log.push({ ...line, key:`${Date.now()}-${log.length ? log.at(-1).order + 1 : 0}`, order:log.length ? log.at(-1).order + 1 : 0, at:line.at ?? Date.now() }); if (log.length > 100) log.shift(); }
   // While somebody near is on the move, or the reader is, news is asked for more often.
   const pace = () => { const me = where(), walking = place === 'town'; return game ? 1500 : walking && me?.moving ? 1000 : around.some(one => one.seat === null) ? walking ? 1200 : 2000 : walking ? 2500 : seat === null ? 7000 : 4000; };
   function hear(messages) {
@@ -24,6 +24,10 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
       put({ id, name, text, mine:id === you }); if (id === you) note = ''; else heard({ id, name, text }); words.set(id, { text, stays:true, until:Date.now() + HEARD_FOR });
     }
     if (messages.length) setTimeout(changed, HEARD_FOR + 100);
+  }
+  // What everybody hears. Whoever has just come reads what was said to the world before, for it was said to all.
+  function widely(messages = []) {
+    for (const { n, id, name, kind, text } of messages) { if (n <= wide) continue; wide = n; if (!quiet.has(id)) put({ id, name, text, wide:kind, mine:id === you, at:Math.min(Date.now(), n) }); }
   }
   // An invitation is a wave with a page to go to.
   const invited = list => list.map(person => person.status === 'invite' ? { ...person, status:'wave', asks:person.invite } : person);
@@ -37,7 +41,7 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     // A living room whose door is shut is the reader's alone.
     if (place === 'home' && !room) { you = 'me'; people = seat === null ? [] : [{ ...carrying(), id:you, seat, name:name(), look:look(), level:level(), status, note, ...doing(), to }]; problem = ''; changed(); return; }
     try {
-      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, task, mood, got, to, invite, pet:pet(), level:level(), after:last ?? 0, ...spot(), ...carrying() }); if (mine !== run) return;
+      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, task, mood, got, wide, to, invite, pet:pet(), level:level(), after:last ?? 0, ...spot(), ...carrying() }); if (mine !== run) return;
       // Too many requests from one address: whoever already has the seat keeps it and asks again a little later.
       if (response.status === 429) { if (seat === null || seat !== held) { seat = you = held = null; people = []; } problem = 'place.busy'; changed(); timer = setTimeout(sync, 15000); return; }
       if (!response.ok) throw new Error();
@@ -47,7 +51,7 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
       const me = where(), stays = stood && me && Math.hypot(me.x - stood.x, me.z - stood.z) < 6 || seat !== null && held === seat; stood = me && { x:me.x, z:me.z };
       if (stays && data.seat === seat) { const still = new Set([...data.people, ...data.around || []].map(one => one.id)); for (const one of [...people, ...around]) if (one.id !== you && one.id !== 'me' && !still.has(one.id) && !quiet.has(one.id) && (seat !== null && people.includes(one) || words.has(one.id) && me && Math.hypot(one.x - me.x, one.z - me.z) < NEARBY) && !(one.id === to && invite.startsWith('home:'))) gone(one); }
       ({ seat, you } = data); people = invited(data.people); held = seat; around = invited(data.around || []); calls = data.calls || []; if (moves === moved) play(data.relay);
-      for (const gift of data.gifts || []) if (gift.n > got) { got = gift.n; if (!quiet.has(gift.id)) given(gift); }
+      widely(data.wide); for (const gift of data.gifts || []) if (gift.n > got) { got = gift.n; if (!quiet.has(gift.id)) given(gift); }
       // What was said before the reader came is not theirs to hear.
       // An answer that was overtaken by a later one must not turn the count back; only a new server does.
       const anew = asked !== null && data.last < asked; if (anew) newest = 0;
@@ -85,13 +89,14 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
       } catch { return false; }
     },
     // Said aloud: whoever is near hears it, and it is gone after a moment.
-    async speak(text) {
+    // Or to everybody in the world, which stands in the log alone.
+    async speak(text, all = false) {
       const said = [...text.trim()].slice(0, SAID).join(''); if (!said || !place) return false;
       if (place === CLOSED && !room) { note = ''; put({ id:you ||= 'me', name:name(), text:said, mine:true }); words.set(you, { text:said, stays:true, until:Date.now() + HEARD_FOR }); changed(); setTimeout(changed, HEARD_FOR + 100); return true; }
       try {
-        const response = await post(place, 'say', { kind:'say', text:said, after:last ?? 0 });
-        if (!response.ok) { problem = { 403:'talk.muted', 429:'talk.fast', 409:'talk.sit' }[response.status] || 'place.offline'; changed(); return false; }
-        const data = await response.json(); hear(data.messages); last = Math.max(last ?? 0, data.last); problem = ''; changed(); return true;
+        const response = await post(place, 'say', { kind:all ? 'world' : 'say', text:said, after:last ?? 0, wide });
+        if (!response.ok) { problem = { 403:'talk.muted', 429:all ? 'talk.fastWide' : 'talk.fast', 409:'talk.sit' }[response.status] || 'place.offline'; changed(); return false; }
+        const data = await response.json(); hear(data.messages); widely(data.wide); last = Math.max(last ?? 0, data.last); problem = ''; changed(); return true;
       } catch { problem = 'place.offline'; changed(); return false; }
     },
     // Words put in someone's mouth on this page only: people out of books have no server to speak through.

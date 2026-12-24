@@ -30,6 +30,12 @@ TASKS = ('work', 'study', 'draw', 'read', 'rest')
 MOODS = ('happy', 'calm', 'fired', 'tired', 'stuck', 'sad', 'sleepy', 'proud')
 MESSAGE_SECONDS = 600
 SAY_SECONDS = 1.5
+# What is said to the whole world reaches everybody, so it takes a longer pause, and one address cannot fill the channel under many names.
+WORLD_SECONDS = 10
+WORLD_ADDRESS_SECONDS = 2
+MAX_WIDE = 100
+# A new level is told to everybody, but not again and again.
+LEVEL_SECONDS = 60
 # What can be given to somebody. It is kept for them until their page has fetched it, for that may be in the background.
 GIFTS = ('cheer', 'tea', 'heart')
 MAX_GIFTS = 30
@@ -135,6 +141,9 @@ class Places:
         self.sitters = OrderedDict()
         # Kept apart from the sitters: standing up must not reset the pause.
         self.said = {}
+        # What everybody hears, wherever they are: (when, message, who). And when each last called out or rose.
+        self.wide = deque(maxlen=MAX_WIDE)
+        self.called, self.risen = {}, {}
         # Until when each reader's name and line stay hidden.
         self.muted = {}
         # The open-world ID and the objections of whoever left, oldest first.
@@ -148,7 +157,7 @@ class Places:
             afoot = [self.sitters[who].near for who in self.rooms[TOWN, ''].seats.values()]
             return {'places':{place:len(self.rooms[place, ''].seats) + afoot.count(place) for place in PUBLIC}}
 
-    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to='', address='', x=None, z=None, turn=0, pet='', invite='', near='', task='', mood='', got=0, level=0):
+    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to='', address='', x=None, z=None, turn=0, pet='', invite='', near='', task='', mood='', got=0, level=0, wide=0):
         """Heartbeat and poll in one: sit, walk or go away, and see who is about."""
         _check_visitor(visitor)
         if seat is not None and (type(seat) is not int or not 0 <= seat < SEATS): raise ValueError('座位無效。')
@@ -163,6 +172,7 @@ class Places:
         if not isinstance(to, str) or to and not SITTING.fullmatch(to): raise ValueError('對象無效。')
         if (x is None) != (z is None) or x is not None and not (_number(x, EDGE) and _number(z, EDGE)) or not _number(turn, 1000): raise ValueError('位置無效。')
         if type(got) is not int or got < 0: raise ValueError('訊息位置無效。')
+        if type(wide) is not int or wide < 0: raise ValueError('訊息位置無效。')
         if type(level) is not int or not 0 <= level <= MAX_LEVEL: raise ValueError('等級無效。')
         if task and task not in TASKS or mood and mood not in MOODS: raise ValueError('正在做的事或心情無效。')
         if not isinstance(pet, str) or pet and not ROOM['pet'].fullmatch(pet): raise ValueError('寵物無效。')
@@ -178,7 +188,7 @@ class Places:
             now = self._expire()
             if seat is None and not walking:
                 self._stand(visitor)
-                return self._state(place, room, visitor, after)
+                return self._state(place, room, visitor, after, wide=wide)
             if visitor in self.muted: name, note = reader_name(''), ''
             sitter = self.sitters.get(visitor)
             if address and (not sitter or sitter.seat is None and not walking):
@@ -204,17 +214,21 @@ class Places:
             if sitter:
                 sitter.name, sitter.look, sitter.book, sitter.title, sitter.typing, sitter.at, sitter.of, sitter.status, sitter.note, sitter.to, sitter.seen = name, look, book_id, title, typing, at, of, status, note, to, now
                 sitter.x, sitter.z, sitter.turn, sitter.pet, sitter.invite, sitter.near = x, z, turn, pet, invite, near if near in PUBLIC else ''
+                if 0 < sitter.level < level and not sitter.room.code and visitor not in self.muted and now - self.risen.get(visitor, -LEVEL_SECONDS) >= LEVEL_SECONDS:
+                    self.risen = {**{who:when for who, when in self.risen.items() if now - when < LEVEL_SECONDS}, visitor:now}
+                    self._tell(now, visitor, sitter, 'level', str(level))
                 sitter.level = level
                 while sitter.gifts and sitter.gifts[0]['n'] <= got: sitter.gifts.popleft()
                 if to and status in GIFTS: self._give(sitter, to, status, now)
                 if sitter.task != task: sitter.began = now
                 sitter.task, sitter.mood = task or '', mood or ''
                 self.sitters.move_to_end(visitor)
-            return self._state(place, room, visitor, after, taken)
+            return self._state(place, room, visitor, after, taken, wide=wide)
 
-    def say(self, place, visitor, room='', kind='say', text='', after=0):
+    def say(self, place, visitor, room='', kind='say', text='', after=0, wide=0):
         _check_visitor(visitor)
-        if kind == 'say':
+        if type(wide) is not int or wide < 0: raise ValueError('訊息位置無效。')
+        if kind in ('say', 'world'):
             text = printable(text).strip() if isinstance(text, str) else ''
             if not 0 < len(text) <= 120: raise ValueError('一則訊息需要 1 到 120 字。')
         elif kind != 'emote' or text not in EMOTES: raise ValueError('訊息內容無效。')
@@ -226,12 +240,21 @@ class Places:
             if visitor in self.muted: raise PlaceError('有人檢舉了你的話，請一小時後再說。', 403)
             self.said = {who:when for who, when in self.said.items() if now - when < SAY_SECONDS}
             if visitor in self.said: raise PlaceError('說得太快了，請稍等一下。', 429)
+            if kind == 'world':
+                if room: raise PlaceError('請先到外面再對全世界說話。', 409)
+                pause = {visitor:WORLD_SECONDS, ('address', sitter.address):WORLD_ADDRESS_SECONDS if sitter.address else 0}
+                self.called = {who:when for who, when in self.called.items() if now - when < WORLD_SECONDS}
+                if any(now - self.called.get(who, -WORLD_SECONDS) < seconds for who, seconds in pause.items()): raise PlaceError('對全世界說話要隔十秒，請稍等一下。', 429)
+                self.said[visitor] = now
+                self.called.update(dict.fromkeys(pause, now))
+                self._tell(now, visitor, sitter, 'world', text)
+                return self._state(place, room, visitor, after, wide=wide)
             self.said[visitor] = now
             # Numbered by wall clock: after a restart, or in a room opened again,
             # numbers continue above every one a page has already seen.
             here.last = max(self._last(here) + 1, int(time.time() * 1000))
             here.messages.append((now, {'n':here.last, 'id':sitter.id, 'name':sitter.name, 'kind':kind, 'text':text}, (sitter.x, sitter.z)))
-            return self._state(place, room, visitor, after)
+            return self._state(place, room, visitor, after, wide=wide)
 
     def report(self, place, visitor, room='', person='', address=''):
         """Object to what someone shows; returns their sitting ID and words for the operator."""
@@ -243,6 +266,9 @@ class Places:
             # In the open world the person may have got up, or be just outside.
             rooms = [one for one in (self._streets() if not room else [self.rooms.get((place, room))]) if one]
             found = next(((who, self.sitters[who]) for one in rooms for who in one.seats.values() if self.sitters[who].id == person), None)
+            # Whoever spoke to everybody can be objected to from anywhere, also after they have gone.
+            spoke = [(message, who) for _, message, who in self.wide if message['id'] == person] if not room else []
+            if not found and spoke and spoke[0][1] in self.known: found = spoke[0][1], None
             if not found: raise PlaceError('這個人已經離開了。', 404)
             who, sitter = found
             if who == visitor: raise ValueError('對象無效。')
@@ -250,13 +276,16 @@ class Places:
             by = self.sitters.get(visitor)
             def reached(one, x, z, far=SIGHT): return one is by.room if by.x is None or x is None else math.hypot(by.x - x, by.z - z) <= far
             def heard(one, x, z): return one is by.room and by.seat is not None or reached(one, x, z, HEARING)
-            if not by or not any(by.room is one for one in rooms) or not reached(sitter.room, sitter.x, sitter.z): raise PlaceError('你不在這個人附近。', 409)
+            if not by or not any(by.room is one for one in rooms) or not spoke and not reached(sitter.room, sitter.x, sitter.z): raise PlaceError('你不在這個人附近。', 409)
             said = [message['text'] for one in rooms for _, message, (x, z) in one.messages if message['id'] == person and message['kind'] == 'say' and heard(one, x, z)]
-            words = f'{sitter.name}：' + ' / '.join(text for text in (sitter.note, *said[-5:]) if text)
-            sitter.reports.add(address or visitor)
-            if len(sitter.reports) >= REPORTS_TO_MUTE:
+            said += [message['text'] for message, _ in spoke if message['kind'] == 'world']
+            words = f"{sitter.name if sitter else spoke[-1][0]['name']}：" + ' / '.join(text for text in (sitter.note if sitter else '', *said[-5:]) if text)
+            objections = sitter.reports if sitter else self.known[who][1]
+            objections.add(address or visitor)
+            if len(objections) >= REPORTS_TO_MUTE:
                 self.muted[who] = now + MUTE_SECONDS
-                sitter.name, sitter.note = reader_name(''), ''
+                if sitter: sitter.name, sitter.note = reader_name(''), ''
+                self.wide = deque((kept for kept in self.wide if kept[1]['id'] != person), maxlen=MAX_WIDE)
                 for one in rooms:
                     for kept in [kept for kept in one.messages if kept[1]['id'] == person]: one.messages.remove(kept)
             return person, words
@@ -332,8 +361,13 @@ class Places:
         other.gift = max(other.gift + 1, int(time.time() * 1000))
         other.gifts.append({'n':other.gift, 'id':sitter.id, 'name':sitter.name, 'kind':kind})
 
+    def _tell(self, now, visitor, sitter, kind, text):
+        number = max(self.wide[-1][1]['n'] + 1 if self.wide else 0, int(time.time() * 1000))
+        self.wide.append((now, {'n':number, 'id':sitter.id, 'name':sitter.name, 'kind':kind, 'text':text}, visitor))
+
     def _expire(self):
         now = self.clock()
+        while self.wide and now - self.wide[0][0] >= MESSAGE_SECONDS: self.wide.popleft()
         for visitor, sitter in list(self.sitters.items()):
             # Oldest first: past here everyone has been heard from lately.
             if now - sitter.seen < SEAT_SECONDS: break
@@ -403,7 +437,7 @@ class Places:
         near = [(far, p) for one in self._streets() if one is not room or you.seat is None for p in map(self.sitters.get, one.seats.values()) if p is not you and (far := _apart(you, p)) is not None and far <= SIGHT]
         return [p for _, p in sorted(near, key=lambda pair: pair[0])[:MAX_AROUND]]
 
-    def _state(self, place, code, visitor, after, taken=False):
+    def _state(self, place, code, visitor, after, taken=False, wide=0):
         # Watching a private room nobody has sat down in does not create it.
         room = self.rooms.get((place, code)) or Room(code)
         you = self.sitters.get(visitor)
@@ -415,6 +449,7 @@ class Places:
         state = {'you':you.id if you else None, 'seat':you.seat if you else None, 'taken':taken, 'gifts':list(you.gifts) if you else [],
                  'people':[] if place == TOWN else [shown(self.sitters[who]) for _, who in sorted(room.seats.items())],
                  'messages':sorted(self._heard(room, you, after), key=lambda message: message['n']), 'last':last}
+        if you and not code: state['wide'] = [message for _, message, _ in self.wide if message['n'] > wide]
         if place == TOWN: state['calls'] = self._calls(you)
         else: state['relay'] = self._game(room, visitor, self.clock())
         if not code: state['around'] = [{**shown(p), 'place':p.place, 'x':p.x, 'z':p.z, 'turn':p.turn, 'pet':p.pet} for p in self._around(room, you)] if you and you.x is not None else []

@@ -1360,3 +1360,26 @@ span.xp{display:block;height:8px;padding:2px;background:#0c0918}span.xp i{displa
 @media(max-width:700px){.plate-who{width:40px;grid-template-columns:1fr}.plate-who b{display:none}:root[data-place="world"] .plate:not([hidden]){gap:6px;height:34px;padding:0 6px 0 2px}.plate .face{width:28px;height:28px}#nav-world:not([hidden])+.who,.nav:has(#nav-world:not([hidden]))+.who{margin-left:10px}}
 @media(max-width:380px){.plate .face{display:none}:root[data-place="world"] .plate:not([hidden]){padding:0 8px}}
 @media(max-width:700px){:root[data-place="world"] #nav-world span:not(.icon){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}:root[data-place="world"] #nav-world{min-width:44px;justify-content:center}}
+
+/* The chat window: a tab for each channel, what was said, and the line to say something, one above the other. */
+.talk .talk-channel{flex:none;padding:0 12px;background:#3a3164;color:#fff1cf;font-size:14px;box-shadow:inset 0 3px 0 #5b4f92,inset 0 -5px 0 #241d45}.talk .talk-channel[data-channel="world"]{color:#ffb27a}
+.talk-channel[hidden],.talk-tabs[hidden]{display:none}
+.talk-tabs{position:fixed;left:20px;bottom:238px;z-index:4;display:flex;width:380px;height:32px;background:rgb(18 16 40/.88)}
+.talk-tabs button{flex:1;min-width:0;padding:0 6px;border:0;background:rgb(36 29 69/.95);color:#c9c4e8;font:inherit;font-size:13px;cursor:pointer}
+.talk-tabs button:hover{color:#fff1cf}.talk-tabs button[aria-pressed="true"]{background:rgb(18 16 40/.88);color:#ffcf5c;font-weight:700;box-shadow:inset 0 3px 0 #ffcf5c}
+.talk-tabs button:focus-visible,.talk-log button:focus-visible{outline:3px solid #fff6e0;outline-offset:-3px}
+.talk-tabs .talk-less{position:relative;flex:0 0 36px}.talk-less::before{content:"";position:absolute;left:12px;top:15px;width:12px;height:3px;background:currentColor}
+.talk-log.whole{left:20px;bottom:84px;width:380px;height:154px;max-height:none;padding:8px 10px;gap:2px;background:rgb(18 16 40/.88);box-shadow:none;scrollbar-width:thin;scrollbar-color:#5b4f92 transparent}
+.talk-log i{margin-right:5px;color:#ffb27a;font-size:12px;font-style:normal}.talk-log .to-world span{color:#ffd9bd}.talk-log .to-system :is(b,span,.talk-who){color:#8fe3c8}
+.talk-log .empty{color:#a79fcb;font-size:13px}
+.talk-log .talk-who{min-height:0;margin:0;padding:0;background:none;color:#ffcf5c;font-weight:700}.talk-log .talk-who:hover{text-decoration:underline}
+@media(min-width:901px){
+  :root[data-place="world"] .talk{left:20px;width:380px;transform:none}
+  :root[data-place="world"]:has(#talk:not([hidden])) #home-message{left:calc(50vw + 210px);bottom:24px;max-width:calc(100vw - 520px)}
+}
+@media(max-width:900px){
+  .talk-tabs{left:12px;right:12px;bottom:calc(328px + var(--keys,0px));width:auto}
+  .talk-log.whole{left:12px;right:12px;bottom:calc(128px + var(--keys,0px));width:auto;height:200px}
+  :root:has(#world-ring:not([hidden])) .talk-tabs{display:none}
+}
+@media(max-width:700px){:root[data-place="world"] .talk{left:14px;right:76px;width:auto;transform:none}.talk .talk-channel{padding:0 8px}.talk button{padding:0 14px}}

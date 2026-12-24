@@ -32,7 +32,13 @@ try {
   await ann.press('KeyD'); await pause(9500); assert.equal(await ben.page.eval(() => document.querySelectorAll('.tag-said').length), 0, 'words fade');
   // The last of them stays over the head, small, and all of them are kept in the corner.
   assert.equal(await ben.page.eval(() => document.querySelector('[data-thing^="walker:"] .tag-note')?.textContent), 'Hello Ben');
-  await ben.page.eval(() => document.querySelector('[data-past]').click()); assert.deepEqual(await ben.page.eval(() => [...document.querySelectorAll('#talk-log li:not(.past) span')].map(node => node.textContent)), ['Hello Ben', '<b>Hi!</b>']); await ben.shot('2b-history'); await ben.page.eval(() => document.querySelector('[data-past]').click());
+  const lines = tab => ben.page.eval(tab => { document.querySelector(`[data-tab="${tab}"]`).click(); return [...document.querySelectorAll('#talk-log li:not(.past,.empty) span')].map(node => node.textContent); }, tab);
+  assert.deepEqual(await lines('all'), ['Hello Ben', '<b>Hi!</b>']); await ben.shot('2b-history'); assert.deepEqual(await lines('world'), []); assert.ok(await ben.page.eval(() => document.querySelector('#talk-log .empty')), 'an empty channel says so');
+  // To the whole world: the tab chose the channel. It stands in the log, and over no head.
+  await ben.say('Hello <i>world</i>'); await ann.wait(() => /Hello <i>world/.test(document.querySelector('#talk-log .to-world')?.textContent), 'the world hears'); assert.equal(await ann.page.eval(() => document.querySelectorAll('.tag-said').length), 0);
+  assert.deepEqual(await lines('near'), ['Hello Ben', '<b>Hi!</b>']); assert.equal(await ben.page.eval(() => document.getElementById('talk-channel').dataset.channel), 'near'); await lines('all');
+  // Put away and opened again.
+  await ben.page.eval(() => document.querySelector('#talk-tabs [data-past]').click()); assert.equal(await ben.page.eval(() => document.getElementById('talk-tabs').hidden), true); await ben.page.eval(() => document.querySelector('#talk-log [data-past]').click()); assert.equal(await ben.page.eval(() => document.getElementById('talk-tabs').hidden), false);
   // A greeting on the street reaches the other one.
   await ben.page.eval(() => document.querySelector('[data-thing^="walker:"]').click()); await pause(100); await ben.page.eval(() => document.querySelector('.world-ring [data-status="wave"]').click()); await ann.wait(() => /Ben/.test(document.getElementById('home-message').textContent), 'is greeted');
   // To the library on foot, onto a bench with E, and up again as the same person.

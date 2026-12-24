@@ -89,9 +89,9 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   const done = field => { field.blur(); if (page === 'practice') get('typing')?.focus({ preventScroll:true }); else relay.resume(); };
   globalThis.document?.addEventListener?.('keyup', event => { if (down.delete(event.code)) { steer(event.shiftKey); if (!down.size) company.sync(); } });
   globalThis.addEventListener?.('blur', () => { down.clear(); steer(false); });
-  get('talk')?.addEventListener?.('submit', event => { event.preventDefault(); const field = get('talk-text'), text = field.value; if (!text.trim()) return done(field); field.value = ''; done(field); company.speak(text).then(done => { if (done) { const heard = guests().find(one => one.line && !one.made && echo(one.line, text).done); return heard ? signedBy(heard) : reply(); } if (!field.value) field.value = text; if (page === 'practice') company.mention('', '', t(company.problem || 'place.offline')); }); });
+  get('talk')?.addEventListener?.('submit', event => { event.preventDefault(); const field = get('talk-text'), text = field.value; if (!text.trim()) return done(field); field.value = ''; done(field); const all = channel === 'world' && !get('talk-channel').hidden; company.speak(text, all).then(done => { if (done) { if (all) return; const heard = guests().find(one => one.line && !one.made && echo(one.line, text).done); return heard ? signedBy(heard) : reply(); } if (!field.value) field.value = text; if (page === 'practice') company.mention('', '', t(company.problem || 'place.offline')); }); });
   get('talk-text')?.addEventListener?.('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); done(event.target); } });
-  get('talk-log')?.addEventListener?.('click', event => { if (event.target.closest('[data-past]')) return showPast(!whole); const id = event.target.closest('[data-clap]')?.dataset.clap, person = id && [...company.people, ...company.around].find(one => one.id === id); if (person) { finished.delete(id); clapped.add(id); greet(person, 'cheer'); paint(); }
+  get('talk-log')?.addEventListener?.('click', event => { if (event.target.closest('[data-past]')) return showPast(!opened()); const spoke = event.target.closest('[data-speaker]')?.dataset.speaker; if (spoke) return speaker(spoke); const id = event.target.closest('[data-clap]')?.dataset.clap, person = id && [...company.people, ...company.around].find(one => one.id === id); if (person) { finished.delete(id); clapped.add(id); greet(person, 'cheer'); paint(); }
     const join = event.target.closest('[data-join]')?.dataset.join, line = join && company.said().find(one => one.key === join); if (line) { joined.add(join); const from = [...company.people, ...company.around].find(one => one.id === line.id); if (from) greet(from, 'cheer'); if (line.join.startsWith('home:')) visitHome(line.join.slice(5)); else joinReading(line.join); } });
   // Reading along happens side by side: whoever is still on the road takes a seat first, where the others are.
   async function joinReading(page) {
@@ -391,23 +391,46 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   // What there is, and what to press for it: a narrow window breaks the line between them, never inside.
   const both = (what, how) => [what, how].map(text => Object.assign(document.createElement('span'), { textContent:text }));
   // The last things said nearby. On the reading page they stand beside the text, so nobody has to leave the book to answer.
-  let whole = false; const pastRow = globalThis.document?.createElement?.('li'); if (pastRow) { pastRow.className = 'past'; pastRow.innerHTML = '<button type="button" data-past></button>'; }
+  // In a wide window the log stands open, with a tab for each channel; elsewhere it is opened by hand.
+  let whole = null, tab = 'all', channel = 'near';
+  const TABS = ['all', 'near', 'world', 'system'], channelOf = line => line.wide === 'world' ? 'world' : line.wide || line.did ? 'system' : 'near';
+  const opened = () => page === 'world' && !get('talk').hidden && !relay.shown && (whole ?? globalThis.innerWidth > 900);
+  const wordsOf = line => line.wide === 'level' ? t('talk.level', { n:line.text }) : line.text;
+  const emptyRow = globalThis.document?.createElement?.('li'); if (emptyRow) emptyRow.className = 'empty';
+  // Somebody heard from afar: there is nobody to walk up to, but their words can be put away.
+  function speaker(id) {
+    const near = targets.find(target => target.person?.id === id); if (near?.act) return near.act();
+    const line = company.history().findLast(line => line.id === id); if (!line) return;
+    ring({ thing:'speaker', id, html:`<p class="ring-name">${escapeHtml(line.name)}</p><p class="ring-line">${escapeHtml(wordsOf(line))}</p><p class="ring-from">${say('talk.afar')}</p><div class="ring-row"><button type="button" data-hush>${say('person.hush')}</button><button type="button" data-report>${say('person.report')}</button></div>` });
+  }
+  get('talk-tabs')?.addEventListener?.('click', event => {
+    if (event.target.closest('[data-past]')) return showPast(false); const next = event.target.closest('[data-tab]')?.dataset.tab; if (!next) return;
+    tab = next; if (tab === 'near' || tab === 'world') channel = tab; const keys = !event.detail && get('talk-tabs').contains(document.activeElement); showPast(true);
+    // After the mouse, Enter goes on to the line to speak; whoever came by keyboard stays at the tab.
+    if (keys) get('talk-tabs').querySelector(`[data-tab="${tab}"]`)?.focus({ preventScroll:true });
+  });
+  get('talk-channel')?.addEventListener?.('click', () => { channel = channel === 'near' ? 'world' : 'near'; talk(); get('talk-text').focus({ preventScroll:true }); });
+  let shownTabs = ''; const pastRow = globalThis.document?.createElement?.('li'); if (pastRow) { pastRow.className = 'past'; pastRow.innerHTML = '<button type="button" data-past></button>'; }
   function showPast(value) { whole = value; for (const { node } of rows.values()) node.remove(); rows.clear(); talk(); const log = get('talk-log'); log.scrollTop = log.scrollHeight; }
   function talk() {
     const form = get('talk'), log = get('talk-log'); if (!form || !log) return;
     const reading = page === 'practice' && atmosphere.reading(); form.hidden = !((page === 'world' || reading) && !travelling && (walking() || inPlace() && company.seat !== null));
-    get('talk-text').placeholder = t(reading && !touch ? 'talk.reading' : hushed() ? 'focus.hush' : 'talk.hint');
-    const past = !form.hidden && page === 'world' ? company.history() : []; if (!past.length) whole = false;
-    const said = whole ? past : form.hidden ? [] : heardNow().slice(-4), inside = line => `${whole ? `<time>${new Date(line.at).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' })}</time> ` : ''}<b>${escapeHtml(line.mine ? t('world.me') : line.name)}</b> <span>${escapeHtml(line.text)}</span>${line.done && !clapped.has(line.id) ? ` <button type="button" data-clap="${line.id}">${picture('cheer')}${say('talk.clap')}</button>` : line.done ? ` <em>${say('talk.clapped')}</em>` : line.join && !joined.has(line.key) ? ` <button type="button" data-join="${line.key}">${say(line.join.startsWith('home:') ? 'parlour.go' : 'together.join')}</button>` : ''}`;
+    const pick = get('talk-channel'), open3 = opened(), tabs = get('talk-tabs'); pick.hidden = reading || spot() === 'parlour'; const far = channel === 'world' && !pick.hidden;
+    if (pick.dataset.channel !== channel || !pick.textContent) { pick.dataset.channel = channel; pick.textContent = t(`talk.${channel}`); pick.title = t('talk.switch'); pick.setAttribute('aria-label', `${t('talk.switch')}：${t(`talk.${channel}`)}`); }
+    get('talk-text').placeholder = t(reading && !touch ? 'talk.reading' : far ? 'talk.hintWide' : hushed() ? 'focus.hush' : 'talk.hint');
+    tabs.hidden = !open3; const head = open3 ? `${TABS.map(name => `<button type="button" data-tab="${name}" aria-pressed="${tab === name}">${say(`talk.${name}`)}</button>`).join('')}<button type="button" class="talk-less" data-past aria-label="${say('talk.less')}" title="${say('talk.less')}"></button>` : ''; if (head !== shownTabs) tabs.innerHTML = shownTabs = head;
+    // Whoever is at something is not told what others say, in the open log either.
+    const past = !form.hidden && page === 'world' ? company.history().filter(line => !open3 || (tab === 'all' || channelOf(line) === tab) && (!hushed() || line.mine || line.did)) : [];
+    const said = open3 ? past : form.hidden ? [] : heardNow().slice(-4), inside = line => `${open3 ? `<time>${new Date(line.at).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', hour12:false })}</time> ` : ''}${line.wide === 'world' ? `<i>${say('talk.world')}</i>` : ''}${open3 && !line.mine && /^[0-9a-f]{16}$/.test(line.id) ? `<button type="button" class="talk-who" data-speaker="${line.id}">${escapeHtml(line.name)}</button>` : `<b>${escapeHtml(line.mine ? t('world.me') : line.name)}</b>`} <span>${escapeHtml(wordsOf(line))}</span>${line.done && !clapped.has(line.id) ? ` <button type="button" data-clap="${line.id}">${picture('cheer')}${say('talk.clap')}</button>` : line.done ? ` <em>${say('talk.clapped')}</em>` : line.join && !joined.has(line.key) ? ` <button type="button" data-join="${line.key}">${say(line.join.startsWith('home:') ? 'parlour.go' : 'together.join')}</button>` : ''}`;
     // Only what is new is added, so that a screen reader says each line once and a button keeps its focus.
-    const low = log.scrollHeight - log.scrollTop - log.clientHeight < 40; log.classList.toggle('whole', whole); log.setAttribute('aria-live', whole ? 'off' : 'polite');
-    if (past.length) { if (!pastRow.parentNode) log.prepend(pastRow); const label = whole ? t('talk.less') : t('talk.past'), button = pastRow.firstChild; if (button.textContent !== label) button.textContent = label; button.setAttribute('aria-expanded', String(whole)); } else pastRow?.remove();
+    const low = log.scrollHeight - log.scrollTop - log.clientHeight < 40; log.classList.toggle('whole', open3); if (open3 && !past.length) { emptyRow.textContent = t(hushed() ? 'focus.hush' : `talk.none.${tab}`); if (!emptyRow.parentNode) log.append(emptyRow); } else emptyRow?.remove();
+    if (past.length && !open3) { if (!pastRow.parentNode) log.prepend(pastRow); const label = t('talk.past'), button = pastRow.firstChild; if (button.textContent !== label) button.textContent = label; button.setAttribute('aria-expanded', 'false'); } else pastRow?.remove();
     const keys = new Set(said.map(line => line.key)); for (const [key, { node }] of rows) if (!keys.has(key)) { node.remove(); rows.delete(key); }
     for (const line of said) {
-      const html = inside(line); let row = rows.get(line.key); if (!row) { row = { node:document.createElement('li'), html:'' }; row.node.className = line.mine ? 'mine' : ''; rows.set(line.key, row); }
+      const html = inside(line); let row = rows.get(line.key); if (!row) { row = { node:document.createElement('li'), html:'' }; row.node.className = `${line.mine ? 'mine ' : ''}to-${channelOf(line)}`; rows.set(line.key, row); }
       if (row.html !== html) row.node.innerHTML = row.html = html; if (!row.node.parentNode) log.append(row.node);
     }
-    log.hidden = !said.length && !past.length; if (whole && low) log.scrollTop = log.scrollHeight;
+    log.hidden = !said.length && !past.length && !open3; if (open3 && low) log.scrollTop = log.scrollHeight;
     const lead = get('lead'), { name, key } = lively(), call = page === 'world' && canPlay() && joinable() && !travelling && !open, show = page === 'world' && walking() && !travelling && !open && beside !== name, near = page === 'world' && !travelling && !open ? nearCall() : null; lead.hidden = !show && !call && !near; if (near) lead.replaceChildren(...both(t('relay.opened', { name:company.hushed(near.id) ? '—' : near.name }), t('relay.join'))); else if (call) lead.replaceChildren(...both(t('relay.opened', { name:opener() }), t('relay.join'))); else if (show) lead.replaceChildren(...both(`${t(key)}：${t(`place.${name}`)}`, t('walk.lead')));
   }
   get('lead')?.addEventListener?.('click', () => { if (joinable()) return playRelay(); const near = nearCall(); if (near) return joinFrom(near.place); going = null; walked = true; world?.lead(lively().name); company.sync(); });
