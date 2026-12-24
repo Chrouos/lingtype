@@ -205,6 +205,8 @@ export function createHouse(canvas) {
   renderer.localClippingEnabled = true; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(), still = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)');
   const night = new THREE.Color('#8794f0'), warm = new THREE.Color('#ffd9b4');
+  // By day the same two lights are the sky and the sun. Beside a text it is always night, for there the words give the light.
+  const noon = new THREE.Color('#dcebff'), meadow = new THREE.Color('#8f8a78'), soil = new THREE.Color('#2a2746'), sunny = new THREE.Color('#fff0d2'), sinking = new THREE.Color('#ff9a55'), moonlit = new THREE.Color('#aab8ff'); let daytime = { day:0, gold:0 }, day = null, gold = 0;
   const hemi = new THREE.HemisphereLight('#8794f0', '#2a2746', .5);
   const moon = new THREE.DirectionalLight('#aab8ff', .8); moon.position.set(-40, 150, 150); moon.target.position.set(56, 0, 30); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); moon.shadow.normalBias = .7;
   Object.assign(moon.shadow.camera, { left:-250, right:190, top:170, bottom:-150, near:10, far:560 });
@@ -226,7 +228,7 @@ export function createHouse(canvas) {
   SPOTS.town = { at:[HOME[0], 10, HOME[1]], size:[236, 150], tall:150 };
   let spot = 'home', aside = false;
   let glide = null; const smoothly = long => { if (view) glide = { t:0, dt:0, long, from:{ ...view, at:[...view.at] } }; };
-  let viewGoal = VIEWS.room, view = null, size = [0, 0], lifted = 0, pose = null;
+  let viewGoal = VIEWS.room, view = null, size = [0, 0], lifted = 0, docked = 0, pose = null;
   // How near the reader has brought the view, and how far they have moved it across and up. A smaller scale is nearer.
   const eye = { scale:1, u:0, v:0 }, eyeGoal = { scale:1, u:0, v:0 };
   // There is more to see round the house than one window holds, and a little round every other place.
@@ -240,7 +242,8 @@ export function createHouse(canvas) {
   function goal(w, h) {
     const { at, size:[wide, high], tall, near:upright = at } = SPOTS[walking ? 'road' : spot], beside = w > 900;
     // While something is chosen at the foot of the window, the place moves up out of its way.
-    if (!aside) return { across:w > h ? Math.max(wide, high * w / h) : tall || wide * .8, left:.5, rise:(w > h ? .5 : ['home', 'map'].includes(spot) && !walking ? .54 : .42) - lifted, at:w > h ? at : upright };
+    // Beside a panel at the right it stands in the middle of what is left, and no smaller than it must.
+    if (!aside) return { across:w > h ? Math.max(wide * w / (w - docked), high * w / h) : tall || wide * .8, left:(1 - docked / w) / 2, rise:(w > h ? .5 : ['home', 'map'].includes(spot) && !walking ? .54 : .42) - lifted, at:w > h ? at : upright };
     // Beside a text a place takes the room the house would.
     if (GROUNDS[spot]) return { across:beside ? 324 : 158, left:beside ? .775 : .5, rise:.5, at };
     return { across:beside ? viewGoal.wide : viewGoal.narrow, left:beside ? .73 : .5, rise:viewGoal.rise, at:viewGoal.at };
@@ -526,7 +529,13 @@ export function createHouse(canvas) {
     // Out walking, whoever is walking carries a little light, so that their face and clothes are seen in front of a lamp too.
     if (!pointed && !pose) { const lit = spot === 'town' && roam && !walking; const chair = !lit && !walking && seated && GROUNDS[here] && spot === here ? seatAt(here, seated.seat) : null; near.intensity = lit ? 420 : chair ? 300 : 0; if (lit) near.position.set(roam.x + 10, heightAt(roam.x, roam.z) + 22, roam.z + 16); else if (chair) near.position.set(chair[0] + 10, chair[1] + 22, chair[2] + 16); }
     const { wet, snow } = weather.animate(time, dt, instant || still?.matches, still?.matches);
-    hemi.intensity *= 1 - wet * .16 + snow * .16; moon.intensity = .8 * (1 - wet * .3 + snow * .25);
+    const bright = aside ? 0 : daytime.day, share = day === null || instant || still?.matches ? 1 : Math.min(1, dt * 1.5); day = (day ?? 0) + (bright - (day ?? 0)) * share; gold += ((aside ? 0 : daytime.gold) - gold) * share;
+    hemi.intensity += (1.9 - hemi.intensity) * day; hemi.color.lerp(noon, day); hemi.groundColor.copy(soil).lerp(meadow, day);
+    moon.color.copy(moonlit).lerp(sunny, day).lerp(sinking, gold * .7);
+    hemi.intensity *= 1 - wet * .16 + snow * .16; moon.intensity = (.8 + 1.7 * day) * (1 - wet * .3 + snow * .25);
+    clouds.shine(day, gold); mist.shine(day, gold); sky.forEach((mesh, i) => { mesh.visible = day < (i ? .1 : .25); });
+    // Lamps are on all the same, only one sees less of them.
+    if (day > .01) { const dim = 1 - day * .6; for (const one of Object.values(things)) for (const [lamp] of one.lights) lamp.intensity *= dim; for (const [lamp] of islandLamps) lamp.intensity *= dim; near.intensity *= dim; }
     if (friend.group.visible) friend.animate(time); if (!aside) { clouds.animate(time); mist.animate(time); }
     if (!aside && ['home', 'map', 'road', 'board', 'town'].includes(spot) || walking) town.animate(time);
     sparkle(dt); rise(dt, instant); if (glide) glide.dt = dt; frame(instant ? 1 : Math.min(1, dt * 2.6), instant ? 1 : Math.min(1, dt * 14)); if (view) signs(); renderer.render(scene, camera);
@@ -669,6 +678,7 @@ export function createHouse(canvas) {
     },
     // Where the cat sits when the reader has this seat, or has none.
     beside(seat) { if (here === 'home' || here === 'town') return REST; if (seat === null || !SEATS[here]?.[seat]) { const [x, z] = arrival(here); return [x + 13, -4, z]; } const [x, y, z] = seatAt(here, seat); return [x + 9, y < 2 ? -4 : 0, z + 1]; },
+    sun(value) { daytime = value; if (still?.matches) draw(0, true); },
     weather(name) { if (name === sky3) return; sky3 = name; cloud(); if (still?.matches) draw(0, true); },
     momo:{ dress:momo.dress, become(name) { momo.become(name); onLayer(cat, 0); if (still?.matches) draw(0, true); }, feel:momo.feel, show(value) { petted = value; cat.visible = value; } },
     stand(value) { if (aside === value) return; aside = value; look3(1, 0, 0); stand3(); cloud(); settle(); },
@@ -708,6 +718,7 @@ export function createHouse(canvas) {
     },
     // Someone trying clothes on puts the book down and stands in some light.
     pose(name) { if (pose === name) return; pose = name; stand3(); near.position.set(40, 22, 112); near.intensity = pose ? 900 : 0; if (still?.matches) draw(0, true); },
+    dock(value) { if (docked === value) return; docked = value; if (still?.matches) draw(0, true); },
     lift(value) { if (lifted === value) return; lifted = value; if (still?.matches) draw(0, true); },
     // Nearer or further by a factor, while what is at this point of the window stays there.
     zoom(factor, x, y) {

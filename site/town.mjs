@@ -58,6 +58,9 @@ const ball = (s, x, y, z, r, colors) => { for (let a = -r; a <= r; a++) for (let
 const tree = (s, x, z, tall, colors) => { s.fill(x, x + 1, -4, tall - 5, z, z + 1, '#5a3a2e'); ball(s, x, tall, z, 7, colors); ball(s, x + 4, tall - 4, z + 3, 5, colors); };
 const lampPost = (s, x, z) => s.fill(x - 1, x + 1, -4, -3, z - 1, z + 1, IRON).fill(x, x, -2, 19, z, z, IRON).fill(x - 1, x + 1, 6, 6, z - 1, z + 1, IRON).fill(x - 2, x + 2, 20, 20, z - 2, z + 2, IRON).fill(x - 1, x + 1, 21, 25, z - 1, z + 1, LIT, true).fill(x - 2, x + 2, 26, 26, z - 2, z + 2, IRON).fill(x - 1, x + 1, 27, 27, z - 1, z + 1, IRON).set(x, 28, z, IRON);
 
+// Clouds are blue by night, white by day, and warm while the sun is low.
+const DUSKY = new THREE.Color('#343a6b'), WHITE = new THREE.Color('#8fa3c8'), ROSY = new THREE.Color('#a0606a');
+const shining = meshes => (day, gold) => { for (const { material } of meshes) { material.emissive.copy(DUSKY).lerp(WHITE, day).lerp(ROSY, gold * .45); material.color.setScalar(1 + day * .35); } };
 // Every island rests on a bank of cloud, so nothing hangs in the air. Two layers drift past each other.
 // The ring of cloud around the garden at home. `wide` is how far it has drifted, as a share of the garden's own size.
 export function buildMist() {
@@ -74,6 +77,7 @@ export function buildMist() {
   let last = 0;
   place(0);
   return Object.assign(mesh, {
+    shine:shining(puffs),
     part(to, share) { wide = to; open = share; mesh.visible = share < 1; const size = to ** .85; for (const puff of puffs) puff.scale.setScalar(size); place(last); },
     animate(time) { last = time; if (mesh.visible) place(time); },
   });
@@ -88,7 +92,7 @@ export function buildClouds() {
     for (const [key, [top, foot]] of cells) { const [x, z] = key.split(',').map(Number); mesh.setMatrixAt(i, matrix.makeScale(4, top - foot, 4).setPosition(x * 4, (top + foot) / 2, z * 4)); mesh.setColorAt(i++, color.copy(low).lerp(high, Math.max(0, Math.min(1, (top + 46) / 30)))); }
     root.add(mesh);
   }
-  return Object.assign(root, { animate(time) { root.children.forEach((mesh, i) => mesh.position.set(Math.sin(time * (i ? .05 : .035) + i * 2) * 7, Math.sin(time * .3 + i * 2) * .8, Math.cos(time * .04 + i) * 3)); } });
+  return Object.assign(root, { shine:shining(root.children), animate(time) { root.children.forEach((mesh, i) => mesh.position.set(Math.sin(time * (i ? .05 : .035) + i * 2) * 7, Math.sin(time * .3 + i * 2) * .8, Math.cos(time * .04 + i) * 3)); } });
 }
 
 export function buildTown(away, shore) {

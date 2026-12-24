@@ -175,7 +175,10 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     ring(null); settle(); if (spot() === 'room') decorate();
   }
   // While something is chosen at the foot of the window, the place moves up out of its way.
-  const raise = () => world?.lift(page === 'shop' ? acts.shopSpot() === 'cat' ? .04 : .24 : page === 'world' && spot() === 'me' ? globalThis.innerWidth < 700 && innerHeight > innerWidth ? .26 : 0 : relay.shown ? .16 : page === 'world' && spot() === 'map' && globalThis.innerWidth <= 700 ? .12 : page === 'world' && spot() === 'room' ? .16 : page === 'world' && open?.id && !open.mine && !open.thing && innerWidth > 700 ? .16 : 0);
+  // In a wide window it is chosen at the right, and the place moves over instead.
+  // A room being furnished stays where it is while its panel is put away for a better look.
+  const SIDE = 372, sideways = () => page === 'world' && (spot() === 'room' || open && open.thing !== 'carried') && globalThis.innerWidth > 900 && innerWidth > innerHeight;
+  const raise = () => { world?.dock?.(sideways() ? SIDE : 0); world?.lift(sideways() ? 0 : page === 'shop' ? acts.shopSpot() === 'cat' ? .04 : .24 : page === 'world' && spot() === 'me' ? globalThis.innerWidth < 700 && innerHeight > innerWidth ? .26 : 0 : relay.shown ? .16 : page === 'world' && spot() === 'map' && globalThis.innerWidth <= 700 ? .12 : page === 'world' && spot() === 'room' ? .16 : page === 'world' && open && open.thing !== 'carried' && (innerWidth <= 700 || !open.mine && !open.thing) ? .16 : 0); };
   function settle() {
     // Where nothing can be drawn there is still the list of things to go to.
     if (!world) return paint();
@@ -440,9 +443,9 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (!world || !targets.length) return;
     // What stands along the top, which no name goes under.
     const signs = ['carried', 'lead', 'nav-world', 'focus-clock'].map(id => get(id)).filter(one => one && !one.hidden).map(one => one.getBoundingClientRect()), outside = walking() || inPlace(), settled = ['home', 'room', 'map'].includes(spot());
-    let at = ''; labels = [];
+    const edge = sideways() && open ? innerWidth - SIDE : innerWidth; let at = ''; labels = [];
     const tags = [...box.children].map(node => {
-      const [x, y] = world.top(node.dataset.thing), half = node.offsetWidth / 2, high = node.offsetHeight, left = Math.max(half + 4, Math.min(innerWidth - half - 4, x)), has = name => node.classList.contains(name);
+      const [x, y] = world.top(node.dataset.thing), half = node.offsetWidth / 2, high = node.offsetHeight, left = Math.max(half + 4, Math.min((x < edge ? edge : innerWidth) - half - 4, x)), has = name => node.classList.contains(name);
       const roof = y <= 0 ? -Infinity : outside ? signs.filter(one => one.right > left - half && one.left < left + half).reduce((most, one) => Math.max(most, one.bottom), 62) : settled ? 68 : -Infinity;
       // Out walking, whoever is out of the picture keeps their name there too.
       const gone = (walking() || spot() === 'map') && (x < 0 || x > innerWidth || y < 0 || y > innerHeight - 70);
@@ -460,19 +463,21 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   }
 
   // ---- beside a person: what can be done with them, or as oneself
+  const shutter = () => `<button type="button" class="ring-shut" data-away aria-label="${say('share.close')}" title="${say('share.close')}"></button>`;
   function ring(person) {
     const arranged = arranging(); open = person; if (arranged && !person) { paint(); point(null); }
     if (!panel) return; panel.hidden = !person; panel.dataset.thing = person?.thing || ''; raise(); if (!person) { panel.innerHTML = ''; return; }
-    if (person.thing) { panel.innerHTML = person.html; return; }
-    const button = (data, label, main) => `<button type="button" ${data}${main ? ' class="main"' : ''}>${escapeHtml(label)}</button>`, title = person.title;
-    const asked = t(person.mine && !person.onFoot ? 'focus.say' : 'place.note'), note = `<div class="ring-moods" role="group" aria-label="${say('mood.title')}">${MOODS.map(name => `<button type="button" data-mood="${name}" aria-pressed="${company.mood === name}" aria-label="${say(`mood.${name}`)}" title="${say(`mood.${name}`)}">${picture(`mood-${name}`)}</button>`).join('')}</div><form class="ring-row" data-note><input maxlength="${NOTE}" autocomplete="off" value="${escapeHtml(company.note)}" placeholder="${escapeHtml(asked)}" aria-label="${escapeHtml(asked)}"><button>${say('place.say')}</button></form>`;
+    if (person.thing) { panel.innerHTML = person.html + (person.thing === 'carried' ? '' : shutter()); return; }
+    const button = (data, label, main) => `<button type="button" ${data}${main ? ' class="main"' : ''}>${escapeHtml(label)}</button>`, title = person.title, head = key => `<p class="ring-head" aria-hidden="true">${say(key)}</p>`;
+    const asked = t(person.mine && !person.onFoot ? 'focus.say' : 'place.note'), note = `${head('mood.title')}<div class="ring-moods" role="group" aria-label="${say('mood.title')}">${MOODS.map(name => `<button type="button" data-mood="${name}" aria-pressed="${company.mood === name}" aria-label="${say(`mood.${name}`)}" title="${say(`mood.${name}`)}">${picture(`mood-${name}`)}</button>`).join('')}</div><form class="ring-row" data-note><input maxlength="${NOTE}" autocomplete="off" value="${escapeHtml(company.note)}" placeholder="${escapeHtml(asked)}" aria-label="${escapeHtml(asked)}"><button>${say('place.say')}</button></form>`;
     const doing = names => `<div class="ring-acts">${names.map(name => `<button type="button" data-status="${name}" aria-pressed="${person.mine && company.status === name}" aria-label="${say(`status.${name}`)}" title="${say(`status.${name}`)}">${picture(name)}</button>`).join('')}</div>`;
-    if (person.mine && person.onFoot) panel.innerHTML = `${doing(STATUSES)}${note}`;
-    else if (person.mine) panel.innerHTML = `${atWork() && !roundAt().focus ? `<p class="ring-from">${say('focus.wait', { time:nextAt() })}</p>` : ''}<div class="ring-tabs ring-tasks" role="group" aria-label="${say('task.title')}">${TASKS.map(name => `<button type="button" data-task="${name}" aria-pressed="${company.task === name}">${say(`task.${name}`)}</button>`).join('')}</div>${note}<div class="ring-row">${button('data-read', state.title ? t('place.readTitle', { title:state.title }) : t('place.choose'), !company.task || company.task === 'read')}${state.title ? button('data-swap', t('place.swap')) : ''}${canPlay() && current()?.me == null ? button('data-relay', t(joinable() ? 'relay.joinIt' : 'relay.title')) : ''}</div>${doing(STATUSES)}`;
+    if (person.mine && person.onFoot) panel.innerHTML = `${head('status.title')}${doing(STATUSES)}${note}`;
+    else if (person.mine) panel.innerHTML = `${atWork() && !roundAt().focus ? `<p class="ring-from">${say('focus.wait', { time:nextAt() })}</p>` : ''}${head('task.title')}<div class="ring-tabs ring-tasks" role="group" aria-label="${say('task.title')}">${TASKS.map(name => `<button type="button" data-task="${name}" aria-pressed="${company.task === name}">${say(`task.${name}`)}</button>`).join('')}</div>${note}<div class="ring-row">${button('data-read', state.title ? t('place.readTitle', { title:state.title }) : t('place.choose'), !company.task || company.task === 'read')}${state.title ? button('data-swap', t('place.swap')) : ''}${canPlay() && current()?.me == null ? button('data-relay', t(joinable() ? 'relay.joinIt' : 'relay.title')) : ''}</div>${head('status.title')}${doing(STATUSES)}`;
     else if (person.made) panel.innerHTML = `${person.line ? `<p class="ring-line">${escapeHtml(person.line)}</p>` : ''}<p class="ring-from">${title ? say('person.recommends', { title }) : say('person.made')}</p>${doing(['wave', 'heart', 'laugh', 'dance'])}<div class="ring-row">${person.bookId ? button('data-open', t('person.openBook'), true) : ''}${button('data-report', t('person.report'))}</div>`;
     else if (person.resident) panel.innerHTML = `<form class="echo" data-echo autocomplete="off"><p class="ring-line echo-line" lang="en"><b></b><span>${escapeHtml(person.line)}</span></p><details><summary>${say('person.meaning')}</summary><p>${escapeHtml(person.meaning)}</p></details><label for="echo-text">${say('echo.say')}${acts.signed().includes(person.id) ? ' ✓' : ''}</label><input id="echo-text" lang="en" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="200" placeholder="${say('echo.hint')}"></form><p class="ring-from">${say('person.from', { title })}</p>${doing(['wave', 'heart', 'laugh', 'dance'])}<div class="ring-row">${canPlay() && spot() !== 'parlour' && (!current() || waiting()) ? button('data-duel', t('duel.ask'), true) : ''}${button('data-open-title', t('person.openBook'))}</div>`;
     else panel.innerHTML = `${person.task && person.seat !== null ? `<div class="ring-row">${button('data-status="cheer"', t('give.cheer'), true)}${button('data-status="tea"', t('give.tea'), true)}</div><p class="ring-from">${say('task.for', { task:t(`task.${person.task}`), n:person.minutes || 0 })}</p>` : ''}${person.note ? `<p class="ring-line">${escapeHtml(person.note)}</p>` : ''}${person.task && person.task !== 'read' ? '' : `<p class="ring-from">${escapeHtml([bookOf(person), person.of ? t('book.partOf', { n:person.at, total:person.of }) : ''].filter(Boolean).join(' · ') || t('person.noBook'))}</p>`}${doing(person.task ? ['wave', 'heart', 'laugh', 'dance'] : ['wave', 'heart', 'laugh', 'cheer', 'dance'])}<div class="ring-row">${person.bookId ? button('data-open', t('person.sameBook'), true) : ''}${acts.hand() || acts.story() || acts.firstBook() ? button('data-together', t('together.ask')) : ''}${spot() === 'parlour' ? '' : button('data-ask-home', t('parlour.ask'))}${button('data-hush', t(company.hushed(person.id) ? 'person.unhush' : 'person.hush'))}${button('data-report', t('person.report'))}</div>`;
     if (!person.mine) panel.insertAdjacentHTML('afterbegin', `<p class="ring-name">${escapeHtml(person.name)}</p>`);
+    panel.insertAdjacentHTML('beforeend', shutter());
     // With a mouse there is a keyboard too: what is typed next is the line, not a walk.
     if (person.resident && !person.made && !touch && globalThis.matchMedia?.('(hover:hover)').matches) get('echo-text')?.focus({ preventScroll:true });
     if (relay.shown) paint(); // The game steps aside at once, not at its next beat.
@@ -501,7 +506,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   // The list follows who comes and goes, without closing the rules or losing the place of the keyboard.
   function rewho() {
     if (open?.thing !== 'clock') return; const html = whoHtml(); if (html === open.html) return; open.html = html;
-    const at = panel.contains?.(document.activeElement) ? document.activeElement : null, shown = panel.querySelector('details')?.open, low = panel.querySelector('.ring-people')?.scrollTop || 0; panel.innerHTML = html;
+    const at = panel.contains?.(document.activeElement) ? document.activeElement : null, shown = panel.querySelector('details')?.open, low = panel.querySelector('.ring-people')?.scrollTop || 0; panel.innerHTML = html + shutter();
     if (shown) panel.querySelector('details').open = true; const people = panel.querySelector('.ring-people'); if (people) people.scrollTop = low;
     if (at) (at.dataset.to && panel.querySelector(`[data-give="${at.dataset.give}"][data-to="${at.dataset.to}"]`) || panel.querySelector(at.matches('summary') ? 'summary' : '[data-meet]'))?.focus({ preventScroll:true });
   }
@@ -591,6 +596,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     // A second press takes it back. What is being written is not lost by it.
     if (on('task')) { const { task } = on('task').dataset, next = company.task === task ? '' : task; clearTimeout(answerTimer); company.work(next, poseOf(next, roundAt().focus)); world?.act(idle()); return again(`[data-task="${task}"]`); }
     if (on('mood')) { const { mood } = on('mood').dataset; company.share(company.mood === mood ? '' : mood, panel.querySelector('[data-note] input').value); return again(`[data-mood="${mood}"]`); }
+    // Out of the arranging of a room this is the way back, as from any other panel.
+    if (on('away')) { const clock = open?.thing === 'clock'; back(); if (clock) get('focus-clock')?.focus({ preventScroll:true }); return; }
     if (on('give')) { const { give, to } = on('give').dataset, person = everyone().find(one => one.id === to); if (!person) return; greet(person, give); if (company.seat !== null) thanked.set(to, Date.now() + 60000); return rewho(); }
     if (on('meet')) return void acts.copy(`${location.origin}/#meet-${spot()}`).then(done => tell(done ? 'who.copied' : 'share.copyFail', { url:`${location.origin}/#meet-${spot()}` })).then(() => ring(null));
     if (on('read')) { ring(null); return state.title ? acts.read() : acts.page('shelf'); }
