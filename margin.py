@@ -35,7 +35,7 @@ MAX_SENTENCE, MAX_NUMBER = 6000, 1_000_000
 MARKED_SENTENCES, NOTES_EACH, NOTES_IN_ALL = 600, 8, 150
 # A week begins on Monday where most readers are (UTC+8); the first one here began on 21 December 2026.
 WEEK_SECONDS, WEEK_ZERO = 7 * 86400, 1_797_782_400
-WEEK_PARTS, PART_WORDS = 5, 115
+WEEK_PARTS, PART_WORDS = 5, 90
 
 
 def fingerprint(text):
