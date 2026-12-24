@@ -110,6 +110,42 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual(self.places.counts()['places']['library'], 1)
         self.assertFalse(self.sit(C, 0)['taken'])
 
+    def test_everybody_hears_what_is_said_to_the_world(self):
+        ann = self.sit(A, 0, name='Ann', address='a')['you']; self.sit(B, 1, 'cafe', name='Bob', address='b')
+        def call(who, text, place='library', **more): return self.places.say(place, who, '', 'world', text, **more)
+        call(A, ' Hello all '); heard = self.sit(B, 1, 'cafe', name='Bob', address='b')
+        self.assertEqual([(m['name'], m['kind'], m['text']) for m in heard['wide']], [('Ann', 'world', 'Hello all')]); self.assertEqual(heard['messages'], [])
+        last = heard['wide'][0]['n']; self.assertEqual(self.sit(B, 1, 'cafe', name='Bob', address='b', wide=last)['wide'], [])
+        # It takes a pause, also under another name at the same address, while speaking to those near does not.
+        self.now += 5
+        with self.assertRaises(PlaceError) as fast: call(A, 'again')
+        self.assertEqual(fast.exception.status, 429); self.say(A, 'near')
+        self.sit(C, 2, name='Cid', address='b'); call(B, 'one', 'cafe')
+        self.now += 1
+        with self.assertRaises(PlaceError): call(C, 'two')
+        self.now += 1; call(C, 'two'); self.now += 10; call(A, 'again')
+        # Whoever only looks on, or is in a private room, neither hears nor speaks.
+        self.assertNotIn('wide', self.sit(visitor(9), None)); self.homes.add(ROOM); self.assertNotIn('wide', self.sit(visitor(8), 0, 'home', ROOM))
+        with self.assertRaises(PlaceError): self.places.say('home', visitor(8), ROOM, 'world', 'hi')
+        with self.assertRaises(ValueError): self.sit(A, 0, wide=-1)
+        with self.assertRaises(ValueError): call(A, '')
+        self.now += 700; self.assertEqual(self.sit(A, 0, name='Ann')['wide'], [])
+
+    def test_whoever_spoke_to_the_world_can_be_objected_to_from_anywhere_and_after_leaving(self):
+        ann = self.sit(A, 0, name='Ann', address='a')['you']; self.sit(B, 1, 'cafe', address='b', x=0, z=0); self.sit(C, 1, 'beach', address='c', x=500, z=500)
+        self.places.say('library', A, '', 'world', 'something bad'); self.places.leave('library', A)
+        self.assertEqual(self.places.report('cafe', B, '', ann, 'b'), (ann, 'Ann：something bad'))
+        self.assertEqual(len(self.sit(C, 1, 'beach', address='c', x=500, z=500)['wide']), 1); self.places.report('beach', C, '', ann, 'c')
+        self.assertEqual(self.sit(C, 1, 'beach', address='c', x=500, z=500)['wide'], []); self.now += 20; self.sit(A, 0, name='Ann')
+        with self.assertRaises(PlaceError) as muted: self.places.say('library', A, '', 'world', 'more')
+        self.assertEqual(muted.exception.status, 403)
+
+    def test_a_new_level_is_told_to_everybody_but_not_again_and_again(self):
+        self.sit(A, 0, name='Ann', level=4); self.assertEqual(self.sit(B, 1, 'cafe')['wide'], [])
+        for level in (5, 4, 5, 6): self.sit(A, 0, name='Ann', level=level)
+        self.assertEqual([(m['name'], m['kind'], m['text']) for m in self.sit(B, 1, 'cafe')['wide']], [('Ann', 'level', '5')])
+        self.now += 60; self.sit(A, 0, name='Ann', level=7); self.assertEqual(len(self.sit(B, 1, 'cafe')['wide']), 2)
+
     def test_a_level_is_shown_to_others(self):
         self.sit(A, 0, name='Ann', level=7)
         self.assertEqual([p['level'] for p in self.sit(B, 1, name='Bob')['people']], [7, 0])
