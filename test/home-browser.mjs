@@ -106,7 +106,7 @@ try {
   // A greeting is for someone, and one that comes back is said out loud.
   await go(at(1)); await page.eval(() => document.querySelector('.world-ring [data-status="wave"]').click()); await pause(400);
   const met = await place('classroom', 'sync', other); assert.deepEqual([mineIn(met).status, mineIn(met).to], ['wave', met.you]);
-  await place('classroom', 'sync', { ...other, status:'cheer', to:mineIn(met).id }); await wait(() => /Weena.*歡呼/.test(document.getElementById('home-message').textContent), 'greeted'); await shot('h4b-greeting');
+  await place('classroom', 'sync', { ...other, status:'cheer', to:mineIn(met).id }); await wait(() => /Weena.*加油/.test(document.getElementById('home-message').textContent), 'greeted'); await shot('h4b-greeting');
   // Words one would rather not see are put away.
   await go(at(1)); await page.eval(() => document.querySelector('[data-hush]').click()); await pause(200); assert.doesNotMatch(await name(at(1)), /So good|Weena/);
   await go(at(1)); await page.eval(() => document.querySelector('[data-hush]').click());

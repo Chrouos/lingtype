@@ -1,6 +1,15 @@
 // Small pictures drawn dot by dot, so that what is pressed looks made of the same stuff as the world.
 const INK = { o:'#17122b', w:'#fff6e0', c:'#b9b0d8', r:'#ef5d70', R:'#a8324a', y:'#ffcf5c', b:'#7ea2f5', g:'#7fcf8c', s:'#f3c49c', n:'#9a5f3a', p:'#c39bff' };
 export const PICTURES = {
+  // How somebody feels.
+  'mood-happy':['...yyyyy...', '..yyyyyyy..', '.yyyyyyyyy.', 'yyyoyyyoyyy', 'yyyoyyyoyyy', 'yyyyyyyyyyy', '.yoyyyyyoy.', '..yoooooy..', '..yyyyyyy..', '...yyyyy...'],
+  'mood-calm':['...yyyyy...', '..yyyyyyy..', '.yyyyyyyyy.', 'yyyyyyyyyyy', 'yyoooyoooyy', 'yyyyyyyyyyy', '.yyoyyyoyy.', '..yyoooyy..', '..yyyyyyy..', '...yyyyy...'],
+  'mood-fired':['...yyyyy...', '..yyyyyyy..', '.yyyyyyyyy.', 'yoyyyyyyyoy', 'yyooyyyooyy', 'yyyoyyyoyyy', '.yyoooooyy.', '..yowwwoy..', '..yyyyyyy..', '...yyyyy...'],
+  'mood-tired':['...yyyyy...', '..yyyyyyy..', '.yyyyyyyyy.', 'yyyyyyyyyyy', 'yyoooyoooyy', 'ybyyyyyyyyy', '.byyoooyyy.', '..yoyyyoy..', '..yyyyyyy..', '...yyyyy...'],
+  'mood-stuck':['...yyyyy...', '..yyyyyyy..', '.yyyyyyyyy.', 'yyoyoyoyoyy', 'yyyoyyyoyyy', 'yyoyoyoyoyy', '.yyyyyyyyy.', '..yoyoyoy..', '..yyyyyyy..', '...yyyyy...'],
+  'mood-sad':['...yyyyy...', '..yyyyyyy..', '.yyyyyyyyy.', 'yyoyyyyyoyy', 'yyyoyyyoyyy', 'yyybyyyyyyy', '.yybooooyy.', '..yoyyyoy..', '..yyyyyyy..', '...yyyyy...'],
+  'mood-sleepy':['...yyyyy...', '..yyyyyyy..', '.yyyyyyyyy.', 'yyyyyyyyyyy', 'yyoooyoooyy', 'yyyyyyyyyyy', '.yyyoooyyy.', '..yyoooyy..', '..yyyyyyy..', '...yyyyy...'],
+  'mood-proud':['...yyyyy...', '..yyyyyyy..', '.yyyyyyyyy.', 'yoooooooooy', 'yyoooyoooyy', 'yyyyyyyyyyy', '.yyoyyyoyy.', '..yyoooyy..', '..yyyyyyy..', '...yyyyy...'],
   book:['...........', '.oooo.oooo.', 'owwwwowwwwo', 'owccwowccwo', 'owwwwowwwwo', 'owccwowccwo', 'owwwwowwwwo', 'orrrrorrrro', '.ooooooooo.'],
   tea:['...w..w....', '....w..w...', '...w..w....', '.ooooooo...', '.ogggggooo.', '.owwwwwo.o.', '.owwwwwo.o.', '.owwwwwoo..', '..owwwo....', 'ooooooooo..'],
   think:['..ooooooo..', '.owwwwwwwo.', 'owwwwwwwwwo', 'owwowowowwo', 'owwwwwwwwwo', '.owwwwwwwo.', '..ooooooo..', '...owo.....', '...ooo.....', '.oo........'],

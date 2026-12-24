@@ -42,8 +42,8 @@ class PlacesTests(unittest.TestCase):
         bob = self.sit(B, 0, name='', book_id='f' * 32)
         self.assertEqual((ann['seat'], ann['taken'], bob['seat']), (2, False, 0))
         self.assertEqual(bob['people'], [
-            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'status':'', 'note':'', 'to':'', 'invite':''},
-            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'status':'tea', 'note':'so funny', 'to':'', 'invite':''}])
+            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'status':'', 'note':'', 'to':'', 'invite':'', 'task':'', 'mood':'', 'minutes':0},
+            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'status':'tea', 'note':'so funny', 'to':'', 'invite':'', 'task':'', 'mood':'', 'minutes':0}])
         self.assertNotEqual(ann['you'], bob['you'])
         for who in (A, B): self.assertNotIn(who, json.dumps(bob))
         self.assertEqual(self.places.counts(), {'places':{**dict.fromkeys(PUBLIC, 0), 'library':2}})
@@ -92,17 +92,35 @@ class PlacesTests(unittest.TestCase):
         people = self.seated() + self.seated('cafe')
         self.assertEqual(len({name for _, name in people}), len(people))
 
-    def test_seat_is_freed_seventy_five_seconds_after_the_last_sync(self):
+    def test_a_seat_waits_longer_than_a_place_on_the_road(self):
+        # A page left in the background is let speak about once a minute.
+        self.places.sync('town', C, '', None, 'C', LOOK, x=0, z=0)
         self.sit(A, 0, name='A')
-        self.now += 40
+        self.now += 74
         self.sit(B, 1, name='B')
-        self.now += 34
+        self.assertIn(C, self.places.sitters)
+        self.now += 1
+        self.assertEqual(self.seated(), [(0, 'A'), (1, 'B')])
+        self.assertNotIn(C, self.places.sitters)
+        self.now += 124
         self.assertEqual(self.seated(), [(0, 'A'), (1, 'B')])
         self.say(A, 'Still here')
         self.now += 1
         self.assertEqual(self.seated(), [(1, 'B')])
         self.assertEqual(self.places.counts()['places']['library'], 1)
         self.assertFalse(self.sit(C, 0)['taken'])
+
+    def test_what_somebody_is_at_is_shown_with_how_long(self):
+        def ann(**more): return next(p for p in self.sit(A, 0, name='Ann', **more)['people'] if p['name'] == 'Ann')
+        self.assertEqual([ann(task='work', mood='tired')[k] for k in ('task', 'mood', 'minutes')], ['work', 'tired', 0])
+        for _ in range(4):
+            self.now += 60
+            ann(task='work', mood='proud')
+        self.assertEqual([ann(task='work')[k] for k in ('mood', 'minutes')], ['', 4])
+        self.assertEqual(ann(task='draw')['minutes'], 0)
+        self.assertEqual(ann()['task'], '')
+        for wrong in ({'task':'sleep'}, {'mood':'<b>'}, {'task':['work']}, {'mood':1}):
+            with self.assertRaises(ValueError): self.sit(A, 0, **wrong)
 
     def test_messages_arrive_after_the_last_one_seen(self):
         you = self.sit(A, 0, name='Ann')['you']
