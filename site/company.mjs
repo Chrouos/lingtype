@@ -3,13 +3,13 @@
 export const STATUSES = ['book', 'tea', 'think', 'write', 'music', 'stretch', 'wave', 'heart', 'laugh', 'cheer', 'dance', 'sleep'];
 export const NOTE = 60, SAID = 120;
 // The open world is one: whoever gets up from a seat walks on among the same people.
-const CLOSED = 'home', HEARD_FOR = 9000;
+const CLOSED = 'home', HEARD_FOR = 9000, LATELY = 180000;
 
 // Farther off than this somebody may have run out of sight before the next news.
 const NEARBY = 80;
 
 export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', heard = () => {}, gone = () => {}, changed }) {
-  let place = null, room = '', seat = null, status = 'book', note = '', to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null;
+  let place = null, room = '', seat = null, status = 'book', note = '', to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null, shut = '', pending = null, leaving = null, counted = '', counting = 0;
   // People whose words the reader would rather not see, for as long as this page is open.
   const quiet = new Set(), words = new Map(), noted = new Map(), log = [];
   // What was said lately, kept to be read after the words over a head are gone.
@@ -30,17 +30,22 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
   // News of the game comes by two ways, and the older one of them is no news.
   function play(next) { if (next && game?.id === next.id && next.version < game.version) return; game = next || null; }
   const post = (where, action, body, more) => fetch(`/api/places/${where}/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor, room, ...body }), ...more });
-  async function sync() {
+  // Where the server has the reader among those it counts, from the latest answer it gave.
+  function stands(n, there) { if (n >= counting) { counting = n; counted = there; } }
+  function sync() { return pending = exchange(); }
+  async function exchange() {
     clearTimeout(timer); if (!place) return;
     const mine = ++run, asked = last, moves = moved;
     // A living room whose door is shut is the reader's alone.
     if (place === 'home' && !room) { you = 'me'; people = seat === null ? [] : [{ ...carrying(), id:you, seat, name:name(), look:look(), status, note, to }]; problem = ''; changed(); return; }
+    const at = spot(), there = place;
     try {
-      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, to, invite, pet:pet(), after:last ?? 0, ...spot(), ...carrying() }); if (mine !== run) return;
+      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, to, invite, pet:pet(), after:last ?? 0, ...at, ...carrying() }), data = response.ok && await response.json(); if (data) stands(mine, there === 'town' ? at.near || '' : there === CLOSED || data.seat === null ? '' : there); if (mine !== run) return;
       // Too many requests from one address: whoever already has the seat keeps it and asks again a little later.
       if (response.status === 429) { if (seat === null || seat !== held) { seat = you = held = null; people = []; } problem = 'place.busy'; changed(); timer = setTimeout(sync, 15000); return; }
+      // The door of this living room was shut meanwhile. Anything else that goes wrong may be right again the next time.
+      if (response.status === 404 && place === CLOSED) { const code = room; leave(); shut = code; changed(); return; }
       if (!response.ok) throw new Error();
-      const data = await response.json(); if (mine !== run) return;
       for (const { id, note } of [...data.people, ...data.around || []]) { if (note && noted.get(id) !== note && noted.has(id)) words.delete(id); noted.set(id, note); }
       // Whoever stays where they are notices when somebody who sat with them, or spoke to them, has gone.
       const me = where(), stays = stood && me && Math.hypot(me.x - stood.x, me.z - stood.z) < 6 || seat !== null && held === seat; stood = me && { x:me.x, z:me.z };
@@ -59,23 +64,23 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     changed(); timer = setTimeout(sync, pace());
   }
   const spot = () => { const at = place === CLOSED ? null : where(); return at ? { x:at.x, z:at.z, turn:at.turn, near:at.near || '' } : {}; };
-  function leave() { if (!place) return; if (seat !== null || place === 'town') post(place, 'leave', {}, { keepalive:true }).catch(() => {}); clearTimeout(timer); run++; place = seat = you = last = held = null; note = to = invite = ''; game = null; calls = []; status = 'book'; people = []; around = []; words.clear(); newest = 0; problem = ''; }
+  function leave() { if (!place) return; clearTimeout(timer); const mine = ++run; if (seat !== null || place === 'town') leaving = post(place, 'leave', {}, { keepalive:true }).then(() => stands(mine, ''), () => {}); place = seat = you = last = held = null; note = to = invite = ''; game = null; calls = []; status = 'book'; people = []; around = []; words.clear(); newest = 0; problem = ''; }
   globalThis.addEventListener?.('pagehide', () => { if (seat !== null || place === 'town') post(place, 'leave', {}, { keepalive:true }).catch(() => {}); });
   globalThis.addEventListener?.('pageshow', event => { if (event.persisted) sync(); });
   return {
     enter(next, code = '') {
-      if (next === place && code === room) return;
+      if (next === place && code === room) return; shut = '';
       // From the street to a seat and back nobody goes away.
       if (place && place !== CLOSED && next !== CLOSED) { place = next; room = code; seat = null; people = []; game = null; to = invite = ''; if (next === 'town') status = 'book'; } else { leave(); place = next; room = code; }
       return sync();
     }, leave, sync,
     // Sits down in the place the reader is in, or in another one straight from the street.
     sit(next, there = place) { if (there !== place) { place = there; people = []; } seat = next; return sync(); },
-    // What is done in the typing relay here; the answer is how the game stands now.
+    // What is done in the typing relay here; the answer is whether it was, or for somebody who has left meanwhile the game that ended with it.
     async relay(action, more = {}) {
       if (!place || place === CLOSED && !room) return false; const at = place; moved++;
       try {
-        const response = await post(at, 'relay', { action, ...more }); if (at !== place) return false;
+        const response = await post(at, 'relay', { action, ...more }); if (at !== place) { const over = response.ok && (await response.json()).relay; return over?.phase === 'done' && over; }
         if (!response.ok) { problem = action === 'look' || action === 'type' ? problem : response.status === 409 ? 'relay.cannot' : 'place.offline'; changed(); return false; }
         play((await response.json()).relay); problem = ''; changed(); return true;
       } catch { return false; }
@@ -99,23 +104,32 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
       for (const line of log) if (join && line.id === id && line.join) line.join = '';
       put({ id, name, text, did:true, done, join });
     },
-    said:() => log.filter(line => Date.now() - line.at < 180000 && !quiet.has(line.id)),
+    said:() => log.filter(line => Date.now() - line.at < LATELY && !quiet.has(line.id)),
     saying(id) { const one = words.get(id); return one && one.until > Date.now() && !quiet.has(id) ? one.text : ''; },
     // Once the bubble is gone the last words stay over the head of whoever said them, for as long as the server keeps them.
     last(id) { const one = words.get(id); return one && one.stays && Date.now() < one.until + 591000 && !quiet.has(id) ? one.text : ''; },
-    history:() => log.filter(line => !quiet.has(line.id)),
+    // An invitation can be answered for as long as it counts as said lately, and no longer than what it leads to is there.
+    history:() => log.filter(line => !quiet.has(line.id)).map(line => line.join && Date.now() - line.at >= LATELY ? { ...line, join:'' } : line),
+    lapse(key) { const line = log.find(line => line.key === key); if (line?.join) { line.join = ''; changed(); } },
     // What is done is seen at once; the others see it with the next answer.
     // Done towards someone, both turn to each other.
     feel(next, someone = '', page = '') { status = next; invite = page; to = /^[0-9a-f]{16}$/.test(someone) ? someone : ''; people = people.map(person => person.id === you ? { ...person, status, to:someone } : person); changed(); return sync(); },
     say(text) { words.delete(you); note = [...text.trim()].slice(0, NOTE).join(''); return sync(); },
-    // Tells the server, and puts the words away here at once.
-    report(id) { quiet.add(id); changed(); return post(place, 'report', { person:id }).catch(() => {}); },
+    // Puts the words away here at once, and tells the server; the answer is whether it has taken the report.
+    report(id) { quiet.add(id); changed(); return post(place, 'report', { person:id }).then(response => response.ok, () => false); },
     hush(id) { if (!quiet.delete(id)) quiet.add(id); changed(); }, hushed:id => quiet.has(id),
     get seat() { return seat; }, get you() { return you; }, get status() { return status; }, get note() { return note; }, get problem() { return problem; },
+    // The living room that was left because its door was shut, until the reader goes somewhere else.
+    get shut() { return shut; },
     get place() { return place; }, get game() { return game; }, get calls() { return calls; },
     get asking() { return [to, invite]; },
     get around() { return around.map(person => quiet.has(person.id) ? { ...person, note:'', name:'—' } : person); },
     get people() { return people.map(person => quiet.has(person.id) ? { ...person, note:'', name:'—' } : person); },
-    counts:() => fetch('/api/places').then(response => response.json()).catch(() => ({})),
+    // How many others there are in each place. The reader's own place is known only between two answers,
+    // so what was counted while they sat down or went is left aside until the next time.
+    async counts() {
+      const settled = async () => { let last; do { last = pending; await Promise.all([last, leaving]); } while (last !== pending); };
+      try { await settled(); const at = counted, data = await (await fetch('/api/places')).json(); await settled(); if (at !== counted) return {}; return at && data.places?.[at] ? { ...data, places:{ ...data.places, [at]:data.places[at] - 1 } } : data; } catch { return {}; }
+    },
   };
 }

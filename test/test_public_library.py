@@ -10,6 +10,7 @@ from pathlib import Path
 from functools import partial
 from http.server import ThreadingHTTPServer
 from urllib.request import Request, urlopen
+from unittest.mock import patch
 from urllib.error import HTTPError
 
 from public_library import check_publishable, PublicLibrary, validate_workbook, seed_id
@@ -137,6 +138,26 @@ class PublicLibraryTests(unittest.TestCase):
         self.assertFalse(limiter.allow('one', now=2))
         self.assertTrue(limiter.allow('two', now=2))
         self.assertTrue(limiter.allow('one', now=61))
+
+    def test_many_reports_of_a_few_do_not_push_out_the_others(self):
+        with tempfile.TemporaryDirectory() as folder, patch('public_library.MAX_REPORTS', 20):
+            library = PublicLibrary(Path(folder) / 'books.db')
+            library.report('comment', 'real', 'a' * 32, 'first')
+            for number in range(60): library.report('place', f'flood{number % 2}', f'{number:032x}', f'words {number}')
+            library.report('comment', 'later', 'a' * 32, 'last')
+            found = {row['id']:(row['reports'], row['words']) for row in library.moderation_reports()}
+            self.assertEqual(found, {'real':(1, 'first'), 'later':(1, 'last'), 'flood0':(9, 'words 58'), 'flood1':(9, 'words 59')})
+
+    def test_what_the_shelf_shows_cannot_turn_the_page_around(self):
+        with tempfile.TemporaryDirectory() as folder:
+            library = PublicLibrary(Path(folder) / 'books.db')
+            lesson = {'title':'A\u202ebook', 'text':'One\u202etwo.', 'words':[], 'authors':['Ann\u2066'], 'category':'no\u202evel'}
+            shared = {'format':'lingtype-workbook', 'version':1, 'lesson':lesson}
+            for _ in range(2): library.publish(shared, 'a' * 32, 'b' * 64)
+            [book], kept = library.list_books(), library.get('a' * 32)['lesson']
+            self.assertEqual((book['title'], book['authors'], book['category'], book['summary']), ('A book', ['Ann'], 'no vel', 'One two.'))
+            self.assertEqual((kept['title'], kept['text']), ('A book', lesson['text']))
+            with self.assertRaises(ValueError): library.publish({**shared, 'lesson':{**lesson, 'title':'\u202e'}})
 
     def test_total_storage_limit_rejects_new_books_without_deleting_existing(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -8,8 +8,10 @@ const cell = value => Math.floor((value + EDGE) / CELL), middle = i => (i + .5) 
 const within = ([x0, x1, z0, z1], x, z, room = 0) => x >= x0 - room && x <= x1 + room && z >= z0 - room && z <= z1 + room;
 const rooms = Object.values(GROUNDS).filter(one => one.dry).map(({ at:[x, z] }) => [x + ROOM[0], x + ROOM[1], z + ROOM[2], z + ROOM[3]]);
 
+// The room with walls round it that a point lies in, if any.
+const roomAt = (x, z) => [HOUSE, ...rooms].find(room => within(room, x, z));
 // Floors of rooms are a step above the grass.
-export const heightAt = (x, z) => within(HOUSE, x, z) || rooms.some(room => within(room, x, z)) ? 0 : -3.5;
+export const heightAt = (x, z) => roomAt(x, z) ? 0 : -3.5;
 // The place whose island this is, if any.
 export function placeAt(x, z, room = 1) {
   let best = null, near = room;
@@ -44,6 +46,8 @@ export function createFooting(solids, shore) {
   return {
     free,
     near(x, z) { if (free(x, z)) return [x, z]; const found = nearest(x, z); return found ? [middle(found[0]), middle(found[1])] : [...HOME]; },
+    // The same, but not through a wall as long as there is ground on this side of it.
+    beside(x, z) { if (free(x, z)) return [x, z]; const room = roomAt(x, z), found = nearest(x, z, (i, k) => can(i, k) && roomAt(middle(i), middle(k)) === room); return found ? [middle(found[0]), middle(found[1])] : this.near(x, z); },
     // A step that slides along what is in the way instead of stopping at it.
     step(x, z, dx, dz) { return free(x + dx, z + dz) ? [x + dx, z + dz] : free(x + dx, z) ? [x + dx, z] : free(x, z + dz) ? [x, z + dz] : [x, z]; },
     // The way there, as corners to walk to; a goal nobody can stand on is taken to be the ground beside it.
@@ -62,5 +66,7 @@ export function createFooting(solids, shore) {
     },
   };
 }
+// Where there was floor a table may stand by now. Whoever was there is put beside it, and the way they were on is looked for again.
+export function clearOf(footing, one) { [one.x, one.z] = footing.beside(one.x, one.z); if (one.way.length) one.way = footing.path([one.x, one.z], one.way.at(-1)); }
 export const HOME = [31, 100];
 export const front = name => name === 'home' ? HOME : arrival(name);

@@ -19,12 +19,14 @@ export function cleanCast(saved) {
   };
 }
 
-export function createCast({ get, t, storage, look, visitor, books, changed, fetch = (...all) => globalThis.fetch(...all), now = Date.now }) {
-  let mine, picked = -1, places = {}, asked = -Infinity, problem = '', busy = false;
+export function createCast({ get, t, storage, look, visitor, books, changed, ask = async () => true, fetch = (...all) => globalThis.fetch(...all), now = Date.now }) {
+  let mine, picked = -1, places = {}, asked = -Infinity, problem = '', busy = null;
   try { mine = cleanCast(JSON.parse(storage?.getItem(KEY))); } catch { mine = cleanCast(null); }
   const unwanted = new Set(), say = (key, values) => escapeHtml(t(key, values));
   const keep = change => { mine = { ...mine, ...change }; try { storage?.setItem(KEY, JSON.stringify(mine)); } catch { /* it lasts as long as the page */ } };
-  const packed = () => JSON.stringify({ characters:mine.list, chosen:mine.chosen });
+  const pack = (characters, chosen) => JSON.stringify({ characters, chosen }), packed = () => pack(mine.list, mine.chosen);
+  // A list with one gone. If that one was chosen to go out, any of the others may.
+  const without = (list, chosen, gone) => [list.filter((_, index) => index !== gone), chosen === null || chosen === gone ? null : chosen - (chosen > gone)];
   const post = async (path, body) => { const response = await fetch(path, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) }); if (!response.ok) throw new Error(); return response.json(); };
 
   async function refresh() {
@@ -32,18 +34,31 @@ export function createCast({ get, t, storage, look, visitor, books, changed, fet
     try { const response = await fetch('/api/characters'); if (response.ok) { ({ places } = await response.json()); changed(); } } catch { /* the place is as it was */ }
   }
   // The key is kept before the first request, so a lost answer cannot leave a character nobody can call back.
-  async function send(characters) {
-    if (busy) return; busy = true; problem = '';
+  function send(characters, chosen = null) { return busy ||= deliver(characters, chosen).finally(() => { busy = null; paint(); changed(); }); }
+  async function deliver(characters, chosen) {
+    problem = '';
     if (!mine.ownerKey) keep({ ownerKey:[...crypto.getRandomValues(new Uint8Array(32))].map(byte => byte.toString(16).padStart(2, '0')).join('') });
-    const sent = characters.length ? packed() : '';
-    try { const answer = await post('/api/characters', { ownerKey:mine.ownerKey, characters, chosen:characters.length ? mine.chosen : null }); places = answer.places; asked = now(); keep({ ids:answer.ids, sent }); }
-    catch { problem = 'cast.fail'; }
-    busy = false; paint(); changed();
+    const sent = characters.length ? pack(characters, chosen) : '';
+    try { const answer = await post('/api/characters', { ownerKey:mine.ownerKey, characters, chosen }); places = answer.places; asked = now(); keep({ ids:answer.ids, sent }); return true; }
+    catch { problem = 'cast.fail'; return false; }
   }
   function publish() {
     const nameless = mine.list.findIndex(one => !one.name.trim());
-    if (nameless < 0) return send(mine.list);
+    if (nameless < 0) return send(mine.list, mine.chosen);
     picked = nameless; problem = 'cast.needName'; paint(); changed(); get('cast-form')?.querySelector('[name="name"]')?.focus();
+  }
+  // Where a character is in what was last sent out, or -1. The list only grows at its end, so an edited one is still in the same place.
+  function sentAt(one) {
+    if (!mine.sent) return -1; const { characters } = JSON.parse(mine.sent), same = characters.findIndex(each => JSON.stringify(each) === JSON.stringify(one)), index = mine.list.indexOf(one);
+    return same >= 0 ? same : index < characters.length ? index : -1;
+  }
+  // Gone for good, so it is asked first. It leaves the world as well, and changes not sent out yet stay here.
+  async function remove() {
+    const one = mine.list[picked]; if (!one) return;
+    if (!await ask(`${t('cast.removeAsk', { name:one.name.trim() || t('cast.nameless') })}${sentAt(one) >= 0 ? `\n${t('cast.removeOut')}` : ''}`, t('cast.remove'))) return;
+    await busy; const gone = mine.list.indexOf(one), out = sentAt(one); if (gone < 0) return;
+    if (out >= 0) { const { characters, chosen } = JSON.parse(mine.sent); if (!await send(...without(characters, chosen, out))) { problem = 'cast.removeFail'; return status(); } }
+    const [list, chosen] = without(mine.list, mine.chosen, gone); keep({ list, chosen }); picked = picked === gone ? -1 : picked - (picked > gone); paint(); changed(); get('cast-tabs')?.querySelector('[aria-pressed="true"]')?.focus({ preventScroll:true });
   }
   function whereabouts() {
     if (problem) return t(problem);
@@ -88,7 +103,7 @@ ${mine.list.length > 1 ? pick('chosen', 'cast.who', option('', t('cast.random'),
   get('cast-form')?.addEventListener?.('click', event => {
     if (event.target.closest('[data-cast-send]')) publish();
     else if (event.target.closest('[data-cast-back]')) send([]);
-    else if (event.target.closest('[data-cast-remove]')) { const { chosen } = mine; keep({ list:mine.list.filter((_, index) => index !== picked), chosen:chosen === null || chosen === picked ? null : chosen - (chosen > picked) }); picked = -1; paint(); changed(); }
+    else if (event.target.closest('[data-cast-remove]')) remove();
   });
   return {
     refresh, paint,
@@ -97,6 +112,7 @@ ${mine.list.length > 1 ? pick('chosen', 'cast.who', option('', t('cast.random'),
     dress(value) { if (mine.list[picked]) edit({ look:value }); else look.save(value); },
     done() { if (picked >= 0) { picked = -1; problem = ''; } },
     here:place => (places[place] || []).filter(one => !unwanted.has(one.id)),
-    report(id) { unwanted.add(id); changed(); return post('/api/characters/report', { id, visitor }).catch(() => {}); },
+    // Put away here at once; the answer is whether the report has been taken.
+    report(id) { unwanted.add(id); changed(); return post('/api/characters/report', { id, visitor }).then(() => true, () => false); },
   };
 }

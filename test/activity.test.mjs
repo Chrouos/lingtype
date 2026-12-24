@@ -66,3 +66,10 @@ test('a streak not yet extended today still counts until the day ends', () => {
   assert.equal(summary.active, false);
   assert.equal(activitySummary(data, new Date(2026, 11, 11)).streak, 0);
 });
+
+test('what follows after a pause adds time and characters to the same run', () => {
+  const storage = memory(), date = new Date(2026, 11, 10, 8);
+  for (let i = 0; i < 3; i++) recordActivity(storage, { ms:8000, chars:40, run:!i, date });
+  recordActivity(storage, { ms:0, chars:0, date });
+  assert.deepEqual(readActivity(storage), { '2026-12-10':{ ms:24000, chars:120, runs:1 } });
+});

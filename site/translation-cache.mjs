@@ -5,14 +5,24 @@ export function readTranslationCache(storage) {
   } catch { return {}; }
 }
 
-export function createTranslationCache(storage, request, existing) {
+// Sentences in one request: few while the reader waits for the first ones, more once the text is ahead of the reader.
+const BATCH = 8, LARGE_BATCH = 20;
+// A long text may ask this many times at once and then every two seconds, which is still far ahead of anyone typing. Several
+// readers can share one address, and with it the server's 120 requests a minute.
+const BURST = 15, PACE = 2000;
+const MOST = 50; // the server takes no more in one request
+const LIMITED = Symbol('limited');
+
+export function createTranslationCache(storage, request, existing, { now = () => performance.now(), later = (run, ms) => setTimeout(run, ms) } = {}) {
   const cache = existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : readTranslationCache(storage);
   const pending = new Map();
   const revisions = new Map();
   const key = (sentence, language) => `${language}\u0000${sentence}`;
+  // A year or a row of stars reads the same in every language, so there is nothing to ask for or to try again.
+  const same = sentence => typeof sentence === 'string' && !/\p{L}/u.test(sentence);
   const get = (sentence, language) => {
     const value = cache[key(sentence, language)];
-    return typeof value === 'string' && value.trim() && (value.trim() !== sentence || cache[`manual\u0000${key(sentence, language)}`]) ? value : '';
+    return typeof value === 'string' && value.trim() && (value.trim() !== sentence || cache[`manual\u0000${key(sentence, language)}`]) ? value : same(sentence) ? sentence : '';
   };
   function set(sentence, language, value) {
     if (!sentence || !['zh', 'ja', 'ko'].includes(language) || typeof value !== 'string' || !value.trim()) return false;
@@ -39,9 +49,48 @@ export function createTranslationCache(storage, request, existing) {
     }
     if (changed) try { storage?.setItem('lingtype-translations', JSON.stringify(cache)); } catch { /* kept for this visit */ }
   }
-  async function translate(sentences, language) {
+  const wanting = (sentences, language) => [...new Set(sentences.filter(sentence => sentence && [...sentence].length <= 15000 && !get(sentence, language) && !pending.has(key(sentence, language))))];
+  // Whoever waits to ask. Those who are reading come before a text being prepared, and the latest of them first.
+  const waiting = [];
+  let turns = BURST, counted = now(), quietUntil = 0, timer = null, prefetches = 0;
+  function next() {
+    const time = now();
+    if (time > counted) { turns = Math.min(BURST, turns + (time - counted) / PACE); counted = time; }
+    const line = [...waiting].sort((a, b) => a.rank - b.rank || b.order - a.order);
+    for (const one of line) {
+      const useless = !one.wanted() || !wanting(one.sentences, one.language).length;
+      if (!useless && (time < quietUntil || one.rank && turns < 1)) continue;
+      waiting.splice(waiting.indexOf(one), 1);
+      if (!useless) turns = Math.max(0, turns - 1);
+      // One turn serves everyone waiting for theirs: the reader and the text being prepared often want the same sentences.
+      if (!useless && one.rank) {
+        const together = new Set(wanting(one.sentences, one.language));
+        for (const other of line) if (other !== one && other.rank && waiting.includes(other) && other.language === one.language && other.wanted()) {
+          const more = wanting(other.sentences, other.language).filter(sentence => !together.has(sentence));
+          if (together.size + more.length <= MOST) more.forEach(sentence => together.add(sentence));
+        }
+        void ask([...together], one.language);
+      }
+      one.go();
+    }
+    // Looked at every second, so nobody goes on waiting for a text that was left.
+    if (waiting.length && timer === null) timer = later(() => { timer = null; next(); }, Math.min(1000, Math.max(50, quietUntil - time, (1 - turns) * PACE)));
+  }
+  let order = 0;
+  // Asks when it is time to. A full batch belongs to a long text and is paced; a word or a few sentences go at once, as does a
+  // batch with ahead:false, for the sentences the reader is at. Once wanted() says no, nothing more is asked for.
+  async function translate(sentences, language, { ahead = sentences.length >= BATCH, wanted = () => true, rank = ahead ? 1 : 0 } = {}) {
+    for (;;) {
+      const values = await new Promise(done => {
+        waiting.push({ sentences, language, wanted, rank, order:order++, go:() => done(wanted() ? ask(sentences, language) : sentences.map(sentence => get(sentence, language))) });
+        next();
+      });
+      if (!values.includes(LIMITED)) return values;
+    }
+  }
+  function ask(sentences, language) {
     // Python counts Unicode code points; avoid rejecting valid neighbours of an oversized sentence.
-    const missing = [...new Set(sentences.filter(sentence => sentence && [...sentence].length <= 15000 && !get(sentence, language) && !pending.has(key(sentence, language))))];
+    const missing = wanting(sentences, language);
     const resolvers = new Map();
     const started = new Map(missing.map(sentence => [sentence, revisions.get(key(sentence, language)) || 0]));
     for (const sentence of missing) {
@@ -52,28 +101,36 @@ export function createTranslationCache(storage, request, existing) {
     }
     if (missing.length) {
       (async () => {
-        let values = [];
-        try { values = await request(missing, language); } catch { /* leave missing translations retryable */ }
+        let values = [], limited = false;
+        try { values = await request(missing, language); }
+        catch (error) {
+          // Missing translations stay retryable. Too many requests: everyone waits, and then goes on at the slow pace.
+          limited = error?.retryAfter > 0;
+          if (limited) { quietUntil = Math.max(quietUntil, now() + error.retryAfter * 1000); turns = 1; counted = quietUntil; }
+        }
         missing.forEach((sentence, i) => {
           const value = values?.[i];
           if ((revisions.get(key(sentence, language)) || 0) === started.get(sentence) && typeof value === 'string' && value.trim() && value.trim() !== sentence) cache[key(sentence, language)] = value;
           pending.delete(key(sentence, language));
-          resolvers.get(sentence)(get(sentence, language));
+          resolvers.get(sentence)(get(sentence, language) || (limited ? LIMITED : ''));
         });
         try { storage?.setItem('lingtype-translations', JSON.stringify(cache)); } catch { /* keep in memory */ }
       })();
     }
     return Promise.all(sentences.map(sentence => get(sentence, language) || pending.get(key(sentence, language)) || ''));
   }
-  async function prefetch(sentences, language, onProgress = () => {}) {
-    const unique = [...new Set(sentences.filter(Boolean))];
+  // Prepares a whole text. A later text, or wanted() saying no, stops it. True when nothing is left to try again.
+  async function prefetch(sentences, language, onProgress = () => {}, wanted = () => true) {
+    const unique = [...new Set(sentences.filter(Boolean))], run = ++prefetches, current = () => run === prefetches && wanted();
     let failed = 0, empty = 0;
-    for (let i = 0; i < unique.length; i += 8) {
-      const result = await translate(unique.slice(i, i + 8), language);
+    for (let i = 0, size; i < unique.length; i += size) {
+      size = i < 3 * BATCH ? BATCH : LARGE_BATCH;
+      const result = await translate(unique.slice(i, i + size), language, { rank:2, wanted:current });
+      if (!current()) return true;
       failed += result.filter(value => !value).length;
       // Twice nothing at all: there is no translator to be had, and the rest is left for another try.
-      empty = result.some(Boolean) ? 0 : empty + 1; const over = empty === 2; if (over) failed += Math.max(0, unique.length - i - 8);
-      onProgress({ done:over ? unique.length : Math.min(i + 8, unique.length), total:unique.length, failed }); if (over) break;
+      empty = result.some(Boolean) ? 0 : empty + 1; const over = empty === 2; if (over) failed += Math.max(0, unique.length - i - size);
+      onProgress({ done:over ? unique.length : Math.min(i + size, unique.length), total:unique.length, failed }); if (over) break;
     }
     return failed === 0;
   }

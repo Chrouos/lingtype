@@ -90,7 +90,8 @@ class Sitter:
 
 
 def _number(value, most):
-    return type(value) in (int, float) and math.isfinite(value) and abs(value) <= most
+    # Not a number is within nothing, and a whole number of any length can be compared.
+    return type(value) in (int, float) and abs(value) <= most
 
 
 def _apart(one, other):
@@ -228,9 +229,13 @@ class Places:
             if not by or not any(by.room is one for one in rooms) or not reached(sitter.room, sitter.x, sitter.z): raise PlaceError('你不在這個人附近。', 409)
             said = [message['text'] for one in rooms for _, message, (x, z) in one.messages if message['id'] == person and message['kind'] == 'say' and heard(one, x, z)]
             words = f'{sitter.name}：' + ' / '.join(text for text in (sitter.note, *said[-5:]) if text)
-            sitter.reports.add(address or visitor)
+            # What somebody hushed shows is no longer theirs, so it cannot count against them later.
+            if who not in self.muted: sitter.reports.add(address or visitor)
             if len(sitter.reports) >= REPORTS_TO_MUTE:
                 self.muted[who] = now + MUTE_SECONDS
+                # After the hush two addresses have to object anew, also to whoever was reported before they went into a private room.
+                sitter.reports.clear()
+                if who in self.known: self.known[who][1].clear()
                 sitter.name, sitter.note = reader_name(''), ''
                 for one in rooms:
                     for kept in [kept for kept in one.messages if kept[1]['id'] == person]: one.messages.remove(kept)
@@ -255,7 +260,7 @@ class Places:
             title, book = self.titles(book_id), self.books(book_id)
             with self.lock: last = self._last_game(place, room, (book_id, spot))
             skip = last.skip + len(last.pieces) if last else 0
-            pieces = relay.passage(book, spot, skip) if title and book else []
+            pieces, skip = relay.passage(book, spot, skip) if title and book else ([], 0)
             if len(pieces) < 2: raise PlaceError('這本書不能玩接力。', 409)
         with self.lock:
             now = self._expire()
@@ -333,7 +338,8 @@ class Places:
         if room.game and not room.game.alive(now): room.game = None
         def person(who):
             sitter = self.sitters.get(who)
-            return {'id':sitter.id, 'name':sitter.name} if sitter else {'id':'', 'name':reader_name('')} if who in self.muted else None
+            # Whoever went on to another room keeps the name they had here: the one there is not for these players.
+            return {'id':sitter.id, 'name':sitter.name} if sitter and sitter.room is room else {'id':'', 'name':reader_name('')} if who in self.muted else None
         return room.game.state(visitor, person, now) if room.game else None
 
     def _calls(self, you):

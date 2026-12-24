@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import html
+import ipaddress
 import json
 import math
 import os
@@ -14,9 +15,10 @@ import time
 from collections import deque
 from pathlib import Path
 from functools import lru_cache, partial
+from http.client import HTTPException
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from arxiv_import import canonical_url, parse_article
@@ -48,10 +50,44 @@ class RequestLimiter:
             times.append(now)
             return True
 
+    def seconds_left(self, client, now=None):
+        """How long until a client that was refused may ask again."""
+        now = time.monotonic() if now is None else now
+        with self.lock:
+            times = self.clients.get(client)
+            return max(1, math.ceil(self.window - (now - times[0]) if times else self.window))
+
 
 request_limiter = RequestLimiter()
 # Whoever walks among others asks about once a second, and friends may share one address.
 places_limiter = RequestLimiter(limit=4000)
+# A long text is translated over many requests, which must not use up those for the rest of the site.
+translate_limiter = RequestLimiter()
+
+
+# A little over the largest upload, so that a file just too large is still told so.
+MAX_DISCARD = 24_000_000
+# Small ones can unpack into something large, or take long to read.
+DOCUMENTS = ('.docx', '.epub', '.pdf')
+# Most are read in well under a second, so waiting a moment is better than asking the reader to try again.
+DOCUMENT_WAIT_SECONDS = 5
+ARXIV_SECONDS = 30
+
+
+def client_key(address):
+    """The address limits count by. One reader has a whole /64 of IPv6 addresses, and an IPv4 address may come written as IPv6."""
+    try:
+        try: found = ipaddress.ip_address(address)
+        # Some proxies add the port.
+        except ValueError: found = ipaddress.ip_address(urlsplit(f'//{address}').hostname or '')
+    except ValueError: return None
+    if found.version == 4: return str(found)
+    return str(found.ipv4_mapped or ipaddress.IPv6Network((int(found), 64), strict=False))
+
+
+def reason(error, otherwise='請求內容無效。'):
+    """What to tell the reader. Our own messages are Chinese; one of Python's would mean nothing to them."""
+    return otherwise if str(error).isascii() else str(error)
 
 
 class BoundedHTTPServer(ThreadingHTTPServer):
@@ -61,11 +97,14 @@ class BoundedHTTPServer(ThreadingHTTPServer):
     # connections resets the rest, and one missing module stops the whole site.
     request_queue_size = 128
 
-    def __init__(self, address, handler, *, max_workers=64, max_large_uploads=4, idle_timeout=15, header_timeout=30, request_timeout=300):
-        if max_workers < 1 or max_large_uploads < 1 or any(not math.isfinite(value) or value <= 0 for value in (idle_timeout, header_timeout, request_timeout)):
+    def __init__(self, address, handler, *, max_workers=64, max_large_uploads=4, max_documents=6, max_imports=8, idle_timeout=15, header_timeout=30, request_timeout=300):
+        if min(max_workers, max_large_uploads, max_documents, max_imports) < 1 or any(not math.isfinite(value) or value <= 0 for value in (idle_timeout, header_timeout, request_timeout)):
             raise ValueError('Server limits must be positive')
         self._slots = threading.BoundedSemaphore(max_workers)
         self.large_uploads = threading.BoundedSemaphore(max_large_uploads)
+        self.documents = threading.BoundedSemaphore(max_documents)
+        # An import waits for somebody else's server, so most connections stay free for everyone else.
+        self.imports = threading.BoundedSemaphore(min(max_imports, max(1, max_workers // 2)))
         self.idle_timeout = idle_timeout
         self.header_timeout = header_timeout
         self.request_timeout = request_timeout
@@ -168,6 +207,9 @@ def _content_policy(page, _changed):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    # How much of the request's body has not been read yet.
+    unread = 0
+
     def end_headers(self):
         # The page and its modules are checked with the server on every load
         # (unchanged files answer 304), so after an update a browser never
@@ -202,40 +244,61 @@ class Handler(SimpleHTTPRequestHandler):
         try: return super().parse_request()
         finally: self._header_timer.cancel()
 
+    def body_length(self):
+        # Anything that is not a plain number counts as an empty body, which every path refuses.
+        length = self.headers.get('Content-Length', '')
+        return int(length) if re.fullmatch(r'[0-9]{1,15}', length) else 0
+
     def read_body(self, length):
+        self.unread = 0
         data = self.rfile.read(length)
         if len(data) != length:
             raise ValueError('請求內容不完整。')
         return data
 
-    def discard_body(self, length):
-        # Drain a rejected upload without buffering it so the browser can read
-        # the JSON 503 response. Socket and total deadlines still apply.
-        while length:
-            data = self.rfile.read(min(length, 65536))
-            if not data: raise ValueError('請求內容不完整。')
-            length -= len(data)
+    def discard_body(self):
+        # Drain a refused upload without buffering it, or the connection is
+        # reset before the browser can read the answer. Socket and total
+        # deadlines still apply, and far too much is not waited for.
+        length, self.unread = self.unread, 0
+        if not length: return
+        self.close_connection = True
+        if length > MAX_DISCARD: return
+        try:
+            while length:
+                data = self.rfile.read(min(length, 65536))
+                if not data: return
+                length -= len(data)
+        except OSError: pass
 
     def client(self):
         # Behind the operator's own proxy every request comes from the proxy,
         # which adds the real address last; earlier entries can be made up.
+        # A proxy may also add a line of its own instead of extending the reader's.
         if os.environ.get('LINGTYPE_TRUST_PROXY') == '1':
-            forwarded = self.headers.get('X-Forwarded-For', '').split(',')[-1].strip()
+            forwarded = client_key(','.join(self.headers.get_all('X-Forwarded-For', [])).split(',')[-1].strip())
             if forwarded: return forwarded
-        return self.client_address[0]
+        return client_key(self.client_address[0]) or self.client_address[0]
 
     def allowed_request(self, limiter=None):
-        if (limiter or request_limiter).allow(self.client()):
+        limiter, client = limiter or request_limiter, self.client()
+        if limiter.allow(client):
             return True
-        self.send_json({'error': '請求過於頻繁，請稍後再試。'}, 429)
+        self.send_json({'error': '請求過於頻繁，請稍後再試。'}, 429, {'Retry-After': str(limiter.seconds_left(client))})
         return False
 
-    def send_json(self, data, status=200):
+    def send_error(self, *args, **more):
+        self.discard_body()
+        super().send_error(*args, **more)
+
+    def send_json(self, data, status=200, headers={}):
+        self.discard_body()
         body = json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
+        for name, value in headers.items(): self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -243,14 +306,15 @@ class Handler(SimpleHTTPRequestHandler):
         origin = self.headers.get('Origin')
         if not origin:
             return True
-        parsed = urlsplit(origin)
+        try: parsed = urlsplit(origin)
+        except ValueError: return False
         return parsed.scheme in ('http', 'https') and parsed.netloc == self.headers.get('Host') and not parsed.path and not parsed.query and not parsed.fragment
 
-    def read_small_json(self, length, limit):
+    def read_json(self, length, limit):
         if not 0 < length <= limit: raise ValueError('請求內容過大或空白。')
         data = self.read_body(length)
         try: payload = json.loads(data)
-        except ValueError: payload = None
+        except (ValueError, RecursionError): payload = None
         if not isinstance(payload, dict): raise ValueError('請求內容無效。')
         return payload
 
@@ -280,7 +344,26 @@ class Handler(SimpleHTTPRequestHandler):
         return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after, payload.get('at', 0), payload.get('of', 0), payload.get('status', ''), payload.get('note', ''), payload.get('to', ''), self.client(),
                                   payload.get('x'), payload.get('z'), payload.get('turn', 0), payload.get('pet', ''), payload.get('invite', ''), payload.get('near', ''))
 
+    def extract(self, length):
+        """An uploaded document arrives as raw bytes, its file name in the query string."""
+        if not 0 < length <= 20_000_000:
+            raise ValueError('檔案超過 20 MB 或是空的。')
+        name = parse_qs(urlsplit(self.path).query).get('name', [''])[0]
+        slots = getattr(self.server, 'large_uploads', None) if length > 2_000_000 else None
+        if slots and not slots.acquire(blocking=False): return {'error':'大型檔案匯入忙碌中，請稍後再試。'}, 503
+        try:
+            data = self.read_body(length)
+            # Taken once the file is here, so a slow upload holds up nobody.
+            documents = getattr(self.server, 'documents', None) if not slots and name.lower().endswith(DOCUMENTS) else None
+            if documents and not documents.acquire(timeout=DOCUMENT_WAIT_SECONDS): return {'error':'文件匯入忙碌中，請稍後再試。'}, 503
+            try: return extract_file(name, data), 200
+            finally:
+                if documents: documents.release()
+        finally:
+            if slots: slots.release()
+
     def do_POST(self):
+        self.unread = length = self.body_length()
         path = urlsplit(self.path).path
         community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/(like|comments|react|report|attempts|read|start|presence)', path)
         cover = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/cover', path)
@@ -291,28 +374,28 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.same_origin():
             self.send_error(403)
             return
-        if not self.allowed_request(places_limiter if place else None): return
+        # Reports are kept, so they are not as frequent as the news of who sits where.
+        if not self.allowed_request(places_limiter if place and place[2] != 'report' else translate_limiter if path == '/api/translate' else None): return
         try:
-            length = int(self.headers.get('Content-Length', '0'))
             if place:
-                self.send_json(self.post_place(*place.groups(), self.read_small_json(length, 10_000)))
+                self.send_json(self.post_place(*place.groups(), self.read_json(length, 10_000)))
                 return
             if path == '/api/homes':
-                home = self.read_small_json(length, 100_000)
+                home = self.read_json(length, 100_000)
                 self.send_json({'code':self.server.library.save_home(home.get('ownerKey'), home.get('name', ''), home.get('look'), home.get('worn', ''), home.get('books', []), home.get('stats'), home.get('room'))})
                 return
             if path == '/api/characters':
-                made = self.read_small_json(length, 10_000)
+                made = self.read_json(length, 10_000)
                 ids = self.server.library.save_characters(made.get('ownerKey'), made.get('characters'), made.get('chosen'))
                 self.send_json({'ids':ids, **self.characters()})
                 return
             if path == '/api/characters/report':
-                objection = self.read_small_json(length, 10_000)
+                objection = self.read_json(length, 10_000)
                 self.server.library.report_character(objection.get('id'), objection.get('visitor'), self.client())
                 self.send_json({'reported':True})
                 return
             if path == '/api/homes/close':
-                code = self.server.library.close_home(self.read_small_json(length, 10_000).get('ownerKey'))
+                code = self.server.library.close_home(self.read_json(length, 10_000).get('ownerKey'))
                 if code: self.places().close_home(code)
                 self.send_json({'closed':True})
                 return
@@ -326,23 +409,9 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json({'saved':True} if saved else {'error':'找不到練習冊或沒有修改權限。'}, 200 if saved else 404)
                 return
             if path == '/api/extract':
-                # An uploaded document arrives as raw bytes, its file name in the query string.
-                if not 0 < length <= 20_000_000:
-                    raise ValueError('檔案超過 20 MB 或是空的。')
-                name = parse_qs(urlsplit(self.path).query).get('name', [''])[0]
-                slots = getattr(self.server, 'large_uploads', None) if length > 2_000_000 else None
-                if slots and not slots.acquire(blocking=False):
-                    self.close_connection = True
-                    self.discard_body(length)
-                    self.send_json({'error':'大型檔案匯入忙碌中，請稍後再試。'}, 503)
-                    return
-                try: self.send_json(extract_file(name, self.read_body(length)))
-                finally:
-                    if slots: slots.release()
+                self.send_json(*self.extract(length))
                 return
-            if not 0 < length <= 2_000_000:
-                raise ValueError('翻譯內容過大或空白。')
-            payload = json.loads(self.read_body(length))
+            payload = self.read_json(length, 2_000_000)
             if community:
                 identifier, action = community.groups()
                 if action == 'like': self.send_json({'likes':self.server.library.set_like(identifier, payload.get('visitor'), payload.get('liked'))})
@@ -376,8 +445,11 @@ class Handler(SimpleHTTPRequestHandler):
             result, status = {'error': str(error), 'code':'pdf_page_limit'}, 400
         except EpubSpineError as error:
             result, status = {'error': str(error), 'code':'epub_spine_invalid'}, 400
-        except (ValueError, json.JSONDecodeError, AttributeError) as error:
-            result, status = {'error': str(error)}, 400
+        except (ValueError, AttributeError) as error:
+            result, status = {'error': reason(error)}, 400
+        # A value of the wrong kind, a number out of range, or something nested too deeply.
+        except (TypeError, OverflowError, RecursionError):
+            result, status = {'error': '請求內容無效。'}, 400
         except RuntimeError as error:
             result, status = {'error': str(error)}, 502
         except TimeoutError:
@@ -390,11 +462,13 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_json(result, status)
 
     def do_DELETE(self):
+        self.unread = self.body_length()
         comment = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/comments/([0-9a-f]{32})', urlsplit(self.path).path)
         if comment:
             if not self.same_origin(): return self.send_error(403)
             if not self.allowed_request(): return
-            removed = self.server.library.remove_comment(*comment.groups(), self.headers.get('X-Owner-Key', ''))
+            try: removed = self.server.library.remove_comment(*comment.groups(), self.headers.get('X-Owner-Key', ''))
+            except sqlite3.Error: return self.send_json({'error':'無法刪除留言。'}, 500)
             return self.send_json({'removed':True} if removed else {'error':'找不到留言或沒有刪除權限。'}, 200 if removed else 404)
         match = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})', urlsplit(self.path).path)
         if not match:
@@ -423,7 +497,8 @@ class Handler(SimpleHTTPRequestHandler):
             body = share_page(shared.group(1), found[0], found[1] or '').encode('utf-8') if found else b''
             self.send_response(200 if found else 302)
             if found: self.send_header('Content-Type', 'text/html; charset=utf-8')
-            else: self.send_header('Location', '/#public')
+            # The page says that the book is gone, above those there are.
+            else: self.send_header('Location', f'/#book-{shared.group(1)}')
             self.send_header('Content-Length', str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -476,48 +551,47 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json(workbook if workbook else {'error':'找不到這本練習冊。'}, 200 if workbook else 404)
             except sqlite3.Error: self.send_json({'error':'無法讀取公開練習冊。'}, 500)
             return
-        if request.path == '/api/import':
-            self.import_url(parse_qs(request.query).get('url', [''])[0])
-            return
-        if request.path != '/api/arxiv':
+        if request.path not in ('/api/import', '/api/arxiv'):
             return super().do_GET()
+        slots = getattr(self.server, 'imports', None)
+        if slots and not slots.acquire(blocking=False): return self.send_json({'error':'網址匯入忙碌中，請稍後再試。'}, 503)
         try:
-            url = canonical_url(parse_qs(request.query).get('url', [''])[0])
+            url = parse_qs(request.query).get('url', [''])[0]
+            answer = self.import_arxiv(url) if request.path == '/api/arxiv' else self.import_url(url)
+        finally:
+            if slots: slots.release()
+        self.send_json(*answer)
+
+    def import_arxiv(self, url):
+        try:
+            url = canonical_url(url)
             req = Request(url, headers={'User-Agent': 'Lingtype/1.0 (personal reading tool)', 'Accept': 'text/html'})
+            deadline = time.monotonic() + ARXIV_SECONDS
             with build_opener(ArxivRedirect).open(req, timeout=20) as response:
-                content = response.read(5_000_001)
+                content = b''
+                # The timeout is for each wait alone, so the time in all is watched here.
+                while len(content) <= 5_000_000 and (part := response.read1(65536)):
+                    content += part
+                    if time.monotonic() > deadline: raise TimeoutError
                 if len(content) > 5_000_000:
                     raise ValueError('論文 HTML 超過 5 MB，無法匯入。')
-                result = parse_article(content.decode('utf-8', errors='replace'), url)
-            status = 200
+            return parse_article(content.decode('utf-8', errors='replace'), url), 200
         except ValueError as error:
-            result, status = {'error': str(error)}, 400
-        except (HTTPError, URLError, TimeoutError, OSError) as error:
-            result, status = {'error': fetch_error_message(error)}, 502
-        body = json.dumps(result, ensure_ascii=False).encode('utf-8')
-        self.send_response(status)
-        self.send_header('Content-Type', 'application/json; charset=utf-8')
-        self.send_header('Content-Length', str(len(body)))
-        self.send_header('Cache-Control', 'no-store')
-        self.end_headers()
-        self.wfile.write(body)
-
+            return {'error': reason(error, '無法讀取這個網址。')}, 400
+        except (HTTPError, URLError, TimeoutError, OSError, HTTPException) as error:
+            return {'error': fetch_error_message(error)}, 502
 
     def import_url(self, url):
         """One address box for everything: arXiv papers keep their sections, YouTube gives its subtitles, other pages their article."""
         try:
-            host = (urlsplit(url.strip()).hostname or '').lower()
-            if host == 'arxiv.org':
-                self.path = '/api/arxiv?' + urlencode({'url': url})
-                return self.do_GET()
-            result = youtube_transcript(url) if youtube_id(url) else fetch_article(url)
-            self.send_json(result)
+            if (urlsplit(url.strip()).hostname or '').lower() == 'arxiv.org': return self.import_arxiv(url)
+            return youtube_transcript(url) if youtube_id(url) else fetch_article(url), 200
         except ValueError as error:
-            self.send_json({'error': str(error)}, 400)
+            return {'error': reason(error, '無法讀取這個網址。')}, 400
         except RuntimeError as error:
-            self.send_json({'error': str(error)}, 502)
+            return {'error': str(error)}, 502
         except (HTTPError, URLError, TimeoutError, OSError) as error:
-            self.send_json({'error': f'無法讀取這個網址：{getattr(error, "reason", error)}'}, 502)
+            return {'error': f'無法讀取這個網址：{getattr(error, "reason", error)}'}, 502
 
 
 if __name__ == '__main__':
@@ -527,6 +601,8 @@ if __name__ == '__main__':
     server = BoundedHTTPServer((host, port), handler,
         max_workers=int(os.environ.get('LINGTYPE_MAX_CONNECTIONS', '64')),
         max_large_uploads=int(os.environ.get('LINGTYPE_MAX_LARGE_UPLOADS', '4')),
+        max_documents=int(os.environ.get('LINGTYPE_MAX_DOCUMENTS', '6')),
+        max_imports=int(os.environ.get('LINGTYPE_MAX_IMPORTS', '8')),
         idle_timeout=float(os.environ.get('LINGTYPE_IDLE_TIMEOUT', '15')),
         header_timeout=float(os.environ.get('LINGTYPE_HEADER_TIMEOUT', '30')),
         request_timeout=float(os.environ.get('LINGTYPE_REQUEST_TIMEOUT', '300')))

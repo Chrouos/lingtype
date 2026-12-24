@@ -151,9 +151,11 @@ class ArticleParser(HTMLParser):
         if sink: sink['parts'].append(data)
 
     def handle_endtag(self, tag):
-        if tag in VOID or tag not in self.stack:
+        # Searched from the end, where a closing tag nearly always finds its own.
+        at = None if tag in VOID else next((i for i in range(len(self.stack) - 1, -1, -1) if self.stack[i] == tag), None)
+        if at is None:
             return
-        del self.stack[len(self.stack) - 1 - self.stack[::-1].index(tag):]
+        del self.stack[at:]
         while self.frames and self.frames[-1]['depth'] > len(self.stack):
             self.close_frame(self.frames.pop())
         math = self.frame('math')

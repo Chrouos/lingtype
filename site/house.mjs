@@ -3,8 +3,8 @@
 import * as THREE from './vendor/three/three.mjs';
 import { climate, cube, scatter, stack as blocks, weathered } from './cubes.mjs';
 import { buildClouds, buildMist, buildTown } from './town.mjs';
-import { GROUNDS, ROOM, SEATS, arrival, buildGround, onFloor, route, seatAt, seatTurn } from './grounds.mjs';
-import { EDGE, HOME, createFooting, front, heightAt, placeAt } from './footing.mjs';
+import { GROUNDS, ROOM, SEATS, arrival, buildDoor, buildGround, onFloor, route, seatAt, seatTurn } from './grounds.mjs';
+import { EDGE, HOME, clearOf, createFooting, front, heightAt, placeAt } from './footing.mjs';
 import { FIGURE, bookColor, buildReader } from './people.mjs';
 import { createCat } from './cat.mjs';
 import { createWeather } from './weather.mjs';
@@ -215,7 +215,7 @@ export function createHouse(canvas) {
 
   // Where the camera can go. `size` is how much of the world must fit, across and down.
   const SPOTS = {
-    home:{ at:[56, 20, 40], size:[250, 172], tall:160, near:[50, 12, 44] }, map:{ at:[8, 10, 6], size:[850, 500], tall:560 }, road:{ at:[0, 10, 0], size:[300, 190], tall:210 },
+    home:{ at:[56, 20, 40], size:[250, 172], tall:160, near:[50, 12, 44] }, map:{ at:[8, 10, 6], size:[850, 500], tall:850, near:[2, 10, 9] }, road:{ at:[0, 10, 0], size:[300, 190], tall:210 },
     shelf:{ at:[6, 24, 18], size:[96, 60] }, notebook:{ at:[2, 26, 48], size:[80, 50] }, board:{ at:[126, 8, 78], size:[80, 50] }, room:{ at:[56, 22, 30], size:[150, 165], tall:170 }, cat:{ at:[29, -6, 42], size:[78, 48] }, me:{ at:[31, 7, 92], size:[74, 46], tall:62 },
   };
   for (const [name, { at:[x, z] }] of Object.entries(GROUNDS)) SPOTS[name] = { at:[x, 13, z + 3], size:[172, 114], tall:150 };
@@ -227,7 +227,7 @@ export function createHouse(canvas) {
   // How near the reader has brought the view, and how far they have moved it across and up. A smaller scale is nearer.
   const eye = { scale:1, u:0, v:0 }, eyeGoal = { scale:1, u:0, v:0 };
   // There is more to see round the house than one window holds, and a little round every other place.
-  const leeway = () => aside ? [0, 0] : spot === 'home' ? [70, 40] : spot === 'map' ? size[1] > size[0] ? [260, 60] : [140, 50] : GROUNDS[spot] || spot === 'town' ? [60, 40] : [0, 0];
+  const leeway = () => aside ? [0, 0] : spot === 'home' ? [70, 40] : spot === 'map' ? [140, 50] : GROUNDS[spot] || spot === 'town' ? [60, 40] : [0, 0];
   function look3(scale, u, v) {
     const room = Math.max(0, 1 - scale) / 2, near = (view?.across || 0) * room, [across, up] = leeway(), wide = near + across, high = near * size[1] / (size[0] || 1) + up;
     Object.assign(eyeGoal, { scale, u:Math.max(-wide, Math.min(wide, u)), v:Math.max(-high, Math.min(high, v)) });
@@ -318,7 +318,7 @@ export function createHouse(canvas) {
   function send(to, at = [cat.position.x, 0, cat.position.z]) { catState.from = at; catState.to = to; catState.t = 0; }
 
   // The other islands are built when the reader first goes out.
-  let hosting = roomOf(null);
+  let hosting = roomOf(null), ajar = false, door = null;
   const built = new Map(), figures = new Map(), placeLamps = [0, 1].map(() => lamp('#ffd9a0', 0, 0, 0, 900, 150)[0]);
   // Seen from above, with the map open, every island is lit at once.
   const islandLamps = Object.values(GROUNDS).filter(one => one.build).map(({ at:[x, z], lamps:[one] }) => lamp(one[3], x + 6, 30, z + 14, 2100, 150)); let above = 0;
@@ -332,8 +332,9 @@ export function createHouse(canvas) {
     camera.layers.set(0); camera.layers.enable(layerOf(spot)); if (spot === 'library') { camera.layers.enable(1); camera.layers.enable(LAND); }
   }
   function island3(ground) {
-    if (built.has(ground)) return; const group = buildGround(ground, AWAY, hosting); built.set(ground, group); footing = null; hem(group); scene.add(group); onLayer(group, layerOf(ground));
+    if (built.has(ground)) return; const group = buildGround(ground, AWAY, hosting); built.set(ground, group); footing = null; hem(group); scene.add(group); onLayer(group, layerOf(ground)); if (ground === 'parlour' && !door) hang();
   }
+  function hang() { if (door) clean(door); door = buildDoor(ajar, AWAY); footing = null; hem(door); scene.add(door); onLayer(door, layerOf('parlour')); }
   // The islands are made one by one while the reader is still at home, so that the first way out does not stop short.
   let peeking = 1;
   function ahead() { peeking = 0; const next = Object.keys(GROUNDS).find(name => !built.has(name)); if (!next || !shown || document.hidden) return; island3(next); peeking = setTimeout(ahead, 350); }
@@ -398,7 +399,12 @@ export function createHouse(canvas) {
   // ---- out walking: anywhere there is ground, by the arrow keys or to a point
   let roam = null, footing = null, lit;
   const keys = [0, 0], LEASH = 3, PACE = 58, others = new Map();
-  function ways() { return footing ||= createFooting([...island.userData.solid, ...inside.userData.solid, ...town.userData.solid, ...[...built.values()].flatMap(group => group.userData.solid)], shore); }
+  // Made again whenever something was built or furnished, which may be on the very spot the reader stands on.
+  function ways() {
+    if (footing) return footing;
+    footing = createFooting([...island.userData.solid, ...inside.userData.solid, ...town.userData.solid, ...(door?.userData.solid || []), ...[...built.values()].flatMap(group => group.userData.solid)], shore);
+    if (roam) clearOf(footing, roam); return footing;
+  }
   // The light, the weather and the shadows are those of wherever the reader is.
   function surroundings() {
     const near = placeAt(roam.x, roam.z, 1.25); if (near === lit && Math.hypot(moon.target.position.x - roam.x, moon.target.position.z - roam.z) < 70) return;
@@ -589,11 +595,13 @@ export function createHouse(canvas) {
 
   return {
     furnish,
-    // The living room as its owner has done it up, and the pet that lives there if it is a friend's.
-    host(value, pet) {
+    // The living room as its owner has done it up, and the pet that lives there if it is a friend's, in what it wears.
+    // Its door stands ajar for as long as others can come in.
+    host(value, pet, worn, open = false) {
+      if (open !== ajar) { ajar = open; if (door) hang(); }
       const style = roomOf(value), old = built.get('parlour');
       if (Object.values(style).join() !== Object.values(hosting).join()) { hosting = style; if (old) { clean(old); built.delete('parlour'); footing = null; } }
-      friend.group.visible = Boolean(pet); if (pet) { friend.become(pet); onLayer(friend.group, layerOf('parlour')); }
+      friend.group.visible = Boolean(pet); if (pet) { friend.become(pet); friend.dress(worn || ''); onLayer(friend.group, layerOf('parlour')); }
     },
     show(value) { if (shown === value) return; shown = value; run(); },
     // Goes to a part of the world; aside leaves room for a text.

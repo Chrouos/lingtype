@@ -115,6 +115,14 @@ def printable(text):
     return UNPRINTABLE.sub(' ', text)
 
 
+def printable_lines(text):
+    return '\n'.join(map(printable, text.splitlines()))
+
+
+def _author(name):
+    return printable(name).strip() or '匿名讀者'
+
+
 def reader_name(name):
     name = printable(name).strip() if isinstance(name, str) else None
     if name is None or len(name) > 40: raise ValueError('名稱不能超過 40 字。')
@@ -129,7 +137,7 @@ def _home_owner(owner_key):
 def summarize(lesson):
     """What a shelf shows without loading the whole text: an opening excerpt, the category and the length."""
     text = lesson.get('text', '') if isinstance(lesson, dict) else ''
-    excerpt = ' '.join(text.split())[:240]
+    excerpt = printable(' '.join(text.split())[:240])
     category = lesson.get('category') if isinstance(lesson, dict) and isinstance(lesson.get('category'), str) else ''
     return excerpt, category.strip()[:40], len(re.findall(r"[A-Za-z]+(?:['’][A-Za-z]+)*", text))
 
@@ -322,6 +330,14 @@ class PublicLibrary:
 
     def publish(self, workbook, identifier=None, owner_key=None):
         raw = validate_workbook(workbook)
+        # What the shelf shows to everyone; the text itself stays as it was shared.
+        lesson = workbook['lesson']
+        shown = {**lesson, 'title':printable(lesson['title'])}
+        if 'authors' in lesson: shown['authors'] = list(map(printable, lesson['authors']))
+        if isinstance(lesson.get('category'), str): shown['category'] = printable(lesson['category'])
+        if shown != lesson:
+            workbook = {**workbook, 'lesson':shown}
+            raw = validate_workbook(workbook)
         if identifier is None and owner_key is None:
             identifier = uuid.uuid4().hex
             owner_key = secrets.token_urlsafe(32)
@@ -506,10 +522,16 @@ class PublicLibrary:
         return [{'id':row[0], 'bookId':identifier, 'author':row[1], 'text':row[2], 'created':row[3], 'quote':row[4], 'look':row[5], 'parent':row[6]} for row in rows]
 
     def report(self, kind, target, visitor, words):
-        """Keep what a reader objected to for the operator; only the newest reports are kept."""
+        """Keep what a reader objected to for the operator, up to a limit.
+
+        Visitor IDs can be made up, so the target with the most reports loses its
+        oldest first: many reports of a few cannot push out those of others."""
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('INSERT OR IGNORE INTO reports (kind, target, visitor, words, created) VALUES (?, ?, ?, ?, ?)', (kind, target, visitor, words, datetime.now(timezone.utc).isoformat()))
-            db.execute('DELETE FROM reports WHERE rowid IN (SELECT rowid FROM reports ORDER BY rowid DESC LIMIT -1 OFFSET ?)', (MAX_REPORTS,))
+            extra = db.execute('SELECT COUNT(*) FROM reports').fetchone()[0] - MAX_REPORTS
+            if extra > 0:
+                db.execute("""DELETE FROM reports WHERE rowid IN (SELECT number FROM
+                    (SELECT rowid AS number, ROW_NUMBER() OVER (PARTITION BY kind, target ORDER BY rowid DESC) AS nth FROM reports) ORDER BY nth DESC, number LIMIT ?)""", (extra,))
 
     def report_comment(self, identifier, comment, visitor):
         if not isinstance(visitor, str) or not VISITOR.fullmatch(visitor): raise ValueError('讀者資料無效。')
@@ -558,7 +580,7 @@ class PublicLibrary:
     def add_comment(self, identifier, author, text, comment_id=None, quote='', look='', parent=''):
         if not isinstance(author, str) or len(author) > 40 or not isinstance(text, str) or len(text) > 1000 or not isinstance(quote, str):
             raise ValueError('留言內容無效。')
-        author, text, quote = author.strip() or '匿名讀者', text.strip(), quote.strip()
+        author, text, quote = _author(author), printable_lines(text).strip(), printable_lines(quote).strip()
         if not text and not quote: raise ValueError('留言內容無效。')
         if len(quote) > 500: raise ValueError('引用的句子不能超過 500 字。')
         if comment_id is not None and (not isinstance(comment_id, str) or not VISITOR.fullmatch(comment_id)):
@@ -580,7 +602,9 @@ class PublicLibrary:
             previous = db.execute('SELECT book_id, author, text, quote, parent FROM comments WHERE id = ?', (comment_id,)).fetchone()
             if previous:
                 # The look is not compared: the reader may have changed it before retrying.
-                if previous != (identifier, author, text, quote, parent): raise ValueError('留言識別資料已使用。')
+                # Comments from before names and text were cleaned are cleaned here.
+                book, name, words, cited, above = previous
+                if (book, _author(name), printable_lines(words).strip(), printable_lines(cited).strip(), above) != (identifier, author, text, quote, parent): raise ValueError('留言識別資料已使用。')
                 return comment_id
             # Checked after a retry, which stays valid if the book has changed since.
             if not quoted: raise ValueError('引用的句子不在這本書裡。')
@@ -769,16 +793,18 @@ class PublicLibrary:
         if type(completion_only) is not bool: raise ValueError('練習成績無效。')
         if not isinstance(author, str) or len(author) > 40 or any(type(value) not in (int, float) or not math.isfinite(value) for value in (wpm, accuracy)) or not 0 <= wpm <= MAX_WPM or not 0 <= accuracy <= 100:
             raise ValueError('練習成績無效。')
+        author = _author(author)
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN IMMEDIATE')
             if not db.execute('SELECT 1 FROM books WHERE id = ?', (identifier,)).fetchone(): raise ValueError('找不到文章。')
             if attempt_id:
                 previous = db.execute('SELECT book_id, visitor, author, wpm, accuracy, ranked FROM attempts WHERE id = ?', (attempt_id,)).fetchone()
                 if previous:
-                    if previous != (identifier, visitor, author.strip() or '匿名讀者', wpm, accuracy, int(not completion_only)): raise ValueError('練習成績無效。')
+                    # A name from before names were cleaned is cleaned here.
+                    if (*previous[:2], _author(previous[2]), *previous[3:]) != (identifier, visitor, author, wpm, accuracy, int(not completion_only)): raise ValueError('練習成績無效。')
                     return
             now = datetime.now(timezone.utc).isoformat()
-            attempt_id, author = attempt_id or uuid.uuid4().hex, author.strip() or '匿名讀者'
+            attempt_id = attempt_id or uuid.uuid4().hex
             start_needed = bool(visitor and not db.execute('SELECT 1 FROM starts WHERE book_id = ? AND visitor = ?', (identifier, visitor)).fetchone())
             extra = sum(map(_bytes, (attempt_id, identifier, author, now, visitor))) + 64
             if start_needed: extra += sum(map(_bytes, (identifier, visitor, now))) + 64

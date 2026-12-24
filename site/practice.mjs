@@ -41,6 +41,14 @@ export function clearModeSnapshots(storage, lessonId, mode) {
   }
   try { storage?.setItem(key, JSON.stringify(data)); return true; } catch { return false; }
 }
+// A deleted book takes every place kept in it along: each mode, section, passage and round of words.
+export function clearLessonSnapshots(storage, lessonId) {
+  const data = readAll(storage); if (!data) return false;
+  const own = Object.keys(data).filter(id => { try { const parts = JSON.parse(id); return Array.isArray(parts) && parts[0] === lessonId; } catch { return false; } });
+  if (!own.length) return true;
+  for (const id of own) delete data[id];
+  try { storage?.setItem(key, JSON.stringify(data)); return true; } catch { return false; }
+}
 export function hasModeSnapshots(storage, lessonId, mode) {
   const data = readAll(storage);
   if (!data) return true;

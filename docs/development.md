@@ -48,6 +48,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `importers.py`、`arxiv_import.py` | 把檔案、網頁、字幕和論文轉成文字 |
 | `translate.py` | 免費翻譯服務的備援順序 |
 | `site/app.mjs` | 頁面進入點，連接其他模組 |
+| `site/trail.mjs` | 瀏覽器上一頁和下一頁走的步數 |
 | `site/home.mjs`、`site/house.mjs`、`site/grounds.mjs` | 世界的物件、小屋和其他地點 |
 | `site/footing.mjs` | 哪裡可以走，以及繞過東西的路 |
 | `site/company.mjs` | 和伺服器同步附近的人、位置和說的話 |
@@ -68,6 +69,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 不容易從單一檔案看出的規則：
 
 - 不能打的公式在文字中是一個私用區字元 `U+E000+n`，對應 `lesson.formulas[n]`。游標會跳過它，不計分。
+- 一般鍵盤打不出的字元（例如 `£`、`æ`）也會跳過，不計分；有重音的字母打原本的字母就算對。文字本身不改，因為進度、翻譯和排行都靠原文對應。規則在 `site/sentences.mjs` 的 `keyFor`。
 - 匯入的 PDF 原檔存在 IndexedDB，顯示到某一頁時才用 pdf.js 繪製。練習冊和公開分享不包含 PDF 頁面。
 - 內容安全政策只允許本站的程式。`index.html` 的 import map 改動後，伺服器會自動更新雜湊值。
 - `site/moment.mjs` 中書中人物說的話必須是隨附書的原句，`test/moment.test.mjs` 會核對。

@@ -98,3 +98,18 @@ test('words selected for built-in lessons persist separately by lesson', () => {
   assert.deepEqual(readBuiltinWords(storage, 'one'), [['breeze','微風','','']]);
   assert.equal(readBuiltinWords(storage, 'missing'), null);
 });
+
+test('values kept in Chinese have a text in every language, and stay as they are in the data', async () => {
+  const { lessons, storedKey } = await import('../site/data.mjs'), { translate } = await import('../site/i18n.mjs');
+  const stored = ['分享教材', '請參考原文的授權標示', '匿名讀者', ...lessons.map(lesson => lesson.source)];
+  for (const value of stored) for (const language of ['ja', 'ko']) assert.notEqual(translate(language, storedKey(value)), storedKey(value), value);
+  for (const value of stored) assert.doesNotMatch(translate('ko', storedKey(value)), /\p{Script=Han}/u);
+  assert.equal(storedKey('novel'), null); assert.equal(lessons[0].source, '原創教材');
+  assert.equal(readWorkbook(JSON.stringify(createWorkbook({ title:'A', text:'One.', words:[] }))).category, '分享教材');
+});
+
+test('pasted text keeps one space where one is shown, and its paragraphs', async () => {
+  const { tidyPasted, passageParts } = await import('../site/data.mjs');
+  assert.equal(tidyPasted('  One\ttwo   three. \r\n four\u00a0 five.\n \t\n\n  Six.  '), 'One two three.\nfour five.\n\n\nSix.');
+  assert.deepEqual(passageParts(tidyPasted('One  two.\n\t\nThree.')), ['One two.', 'Three.']);
+});

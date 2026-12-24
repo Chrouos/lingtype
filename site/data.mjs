@@ -12,6 +12,14 @@ export const lessons = [
 ];
 lessons.forEach(lesson => { lesson.source ??= '原創教材'; lesson.license = 'Shared by the author'; });
 
+// Some values are kept with a book or a comment in Chinese. They stay as they are, since books already saved and shared
+// carry them; the page shows the text of this key in their place.
+const storedKeys = new Map([['分享教材', 'public.cat.shared'], ['原創教材', 'source.original'], [lessons.find(lesson => lesson.id === 'inner-voice').source, 'source.innerVoice'], ['請參考原文的授權標示', 'source.license'], ['匿名讀者', 'public.namePlaceholder']]);
+export const storedKey = value => storedKeys.get(value) || null;
+
+// Spaces and tabs in a row are shown as one space, so pasted text keeps one. Line breaks, and with them the paragraphs, stay.
+export const tidyPasted = text => text.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
+
 // Long imported passages are bounded even when the source has no paragraph breaks.
 // Keep every character, preferring paragraph, sentence, then word boundaries.
 function splitLongText(text, size = 6000, figures = []) {

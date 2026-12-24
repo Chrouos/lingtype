@@ -24,12 +24,13 @@ export function readActivity(storage) {
   } catch { return {}; }
 }
 
-// Adds one finished (or stopped) run to its day. Nothing typed adds nothing.
-export function recordActivity(storage, { ms, chars, date = new Date() }) {
+// Adds typing to its day. Nothing typed adds nothing. `run` says whether this begins a run that the day does not count yet:
+// what follows after a pause belongs to the same one.
+export function recordActivity(storage, { ms, chars, run = true, date = new Date() }) {
   const time = Math.max(0, Math.round(Number(ms) || 0)), typed = Math.max(0, Math.round(Number(chars) || 0));
   if (!time && !typed) return true;
   const data = readActivity(storage), day = dayKey(date), entry = data[day] || { ms:0, chars:0, runs:0 };
-  data[day] = { ms:entry.ms + time, chars:entry.chars + typed, runs:entry.runs + 1 };
+  data[day] = { ms:entry.ms + time, chars:entry.chars + typed, runs:entry.runs + (run ? 1 : 0) };
   const kept = Object.keys(data).sort().slice(-DAYS_KEPT);
   try { storage?.setItem(KEY, JSON.stringify(Object.fromEntries(kept.map(key => [key, data[key]])))); return true; } catch { return false; }
 }

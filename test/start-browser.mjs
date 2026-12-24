@@ -14,6 +14,8 @@ for (const drawn of process.env.LINGTYPE_NO_3D === '1' ? [false] : [true, false]
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source:`window.seen = []; { const look = ${visible}; const each = () => { if (document.getElementById('world-waiting')) seen.push(look()); requestAnimationFrame(each); }; requestAnimationFrame(each); }
       ${drawn ? '' : "{ const own = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : own.call(this, kind, ...rest); }; }"}` });
     if (drawn) { await page.send('Network.enable'); await page.send('Network.emulateNetworkConditions', { offline:false, latency:400, downloadThroughput:-1, uploadThroughput:-1 }); }
+    // The tab has a picture of its own, so none is asked for that is not there.
+    const icons = []; page.socket.addEventListener('message', event => { const { method, params } = JSON.parse(event.data); if (method === 'Network.responseReceived' && /icon/.test(new URL(params.response.url).pathname)) icons.push([new URL(params.response.url).pathname, params.response.status]); });
     await page.goto(base);
     if (drawn) {
       await until('hut', 'the hut'); await pause(shots ? 450 : 0); if (shots) await page.screenshot({ path:`${shots}/start-hut.png` });
@@ -27,6 +29,8 @@ for (const drawn of process.env.LINGTYPE_NO_3D === '1' ? [false] : [true, false]
       await page.eval(() => document.querySelector('[data-thing="shelf"]').click()); await pause(500);
       assert.equal(await page.eval(() => document.getElementById('view-shelf').hidden), false);
     }
+    assert.deepEqual(await page.eval(async () => { const image = new Image(); image.src = document.querySelector('link[rel="icon"]').href; await image.decode(); return [image.naturalWidth > 0, (await fetch(image.src)).headers.get('Content-Type')]; }), [true, 'image/svg+xml']);
+    assert.deepEqual(icons.filter(([path, status]) => path === '/favicon.ico' || status >= 400), []);
   } finally { await browser.close(); }
 }
 console.log('start browser checks passed');

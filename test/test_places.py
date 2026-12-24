@@ -215,6 +215,20 @@ class PlacesTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.places.report('library', A, '', self.sit(A, 0)['you'])
         self.refused(404, self.places.report, 'library', B, '', 'f' * 16)
 
+    def test_after_a_hush_two_addresses_have_to_object_again(self):
+        def report(who, address, place='library', room=''): self.places.report(place, who, room, self.places.sitters[A].id, address)
+        def everyone(place='library', room=''):
+            for seat, who in enumerate((A, B, C)): self.sit(who, seat, place, room, name='Rude')
+        everyone(); report(B, '1.1.1.1'); report(C, '2.2.2.2'); self.assertIn(A, self.places.muted)
+        report(B, '3.3.3.3')  # Nothing of theirs is shown now, so this does not count later.
+        self.now += 3601
+        everyone(); report(B, '1.1.1.1')
+        self.assertNotIn(A, self.places.muted)
+        # The same holds when the hush came in a private room and the first objection from outside.
+        everyone('cafe', ROOM); report(B, '1.1.1.1', 'cafe', ROOM); report(C, '2.2.2.2', 'cafe', ROOM)
+        self.assertIn(A, self.places.muted)
+        self.assertEqual(self.places.known[A][1], set())
+
     def walk(self, who, x, z, **more):
         return self.places.sync('town', who, '', None, more.pop('name', 'W'), LOOK, x=x, z=z, **more)
 
@@ -378,6 +392,43 @@ class PlacesTests(unittest.TestCase):
         game = self.play(B, 'open', book_id=BOOK)
         self.assertEqual((len(game['pieces']), len(game['players'])), (4, 1), 'whoever closed it is left alone')
 
+    def test_after_the_end_of_a_section_games_go_on_from_its_start(self):
+        text = ' '.join(f'Line {chr(97 + n)} is here.' for n in range(20))
+        skip, first = 0, []
+        for _ in range(6):
+            pieces, skip = relay.passage({'lesson':{'text':text}}, 'all:0', skip)
+            first.append(pieces[0][5]); skip += len(pieces)
+        self.assertEqual(first, list('aiqaiq'))
+
+    def test_a_turn_cannot_be_held(self):
+        self.places.books = {BOOK:{'lesson':{'text':'And so it goes… on. Line two is here.'}}}.get
+        def beat():
+            for seat, who in enumerate((A, B)): self.sit(who, seat, 'cafe')
+        beat(); self.play(A, 'open', book_id=BOOK); self.play(B, 'join'); self.play(A, 'start')
+        self.assertEqual(self.play(A, 'type', turn=0, typed=22)['typed'], 0, 'longer than the sentence')
+        self.assertEqual(self.play(A, 'type', turn=0, typed=21)['typed'], 21, 'an ellipsis is three dots')
+        self.play(A, 'type', turn=0, done=True)
+        started, typed = self.now, 0
+        while self.play(B)['who'] == 1 and typed < 17:
+            typed += 1; self.play(B, 'type', turn=1, typed=typed); self.now += 39; beat()
+        self.assertEqual((self.play(A)['who'], self.now - started), (0, 312))
+        self.assertEqual(self.play(A)['left'], 40)
+
+    def test_whoever_comes_back_to_a_relay_starts_afresh(self):
+        game = relay.Relay('T', ['One came.', 'Two went.'], A, 0)
+        game.join(B, 0); game.start(A, 0); game.alive(40); game.alive(80); game.alive(120)
+        self.assertEqual(game.players, [B], 'quiet twice in a row')
+        game.join(A, 120); game.type(B, 0, 0, True, 121); game.alive(161)
+        self.assertEqual((game.players, game.who), ([B, A], 0))
+
+    def test_a_private_room_is_not_told_to_players_elsewhere(self):
+        self.places.books = {BOOK:{'lesson':{'text':'Line one is here. Line two is here. Line three is here.'}}}.get
+        for seat, who in enumerate((A, B, C)): self.sit(who, seat, 'cafe', name='ABC'[seat])
+        self.play(A, 'open', book_id=BOOK); self.play(B, 'join'); self.play(C, 'join'); self.play(A, 'start')
+        public = self.play(A, 'type', turn=0, done=True)['players'][0]
+        self.sit(A, 0, 'cafe', ROOM, name='Secret')
+        self.assertEqual(self.play(B)['gone'], [public])
+
     def test_leaving_a_relay_passes_the_turn(self):
         self.places.books = {BOOK:{'lesson':{'sections':[{'text':'No.'}, {'text':'First one here. Second one there. Third one gone.'}]}}}.get
         self.sit(A, 0, 'cafe', name='A'); self.sit(B, 1, 'cafe', name='B')
@@ -389,10 +440,10 @@ class PlacesTests(unittest.TestCase):
 
     def test_every_turn_can_be_typed(self):
         text = '“I saw Mr. Holmes,” said J. Watson. “No. Never!” He met the née Adler in Phœnicia. The angle α was small. It was \ue000 large. All was well.'
-        self.assertEqual(relay.passage({'lesson':{'text':text}}, 'all:0'), ['“I saw Mr. Holmes,” said J. Watson.', '“No. Never!”', 'He met the née Adler in Phoenicia.', 'All was well.'])
+        self.assertEqual(relay.passage({'lesson':{'text':text}}, 'all:0')[0], ['“I saw Mr. Holmes,” said J. Watson.', '“No. Never!”', 'He met the née Adler in Phoenicia.', 'All was well.'])
 
     def test_long_sentences_are_cut(self):
-        pieces = relay.passage({'lesson':{'text':'Once ' + 'upon a time, ' * 40 + 'it ended.'}}, 'all:0')
+        pieces, _ = relay.passage({'lesson':{'text':'Once ' + 'upon a time, ' * 40 + 'it ended.'}}, 'all:0')
         self.assertTrue(all(0 < len(piece) <= relay.LONGEST for piece in pieces) and len(pieces) > 2, pieces)
 
     def test_an_invitation_names_a_book_and_a_page(self):
@@ -441,6 +492,11 @@ class PlacesHttpTests(HttpTestCase):
         self.assertEqual(self.post('camp/report', {'visitor':B, 'person':ann['you']}), (200, {'reported':True}))
         self.assertEqual([(r['kind'], r['id'], r['reports'], r['words']) for r in self.library.moderation_reports()], [('place', ann['you'], 1, 'R：so funny')])
         self.assertEqual(self.post('camp/report', {'visitor':B, 'person':'f' * 16})[0], 404)
+
+    def test_reports_count_toward_the_ordinary_limit(self):
+        with patch.object(server_module, 'request_limiter', RequestLimiter(1)):
+            self.assertEqual([self.post('camp/report', {'visitor':B, 'person':'f' * 16})[0] for _ in range(2)], [404, 429])
+            self.assertEqual(self.post('camp/leave', {'visitor':B})[0], 200)
 
     def test_reading_together_over_http(self):
         book, _ = self.library.publish(workbook('Night Train'))

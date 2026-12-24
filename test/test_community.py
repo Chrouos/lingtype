@@ -47,6 +47,22 @@ class CommunityTests(unittest.TestCase):
         self.assertEqual(len(self.library.community(self.book)['comments']), 2)
         with self.assertRaises(ValueError): self.library.add_comment(self.book, '', 'Hello', 'invalid')
 
+    def test_direction_marks_are_cleaned_and_retries_still_match(self):
+        import sqlite3
+        name, words = ' R\u202eed ', 'One\u202e\r\n\ttwo\u2028three '
+        for _ in range(2): self.library.add_comment(self.book, name, words, 'c' * 32, 'Hello\u202e world')
+        shown = self.library.community(self.book)['comments'][0]
+        self.assertEqual((shown['author'], shown['text'], shown['quote']), ('R ed', 'One \n two\nthree', 'Hello  world'))
+        with self.assertRaises(ValueError): self.library.add_comment(self.book, name, '\u202e')
+        for _ in range(2): self.library.record_attempt(self.book, name, 40, 90, 'a' * 32, 'd' * 32)
+        self.assertEqual(self.library.community(self.book)['ranking'][0]['author'], 'R ed')
+        with self.assertRaises(ValueError): self.library.record_attempt(self.book, 'Other', 40, 90, 'a' * 32, 'd' * 32)
+        # A retry of something sent before names were cleaned.
+        with sqlite3.connect(self.path) as db:
+            db.execute('UPDATE attempts SET author = ?', (name.strip(),)); db.execute('UPDATE comments SET author = ?, text = ?', (name.strip(), words.strip()))
+        self.library.record_attempt(self.book, name, 40, 90, 'a' * 32, 'd' * 32)
+        self.assertEqual(self.library.add_comment(self.book, name, words, 'c' * 32, 'Hello\u202e world'), 'c' * 32)
+
     def test_removed_comment_cannot_be_recreated_by_a_delayed_retry(self):
         import sqlite3
         comment_id = 'c' * 32

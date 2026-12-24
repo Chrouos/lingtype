@@ -58,7 +58,12 @@ try {
   await type('paradox'); await pause(300);
   assert.equal(await page.eval(() => document.querySelectorAll('.recall-list [data-lit]').length), 1);
   await press('Escape'); assert.equal((await state()).kind, 'end'); await pause(shots ? 3600 : 600); await shot('5-end');
-  await press('Escape'); assert.equal((await state()).open, false);
+  // What is behind this window is the result, not the book. It counts the words just kept, and Enter goes on from it as it says.
+  assert.equal(await page.eval(() => document.getElementById('recall-skip').textContent), '結束這一輪');
+  await press('Enter'); await pause(300); now = await state(); assert.equal(now.open, false); assert.equal(await page.eval(() => document.getElementById('result').hidden), false);
+  assert.deepEqual(await page.eval(() => [Number(document.getElementById('pick-count').textContent), document.querySelectorAll('#review-text .pick.picked').length > 0]), [(await notes()).length, true], 'the count is up to date');
+  await press('Enter'); await until(value => value.focus === 'typing' && !value.open, 'Enter goes on with the book'); assert.equal(await page.eval(() => document.getElementById('result').hidden), true);
+  assert.notEqual(await page.eval(() => JSON.parse(localStorage.getItem('lingtype-mood') || '{}').recall), true, 'one night does not change what is kept');
   const all = await notes(); assert.equal(all.find(value => value.word === 'paradox').recalled, 1);
   assert.ok(all.every(value => value.reviewDue > Date.now()));
   assert.equal(all.find(value => value.word === item.target).recalled, 1);

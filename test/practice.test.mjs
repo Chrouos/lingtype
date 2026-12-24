@@ -123,3 +123,11 @@ test('partial practices are recorded without comparing or changing the completed
   assert.deepEqual(comparison([partial, { ...full, wpm:35 }], full), { previous:35, best:35, delta:5 });
   assert.equal(comparison([full, { ...partial, wpm:90 }], partial), null);
 });
+
+test('a deleted book takes all its places along and no others', async () => {
+  const { snapshotKey, clearLessonSnapshots } = await import('../site/practice.mjs');
+  const own = [snapshotKey('a', 'article', 'all', 'full'), snapshotKey('a', 'article', '3', 'from', 'from:7'), snapshotKey('a', 'word', 'all', 'full', 'retry:1:2:3')], other = [snapshotKey('ab', 'article', 'all', 'full'), 'not json'];
+  const data = { 'lingtype-progress':JSON.stringify(Object.fromEntries([...own, ...other].map(id => [id, { input:'x' }]))) };
+  assert.equal(clearLessonSnapshots({ getItem:key => data[key] ?? null, setItem:(key, value) => { data[key] = value; } }, 'a'), true);
+  assert.deepEqual(Object.keys(JSON.parse(data['lingtype-progress'])), other);
+});

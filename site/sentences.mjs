@@ -26,13 +26,30 @@ function separatorRuns(sentences) {
 // Formulas in a paper are drawn but not typed: each sits in the text as one private-use character.
 const FORMULA = /[\uE000-\uF8FF]/;
 
-// Positions the caret passes over by itself: formulas, and a sentence made only of formulas together with the space after it.
+// The key that types a character on an ordinary keyboard: its base letter for a letter with an accent, and nothing for £, æ or ½.
+// The text itself keeps the character, because saved places, translations and rankings go by the text.
+const STROKED = { 'ø':'o', 'Ø':'O', 'ł':'l', 'Ł':'L', 'đ':'d', 'Đ':'D', 'ı':'i' };
+export function keyFor(char) {
+  if (char >= ' ' && char <= '~') return char;
+  if (!char || /\s/.test(char)) return char && ' ';
+  const plain = STROKED[char] || char.normalize('NFD').replace(/\p{M}/gu, '');
+  return /^[ -~]$/.test(plain) ? plain : '';
+}
+
+// Positions the caret passes over by itself: formulas and other characters without a key, any whitespace after the first in a row
+// (it is shown as one space), and a sentence made only of characters without a key together with the space after it.
 function autoPositions(sentences) {
-  const auto = new Set(); let start = 0;
+  const auto = new Set(), text = sentences.join(''); let start = 0;
+  // A text mostly in another script is typed with the keyboard of that script.
+  const count = pattern => (text.match(pattern) || []).length, foreign = /[^\0-\u024f\uE000-\uF8FF]/.test(text) && count(/(?!\p{Script=Latin})\p{L}/gu) > count(/\p{Script=Latin}/gu);
+  const keyless = char => foreign ? FORMULA.test(char) : !keyFor(char);
   for (const sentence of sentences) {
-    const body = sentence.trimEnd();
-    for (let i = 0; i < body.length; i++) if (FORMULA.test(body[i])) auto.add(start + i);
-    if (FORMULA.test(body) && /^[\uE000-\uF8FF\s]*$/.test(body)) for (let i = 0; i < sentence.length; i++) auto.add(start + i);
+    const body = sentence.trimEnd(); let typed = false;
+    for (let i = 0; i < body.length; i++) {
+      if (keyless(body[i]) || /\s/.test(body[i]) && /\s/.test(body[i - 1] || '')) auto.add(start + i);
+      else if (/\S/.test(body[i])) typed = true;
+    }
+    if (body && !typed) for (let i = 0; i < sentence.length; i++) auto.add(start + i);
     start += sentence.length;
   }
   return auto;
@@ -51,6 +68,8 @@ export function createSentenceInput(sentences) {
       else return run;
     }
   };
+  // What a key gives at a place in the text: the character that stands there, if this is the key that types it.
+  const hits = (char, at) => at < text.length && (char === text[at] || char === keyFor(text[at]));
   const skip = out => { while (out.length < text.length && auto.has(out.length)) out += text[out.length]; return out; };
   const advance = (previous, input) => {
   if (input.length <= previous.length) {
@@ -64,9 +83,11 @@ export function createSentenceInput(sentences) {
   let out = input.slice(0, previous.length);
   for (const char of input.slice(previous.length)) {
     out = skip(out);
+    // Some keyboards do have a key for the £ just passed over; pressing it is not a mistake.
+    if (char > '~' && char === text[out.length - 1] && auto.has(out.length - 1)) continue;
     if (out.length >= text.length) break;
     const run = runAt(out.length);
-    if (!run) out += char;
+    if (!run) out += hits(char, out.length) ? text[out.length] : char;
     else if (/\s/.test(char)) out += text.slice(out.length, run.end);
     else out += MISSED + text.slice(out.length + 1, run.end) + char;
   }
@@ -74,15 +95,15 @@ export function createSentenceInput(sentences) {
   };
   // One letter left out, or one too many, would make every letter after it wrong. Once the next few fit again
   // one place further on, the text is brought back in step and only the slip itself counts.
-  const fits = (typed, at) => [...typed].every((char, i) => char === text[at + i] || /\s/.test(char) && /\s/.test(text[at + i] || ''));
+  const fits = (typed, at) => [...typed].every((char, i) => hits(char, at + i) || /\s/.test(char) && /\s/.test(text[at + i] || ''));
   const wrong = (typed, at) => [...typed].filter((char, i) => char !== text[at + i]).length;
   function realign(out) {
     const n = out.length, plain = (from, to) => { for (let i = from; i < to; i++) if (auto.has(i) || i < to - 1 && runAt(i) || out[i] === MISSED) return false; return true; };
     // A space typed at the end of a word is proof enough with the letter before it.
     const need = /\s/.test(out[n - 1]) ? 2 : 3; let missed = n - need, extra = n - need - 1;
     // The slip is where the first letter went wrong, which may be further back.
-    while (missed > 0 && out[missed - 1] !== text[missed - 1] && out[missed - 1] === text[missed]) missed--;
-    while (extra > 0 && out[extra - 1] !== text[extra - 1] && out[extra] === text[extra - 1]) extra--;
+    while (missed > 0 && out[missed - 1] !== text[missed - 1] && hits(out[missed - 1], missed)) missed--;
+    while (extra > 0 && out[extra - 1] !== text[extra - 1] && hits(out[extra], extra - 1)) extra--;
     // A space in place of the last mark of a sentence: the reader has gone on without it.
     if (need === 2 && !/\s/.test(text[n - 1]) && !auto.has(n - 1) && runAt(n)?.start === n && out[n - 2] === text[n - 2]) return advance(out.slice(0, n - 1) + MISSED, out.slice(0, n - 1) + MISSED + ' ');
     if (missed >= 0 && plain(missed, n + 1) && out[missed] !== text[missed] && wrong(out.slice(missed), missed) >= 2 && fits(out.slice(missed), missed + 1)) return advance(out.slice(0, missed) + MISSED, out.slice(0, missed) + MISSED + out.slice(missed));
@@ -94,7 +115,7 @@ export function createSentenceInput(sentences) {
     const end = out.length; if (/\s/.test(char) || runAt(end)?.start !== end) return null;
     // The last mark struck twice.
     if (char === text[end - 1] && out[end - 1] === char && text[runAt(end).end] !== char) return out;
-    for (let i = Math.max(0, end - 6); i < end; i++) if (out[i] !== text[i] && out[i] !== MISSED && !auto.has(i) && out.slice(i + 1) + char === text.slice(i, end)) return out.slice(0, i) + out.slice(i + 1) + char;
+    for (let i = Math.max(0, end - 6); i < end; i++) if (out[i] !== text[i] && out[i] !== MISSED && !auto.has(i) && [...out.slice(i + 1) + char].every((next, j) => hits(next, i + j))) return out.slice(0, i) + text.slice(i, end);
     return null;
   }
   // Several slips close together: once five letters in a row fit a little further on, or further back, the text goes on from there.
@@ -119,7 +140,7 @@ export function advanceSentenceInput(sentences, previous, input) {
   return createSentenceInput(sentences)(previous, input);
 }
 
-// A separator counts as one typed character however long its whitespace is; the rest is not scored, and neither are formulas.
+// A separator counts as one typed character however long its whitespace is; the rest is not scored, and neither is what has no key.
 export function separatorPositions(sentences) {
   const runs = separatorRuns(sentences), indices = autoPositions(sentences);
   for (const run of runs) for (let i = run.start + 1; i < run.end; i++) indices.add(i);
@@ -146,6 +167,11 @@ export function passageTranslations(full, passage, text, language) {
 const KEYBOARD = [[/[\u2018\u2019\u201a\u201b\u2032]/g, "'"], [/[\u201c\u201d\u201e\u201f\u2033]/g, '"'], [/[\u2012\u2013\u2014\u2015\u2212]/g, '-'], [/\u2026/g, '...'], [/[\u00a0\u2007\u202f\u2009\u200a]/g, ' '], [/[\u200b\u200c\u200d\ufeff\u00ad\ufe00-\ufe0f]/g, ''],
   // PDFs often carry math-font letters and ligatures; they become the plain letters they look like.
   [/[\u{1d400}-\u{1d7ff}\ufb00-\ufb06]/gu, char => char.normalize('NFKC')], [/\u223c/g, '~'], [/\u2022\s*/g, ''], [/\u00d7/g, 'x'], [/\u2192/g, '->'], [/\u2264/g, '<='], [/\u2265/g, '>=']];
+// Whether a text can hardly be typed here: next to nothing in it is written in Latin letters or figures. Formulas, which are drawn, and marks do not count.
+export function hardlyEnglish(text) {
+  const signs = typeable(String(text)).normalize('NFC').match(/[\p{L}\p{N}\p{Extended_Pictographic}]/gu) || [], plain = signs.filter(sign => sign <= '\u024f').length;
+  return signs.length > 0 && plain < signs.length / 10;
+}
 export function typeable(text) {
   return KEYBOARD.reduce((value, [pattern, plain]) => value.replace(pattern, plain), text);
 }

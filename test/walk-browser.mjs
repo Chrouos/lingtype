@@ -63,5 +63,14 @@ try {
   await ben.page.setViewport({ width:1440, height:900, mobile:false }); await pause(600);
   // Back at the house everything is where it was.
   await ann.page.eval(() => document.getElementById('nav-world').click()); await pause(500); assert.ok((await ann.things()).includes('shelf')); assert.equal(await find('Ann', -100, 0), undefined, 'she has gone in');
+  // A Mac tells of no key let go while Command is held: she stops all the same.
+  await ann.hold('KeyD', 200); await ann.key('keyDown', 'KeyD'); await pause(300); for (const type of ['keyDown', 'keyUp']) await ann.page.send('Input.dispatchKeyEvent', { type, code:'MetaLeft', key:'Meta', windowsVirtualKeyCode:91, modifiers:type === 'keyDown' ? 4 : 0 });
+  await pause(1300); const stopped = await find('Ann'); await pause(1500); const later = await find('Ann'); assert.ok(Math.hypot(later.x - stopped.x, later.z - stopped.z) < 1, `she stands: ${JSON.stringify([stopped.x, stopped.z, later.x, later.z])}`); await ann.key('keyUp', 'KeyD');
+  // Up from a friend's seat one is in one's own living room, where furniture may stand on that very spot.
+  const { code } = await (await fetch(`${base}api/homes`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ ownerKey:'w'.repeat(40), name:'Filby', look:'000000', worn:'scarf', books:[], stats:{ chars:1, minutes:1, days:1 }, room:{ pet:'fox', chairs:'chairs', rug:'rug', wall:'wall', place:'000000', paint:'0000' } }) })).json();
+  await ben.page.eval(() => { const purse = JSON.parse(localStorage.getItem('lingtype-purse')); purse.room = { ...purse.room, place:'234512' }; localStorage.setItem('lingtype-purse', JSON.stringify(purse)); });
+  await ben.page.goto(`${base}?friend#home-${code}`, { settleMs:500 }); await ben.wait(() => document.querySelector('[data-thing="case"]') && !document.getElementById('talk').hidden, 'sits in the living room of a friend'); await ben.shot('9-friend');
+  await ben.press('KeyW'); await ben.wait(() => document.querySelector('[data-thing="self"]'), 'on foot'); const friends = [-240, 140], spots = []; for (const code of ['KeyA', 'KeyS', 'KeyD', 'KeyW']) { await pause(1100); spots.push(await find('Ben', ...friends)); await ben.hold(code, 350); } await pause(1100); spots.push(await find('Ben', ...friends));
+  assert.ok(spots.slice(1).some((one, i) => Math.hypot(one.x - spots[i].x, one.z - spots[i].z) > 6), `he can walk: ${JSON.stringify(spots.map(({ x, z }) => [x, z]))}`); await ben.shot('10-up');
   assert.deepEqual([...ann.page.consoleErrors, ...ben.page.consoleErrors], []); console.log('walk checks passed');
 } finally { await Promise.all(browsers.map(browser => browser.close())); }

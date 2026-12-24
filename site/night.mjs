@@ -4,12 +4,13 @@
 import { askable, createEchoes, gap, hasPeople, hint, judge, LAST_HINT, remembered, targetWords, thingFor } from './recall.mjs';
 import { dueWords } from './notebook.mjs';
 import { escapeHtml } from './data.mjs';
+import { typeable } from './sentences.mjs';
 
 const FORMULA = /[\uE000-\uF8FF]/, SHELF = 28, REVIEWS = 4, ROUND = 10, MET = .4, APART = 6;
 
 export function createNight({ get, t, atmosphere, lesson, notebook, language, meaning, explain, translation, keep, ready, now = () => Date.now() }) {
   const dialog = get('recall-dialog'), answer = get('recall-answer');
-  let book = null, title = '', echoes = null, met = new Map(), places = new Map(), levels = new Map(), recalled = 0, sentence = null, asking = null, labelTimer, closing, waitUntil = 0, moves = 0;
+  let book = null, title = '', echoes = null, met = new Map(), places = new Map(), levels = new Map(), recalled = 0, sentence = null, asking = null, labelTimer, closing, waitUntil = 0, escaped = 0, kept = '', moves = 0;
 
   // ---- the house
   const house = change => atmosphere.house()?.then(world => world && change(world));
@@ -126,6 +127,15 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     } else { asking.level = Math.min(LAST_HINT, asking.level + 1); answer.placeholder = hint(asking.item.word, asking.level); note(asking.level === LAST_HINT ? 'night.copy' : 'night.first'); }
     answer.value = ''; answer.focus();
   }
+  // Letters no keyboard means for an English word are no answer: they are taken out once the input method is done with them, and
+  // what to change is said until something else is typed.
+  function refused(composing) {
+    if (!asking || asking.done) return true;
+    const text = typeable(answer.value), english = text.replace(/[^\0-\u024f]/g, '');
+    if (english === text) { if (text && text !== kept && get('recall-note').textContent === t('hint.ime')) get('recall-note').textContent = ''; return false; }
+    kept = english; note('hint.ime'); if (!composing) answer.value = english; return true;
+  }
+  function write(composing) { if (!refused(composing) && !composing) { atmosphere.chime('key'); check(false); } }
   function check(final) {
     if (!asking || asking.done || asking.kind === 'end' || !answer.value.trim()) return;
     if (asking.kind === 'echo') {
@@ -168,10 +178,11 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     get('recall-title').textContent = t(entries ? 'night.fading' : 'night.dark'); paintRound(); paintFoot(true); return true;
   }
   // Words due from the notebook. Meanings still missing are asked for together, but not waited for long.
-  async function review(entries, closed) {
+  async function review(entries, closed, here = () => true) {
     const missing = entries.slice(0, ROUND).filter(entry => !meaning(entry.word, entry)).map(entry => entry.word);
     if (missing.length) await Promise.race([explain(missing), new Promise(resolve => setTimeout(resolve, 4000))]);
-    return dialog.open || round(entries, closed);
+    // Whoever has gone elsewhere meanwhile is not followed there.
+    return dialog.open || !here() || round(entries, closed);
   }
   function end() {
     clearTimeout(closing);
@@ -194,22 +205,31 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     close();
   }
 
-  dialog?.addEventListener?.('cancel', event => { event.preventDefault(); if (performance.now() > waitUntil) leave(); });
+  // Put away in one go, as the browser's Back does it: what was asked is written down, but the summary of a round is not shown.
+  function shut() { if (asking?.kind === 'round') end(); if (asking?.kind === 'end') close(); else leave(); }
+
+  dialog?.addEventListener?.('cancel', event => { event.preventDefault(); if (performance.now() > Math.max(waitUntil, escaped)) leave(); });
   dialog?.addEventListener?.('close', () => {
     clearTimeout(closing); const closed = asking?.closed; asking = null; delete answer.dataset.right; answer.placeholder = '';
     get('recall-form').prepend(answer); house(world => { world.view('room'); world.cat(); });
     if (closed) closed(); else get('typing')?.focus?.({ preventScroll:true });
   });
-  get('recall-form')?.addEventListener?.('submit', event => { event.preventDefault(); check(true); });
+  get('recall-form')?.addEventListener?.('submit', event => { event.preventDefault(); if (!refused(false)) check(true); });
   answer?.addEventListener?.('beforeinput', event => { if (performance.now() < waitUntil || asking?.done) event.preventDefault(); });
-  answer?.addEventListener?.('input', event => { if (!event.isComposing) { atmosphere.chime('key'); check(false); } });
+  answer?.addEventListener?.('input', event => write(event.isComposing));
+  // A word a phone has composed is looked at when it is whole.
+  answer?.addEventListener?.('compositionend', () => write(false));
   answer?.addEventListener?.('paste', event => event.preventDefault());
-  answer?.addEventListener?.('keydown', event => { if (event.key === 'Tab' && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (performance.now() > waitUntil) help(); } });
+  answer?.addEventListener?.('keydown', event => {
+    // The keys of an input method are its own. Safari tells the last of them only by the code 229, and may close the window by its Escape.
+    if (event.isComposing || event.keyCode === 229) { if (event.key === 'Escape') escaped = performance.now() + 100; return; }
+    if (event.key === 'Tab' && !event.shiftKey) { event.preventDefault(); if (performance.now() > waitUntil) help(); }
+  });
   get('recall-hint')?.addEventListener?.('click', help);
   get('recall-skip')?.addEventListener?.('click', leave);
 
   return {
-    enter, target, round, review,
+    enter, target, round, review, shut,
     // Typing moved from one place in the text to another: a word just completed lights its thing.
     typed({ text, start, end:close }, before, after, ended = false) {
       moves++;
