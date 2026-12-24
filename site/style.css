@@ -1299,3 +1299,12 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .reader>.tr.past{margin:-6px 0 22px;font-size:clamp(15px,1.1vw,17px);line-height:1.75;color:var(--muted)}
 .result-last{display:grid;gap:2px;max-width:60ch;margin:10px 0 4px;color:var(--muted);font-size:15px;line-height:1.7}.result-last q{font-family:Georgia,"Noto Serif TC",serif;quotes:none;color:var(--text)}
 .relay-means.peek{position:relative;z-index:1;padding:4px 0;font-family:inherit;text-align:left}.relay-means.peek kbd{display:inline-block;margin-left:8px}
+
+/* A word asked about, and what it means beside it. */
+::highlight(looked-up){background-color:color-mix(in srgb,var(--hue) 30%,transparent)}
+.word-card{position:absolute;z-index:4;display:grid;gap:4px;box-sizing:border-box;width:max-content;min-width:180px;max-width:min(300px,100%);padding:10px 12px;border:1px solid var(--control);background:var(--surface);color:var(--text);box-shadow:0 8px 24px rgb(0 0 0/.35);cursor:default}
+.word-card[hidden]{display:none}.word-card-head{display:flex;align-items:center;gap:6px}.word-card-head b{font:600 18px/1.4 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}.word-card .hear{min-height:32px}.word-card .hear .pixels{width:18px}
+.word-card-meaning{margin:0;font-size:15px;line-height:1.6;overflow-wrap:anywhere}.word-card-meaning.faint{color:var(--muted)}
+.word-card-keep{display:flex;align-items:center;gap:8px;min-height:40px;margin:2px -12px -10px;padding:6px 12px;border:0;border-top:1px solid var(--control);background:none;color:var(--hue);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.word-card-keep[aria-disabled]{color:var(--muted);cursor:default}.word-card-keep kbd{padding:0 5px;border:1px solid var(--control);font:500 11px/18px var(--sans);opacity:.8}
+@media(hover:none){.word-card-keep{min-height:44px}.word-card-keep kbd{display:none}.word-card .hear{min-width:44px;min-height:44px}}

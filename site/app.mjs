@@ -30,6 +30,7 @@ import { mountIcons } from './icons.mjs';
 import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
 import { createVeil } from './veil.mjs';
+import { createLookup } from './lookup.mjs';
 import { createHome } from './home.mjs';
 import { createLeaves } from './leaves.mjs';
 import { arrive, place } from './turning.mjs';
@@ -187,6 +188,20 @@ const home = createHome({ get:$, t:homeText, language:() => language.value, atmo
 } });
 // Whether the translation of the sentence being typed is seen yet.
 const veil = createVeil({ t, mode:() => atmosphere.meaning(levelOf(lesson())), rich:text => richText(text, articleFormulas) });
+// A word of the page asked about where it stands, and kept with the sentence it stands in.
+const lookup = createLookup({
+  get:$, t, meaning:word => wordMeaning(word), hear:word => word && atmosphere.hear(word, .8), say:text => sayQuietly(text),
+  busy:() => mode !== 'article' || finished || paused || currentView !== 'practice', has:word => notebook.some(entry => entry.word === word),
+  caret:() => { const piece = sentenceAt(articleSentences, input.length); return { index:piece.index, place:input.length - piece.start }; },
+  find:async word => (await translationService.translate([word], language.value))[0] || '',
+  keep(word, sentence, meaning) {
+    const item = lesson(), code = language.value, known = Object.fromEntries(['zh', 'ja', 'ko'].map((one, i) => [one, item.words?.find(entry => entry[0].toLowerCase() === word)?.[i + 1] || glossed(item.title, word, one) || '']));
+    notebook = addWord(notebook, { word, sentence, source:item.notebook ? '' : item.title, translations:{ ...known, [code]:meaning || known[code] } });
+    const saved = saveNotebook(storage, notebook); if (!saved) setHint('result.pickStorage');
+    // The notebook read as a text stays the text it was until it is opened again.
+    if (!item.notebook) syncNotebookLesson(); renderNotebook(); return saved;
+  },
+});
 const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), notebook:() => notebook, language:() => language.value, meaning:wordMeaning, keep:keepRecall,
   // Nothing is asked over a result, a pause, another page or another dialog.
   ready:() => currentView === 'practice' && !finished && !paused && $('lesson-chooser')?.hidden !== false && !globalThis.document?.querySelector?.('dialog[open]'),
@@ -462,7 +477,7 @@ function loadPractice(restore = true, initialRetry = null, initialArticle = null
   if (nightBook !== lesson().id) atmosphere.dawn();
   if (presence.id && presence.id !== lesson().publicId) { presence = { id:null, at:0 }; atmosphere.friends(0); }
   unfinishedSavePending = false;
-  resetClock(); progressEdited = false; spare = false; activityLogged = { ms:0, chars:0, day:'' }; wordIndex = 0; errors = 0; finished = false; input = ''; retryWords = initialRetry; wrongWords = new Set(); creditedWords = new Set(); creditedMistakes = new Set(); sentenceTranslations = null; paintResult = null; ++translationRun; veil.clear();
+  resetClock(); progressEdited = false; spare = false; activityLogged = { ms:0, chars:0, day:'' }; wordIndex = 0; errors = 0; finished = false; input = ''; retryWords = initialRetry; wrongWords = new Set(); creditedWords = new Set(); creditedMistakes = new Set(); sentenceTranslations = null; paintResult = null; ++translationRun; veil.clear(); lookup.close();
   const item = lesson(), sectionValue = $('section-mode').value || 'all', passageValue = $('passage-mode').value || 'full';
   activeSettings = { id:item.id, mode, section:sectionValue, passage:passageValue, ...(mode === 'word' && wordScope ? { wordScope } : {}) };
   activeKey = snapshotKey(item.id, mode, sectionValue, passageValue, mode === 'word' ? wordScope : null);
@@ -637,9 +652,9 @@ function render() {
   $('typing').addEventListener('keydown', event => { if (event.key === 'ArrowUp' && mode === 'article' && !finished && !event.repeat && !event.isComposing && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); hearLine(); }
     else if (event.key === 'ArrowDown' && mode === 'article' && !finished && !event.isComposing && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); if (!event.repeat) peekMeaning(); } });
   // A look at the translation does not take the reader away from the letter they are at.
-  exercise.querySelectorAll?.('.typing-stage,#peek-all').forEach(node => node.addEventListener('mousedown', event => { if (event.target.closest?.('[data-peek]')) event.preventDefault(); }));
+  exercise.querySelectorAll?.('.typing-stage,#peek-all').forEach(node => node.addEventListener('mousedown', event => { if (event.target.closest?.('[data-peek]')) event.preventDefault(); lookup.press(event); }));
   $('peek-all')?.addEventListener('click', () => { peekMeaning(); $('typing').focus({ preventScroll:true }); });
-  $('typing-stage')?.addEventListener('click', event => { if (finished) return; if (event?.target?.closest?.('[data-hear]')) hearLine(); if (event?.target?.closest?.('[data-peek]')) peekMeaning(); if (paused) return resumePractice(); if (document.documentElement?.dataset?.askKeys) $('typing').blur(); $('typing').focus({ preventScroll:true }); });
+  $('typing-stage')?.addEventListener('click', event => { if (finished) return lookup.close(); if (event?.target?.closest?.('[data-hear]')) hearLine(); if (event?.target?.closest?.('[data-peek]')) peekMeaning(); if (paused) return resumePractice(); if (mode === 'article' && lookup.click(event)) return; if (document.documentElement?.dataset?.askKeys) $('typing').blur(); $('typing').focus({ preventScroll:true }); });
   $('typing').addEventListener('input', () => askKeys(false));
 }
 async function prepareTranslation() {
@@ -789,7 +804,7 @@ function sentenceHtml(index, current) {
   // The space after a sentence is typed too: the caret waits on it, and a skipped one shows as a mistake.
   const waiting = input.length === gap, skipped = input.length > gap && !/\s/.test(input[gap]);
   const space = sentence.length === body.length ? '' : waiting || skipped ? `<span class="sep${skipped ? ' incorrect' : ''}${waiting ? ' cursor' : ''}"> </span>` : ' ';
-  if (index > current) return `<span class="s up">${richText(body, articleFormulas)}</span>${space}`;
+  if (index > current) return `<span class="s up" data-s="${index}">${richText(body, articleFormulas)}</span>${space}`;
   // Typed sentences stay plain text except for mistakes; only the current sentence is drawn per character.
   let html = '', position = sentenceStarts[index];
   const target = index === current ? night.target(body) : '', asked = target ? cutOut(body, target)[0].length + sentenceStarts[index] : -1;
@@ -799,7 +814,7 @@ function sentenceHtml(index, current) {
     html += index === current || wrong ? `<span class="${typed ? (wrong && !isFormula(char) ? 'incorrect' : 'correct') : ''}${here ? ' cursor' : ''}${asked >= 0 && position >= asked && position < asked + target.length ? ' target' : ''}">${shown}</span>` : shown;
     position += char.length;
   }
-  return `<span class="s ${index === current ? 'current-sentence' : 'done-sentence'}">${html}</span>${space}`;
+  return `<span class="s ${index === current ? 'current-sentence' : 'done-sentence'}" data-s="${index}">${html}</span>${space}`;
 }
 // Show the current sentence and its translation as the reader advances.
 // The sentence being typed, said aloud.
@@ -826,7 +841,7 @@ function paintArticle() {
   paintFigure(piece.start + piece.text.length);
   const all = $('article-translation'), none = Boolean(sentenceTranslations?.some(Boolean)) || !all.textContent, veiled = !none && Boolean(lesson().translations?.[language.value]) && !veil.whole();
   all.hidden = none || veiled; if ($('peek-all')) $('peek-all').hidden = !veiled;
-  tellMeaning();
+  tellMeaning(); lookup.painted();
   paintArticleWord(piece);
   // A text read sentence by sentence already shows "第 3／48 句" under its title.
   const counted = readerPlaceOf(readerPart())?.unit === 'sentence';
