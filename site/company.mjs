@@ -9,7 +9,7 @@ const CLOSED = 'home', HEARD_FOR = 9000;
 const NEARBY = 80;
 
 export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', heard = () => {}, gone = () => {}, changed }) {
-  let place = null, room = '', seat = null, status = 'book', note = '', to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null;
+  let place = null, room = '', seat = null, status = 'book', note = '', task = '', mood = '', began = 0, to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null;
   // People whose words the reader would rather not see, for as long as this page is open.
   const quiet = new Set(), words = new Map(), noted = new Map(), log = [];
   // What was said lately, kept to be read after the words over a head are gone.
@@ -29,14 +29,15 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
   const invited = list => list.map(person => person.status === 'invite' ? { ...person, status:'wave', asks:person.invite } : person);
   // News of the game comes by two ways, and the older one of them is no news.
   function play(next) { if (next && game?.id === next.id && next.version < game.version) return; game = next || null; }
-  const post = (where, action, body, more) => fetch(`/api/places/${where}/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor, room, ...body }), ...more });
+  // A request that hangs is given up, or the next news would never be asked for and the seat would be lost.
+  const post = (where, action, body, more) => fetch(`/api/places/${where}/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor, room, ...body }), signal:AbortSignal.timeout(20000), ...more });
   async function sync() {
     clearTimeout(timer); if (!place) return;
     const mine = ++run, asked = last, moves = moved;
     // A living room whose door is shut is the reader's alone.
-    if (place === 'home' && !room) { you = 'me'; people = seat === null ? [] : [{ ...carrying(), id:you, seat, name:name(), look:look(), status, note, to }]; problem = ''; changed(); return; }
+    if (place === 'home' && !room) { you = 'me'; people = seat === null ? [] : [{ ...carrying(), id:you, seat, name:name(), look:look(), status, note, ...doing(), to }]; problem = ''; changed(); return; }
     try {
-      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, to, invite, pet:pet(), after:last ?? 0, ...spot(), ...carrying() }); if (mine !== run) return;
+      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, task, mood, to, invite, pet:pet(), after:last ?? 0, ...spot(), ...carrying() }); if (mine !== run) return;
       // Too many requests from one address: whoever already has the seat keeps it and asks again a little later.
       if (response.status === 429) { if (seat === null || seat !== held) { seat = you = held = null; people = []; } problem = 'place.busy'; changed(); timer = setTimeout(sync, 15000); return; }
       if (!response.ok) throw new Error();
@@ -53,20 +54,22 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     } catch {
       if (mine !== run) return;
       // Without the server the seat still holds, alone.
-      if (seat !== null) { you ||= 'me'; people = [{ ...people.find(person => person.id === you), ...carrying(), id:you, seat, name:name(), look:look(), status, note }]; } else people = []; around = [];
+      if (seat !== null) { you ||= 'me'; people = [{ ...people.find(person => person.id === you), ...carrying(), id:you, seat, name:name(), look:look(), status, note, ...doing() }]; } else people = []; around = [];
       problem = 'place.offline';
     }
     changed(); timer = setTimeout(sync, pace());
   }
+  // The server counts the minutes; without it they are counted here.
+  const doing = () => ({ task, mood, minutes:task ? Math.floor((Date.now() - began) / 60000) : 0 });
   const spot = () => { const at = place === CLOSED ? null : where(); return at ? { x:at.x, z:at.z, turn:at.turn, near:at.near || '' } : {}; };
-  function leave() { if (!place) return; if (seat !== null || place === 'town') post(place, 'leave', {}, { keepalive:true }).catch(() => {}); clearTimeout(timer); run++; place = seat = you = last = held = null; note = to = invite = ''; game = null; calls = []; status = 'book'; people = []; around = []; words.clear(); newest = 0; problem = ''; }
+  function leave() { if (!place) return; if (seat !== null || place === 'town') post(place, 'leave', {}, { keepalive:true }).catch(() => {}); clearTimeout(timer); run++; place = seat = you = last = held = null; note = task = mood = to = invite = ''; game = null; calls = []; status = 'book'; people = []; around = []; words.clear(); newest = 0; problem = ''; }
   globalThis.addEventListener?.('pagehide', () => { if (seat !== null || place === 'town') post(place, 'leave', {}, { keepalive:true }).catch(() => {}); });
   globalThis.addEventListener?.('pageshow', event => { if (event.persisted) sync(); });
   return {
     enter(next, code = '') {
       if (next === place && code === room) return;
       // From the street to a seat and back nobody goes away.
-      if (place && place !== CLOSED && next !== CLOSED) { place = next; room = code; seat = null; people = []; game = null; to = invite = ''; if (next === 'town') status = 'book'; } else { leave(); place = next; room = code; }
+      if (place && place !== CLOSED && next !== CLOSED) { place = next; room = code; seat = null; people = []; game = null; to = invite = ''; if (next === 'town') { status = 'book'; task = ''; } } else { leave(); place = next; room = code; }
       return sync();
     }, leave, sync,
     // Sits down in the place the reader is in, or in another one straight from the street.
@@ -108,10 +111,13 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     // Done towards someone, both turn to each other.
     feel(next, someone = '', page = '') { status = next; invite = page; to = /^[0-9a-f]{16}$/.test(someone) ? someone : ''; people = people.map(person => person.id === you ? { ...person, status, to:someone } : person); changed(); return sync(); },
     say(text) { words.delete(you); note = [...text.trim()].slice(0, NOTE).join(''); return sync(); },
+    // What the reader is at, and how that goes. Their figure is seen at it at once.
+    work(next, pose) { if (next !== task) began = Date.now(); task = next; status = pose; to = invite = ''; people = people.map(person => person.id === you ? { ...person, status, ...doing() } : person); changed(); return sync(); },
+    share(next, text) { mood = next; return this.say(text); },
     // Tells the server, and puts the words away here at once.
     report(id) { quiet.add(id); changed(); return post(place, 'report', { person:id }).catch(() => {}); },
     hush(id) { if (!quiet.delete(id)) quiet.add(id); changed(); }, hushed:id => quiet.has(id),
-    get seat() { return seat; }, get you() { return you; }, get status() { return status; }, get note() { return note; }, get problem() { return problem; },
+    get seat() { return seat; }, get you() { return you; }, get status() { return status; }, get note() { return note; }, get task() { return task; }, get mood() { return mood; }, get problem() { return problem; },
     get place() { return place; }, get game() { return game; }, get calls() { return calls; },
     get asking() { return [to, invite]; },
     get around() { return around.map(person => quiet.has(person.id) ? { ...person, note:'', name:'—' } : person); },

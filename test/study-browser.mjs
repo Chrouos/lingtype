@@ -1,0 +1,55 @@
+// Doing one's own things in the classroom: a task and a mood to show, one clock for all, and words that wait for the break.
+import assert from 'node:assert/strict';
+import { Browser } from './helpers/browser.mjs';
+const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8791/', shots = process.env.STUDY_SHOTS, pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+// The page's clock is set so that its round is where the check needs it.
+const clock = { source:`{ const real = Date.now.bind(Date), round = 30 * 60000; let ahead = 0; window.roundTo = minutes => { ahead += (minutes * 60000 - (real() + ahead) % round + round) % round; }; Date.now = () => real() + ahead; roundTo(2); }` };
+const browser = await Browser.launch();
+try {
+  const page = await browser.newPage(); await page.send('Page.addScriptToEvaluateOnNewDocument', clock); await page.setViewport({ width:1280, height:800 });
+  const wait = async (check, what, ...more) => { for (let i = 0; i < 100; i++) { if (await page.eval(check, ...more)) return; await pause(100); } assert.fail(what); };
+  const shot = name => shots ? page.screenshot({ path:`${shots}/${name}.png` }) : null, click = selector => page.eval(selector => document.querySelector(selector).click(), selector), text = selector => page.eval(selector => document.querySelector(selector)?.textContent ?? '', selector);
+  const friend = { visitor:'d'.repeat(32), room:'', seat:1, name:'Bea', look:'124103', task:'draw', mood:'happy', note:'a cat', x:308, z:-117, after:0 };
+  const place = (action, body) => fetch(`${base}api/places/classroom/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) }).then(response => response.json());
+  const mine = state => state.people.find(person => person.id !== state.you);
+  await place('sync', friend);
+  await page.goto(base, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built || document.documentElement.hasAttribute('data-plain'), 'the world is there'); await pause(1500);
+  await click('[data-thing="balloon"]'); await wait(() => document.querySelector('[data-thing="ground:classroom"]'), 'the map'); await pause(1200); await click('[data-thing="ground:classroom"]');
+  await wait(() => /Bea/.test(document.querySelector('[data-thing="seat:classroom:1"]')?.textContent), 'a friend at work');
+  assert.match(await text('[data-thing="seat:classroom:1"] .tag-task'), /畫畫 · 0 分鐘/); assert.ok(await page.eval(() => document.querySelector('[data-thing="seat:classroom:1"] .tag-note svg')), 'with a mood');
+  assert.equal(await page.eval(() => document.getElementById('focus-clock').hidden), true, 'no clock before one sits');
+  await click('.thing.seat'); await wait(() => document.querySelector('[data-task]'), 'what to do today'); await wait(() => !document.getElementById('focus-clock').hidden, 'the clock');
+  assert.match(await text('#focus-clock'), /專注 \d\d:\d\d/); assert.match(await text('#focus-clock'), /1 人一起/);
+
+  // A task and a mood are pressed, a line is written, and everybody sees all three.
+  await page.eval(() => { document.querySelector('[data-note] input').value = 'the report'; }); await click('[data-task="work"]');
+  assert.equal(await page.eval(() => document.querySelector('[data-note] input').value), 'the report', 'what was being written stays');
+  await click('[data-mood="tired"]'); await pause(900); await shot('panel');
+  let seen = mine(await place('sync', friend)); assert.deepEqual([seen.task, seen.mood, seen.note, seen.status], ['work', 'tired', 'the report', 'write']);
+  await page.eval(() => document.querySelector('[data-note]').requestSubmit()); await wait(() => /2 人一起/.test(document.getElementById('focus-clock').textContent), 'two of them'); await pause(900); await shot('focus');
+
+  // One press cheers a friend on; theirs is told here without a bubble.
+  await click('[data-thing="seat:classroom:1"]'); await pause(500); await shot('friend'); await click('.world-ring .ring-row [data-status="tea"]'); await pause(700);
+  const met = await place('sync', friend); seen = mine(met); assert.deepEqual([seen.status, seen.to], ['tea', met.you]);
+  await place('sync', { ...friend, status:'cheer', to:seen.id }); await wait(() => /Bea 為你加油/.test(document.getElementById('home-message').textContent), 'cheered on');
+  await place('sync', friend);
+
+  // What is said in the meantime waits for the break, which everyone begins together.
+  await place('say', { visitor:friend.visitor, room:'', kind:'say', text:'Done soon!', after:0 }); await pause(5500);
+  assert.doesNotMatch(await text('#world-things'), /Done soon/); assert.doesNotMatch(await text('#talk-log'), /Done soon/);
+  assert.match(await page.eval(() => document.getElementById('talk-text').placeholder), /專注中/);
+  await place('sync', friend); await page.eval(() => roundTo(24.96)); await wait(() => /休息/.test(document.getElementById('focus-clock').textContent), 'the break');
+  await wait(() => /休息 5 分鐘/.test(document.getElementById('home-message').textContent), 'said once'); assert.match(await text('#talk-log'), /Done soon/, 'now it is heard'); await pause(900); await shot('rest');
+  assert.equal(await text('#purse b'), '5', 'the round is paid for');
+  assert.equal(mine(await place('sync', friend)).status, 'stretch');
+
+  // On a phone everything has room, and getting up puts the task down.
+  await page.setViewport({ width:390, height:844 }); await pause(900); await shot('phone');
+  assert.equal(await page.eval(() => { const a = document.getElementById('focus-clock').getBoundingClientRect(), b = document.getElementById('carried').getBoundingClientRect(); return a.width > 0 && b.right <= a.left && a.right <= innerWidth; }), true, 'the clock stands beside the book in hand');
+  await page.eval(() => document.querySelector('.thing.person:not(.resident) .tag-task') && [...document.querySelectorAll('.thing.person')].find(node => /工作/.test(node.textContent)).click()); await pause(700); await shot('phone-panel');
+  const box = await page.eval(() => { const { top, bottom, left, right } = document.getElementById('world-ring').getBoundingClientRect(); return { top, bottom, left, right, wide:document.getElementById('world-ring').scrollWidth - document.getElementById('world-ring').clientWidth }; });
+  assert.ok(box.top > 0 && box.bottom <= 844 && box.left >= 0 && box.right <= 390 && box.wide <= 0, JSON.stringify(box));
+  await click('[data-task="work"]'); await pause(700); assert.equal(mine(await place('sync', friend)).task, '', 'a second press takes it back');
+  assert.deepEqual(page.consoleErrors, []);
+  console.log('Tasks, moods and the shared clock work in the classroom.');
+} finally { await browser.close(); }

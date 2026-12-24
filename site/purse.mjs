@@ -3,9 +3,9 @@ import { FREE, PAINT, PLACE, PLAIN_SET, SET, codeOf, pieceOf, placeOf, put } fro
 
 export const LOOK = /^[0-7][0-9a-k][0-9a-f]{3}[0-9a-i]$/;
 const KEY = 'lingtype-purse', CHARS_PER_COIN = 20, PAID_KEPT = 500;
-export const REWARDS = { goal:20, note:15, share:50, relay:10, sign:5, well:3 };
+export const REWARDS = { goal:20, note:15, share:50, relay:10, sign:5, well:3, focus:5 };
 // So that sharing for its own sake does not pay.
-const PER_DAY = { goal:1, note:5, share:3, relay:3, sign:23, well:1 };
+const PER_DAY = { goal:1, note:5, share:3, relay:3, sign:23, well:1, focus:4 };
 // `kind` says what a thing is used for. Whatever costs nothing is there from the start.
 // `digit` is how a piece of clothing is written in a look.
 export const WARES = [
