@@ -75,3 +75,10 @@ test('typing goes on at the end wherever the caret was put', context => {
   field.setSelectionRange(2, 2); fire('compositionstart'); fire('beforeinput', { isComposing:true }); fire('keydown', { key:'a', isComposing:true }); assert.equal(field.selectionStart, 2, 'not in the middle of one'); fire('compositionend');
   field.setSelectionRange(0, 5); for (const event of [{ key:'ArrowLeft' }, { key:'c', metaKey:true }]) fire('keydown', event); assert.equal(field.selectionStart, 0, 'what is selected can be copied');
 });
+test('where translations come after the sentence, the meaning waits for it or for a press', async context => {
+  const { relay } = table(context, { seen:() => 'after', meaning:async text => `m:${text}` }), line = () => get('relay-line').innerHTML;
+  relay.paint(game('play', { id:'v', turn:0, who:0 }), true); await Promise.resolve(); await Promise.resolve(); relay.paint(game('play', { id:'v', turn:0, who:0 }), true);
+  assert.doesNotMatch(line(), /m:Hello/); assert.match(line(), /data-relay-act="peek"/);
+  get('relay').on({ target:{ closest:() => ({ dataset:{ relayAct:'peek' } }) } }); assert.match(line(), /m:Hello/);
+  relay.paint(game('play', { id:'v' }), true); await Promise.resolve(); assert.match(line(), /past.*m:Hello/, 'the one just done'); assert.doesNotMatch(line(), /m:Good/);
+});

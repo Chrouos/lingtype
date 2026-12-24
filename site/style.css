@@ -1286,3 +1286,16 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .recall-list q i{font-style:normal;white-space:nowrap;opacity:.6}.recall-list q b{white-space:nowrap}
 
 @media(max-width:700px){:root[data-scene="house"] #vocab-list>div>*{padding:1px 6px;margin-inline:-6px;background:rgb(18 16 40/.8)}}
+
+/* A translation still hidden keeps its place, with a quiet way to look at it. */
+.para .tr.veiled{position:relative}.tr.veiled .now{visibility:hidden}
+.peek{border:0;background:none;color:var(--muted);cursor:pointer}
+.tr .peek{position:absolute;inset:-8px 0;display:flex;align-items:flex-start;gap:8px;width:100%;min-height:44px;padding:8px 0;font:inherit;font-size:14px;line-height:28px;text-align:left}
+.peek>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(.peek,.peek-all) kbd{flex:none;align-self:flex-start;min-width:20px;margin-top:4px;padding:0 5px;border:1px solid var(--control);font:500 11px/18px var(--sans);text-align:center;opacity:.8}
+.peek:is(:hover,:focus-visible){color:var(--hue)}
+.peek-all{align-self:flex-start;margin-top:16px}.peek-all kbd{margin-left:8px}
+@media(hover:none){:is(.peek,.peek-all) kbd{display:none}.peek>span{text-decoration:underline dotted;text-underline-offset:5px}}
+.reader>.tr.past{margin:-6px 0 22px;font-size:clamp(15px,1.1vw,17px);line-height:1.75;color:var(--muted)}
+.result-last{display:grid;gap:2px;max-width:60ch;margin:10px 0 4px;color:var(--muted);font-size:15px;line-height:1.7}.result-last q{font-family:Georgia,"Noto Serif TC",serif;quotes:none;color:var(--text)}
+.relay-means.peek{position:relative;z-index:1;padding:4px 0;font-family:inherit;text-align:left}.relay-means.peek kbd{display:inline-block;margin-left:8px}
