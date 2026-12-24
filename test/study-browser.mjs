@@ -19,7 +19,10 @@ try {
   assert.match(await text('[data-thing="seat:classroom:1"] .tag-task'), /畫畫 · 0 分鐘/); assert.ok(await page.eval(() => document.querySelector('[data-thing="seat:classroom:1"] .tag-note svg')), 'with a mood');
   assert.equal(await page.eval(() => document.getElementById('focus-clock').hidden), true, 'no clock before one sits');
   await click('.thing.seat'); await wait(() => document.querySelector('[data-task]'), 'what to do today'); await wait(() => !document.getElementById('focus-clock').hidden, 'the clock');
-  assert.match(await text('#focus-clock'), /專注 \d\d:\d\d/); assert.match(await text('#focus-clock'), /1 人一起/);
+  assert.match(await text('#focus-clock'), /專注中\d\d:\d\d 後休息/); assert.match(await text('#focus-clock'), /1 人一起/);
+
+  await click('#focus-clock'); assert.match(await text('#world-ring'), /每個整點和半點/, 'the clock explains itself'); await pause(300); await shot('clock'); await click('#focus-clock'); assert.equal(await page.eval(() => document.getElementById('world-ring').hidden), true);
+  await page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => /我/.test(node.textContent)).click());
 
   // A task and a mood are pressed, a line is written, and everybody sees all three.
   await page.eval(() => { document.querySelector('[data-note] input').value = 'the report'; }); await click('[data-task="work"]');
@@ -42,6 +45,10 @@ try {
   await wait(() => /休息 5 分鐘/.test(document.getElementById('home-message').textContent), 'said once'); assert.match(await text('#talk-log'), /Done soon/, 'now it is heard'); await pause(900); await shot('rest');
   assert.equal(await text('#purse b'), '5', 'the round is paid for');
   assert.equal(mine(await place('sync', friend)).status, 'stretch');
+
+  // Who sits down in the break is told when it goes on, and nobody is together with themselves alone.
+  await click('[data-thing^="seat:"].self, .thing.person:has(.tag-task):not([data-thing="seat:classroom:1"])'); await wait(() => /休息時間，\d\d:[03]0 開始專注。/.test(document.getElementById('world-ring').textContent), 'when it begins'); await shot('rest-panel'); await page.eval(() => document.getElementById('focus-clock').click()); await page.eval(() => document.getElementById('focus-clock').click());
+  await place('leave', { visitor:friend.visitor, room:'' }); await wait(() => !/人一起/.test(document.getElementById('focus-clock').textContent), 'alone'); await place('sync', friend); await wait(() => /2 人一起/.test(document.getElementById('focus-clock').textContent), 'together again');
 
   // On a phone everything has room, and getting up puts the task down.
   await page.setViewport({ width:390, height:844 }); await pause(900); await shot('phone');
