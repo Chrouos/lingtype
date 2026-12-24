@@ -39,6 +39,8 @@ export class Browser {
     const target = await response.json();
     const page = await Page.connect(target.webSocketDebuggerUrl);
     page.onClose = () => this.pages.delete(page);
+    // Checks that try again after an error would try for minutes; a crash ends the check at once.
+    page.onCrash = () => { console.error(`The tab crashed\n${page.last}`); this.child.kill(); process.exit(1); };
     this.pages.add(page);
     return page;
   }
@@ -75,6 +77,9 @@ class Page {
         message.error ? pending.reject(new Error(message.error.message)) : pending.resolve(message.result);
       } else if (message.method === 'Page.lifecycleEvent' && message.params.name === 'load') {
         this.loaded.add(`${message.params.frameId}:${message.params.loaderId}`); this.loadCount++;
+      } else if (message.method === 'Inspector.targetCrashed') {
+        // Nothing asked of a crashed tab is ever answered, so every wait would go on to its end.
+        this.onCrash?.();
       } else if (message.method === 'Runtime.exceptionThrown') {
         this.consoleErrors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
       } else if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
@@ -85,7 +90,7 @@ class Page {
     socket.addEventListener('close', () => { for (const pending of this.pending.values()) { clearTimeout(pending.timer); pending.reject(new Error('Chrome connection closed')); } this.pending.clear(); });
   }
   send(method, params = {}) {
-    const id = ++this.nextId;
+    const id = ++this.nextId; this.last = `Last asked: ${method} ${String(params.expression || params.url || '').slice(0, 300)}`;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`Chrome command timed out: ${method}`)); }, 30000);
       this.pending.set(id, { resolve, reject, timer });
