@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HOUSE_SPOTS, PAINT, PARLOUR_SPOTS, PARTS, PLACE, choiceOf, codeOf, colours, firstPaint, firstPlace, furniture, painted, pieceOf, roomOf, swatch } from '../site/decor.mjs';
+import { FIXTURES, HOUSE_SPOTS, PAINT, PARLOUR_SPOTS, PARTS, PLACE, PLAIN_SET, SET, choiceOf, codeOf, colours, firstPaint, firstPlace, fixed, fixtureLook, forGuests, furniture, mixedSet, optionsOf, painted, pieceOf, refit, roomOf, swatch } from '../site/decor.mjs';
 import { ROOM, WARES } from '../site/purse.mjs';
 
 test('houses differ from the start, and the same reader always finds the same one', () => {
@@ -27,4 +27,14 @@ test('everything that can stand in a room keeps to its place, on the floor', () 
     for (const [x, y, z] of cells) assert.ok(Math.abs(x - cx) <= 7 && Math.abs(z - cz) <= 6 && y >= 0, `${code}: ${x - cx} ${y} ${z - cz}`);
   }
   assert.match(firstPlace('0123456789abcdef0123456789abcdef'), PLACE); assert.equal(PARLOUR_SPOTS.length, HOUSE_SPOTS.length);
+});
+test('the furniture of the house is put away or coloured piece by piece, and the own chair stays', () => {
+  assert.match(PLAIN_SET, SET); assert.equal(PLAIN_SET.length, Object.keys(FIXTURES).length);
+  for (const part of Object.keys(FIXTURES)) for (const i of optionsOf(part)) {
+    const set = refit(PLAIN_SET, part, i), room = roomOf({ set }); assert.match(set, SET); assert.equal(room.set, set); assert.equal(fixed(set, part), i);
+    for (const other of Object.keys(FIXTURES)) if (other !== part) assert.equal(fixed(set, other), fixed(PLAIN_SET, other));
+    if (i) assert.ok(!fixtureLook(part, i, room).includes('undefined'), `${part} ${i}`); assert.ok(colours(room).seats[2] && colours(room).rug.every(Boolean));
+  }
+  assert.ok(!optionsOf('own').includes(0)); assert.doesNotMatch(refit(PLAIN_SET, 'own', 0), SET); assert.equal(roomOf({ set:'x' }).set, PLAIN_SET);
+  for (let i = 0; i < 50; i++) assert.match(mixedSet(), SET); assert.equal(forGuests('00100001'), '11111001'); assert.equal(forGuests('23423404'), '23423404');
 });

@@ -51,6 +51,11 @@ test('paint is free, goes over a wallpaper that stays owned, and earlier purses 
   const saved = JSON.parse(storage.data['lingtype-purse']); assert.ok(validPurse(saved)); assert.equal(validPurse({ ...saved, room:{ ...saved.room, paint:'x' } }), false);
   delete saved.room.paint; assert.ok(validPurse(saved)); assert.equal(createPurse({ storage:memory({ 'lingtype-purse':JSON.stringify(saved) }), today:() => '', paint:'3210' }).room.paint, '3210');
 });
+test('furniture put away stays away, and a purse from before that has the plain set', () => {
+  const storage = memory(), purse = open(storage, 1e6); assert.equal(purse.room.set, '01111101'); purse.fit('00100000'); purse.fit('00000000'); assert.equal(purse.room.set, '00100000');
+  const saved = JSON.parse(storage.data['lingtype-purse']); assert.ok(validPurse(saved)); assert.equal(validPurse({ ...saved, room:{ ...saved.room, set:'9' } }), false);
+  delete saved.room.set; assert.ok(validPurse(saved)); assert.equal(open(memory({ 'lingtype-purse':JSON.stringify(saved) })).room.set, '01111101');
+});
 test('a thing stands only where it is put, once, and only when it is owned', () => {
   const storage = memory(), purse = open(storage, 1e6); purse.arrange('600000'); assert.equal(purse.room.place, '000000'); purse.buy('corner-globe'); purse.use('corner-globe'); assert.equal(purse.room.place, '600000');
   purse.arrange(put(purse.room.place, '6', 3)); assert.equal(purse.room.place, '000600'); purse.arrange('600600'); assert.equal(purse.room.place, '000600'); purse.arrange(put(purse.room.place, '1', 0)); purse.arrange(put(purse.room.place, '1', 5)); assert.equal(purse.room.place, '100601');

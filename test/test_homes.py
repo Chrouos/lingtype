@@ -174,7 +174,10 @@ class HomeTests(LibraryTestCase):
         room = {'pet':'fox', 'chairs':'chairs-navy', 'rug':'rug', 'wall':'wall-rose', 'place':'70a100', 'paint':'a543'}
         code = self.save(room=room)
         self.assertEqual(self.library.home(code)['room'], room)
-        for change in ({'pet':'dragon'}, {'paint':'b000'}, {'place':'00000'}, {'place':'00000c'}, {'paint':'0000\n'}, {'wall':None}, {'wall':'wall-rose<'}, {'more':'x'}):
+        room['set'] = '03210204'
+        self.save(room=room)
+        self.assertEqual(self.library.home(code)['room'], room)
+        for change in ({'set':'00000000'}, {'set':'0321020'}, {'set':None}, {'pet':'dragon'}, {'paint':'b000'}, {'place':'00000'}, {'place':'00000c'}, {'paint':'0000\n'}, {'wall':None}, {'wall':'wall-rose<'}, {'more':'x'}):
             with self.subTest(change=change), self.assertRaises(ValueError): self.save(room={**room, **change})
         with self.assertRaises(ValueError): self.save(room={'pet':'fox'})
         with self.assertRaises(ValueError): self.save(room=[])

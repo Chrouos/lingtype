@@ -1262,7 +1262,9 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 :root[data-place="world"] .public-detail .cover.large .cover-title{font-size:11px;line-height:1.22;zoom:var(--fit,1);-webkit-line-clamp:4}
 :root[data-place="world"] .public-detail .cover.large .cover-picture{top:16%;height:37%}
 :root[data-place="world"] .public-detail h2{font-size:22px}
-.public-detail-text{clear:both}
+.public-detail-text{clear:both;display:-webkit-box;max-height:none;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:7}
+.public-detail-text.whole{display:block}
+#public-more{margin:-12px 0 16px}
 .comment-form textarea{field-sizing:content;min-height:60px;max-height:200px}
 .comment-form .form-foot{flex-wrap:nowrap;gap:8px}
 .comment-form .form-foot input{flex:1;width:auto;min-width:0}

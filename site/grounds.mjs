@@ -1,6 +1,6 @@
 // The places to read in besides the house, each on an island of its own.
 // Everything is measured from the middle of its island; most readers face the camera.
-import { PARLOUR_SPOTS, colours, furniture } from './decor.mjs';
+import { PARLOUR_SPOTS, colours, fixed, furniture } from './decor.mjs';
 import * as THREE from './vendor/three/three.mjs';
 import { cube, scatter, stack as blocks, weathered } from './cubes.mjs';
 
@@ -63,7 +63,7 @@ function bookstore(s) {
 }
 // Home, for company: a fire, the shelf guests may look through, and the front door.
 function parlour(s, room) {
-  const { chairs, rug:[edge, line, , woven], wall:[spots, paper], trim, floor:planks, picture } = colours(room);
+  const { chairs, seats, rug:[edge, line, , woven], wall:[spots, paper], trim, floor:planks, picture } = colours(room);
   floor(s, planks); walls(s, 46, (a, y) => a % 8 === 4 && y % 8 === 4 ? spots : paper, trim[0]);
   shelves(s, -57, -34, -39, 40); shelves(s, -33, -10, -39, 40);
   s.fill(2, 30, 0, 26, -39, -33, (x, y) => (y + Math.floor(x / 5) % 2 * 2) % 5 === 0 ? '#8f6a5c' : '#a97e6b').fill(7, 25, 0, 15, -36, -33, null).fill(7, 25, 0, 15, -38, -37, '#3a2630').fill(0, 32, 27, 28, -39, -31, OAK).fill(6, 26, 29, 46, -39, -36, '#a97e6b');
@@ -71,9 +71,9 @@ function parlour(s, room) {
   s.fill(38, 54, 18, 34, -39, -39, OAK).fill(40, 52, 20, 32, -38, -38, (x, y) => picture((x - 39.5) / 13, (y - 19.5) / 13));
   // The door, ajar, with light behind it.
   s.fill(X0, X0, 0, 32, 4, 24, CREAM).fill(X0, X0, 0, 29, 7, 21, '#ffd98a', true).fill(X0 + 1, X0 + 9, 0, 29, 6, 7, '#5f8f63').fill(X0 + 7, X0 + 8, 13, 14, 8, 8, '#e9b44f').fill(X0 + 1, X0 + 12, -1, -1, 6, 22, '#8d6a4a');
-  s.fill(-28, 30, -1, -1, -8, 30, (x, y, z) => { const d = Math.hypot((x - 1) / 29, (z - 11) / 19); return d > 1 ? null : d > .9 ? edge : d > .82 ? line : woven; });
+  s.fill(-28, 30, -1, -1, -8, 30, (x, y, z) => { const d = Math.hypot((x - 1) / 29, (z - 11) / 19); return d > 1 || !fixed(room.set, 'rug') ? null : d > .9 ? edge : d > .82 ? line : woven; });
   s.fill(-9, 11, 5, 6, 5, 17, '#c98a4e').fill(-7, -6, 0, 4, 7, 8, OAK).fill(8, 9, 0, 4, 7, 8, OAK).fill(-7, -6, 0, 4, 14, 15, OAK).fill(8, 9, 0, 4, 14, 15, OAK).fill(-5, 0, 7, 8, 8, 13, '#5b86c4').fill(3, 6, 7, 9, 9, 12, CREAM);
-  SEATS.parlour.forEach(([x, z]) => armchair(s, x, z, ...chairs)); furniture(s, room.place, PARLOUR_SPOTS);
+  SEATS.parlour.forEach(([x, z], i) => armchair(s, x, z, ...(seats[i % 3] || chairs))); furniture(s, room.place, PARLOUR_SPOTS);
 }
 function cafe(s) {
   floor(s, ['#c9b79c', '#bfae94', '#d2c1a6', '#c4b298']); walls(s, 44, '#e7d3b4', '#4f7f78'); pane(s, -8, 16, 36, 30, '#33427c');

@@ -9,7 +9,7 @@ import { escapeHtml } from './data.mjs';
 import { picture } from './pixels.mjs';
 import { createRelay } from './relay.mjs';
 import { createDuel, echo, folk } from './village.mjs';
-import { FREE, PARTS as PAINTED, SPOTS, choiceOf, codeOf, pieceOf, put, painted as paintedWith, swatch } from './decor.mjs';
+import { FIXTURES, FREE, PARTS as PAINTED, SPOTS, choiceOf, codeOf, fixed, fixtureLook, mixedSet, optionsOf, pieceOf, refit, put, painted as paintedWith, swatch } from './decor.mjs';
 
 export const PLACES = ['library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium'];
 // Where each place lies, for a reader whose window cannot draw the world but who sits in it all the same.
@@ -279,13 +279,16 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   const arranging = () => open?.thing === 'room' && doing === 'place' && page === 'world';
   const pieceName = code => t(pieceOf(code) ? `ware.${pieceOf(code)}` : `piece.${code}`);
   function decorate() { ring({ thing:'room', html:decorHtml() }); paint(); point(null); }
+  // The furniture of the house, one piece after another, and last whatever was bought to cover it.
+  const FITTED = [...Object.keys(FIXTURES), 'covers']; let fitting = 0;
   function decorHtml() {
-    const room = acts.room(), tabs = [...Object.keys(PAINTED), 'furniture', 'place'], own = acts.owned();
+    const room = acts.room(), part = FITTED[fitting], fitName = (part, i) => t(i ? 'set.style' : 'set.none', { n:i }), tabs = [...Object.keys(PAINTED), 'furniture', 'place'], own = acts.owned();
     const choice = (data, pressed, label, look) => `<button type="button" ${data} aria-pressed="${pressed}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${look}</button>`;
     const choices = doing === 'place' ? [...Array.from({ length:FREE }, (_, i) => String(i)), ...own.filter(({ kind }) => kind === 'piece').map(({ id }) => codeOf(id))].map(code => choice(`data-piece="${code}"`, room.place[chosenSpot] === code, pieceName(code), picture(pieceOf(code) || `piece-${code}`)))
+      : doing === 'furniture' && part !== 'covers' ? optionsOf(part).map(i => choice(`data-fit="${i}"`, fixed(room.set, part) === i, fitName(part, i), i ? fixtureLook(part, i, room) : picture('piece-0')))
       : doing === 'furniture' ? own.filter(({ kind }) => kind !== 'piece').map(({ id, kind }) => choice(`data-use="${id}"`, room[kind] === id, t(`ware.${id}`), picture(id)))
       : PAINTED[doing].map((_, i) => choice(`data-paint="${i}"`, choiceOf(room.paint, doing) === i && !(doing === 'wall' && room.wall !== 'wall'), `${t(`decor.${doing}`)} ${i + 1}`, swatch(doing, i)));
-    return `<p class="ring-name">${say('decor.title')}</p><div class="ring-tabs" role="group" aria-label="${say('decor.title')}">${tabs.map(name => `<button type="button" data-doing="${name}" aria-pressed="${doing === name}">${say(`decor.${name}`)}</button>`).join('')}</div>${doing === 'place' ? `<div class="ring-spot"><button type="button" data-spot="-1" aria-label="${say('spot.back')}">◀</button><p role="status"><b>${say(`spot.${chosenSpot}`)}</b> · ${escapeHtml(pieceName(room.place[chosenSpot]))}</p><button type="button" data-spot="1" aria-label="${say('spot.next')}">▶</button></div>` : ''}<div class="ring-choices">${choices.join('')}</div><div class="ring-row"><button type="button" data-mix>${say('decor.mix')}</button><button type="button" data-furnish>${say('decor.shop')}</button></div>`;
+    return `<p class="ring-name">${say('decor.title')}</p><div class="ring-tabs" role="group" aria-label="${say('decor.title')}">${tabs.map(name => `<button type="button" data-doing="${name}" aria-pressed="${doing === name}">${say(`decor.${name}`)}</button>`).join('')}</div>${doing === 'place' ? `<div class="ring-spot"><button type="button" data-spot="-1" aria-label="${say('spot.back')}">◀</button><p role="status"><b>${say(`spot.${chosenSpot}`)}</b> · ${escapeHtml(pieceName(room.place[chosenSpot]))}</p><button type="button" data-spot="1" aria-label="${say('spot.next')}">▶</button></div>` : doing === 'furniture' ? `<div class="ring-spot"><button type="button" data-fitting="-1" aria-label="${say('set.back.go')}">◀</button><p role="status"><b>${say(`set.${part}`)}</b>${part === 'covers' ? '' : ` · ${escapeHtml(fitName(part, fixed(room.set, part)))}`}</p><button type="button" data-fitting="1" aria-label="${say('set.next.go')}">▶</button></div>` : ''}<div class="ring-choices">${choices.join('')}</div><div class="ring-row"><button type="button" data-mix>${say('decor.mix')}</button>${doing === 'place' || doing === 'furniture' ? `<button type="button" data-clear>${say('decor.clear')}</button>` : ''}<button type="button" data-furnish>${say('decor.shop')}</button></div>`;
   }
   function redo(selector) { decorate(); panel.querySelector(selector)?.focus({ preventScroll:true }); }
   const shelfHtml = host => `<p class="ring-from">${say('parlour.stats', { name:host.name, minutes:host.stats?.minutes || 0, days:host.stats?.days || 0 })}</p><ul class="ring-books">${host.books.map(book => `<li><button type="button" data-book="${escapeHtml(book.id)}">${escapeHtml(book.title)}</button></li>`).join('') || `<li>${say('parlour.noBooks')}</li>`}</ul>`;
@@ -511,6 +514,11 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (on('use')) { const { use } = on('use').dataset; acts.use(use); return redo(`[data-use="${use}"]`); }
     if (on('spot')) { const { spot:step } = on('spot').dataset; chosenSpot = (chosenSpot + Number(step) + SPOTS) % SPOTS; return redo(`[data-spot="${step}"]`); }
     if (on('piece')) { const { piece } = on('piece').dataset; acts.arrange(put(acts.room().place, piece, chosenSpot)); return redo(`[data-piece="${piece}"]`); }
+    if (on('fitting')) { const { fitting:step } = on('fitting').dataset; fitting = (fitting + Number(step) + FITTED.length) % FITTED.length; return redo(`[data-fitting="${step}"]`); }
+    if (on('fit')) { const { fit } = on('fit').dataset; acts.fit(refit(acts.room().set, FITTED[fitting], fit)); return redo(`[data-fit="${fit}"]`); }
+    // Put away means everything that can be; the window keeps its curtains.
+    if (on('clear')) { if (doing === 'place') acts.arrange('0'.repeat(SPOTS)); else { const { set } = acts.room(); acts.fit(`00${set[2]}0000${set[7]}`); } return redo('[data-clear]'); }
+    if (on('mix') && doing === 'furniture') { acts.fit(mixedSet()); return redo('[data-mix]'); }
     if (on('mix') && doing === 'place') {
       const bought = acts.owned().filter(({ kind }) => kind === 'piece').map(({ id }) => codeOf(id));
       acts.arrange(Array.from({ length:SPOTS }, () => { const i = Math.floor(Math.random() * (FREE + bought.length)); return i < FREE ? String(i) : bought.splice(i - FREE, 1)[0]; }).join('')); return redo('[data-mix]');
