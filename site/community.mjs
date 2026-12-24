@@ -59,6 +59,13 @@ export const coverColors = id => palettes[hashOf(id) % palettes.length];
 // The picture on a drawn cover.
 export const coverPicture = (id, title = '') => coverScene(id, title, Math.floor(hashOf(id) / palettes.length));
 
+// What a reader's comments are written with, so that they and nobody else can take them back. Only the server is told, never other readers.
+export function readCommentKey(storage) {
+  try { const saved = storage?.getItem('lingtype-comment-key'); if (/^[0-9a-f]{64}$/.test(saved || '')) return saved; } catch { /* a fresh key is used for this visit */ }
+  const key = [...crypto.getRandomValues(new Uint8Array(32))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  try { storage?.setItem('lingtype-comment-key', key); } catch { /* they can be taken back as long as the page lasts */ }
+  return key;
+}
 export function readVisitor(storage) {
   try { const saved = storage?.getItem('lingtype-visitor'); if (ID.test(saved || '')) return saved; } catch { /* a fresh id is used for this visit */ }
   const bytes = new Uint8Array(16);

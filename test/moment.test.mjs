@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { answers, sights, residents, residentsIn, seated, slotOf, weatherOf } from '../site/moment.mjs';
+import { answers, sights, residents, residentsIn, seated, slotOf, tomorrow, tonight, weatherOf } from '../site/moment.mjs';
 import { PLACES } from '../site/home.mjs';
 import { boardHtml, levelOf, medals, needed } from '../site/board.mjs';
 import { longestStreak } from '../site/activity.mjs';
@@ -52,4 +52,10 @@ test('a name on the board is shown as text', () => {
 test('a reader without a picture of the world sits where everyone else sees the place', async () => {
   const [{ AT, PLACES }, { GROUNDS }] = await Promise.all([import('../site/home.mjs'), import('../site/grounds.mjs')]);
   for (const name of PLACES) assert.deepEqual(AT[name], GROUNDS[name].at, name);
+});
+test('the place of the night changes every two hours, and the next one is known beforehand', () => {
+  const places = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'], two = 2 * 3600000;
+  for (let n = 0; n < 500; n++) { const now = n * two, next = tomorrow(places, now + two - 60000); assert.equal(tonight(places, now), tonight(places, now + two - 1)); assert.deepEqual(next, { name:tonight(places, now + two), minutes:1 }); assert.notEqual(next.name, tonight(places, now)); }
+  assert.equal(tomorrow(places, 0).minutes, 120);
+  for (let hour = 0; hour < 12; hour++) assert.equal(new Set(Array.from({ length:9 }, (_, day) => tonight(places, (day * 12 + hour) * two))).size, 9, 'the same hour each day leads everywhere in time');
 });
