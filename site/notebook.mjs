@@ -73,7 +73,7 @@ export function removeWord(entries, word) {
   return entries.filter(entry => entry.word !== word.toLowerCase());
 }
 
-const DAY = 86400000, intervals = [1, 3, 7, 14, 30];
+const DAY = 86400000, intervals = [1, 3, 7, 14, 30, 60, 120, 240];
 // Typing a word that is shown says little about knowing it, so it never puts a review off. A mistake brings one closer.
 // The exception is a due word without a meaning: it cannot be asked for, so typing it is its review.
 export function recordPractice(entries, practiced, missed, now = Date.now(), previousMisses = new Set()) {
@@ -96,7 +96,7 @@ export function recordRecall(entries, word, helped, now = Date.now()) {
     const recalled = { ...entry, recalled:(entry.recalled || 0) + (helped ? 0 : 1), last:now };
     if (helped) return { ...recalled, reviewIntervalDays:1, reviewDue:now + DAY };
     if (entry.recalled && validReviewTime(entry.reviewDue) && entry.reviewDue > now) return recalled;
-    const days = entry.recalled ? intervals.find(value => value > (entry.reviewIntervalDays || 0)) || 30 : 1;
+    const days = entry.recalled ? intervals.find(value => value > (entry.reviewIntervalDays || 0)) || intervals.at(-1) : 1;
     return { ...recalled, reviewIntervalDays:days, reviewDue:now + days * DAY };
   });
 }

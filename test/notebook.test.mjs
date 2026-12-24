@@ -38,17 +38,17 @@ test('a due word without a meaning cannot be asked for, so typing it puts it off
 test('only recall without help moves the next review further away, once each time it is due', () => {
   const day = 86400000, start = 1000;
   let items = addWord([], {word:'harbour'}, start), now = start;
-  for (const days of [1, 3, 7, 14, 30, 30]) {
+  for (const days of [1, 3, 7, 14, 30, 60, 120, 240, 240]) {
     items = recordRecall(items, 'harbour', false, now);
     assert.equal(items[0].reviewDue, now + days * day);
     // Remembered again the same evening: the date stays.
     assert.equal(recordRecall(items, 'harbour', false, now + 60000)[0].reviewDue, now + days * day);
     now = items[0].reviewDue;
   }
-  assert.equal(items[0].recalled, 6);
+  assert.equal(items[0].recalled, 9);
   items = recordRecall(items, 'harbour', true, now);
   assert.equal(items[0].reviewDue, now + day);
-  assert.equal(items[0].recalled, 6);
+  assert.equal(items[0].recalled, 9);
 });
 
 test('finishing a previously missed word after resuming preserves its review schedule', () => {
