@@ -18,7 +18,7 @@ test('every interface string exists in each language with the same placeholders'
 
 test('keys used by the page and the app are all defined', async () => {
   const html = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
-  const app = await readFile(new URL('../site/app.mjs', import.meta.url), 'utf8');
+  const app = (await Promise.all(['app', 'public-shelf'].map(name => readFile(new URL(`../site/${name}.mjs`, import.meta.url), 'utf8')))).join('\n');
   const used = [
     ...[...html.matchAll(/data-i18n(?:-placeholder|-aria)?="([^"]+)"/g)].map(match => match[1]),
     ...[...app.matchAll(/\b(?:t|setHint|localError\([^,]+,)\s*\(?\s*'([a-z]+\.[A-Za-z.]+|[a-z]+)'/g)].map(match => match[1]),
