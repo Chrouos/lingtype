@@ -21,7 +21,8 @@ try {
   await click('.thing.seat'); await wait(() => document.querySelector('[data-task]'), 'what to do today'); await wait(() => !document.getElementById('focus-clock').hidden, 'the clock');
   assert.match(await text('#focus-clock'), /專注中\d\d:\d\d 後休息/); assert.match(await text('#focus-clock'), /1 人一起/);
 
-  await click('#focus-clock'); assert.match(await text('#world-ring'), /每個整點和半點/, 'the clock explains itself'); await pause(300); await shot('clock'); await click('#focus-clock'); assert.equal(await page.eval(() => document.getElementById('world-ring').hidden), true);
+  await click('#focus-clock'); assert.match(await text('#world-ring'), /每個整點和半點/, 'the clock explains itself'); assert.match(await text('.ring-people'), /Bea/); await click('[data-give="cheer"]'); await wait(() => /送出了/.test(document.querySelector('.ring-people').textContent), 'given from the list'); await pause(300);
+  assert.equal((await place('sync', { ...friend })).gifts[0].kind, 'cheer'); await place('sync', { ...friend, got:Date.now() + 1000 }); await shot('clock'); await click('#focus-clock'); assert.equal(await page.eval(() => document.getElementById('world-ring').hidden), true);
   await page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => /我/.test(node.textContent)).click());
 
   // A task and a mood are pressed, a line is written, and everybody sees all three.
@@ -35,14 +36,14 @@ try {
   await click('[data-thing="seat:classroom:1"]'); await pause(500); await shot('friend'); await click('.world-ring .ring-row [data-status="tea"]'); await pause(700);
   const met = await place('sync', friend); seen = mine(met); assert.deepEqual([seen.status, seen.to], ['tea', met.you]);
   await place('sync', { ...friend, status:'cheer', to:seen.id }); await wait(() => /Bea 為你加油/.test(document.getElementById('home-message').textContent), 'cheered on');
-  await place('sync', friend);
+  assert.deepEqual((await place('sync', friend)).gifts.map(gift => gift.kind), ['tea'], 'kept for whoever is not looking');
 
   // What is said in the meantime waits for the break, which everyone begins together.
   await place('say', { visitor:friend.visitor, room:'', kind:'say', text:'Done soon!', after:0 }); await pause(5500);
   assert.doesNotMatch(await text('#world-things'), /Done soon/); assert.doesNotMatch(await text('#talk-log'), /Done soon/);
   assert.match(await page.eval(() => document.getElementById('talk-text').placeholder), /專注中/);
   await place('sync', friend); await page.eval(() => roundTo(24.96)); await wait(() => /休息/.test(document.getElementById('focus-clock').textContent), 'the break');
-  await wait(() => /休息 5 分鐘/.test(document.getElementById('home-message').textContent), 'said once'); assert.match(await text('#talk-log'), /Done soon/, 'now it is heard'); await pause(900); await shot('rest');
+  await wait(() => /收到 1 個鼓勵.*休息 5 分鐘/.test(document.getElementById('home-message').textContent), 'said once, with what was given'); assert.match(await text('#talk-log'), /Done soon/, 'now it is heard'); await pause(900); await shot('rest');
   assert.equal(await text('#purse b'), '5', 'the round is paid for');
   assert.equal(mine(await place('sync', friend)).status, 'stretch');
 
@@ -58,5 +59,17 @@ try {
   assert.ok(box.top > 0 && box.bottom <= 844 && box.left >= 0 && box.right <= 390 && box.wide <= 0, JSON.stringify(box));
   await click('[data-task="work"]'); await pause(700); assert.equal(mine(await place('sync', friend)).task, '', 'a second press takes it back');
   assert.deepEqual(page.consoleErrors, []);
+
+  // A full room on a phone: no name lies over another. The map lists what does not fit, and a link leads straight here.
+  const crowd = Array.from({ length:8 }, (_, i) => ({ ...friend, visitor:`e${i}`.padEnd(32, '0'), seat:[0, 2, 3, 4, 5, 6, 7, 8][i], name:`Somebody ${i}`, note:i % 2 ? 'a rather long line about today' : '', x:308 + i }));
+  await place('leave', { visitor:friend.visitor, room:'' });
+  const late = page;
+  const fill = () => Promise.all(crowd.map(one => place('sync', one))); await fill();
+  await late.goto(`${base}?late#meet-classroom`, { settleMs:1500 }); const lateWait = async (check, what) => { for (let i = 0; i < 100; i++) { if (await late.eval(check)) return; await pause(100); } assert.fail(`${what}: ${await late.eval(() => JSON.stringify([location.href, document.documentElement.dataset.place, document.documentElement.dataset.built, document.visibilityState, document.getElementById('home-message')?.textContent ?? document.body.innerText.slice(0, 300), [...document.querySelectorAll('.thing')].map(node => node.className + node.textContent)]))}`); };
+  await lateWait(() => document.querySelectorAll('.thing.person:not(.resident)').length >= 7, 'everyone, by the link'); await pause(3500);
+  const covered = await late.eval(() => { const shown = [...document.querySelectorAll('.thing')].filter(node => Number(getComputedStyle(node).opacity) > .4 && getComputedStyle(node).visibility === 'visible').map(node => node.getBoundingClientRect()); return [shown.length, shown.flatMap((a, i) => shown.slice(i + 1).filter(b => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2)).length]; });
+  assert.ok(covered[0] >= 4, `${covered[0]} names`); assert.equal(covered[1], 0, 'none over another');
+  await fill(); await late.eval(() => document.getElementById('nav-world').click()); await lateWait(() => /9 人|8 人/.test(document.querySelector('#map-list .main')?.textContent) && document.querySelectorAll('#map-list button').length === 11, 'the liveliest place first');
+  await late.eval(() => document.querySelector('[data-goto="cafe"]').click()); await lateWait(() => document.getElementById('map-list').hidden, 'on the way'); assert.deepEqual(late.consoleErrors, []);
   console.log('Tasks, moods and the shared clock work in the classroom.');
 } finally { await browser.close(); }

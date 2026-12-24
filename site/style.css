@@ -1283,3 +1283,31 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .world-ring .ring-moods button[aria-pressed="true"]{background:#5a4a1c;box-shadow:inset 0 0 0 3px #ffcf5c}
 .ring-moods .pixels{width:32px}
 @media(max-width:700px){.focus-clock{top:74px;left:auto;right:14px;display:grid;gap:0;align-content:center;height:40px;padding:2px 12px;line-height:1.25;text-align:left;transform:none}.focus-clock b{font-size:13px}.focus-clock span{font-size:12px}.focus-clock small{display:none}:root[data-place="world"]:has(#focus-clock:not([hidden])) .carried:not([hidden]){max-width:calc(100vw - 180px)}.world-ring .ring-tasks{display:flex}.ring-tasks button{padding:0 8px}}
+
+/* Many people at once: short names, and one or two in turn with all they have to tell. */
+.tag-mood{display:none}
+.thing.person.brief:not(.near,:focus-visible){padding:1px 6px}
+.thing.person.brief:not(.near,:focus-visible) :is(.tag-note,.tag-task,.tag-book,.tag-page){display:none!important}
+.thing.person.brief:not(.near,:focus-visible) .tag-name{max-width:104px}
+.brief:not(.near,:focus-visible) .tag-mood{display:inline}.brief:not(.near,:focus-visible) .tag-mood+.pixels{display:none}
+.world-things .thing.out:not(.near,:focus-visible){opacity:0}
+.thing:is(.near,.turn,:focus-visible){z-index:1}
+/* Everybody who is at something here, and the places on a narrow map. */
+.ring-people{display:grid;gap:4px;max-height:min(300px,38dvh);margin:0;padding:0;overflow:auto;list-style:none;overscroll-behavior:contain}
+.ring-people li{display:flex;align-items:center;gap:10px;padding:6px 8px;background:#1a1433}
+.ring-people li>svg{flex:none;width:34px;height:34px}.ring-people div{flex:1;min-width:0}
+.ring-people b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.ring-people b .pixels{width:16px;margin-right:6px;vertical-align:-3px}
+.ring-people small{color:#ffd66e;font-size:12px;font-variant-numeric:tabular-nums}.ring-people p{color:#c9c4e8;font-size:13px;overflow-wrap:anywhere}
+.ring-people button{flex:none;padding:0 12px 3px;font-size:13px}.ring-people em{flex:none;color:#8fe3c8;font-size:13px;font-style:normal}
+.ring-gifts{color:#8fe3c8}.world-ring details p{margin-top:8px}
+.map-list{display:none}
+.lead{text-align:center}.lead span{white-space:nowrap}
+@media(max-width:700px){
+  .map-list:not([hidden]){position:fixed;left:14px;right:14px;bottom:76px;z-index:3;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px;background:var(--night);box-shadow:var(--frame)}
+  .map-list button{display:grid;align-content:center;justify-items:center;min-width:0;min-height:44px;padding:2px 4px 4px;border:0;background:#3a3164;color:#fff1cf;font:inherit;font-size:13px;line-height:1.3;cursor:pointer;box-shadow:inset 0 3px 0 #5b4f92,inset 0 -5px 0 #241d45}
+  .map-list button.main{background:#e08a2c;color:#23140c;font-weight:700;box-shadow:inset 0 3px 0 #ffc46b,inset 0 -5px 0 #9c4f16}
+  .map-list span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.map-list small{font-size:11px}
+  .map-list button:focus-visible{outline:3px solid #fff6e0;outline-offset:2px}
+  :root:has(#map-list:not([hidden])) #home-message{display:none}
+  .ring-people li{flex-wrap:wrap}.ring-people div{flex:1 1 calc(100% - 60px)}.ring-people button{flex:1}
+}

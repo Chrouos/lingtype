@@ -30,6 +30,10 @@ TASKS = ('work', 'study', 'draw', 'read', 'rest')
 MOODS = ('happy', 'calm', 'fired', 'tired', 'stuck', 'sad', 'sleepy', 'proud')
 MESSAGE_SECONDS = 600
 SAY_SECONDS = 1.5
+# What can be given to somebody. It is kept for them until their page has fetched it, for that may be in the background.
+GIFTS = ('cheer', 'tea', 'heart')
+MAX_GIFTS = 30
+GIFT_SECONDS = 10
 # Distances in the world, as the pages measure them (site/grounds.mjs): how far away people are seen and heard.
 EDGE = 600
 # An invitation to a living room; the code opens its door, so only the one invited is told.
@@ -94,6 +98,9 @@ class Sitter:
     task: str = ''
     mood: str = ''
     began: float = 0  # when they took up the task
+    gifts: deque = field(default_factory=lambda: deque(maxlen=MAX_GIFTS))
+    gift: int = 0  # the number of the last one
+    given: dict = field(default_factory=dict)  # when each kind was last given to whom
     reports: set = field(default_factory=set)
 
 
@@ -139,7 +146,7 @@ class Places:
             afoot = [self.sitters[who].near for who in self.rooms[TOWN, ''].seats.values()]
             return {'places':{place:len(self.rooms[place, ''].seats) + afoot.count(place) for place in PUBLIC}}
 
-    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to='', address='', x=None, z=None, turn=0, pet='', invite='', near='', task='', mood=''):
+    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to='', address='', x=None, z=None, turn=0, pet='', invite='', near='', task='', mood='', got=0):
         """Heartbeat and poll in one: sit, walk or go away, and see who is about."""
         _check_visitor(visitor)
         if seat is not None and (type(seat) is not int or not 0 <= seat < SEATS): raise ValueError('座位無效。')
@@ -153,6 +160,7 @@ class Places:
         if note is None or len(note) > NOTE: raise ValueError(f'一句話最多 {NOTE} 字。')
         if not isinstance(to, str) or to and not SITTING.fullmatch(to): raise ValueError('對象無效。')
         if (x is None) != (z is None) or x is not None and not (_number(x, EDGE) and _number(z, EDGE)) or not _number(turn, 1000): raise ValueError('位置無效。')
+        if type(got) is not int or got < 0: raise ValueError('訊息位置無效。')
         if task and task not in TASKS or mood and mood not in MOODS: raise ValueError('正在做的事或心情無效。')
         if not isinstance(pet, str) or pet and not ROOM['pet'].fullmatch(pet): raise ValueError('寵物無效。')
         # Where in which book someone is asked to come and read along.
@@ -193,6 +201,8 @@ class Places:
             if sitter:
                 sitter.name, sitter.look, sitter.book, sitter.title, sitter.typing, sitter.at, sitter.of, sitter.status, sitter.note, sitter.to, sitter.seen = name, look, book_id, title, typing, at, of, status, note, to, now
                 sitter.x, sitter.z, sitter.turn, sitter.pet, sitter.invite, sitter.near = x, z, turn, pet, invite, near if near in PUBLIC else ''
+                while sitter.gifts and sitter.gifts[0]['n'] <= got: sitter.gifts.popleft()
+                if to and status in GIFTS: self._give(sitter, to, status, now)
                 if sitter.task != task: sitter.began = now
                 sitter.task, sitter.mood = task or '', mood or ''
                 self.sitters.move_to_end(visitor)
@@ -307,6 +317,17 @@ class Places:
 
     # The methods below expect the lock to be held.
 
+    def _give(self, sitter, to, kind, now):
+        # A page says what it does with every request, so the same one is not given again and again.
+        last, sitter.given[to, kind] = sitter.given.get((to, kind)), now
+        sitter.given = {key:when for key, when in sitter.given.items() if now - when < GIFT_SECONDS}
+        if last is not None and now - last < GIFT_SECONDS: return
+        other = next((one for one in self.sitters.values() if one.id == to), None)
+        if not other or other is sitter or other.room is not sitter.room and (other.room.code or sitter.room.code or (_apart(sitter, other) or 0) > SIGHT): return
+        # By wall clock, so that numbers go on from where they were for whoever gets up and sits down again.
+        other.gift = max(other.gift + 1, int(time.time() * 1000))
+        other.gifts.append({'n':other.gift, 'id':sitter.id, 'name':sitter.name, 'kind':kind})
+
     def _expire(self):
         now = self.clock()
         for visitor, sitter in list(self.sitters.items()):
@@ -387,7 +408,7 @@ class Places:
         # A number above the last one is from before a restart.
         if after > last: after = 0
         def shown(p): return {'id':p.id, 'seat':p.seat, 'name':p.name, 'look':p.look, 'bookId':p.book, 'title':p.title, 'typing':p.typing, 'at':p.at, 'of':p.of, 'status':p.status, 'note':p.note, 'task':p.task, 'mood':p.mood, 'minutes':int((self.clock() - p.began) // 60) if p.task else 0, 'to':p.to, 'invite':p.invite if you and (p is you or p.to == you.id) else ''}
-        state = {'you':you.id if you else None, 'seat':you.seat if you else None, 'taken':taken,
+        state = {'you':you.id if you else None, 'seat':you.seat if you else None, 'taken':taken, 'gifts':list(you.gifts) if you else [],
                  'people':[] if place == TOWN else [shown(self.sitters[who]) for _, who in sorted(room.seats.items())],
                  'messages':sorted(self._heard(room, you, after), key=lambda message: message['n']), 'last':last}
         if place == TOWN: state['calls'] = self._calls(you)

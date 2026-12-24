@@ -278,7 +278,7 @@ class Handler(SimpleHTTPRequestHandler):
         if action == 'relay': return self.places().relay(place, visitor, room, payload.get('action'), payload.get('bookId', ''), payload.get('spot', 'all:0'), payload.get('turn', 0), payload.get('typed', 0), payload.get('done', False))
         if action == 'say': return self.places().say(place, visitor, room, payload.get('kind'), payload.get('text'), after)
         return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after, payload.get('at', 0), payload.get('of', 0), payload.get('status', ''), payload.get('note', ''), payload.get('to', ''), self.client(),
-                                  payload.get('x'), payload.get('z'), payload.get('turn', 0), payload.get('pet', ''), payload.get('invite', ''), payload.get('near', ''), payload.get('task', ''), payload.get('mood', ''))
+                                  payload.get('x'), payload.get('z'), payload.get('turn', 0), payload.get('pet', ''), payload.get('invite', ''), payload.get('near', ''), payload.get('task', ''), payload.get('mood', ''), payload.get('got', 0))
 
     def do_POST(self):
         path = urlsplit(self.path).path

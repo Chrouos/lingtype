@@ -8,8 +8,8 @@ const CLOSED = 'home', HEARD_FOR = 9000;
 // Farther off than this somebody may have run out of sight before the next news.
 const NEARBY = 80;
 
-export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', heard = () => {}, gone = () => {}, changed }) {
-  let place = null, room = '', seat = null, status = 'book', note = '', task = '', mood = '', began = 0, to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null;
+export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', heard = () => {}, gone = () => {}, given = () => {}, changed }) {
+  let place = null, room = '', seat = null, status = 'book', note = '', task = '', mood = '', began = 0, got = 0, to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null;
   // People whose words the reader would rather not see, for as long as this page is open.
   const quiet = new Set(), words = new Map(), noted = new Map(), log = [];
   // What was said lately, kept to be read after the words over a head are gone.
@@ -37,7 +37,7 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     // A living room whose door is shut is the reader's alone.
     if (place === 'home' && !room) { you = 'me'; people = seat === null ? [] : [{ ...carrying(), id:you, seat, name:name(), look:look(), status, note, ...doing(), to }]; problem = ''; changed(); return; }
     try {
-      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, task, mood, to, invite, pet:pet(), after:last ?? 0, ...spot(), ...carrying() }); if (mine !== run) return;
+      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, task, mood, got, to, invite, pet:pet(), after:last ?? 0, ...spot(), ...carrying() }); if (mine !== run) return;
       // Too many requests from one address: whoever already has the seat keeps it and asks again a little later.
       if (response.status === 429) { if (seat === null || seat !== held) { seat = you = held = null; people = []; } problem = 'place.busy'; changed(); timer = setTimeout(sync, 15000); return; }
       if (!response.ok) throw new Error();
@@ -47,6 +47,7 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
       const me = where(), stays = stood && me && Math.hypot(me.x - stood.x, me.z - stood.z) < 6 || seat !== null && held === seat; stood = me && { x:me.x, z:me.z };
       if (stays && data.seat === seat) { const still = new Set([...data.people, ...data.around || []].map(one => one.id)); for (const one of [...people, ...around]) if (one.id !== you && one.id !== 'me' && !still.has(one.id) && !quiet.has(one.id) && (seat !== null && people.includes(one) || words.has(one.id) && me && Math.hypot(one.x - me.x, one.z - me.z) < NEARBY) && !(one.id === to && invite.startsWith('home:'))) gone(one); }
       ({ seat, you } = data); people = invited(data.people); held = seat; around = invited(data.around || []); calls = data.calls || []; if (moves === moved) play(data.relay);
+      for (const gift of data.gifts || []) if (gift.n > got) { got = gift.n; if (!quiet.has(gift.id)) given(gift); }
       // What was said before the reader came is not theirs to hear.
       // An answer that was overtaken by a later one must not turn the count back; only a new server does.
       const anew = asked !== null && data.last < asked; if (anew) newest = 0;

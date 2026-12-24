@@ -110,6 +110,27 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual(self.places.counts()['places']['library'], 1)
         self.assertFalse(self.sit(C, 0)['taken'])
 
+    def test_encouragement_is_kept_until_the_page_has_fetched_it(self):
+        bob = self.sit(B, 1, name='Bob')['you']
+        def ann(**more): return self.sit(A, 0, name='Ann', **more)
+        # Said for some seconds with every request, it is one cheer; the page in the background asks much later.
+        ann(status='cheer', to=bob); self.now += 4; ann(status='cheer', to=bob); ann(status='tea', to=bob); self.now += 3; ann()
+        self.sit(C, 2, name='Cid', status='heart', to=bob); self.now += 60
+        gifts = self.sit(B, 1, name='Bob')['gifts']
+        self.assertEqual([(g['name'], g['kind']) for g in gifts], [('Ann', 'cheer'), ('Ann', 'tea'), ('Cid', 'heart')])
+        self.assertEqual(self.sit(B, 1, name='Bob')['gifts'], gifts)  # an answer that got lost
+        self.assertEqual(self.sit(B, 1, name='Bob', got=gifts[1]['n'])['gifts'], gifts[2:])
+        self.assertEqual(self.sit(B, 1, name='Bob', got=gifts[2]['n'])['gifts'], [])
+        ann(status='cheer', to=bob)
+        again = self.sit(B, 1, name='Bob', got=gifts[2]['n'])['gifts']
+        self.assertEqual(len(again), 1); self.assertGreater(again[0]['n'], gifts[2]['n'])
+        # Others are not told, a wave is no gift, and nobody gives to themselves or into another room.
+        self.assertEqual(ann(status='wave', to=bob)['gifts'], [])
+        self.assertEqual(self.sit(B, 1, name='Bob', got=again[0]['n'], status='tea', to=bob)['gifts'], [])
+        self.homes.add('abcd1234'); self.sit(visitor(9), 0, 'home', 'abcd1234', status='cheer', to=bob)
+        self.assertEqual(self.sit(B, 1, name='Bob', got=again[0]['n'])['gifts'], [])
+        with self.assertRaises(ValueError): self.sit(B, 1, got=-1)
+
     def test_what_somebody_is_at_is_shown_with_how_long(self):
         def ann(**more): return next(p for p in self.sit(A, 0, name='Ann', **more)['people'] if p['name'] == 'Ann')
         self.assertEqual([ann(task='work', mood='tired')[k] for k in ('task', 'mood', 'minutes')], ['work', 'tired', 0])
