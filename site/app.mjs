@@ -21,7 +21,7 @@ import { createTrail } from './trail.mjs';
 import { availableLocalStorage, openLargeDatabase, createLargeStorage } from './storage.mjs';
 import { acquireEditorLock } from './editor-lock.mjs';
 import { createBackup, createBackupWithPdfs, readBackup, verifyBackup, verifyLegacyPdfCompatibility, hasUnverifiedPdfs, stageBackupRestore, applyStagedBackup, MAX_BACKUP_BYTES } from './backup.mjs';
-import { levelOf, cleanShelf, typingMinutes, coverColors, coverPicture, readVisitor, createPublicationIdentity } from './community.mjs';
+import { levelOf, cleanShelf, typingMinutes, coverColors, coverPicture, readVisitor, readCommentKey, createPublicationIdentity } from './community.mjs';
 import { recordPublicPart, pendingPublicAttempts, drainPublicAttempts, queuePublicStart, pendingPublicStarts, drainPublicStarts, queuePublicRead, pendingPublicReads, drainPublicReads, withPublicAttemptTimeout } from './community-progress.mjs';
 import { caretScrollOffset } from './caret-viewport.mjs';
 import { createCommentTracker } from './comment-pending.mjs';
@@ -115,7 +115,7 @@ if (!editorLock.protected && $('lock-warning')) { $('lock-warning').textContent 
 if (restoreStatus && $('backup-message')) $('backup-message').textContent = t(restoreStatus);
 if (storageError && $('workspace-notice')) { $('workspace-notice').textContent = t('notice.storageFail'); $('workspace-notice').hidden = false; }
 const atmosphere = setupAtmosphere({ get:$, storage, t, returnToText:() => { if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); }, onScene:() => { night.enter(); if (mode === 'article' && !finished && $('article-text')) paintArticle(); } });
-const visitor = readVisitor(storage);
+const visitor = readVisitor(storage), commentKey = readCommentKey(storage);
 // The reader's figure: one digit for each of its parts. Until it is dressed it follows from the visitor's own number.
 const look = {
   read() { let saved; try { saved = storage?.getItem('lingtype-look'); } catch { /* storage is off */ } return LOOK.test(saved || '') ? saved : [...visitor.slice(0, 6)].map(digit => parseInt(digit, 16) % 8).join(''); },
@@ -2111,7 +2111,7 @@ function saveReaderName(name) { try { storage?.setItem('lingtype-reader-name', n
 // Imports file their lessons under short codes; shelves show them by name.
 function categoryName(category) { const key = `public.cat.${category}`, name = t(key); return name === key ? localText(category) : name; }
 function postCommunity(id, action, body, signal) {
-  return Promise.resolve().then(() => fetch(`/api/workbooks/${id}/community/${action}`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), ...(signal ? {signal} : {})}));
+  return Promise.resolve().then(() => fetch(`/api/workbooks/${id}/community/${action}`, {method:'POST', headers:{'Content-Type':'application/json', ...(action === 'comments' ? {'X-Comment-Key':commentKey} : {})}, body:JSON.stringify(body), ...(signal ? {signal} : {})}));
 }
 function notePublicStart() {
   const id = publicIdOf(lesson());
@@ -2286,7 +2286,7 @@ async function openPublicBook(id) {
     // Shared before the two were kept as one, or without hearing back from the library.
     if (owner && !lessons.some(entry => entry.publicId === id)) linkShared(lessons.find(entry => entry.custom && !entry.publicId && entry.text === item.text), id);
     const excerpt = item.text.length > 3000 ? `${item.text.slice(0, 3000)}…` : item.text;
-    detail.innerHTML = `<button id="public-back" class="btn-quiet back" type="button">${escapeHtml(t('public.back'))}</button><div class="detail-top"><div id="public-cover-box" class="detail-cover">${coverHtml(book, ' large')}</div><div class="detail-info"><p class="eyebrow">${escapeHtml([t('book.language'), categoryName(book.category), item.edited ? t('lessonEdit.edited') : ''].filter(Boolean).join(' · '))}</p><h2>${escapeHtml(item.title)}</h2>${(item.source || item.authors?.length || item.license || item.sourceUrl) ? `<p class="book-meta">${escapeHtml([localText(item.source), item.authors?.join(', '), localText(item.license)].filter(Boolean).join(' · '))}${item.sourceUrl ? `${item.source || item.authors?.length || item.license ? ' · ' : ''}<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('source.link'))}</a>` : ''}</p>` : ''}<p id="public-stats" class="detail-stats">${escapeHtml(statsText(book))}</p><p class="public-detail-text">${escapeHtml(excerpt)}</p><div class="public-detail-actions"><button id="add-public-book" class="btn primary" type="button">${escapeHtml(t(lessons.some(entry => entry.publicId === id) ? 'public.open' : 'public.add'))}</button><button id="public-like" class="btn like" type="button" aria-pressed="false" disabled>♡ ${book.likes}</button><button id="public-link" class="btn" type="button">${escapeHtml(t('share.friend'))}</button>${owner ? `<button class="btn" id="public-cover-button" type="button">${escapeHtml(t('public.cover'))}</button><input id="public-cover-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>` : ''}<span id="public-detail-message" class="message" role="status"></span></div></div></div><div class="detail-columns"><section><h3>${escapeHtml(t('public.bookRanking'))}</h3><ol id="public-book-ranking" class="rank-list"></ol></section><section><h3>${escapeHtml(t('public.comments'))}</h3><form id="public-comment-form" class="comment-form"><input id="public-name" maxlength="40" autocomplete="nickname" aria-label="${escapeHtml(t('public.name'))}" placeholder="${escapeHtml(t('public.namePlaceholder'))}"><textarea id="public-comment" maxlength="1000" rows="3" required aria-label="${escapeHtml(t('public.comment'))}" placeholder="${escapeHtml(t('public.comment'))}"></textarea><div class="form-foot"><button class="btn" type="submit">${escapeHtml(t('public.post'))}</button></div></form><div id="public-pending-comments"></div><ul id="public-comment-list" class="comment-list"></ul></section></div>`;
+    detail.innerHTML = `<button id="public-back" class="btn-quiet back" type="button">${escapeHtml(t('public.back'))}</button><div class="detail-top"><div id="public-cover-box" class="detail-cover">${coverHtml(book, ' large')}</div><div class="detail-info"><p class="eyebrow">${escapeHtml([t('book.language'), categoryName(book.category), item.edited ? t('lessonEdit.edited') : ''].filter(Boolean).join(' · '))}</p><h2>${escapeHtml(item.title)}</h2>${(item.source || item.authors?.length || item.license || item.sourceUrl) ? `<p class="book-meta">${escapeHtml([localText(item.source), item.authors?.join(', '), localText(item.license)].filter(Boolean).join(' · '))}${item.sourceUrl ? `${item.source || item.authors?.length || item.license ? ' · ' : ''}<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('source.link'))}</a>` : ''}</p>` : ''}<p id="public-stats" class="detail-stats">${escapeHtml(statsText(book))}</p><p class="public-detail-text">${escapeHtml(excerpt)}</p><div class="public-detail-actions"><button id="add-public-book" class="btn primary" type="button">${escapeHtml(t(lessons.some(entry => entry.publicId === id) ? 'public.open' : 'public.add'))}</button><button id="public-like" class="btn like" type="button" aria-pressed="false" disabled>♡ ${book.likes}</button><button id="public-link" class="btn" type="button">${escapeHtml(t('share.friend'))}</button>${owner ? `<button class="btn" id="public-cover-button" type="button">${escapeHtml(t('public.cover'))}</button><input id="public-cover-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="btn-quiet" id="public-remove" type="button">${escapeHtml(t('public.remove'))}</button>` : `<button class="btn-quiet" id="public-report" type="button"${reportedBooks.has(id) ? ' disabled' : ''}>${escapeHtml(t('public.bookReport'))}</button>`}<span id="public-detail-message" class="message" role="status"></span></div></div></div><div class="detail-columns"><section><h3>${escapeHtml(t('public.bookRanking'))}</h3><ol id="public-book-ranking" class="rank-list"></ol></section><section><h3>${escapeHtml(t('public.comments'))}</h3><form id="public-comment-form" class="comment-form"><input id="public-name" maxlength="40" autocomplete="nickname" aria-label="${escapeHtml(t('public.name'))}" placeholder="${escapeHtml(t('public.namePlaceholder'))}"><textarea id="public-comment" maxlength="1000" rows="3" required aria-label="${escapeHtml(t('public.comment'))}" placeholder="${escapeHtml(t('public.comment'))}"></textarea><div class="form-foot"><button class="btn" type="submit">${escapeHtml(t('public.post'))}</button></div></form><div id="public-pending-comments"></div><ul id="public-comment-list" class="comment-list"></ul></section></div>`;
     showShelf(false); bookRun = -1; openBookId = id; detailBook = book; communityInfo = null; message.textContent = '';
     if (opener && (document.activeElement === opener || document.activeElement === document.body)) $('public-back')?.focus();
     if ($('public-name')) $('public-name').value = readerName();
@@ -2302,6 +2302,13 @@ async function openPublicBook(id) {
     });
     $('public-like')?.addEventListener('click', () => communityInfo ? toggleLike(id) : loadCommunity(id));
     $('public-link')?.addEventListener('click', () => shareLink(id, item.title, $('public-detail-message')));
+    $('public-report')?.addEventListener('click', () => reportBook(id));
+    $('public-remove')?.addEventListener('click', async event => {
+      const button = event.target; button.disabled = true;
+      const version = detailVersion, gone = await takeDown(id, $('public-detail-message')); button.disabled = false;
+      if (!gone || !detailIsCurrent(id, version)) return;
+      showShelf(true); trail.to('public'); await loadPublicBooks(); $('public-message').textContent = t('public.removed'); $('public-search')?.focus();
+    });
     $('public-cover-button')?.addEventListener('click', () => $('public-cover-file')?.click());
     $('public-cover-file')?.addEventListener('change', event => changeCover(id, event.target.files?.[0]));
     $('public-comment-form')?.addEventListener('submit', event => { event.preventDefault(); postComment(id); });
@@ -2404,7 +2411,7 @@ async function loadCommunity(id) {
   if (!communityInfo && $('public-like')) $('public-like').disabled = true;
   try {
     const { response, data } = await withPublicAttemptTimeout(async signal => {
-      const response = await fetch(`/api/workbooks/${id}/community?visitor=${visitor}`, {signal});
+      const response = await fetch(`/api/workbooks/${id}/community?visitor=${visitor}`, {headers:{'X-Comment-Key':commentKey}, signal});
       return {response, data:await response.json()};
     });
     if (response.status === 404) bookGone(id);
@@ -2448,7 +2455,7 @@ function paintCommunity(id) {
   if ($('public-book-ranking')) $('public-book-ranking').innerHTML = ranking.length ? rankingHtml(ranking, false) : `<li class="rail-empty">${escapeHtml(t('public.rankingEmpty'))}</li>`;
   const owner = readOwnerKeys()[id];
   const comments = (Array.isArray(info.comments) ? info.comments : []).filter(comment => comment && !reportedComments.has(comment.id) && BOOK_ID.test(comment.id) && typeof comment.author === 'string' && typeof comment.text === 'string');
-  if ($('public-comment-list')) $('public-comment-list').innerHTML = comments.length ? comments.map(comment => `<li><p><b>${escapeHtml(localText(comment.author))}</b> <small>${escapeHtml(when(comment.createdAt))}</small>${owner ? ` <button class="btn-quiet" type="button" data-remove-comment="${comment.id}">${escapeHtml(t('public.deleteComment'))}</button>` : ` <button class="btn-quiet" type="button" data-report-comment="${comment.id}">${escapeHtml(t('person.report'))}</button>`}</p>${quoted(comment)}${said(comment)}</li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.commentsEmpty'))}</li>`;
+  if ($('public-comment-list')) $('public-comment-list').innerHTML = comments.length ? comments.map(comment => `<li><p><b>${escapeHtml(localText(comment.author))}</b> <small>${escapeHtml(when(comment.createdAt))}</small>${owner || comment.own === true ? ` <button class="btn-quiet" type="button" data-remove-comment="${comment.id}">${escapeHtml(t('public.deleteComment'))}</button>` : ` <button class="btn-quiet" type="button" data-report-comment="${comment.id}">${escapeHtml(t('person.report'))}</button>`}</p>${quoted(comment)}${said(comment)}</li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.commentsEmpty'))}</li>`;
 }
 async function toggleLike(id) {
   const button = $('public-like'), version = detailVersion; if (!button || !communityInfo || likePending) return;
@@ -2558,7 +2565,7 @@ async function removeComment(id, comment) {
   deletingComments.add(comment);
   try {
     const {response, data} = await withPublicAttemptTimeout(async signal => {
-      const response = await fetch(`/api/workbooks/${id}/community/comments/${comment}`, { method:'DELETE', headers:{'X-Owner-Key':readOwnerKeys()[id] || ''}, signal });
+      const response = await fetch(`/api/workbooks/${id}/community/comments/${comment}`, { method:'DELETE', headers:{'X-Owner-Key':readOwnerKeys()[id] || '', 'X-Comment-Key':commentKey}, signal });
       return {response, data:await response.json()};
     });
     if (!response.ok) throw Object.assign(new Error(data.error || ''), {definitive:response.status >= 400 && response.status < 500 && response.status !== 408});
@@ -2613,6 +2620,27 @@ async function changeCover(id, file) {
     if (message) message.textContent = t('public.coverSaved');
   } catch (error) { if (detailIsCurrent(id, version) && message) message.textContent = error.coverUnknown ? t('public.coverUnknown') : localError(error.message, 'public.coverFail'); }
 }
+// The answer is whether the book is gone; a no, or a failure told in `message`, leaves it as it is.
+async function takeDown(id, message) {
+  if (!await ask(t('public.removeConfirm'), t('ask.remove'))) return false;
+  const key = readOwnerKeys()[id] || '';
+  try {
+    const { response, data } = await deletePublicBook(id, key); if (response.status === 404) void askBook(id);
+    if (!response.ok) throw new Error(data.error || '');
+    bookGone(id, true); forgetOwnerKey(id, key);
+    if (!openBookId) loadPublicBooks();
+    return true;
+  } catch (error) { if (message) message.textContent = error.uncertain ? t('public.removeUnknown') : localError(error.message, 'public.removeFail'); return false; }
+}
+const reportedBooks = new Set();
+async function reportBook(id) {
+  const button = $('public-report'), version = detailVersion; button.disabled = true;
+  let taken = false;
+  try { taken = (await withPublicAttemptTimeout(signal => postCommunity(id, 'report', { visitor }, signal))).ok; } catch { /* told below */ }
+  if (taken) reportedBooks.add(id);
+  if (!detailIsCurrent(id, version)) return;
+  button.disabled = taken; $('public-detail-message').textContent = t(taken ? 'public.bookReported' : 'person.reportFail');
+}
 function openShelfBook(event) {
   const target = event.target.closest?.('[data-book-id]') || event.target;
   const id = target.dataset?.bookId;
@@ -2621,17 +2649,7 @@ function openShelfBook(event) {
 }
 $('public-books')?.addEventListener('click', async event => {
   const removeId = event.target.dataset?.removeBook;
-  if (removeId && /^[0-9a-f]{32}$/.test(removeId)) {
-    if (!await ask(t('public.removeConfirm'), t('ask.remove'))) return;
-    const key = readOwnerKeys()[removeId] || '';
-    try {
-      const { response, data } = await deletePublicBook(removeId, key); if (response.status === 404) void askBook(removeId);
-      if (!response.ok) throw new Error(data.error || '');
-      bookGone(removeId, true); forgetOwnerKey(removeId, key);
-      loadPublicBooks();
-    } catch (error) { $('public-message').textContent = error.uncertain ? t('public.removeUnknown') : localError(error.message, 'public.removeFail'); }
-    return;
-  }
+  if (removeId && BOOK_ID.test(removeId)) return void takeDown(removeId, $('public-message'));
   openShelfBook(event);
 });
 // A cover that cannot be shown leaves the drawn one underneath.

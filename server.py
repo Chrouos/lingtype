@@ -415,10 +415,12 @@ class Handler(SimpleHTTPRequestHandler):
             if community:
                 identifier, action = community.groups()
                 if action == 'like': self.send_json({'likes':self.server.library.set_like(identifier, payload.get('visitor'), payload.get('liked'))})
-                elif action == 'comments': self.send_json({'id':self.server.library.add_comment(identifier, payload.get('author', ''), payload.get('text'), payload.get('commentId'), payload.get('quote', ''), payload.get('look', ''), payload.get('parent', ''))}, 201)
+                elif action == 'comments': self.send_json({'id':self.server.library.add_comment(identifier, payload.get('author', ''), payload.get('text'), payload.get('commentId'), payload.get('quote', ''), payload.get('look', ''), payload.get('parent', ''), self.headers.get('X-Comment-Key', ''))}, 201)
                 elif action == 'react': self.send_json(self.server.library.react(identifier, payload.get('visitor'), payload.get('commentId'), payload.get('kind'), payload.get('on')))
                 elif action == 'report':
-                    self.server.library.report_comment(identifier, payload.get('commentId'), payload.get('visitor'))
+                    # Without a comment it is the book itself.
+                    if 'commentId' in payload: self.server.library.report_comment(identifier, payload['commentId'], payload.get('visitor'))
+                    else: self.server.library.report_book(identifier, payload.get('visitor'))
                     self.send_json({'reported':True})
                 elif action == 'presence': self.send_json({'others':self.server.library.touch_presence(identifier, payload.get('visitor'))})
                 elif action in ('read', 'start'): self.send_json({'count':self.server.library.record_visit(identifier, payload.get('visitor'), action + 's')})
@@ -467,7 +469,7 @@ class Handler(SimpleHTTPRequestHandler):
         if comment:
             if not self.same_origin(): return self.send_error(403)
             if not self.allowed_request(): return
-            try: removed = self.server.library.remove_comment(*comment.groups(), self.headers.get('X-Owner-Key', ''))
+            try: removed = self.server.library.remove_comment(*comment.groups(), self.headers.get('X-Owner-Key', ''), self.headers.get('X-Comment-Key', ''))
             except sqlite3.Error: return self.send_json({'error':'無法刪除留言。'}, 500)
             return self.send_json({'removed':True} if removed else {'error':'找不到留言或沒有刪除權限。'}, 200 if removed else 404)
         match = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})', urlsplit(self.path).path)
@@ -524,7 +526,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community', request.path)
         if community:
-            try: self.send_json(self.server.library.community(community.group(1), parse_qs(request.query).get('visitor', [''])[0]))
+            try: self.send_json(self.server.library.community(community.group(1), parse_qs(request.query).get('visitor', [''])[0], self.headers.get('X-Comment-Key', '')))
             except ValueError as error: self.send_json({'error':str(error)}, 404)
             except sqlite3.Error: self.send_json({'error':'無法讀取社群資料。'}, 500)
             return

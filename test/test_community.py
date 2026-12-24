@@ -1,5 +1,7 @@
+import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from io import BytesIO
 from pathlib import Path
 from PIL import Image
@@ -34,6 +36,25 @@ class CommunityTests(unittest.TestCase):
         self.assertTrue(self.library.remove_comment(self.book, comment, self.owner))
         with self.assertRaises(ValueError): self.library.add_comment(self.book, '', ' ')
         with self.assertRaises(ValueError): self.library.add_comment(self.book, '', 'x' * 1001)
+
+    def test_a_writer_can_take_back_their_own_comment_and_nobody_elses(self):
+        key, other = 'a' * 64, 'b' * 64
+        mine, theirs, old = (self.library.add_comment(self.book, 'R', word, key=k) for word, k in (('mine', key), ('theirs', other), ('old', '')))
+        own = lambda k: {c['text']:c['own'] for c in self.library.community(self.book, '', k)['comments']}
+        self.assertEqual(own(key), {'mine':True, 'theirs':False, 'old':False})
+        for nobody in ('', 'nonsense', None): self.assertEqual(set(own(nobody).values()), {False})
+        for comment, k in ((theirs, key), (old, key), (old, ''), (mine, ''), (mine, 'nonsense'), (mine, None)): self.assertFalse(self.library.remove_comment(self.book, comment, '', k))
+        self.assertTrue(self.library.remove_comment(self.book, mine, '', key))
+        self.assertTrue(self.library.remove_comment(self.book, theirs, self.owner))
+        self.assertEqual(set(own(key)), {'old'})
+        with self.assertRaises(ValueError): self.library.add_comment(self.book, 'R', 'x', key='nonsense')
+        with closing(sqlite3.connect(self.path)) as db: self.assertNotIn(key, ' '.join(map(str, db.execute('SELECT * FROM comments').fetchall())))
+
+    def test_a_book_can_be_reported_once_by_each_reader(self):
+        for visitor in ('1' * 32, '1' * 32, '2' * 32): self.library.report_book(self.book, visitor)
+        self.assertEqual([(r['kind'], r['id'], r['reports']) for r in self.library.moderation_reports()], [('book', self.book, 2)])
+        for book, visitor in (('0' * 32, '1' * 32), (self.book, 'x')):
+            with self.assertRaises(ValueError): self.library.report_book(book, visitor)
 
     def test_comment_retries_are_idempotent_and_cannot_replace_another_comment(self):
         comment_id = 'c' * 32

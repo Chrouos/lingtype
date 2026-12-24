@@ -4,7 +4,7 @@
 // and the fire grows with today's reading.
 import { remembered } from './recall.mjs';
 import { NOTE, STATUSES } from './company.mjs';
-import { LANGUAGES, answers, guestsIn, seated, sights, slotOf, tonight } from './moment.mjs';
+import { LANGUAGES, answers, guestsIn, seated, sights, slotOf, tomorrow, tonight } from './moment.mjs';
 import { escapeHtml } from './data.mjs';
 import { picture } from './pixels.mjs';
 import { createRelay } from './relay.mjs';
@@ -260,16 +260,15 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (company.seat === null) { const why = company.problem; path = ['home', 'town']; company.enter('town'); settle(); if (why) tell(why); return; }
     settle(); const me = everyone().find(person => person.mine); if (me) ring(me);
   }
-  // Where most people are; with nobody anywhere, the place of the day, so that the first two still meet.
+  // Where most people are; with nobody anywhere, the place of the night, so that the first two still meet.
   function lively() { const most = PLACES.reduce((best, name) => (counts[name] || 0) > (counts[best] || 0) ? name : best, PLACES[0]); return counts[most] ? { name:most, key:'place.lively' } : { name:tonight(PLACES), key:'place.tonight' }; }
-  const tomorrow = () => tonight(PLACES, Date.now() + 86400000);
   function list() {
     if (travelling) return [];
     // A book's own page counts as the reader too, but lies over the place.
     if (page !== 'world') return page === 'practice' && atmosphere.reading() && inPlace() ? people().filter(({ person }) => !person.onFoot || world?.far(`ground:${spot()}`, person) < 4) : [];
     if (walking()) return world?.at() ? street() : [];
     if (arranging()) return Array.from({ length:SPOTS }, (_, i) => ({ id:`spot:${i}`, name:t(`spot.${i}`), act() { chosenSpot = i; decorate(); } }));
-    if (spot() === 'map') return [{ id:'ground:home', name:t('world.title'), act:() => travel('home') }, ...PLACES.map(name => ({ id:`ground:${name}`, name:[t(`place.${name}`), counts[name] ? t('place.count', { n:counts[name] }) : '', name === lively().name ? t(lively().key) : '', name === tomorrow() ? t('place.tomorrow') : ''].filter(Boolean).join(' · '), act:() => travel(name) })), { id:'ground:parlour', name:t(parlour.code ? 'parlour.mineOpen' : 'parlour.mine'), act:() => travel('parlour') }];
+    if (spot() === 'map') return [{ id:'ground:home', name:t('world.title'), act:() => travel('home') }, ...PLACES.map(name => ({ id:`ground:${name}`, name:[t(`place.${name}`), counts[name] ? t('place.count', { n:counts[name] }) : '', name === lively().name ? t(lively().key) : '', name === tomorrow(PLACES).name ? t('place.tomorrow', { n:tomorrow(PLACES).minutes }) : ''].filter(Boolean).join(' · '), act:() => travel(name) })), { id:'ground:parlour', name:t(parlour.code ? 'parlour.mineOpen' : 'parlour.mine'), act:() => travel('parlour') }];
     if (inPlace()) {
       const here = people(), taken = new Set(here.map(one => one.person.seat));
       return [...here, ...Array.from({ length:SEATS }, (_, seat) => seat).filter(seat => !taken.has(seat)).map(seat => ({ id:`seat:${spot()}:${seat}`, name:t('place.sit'), seat:true, act:() => company.sit(seat).then(() => { const me = everyone().find(person => person.mine); if (me) ring(me); }) })),
