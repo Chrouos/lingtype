@@ -54,13 +54,14 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/relay.mjs` | 打字接力的面板和輸入 |
 | `site/purse.mjs`、`site/shop.mjs` | 錢幣、商品價格和商城 |
 | `site/pixels.mjs` | 選單和名牌上的像素圖示 |
+| `site/public-shelf.mjs` | 圖書館的書架、書頁、按讚和留言 |
 | `site/village.mjs` | 鎮民說的話、書中人物的簽名，以及和書中人物的單人接力 |
 | `site/people.mjs`、`site/faces.mjs` | 人物的外觀，以及不載入 3D 就能畫的小頭像 |
 | `site/covers.mjs` | 沒有封面圖的書所用的像素插畫 |
 | `site/atmosphere.mjs`、`site/sound.mjs`、`site/voice.mjs` | 氛圍面板、音效和英文朗讀 |
 | `site/moment.mjs`、`site/cast.mjs` | 書中人物、讀者的 NPC 和現在的天氣 |
 | `site/weather.mjs`、`site/cubes.mjs` | 空中的天氣，以及地面的積雪、積水和落花 |
-| `site/decor.mjs` | 油漆、家具配色、掛畫，以及每個位置的擺設 |
+| `site/decor.mjs` | 油漆、掛畫、每件家具的收放和配色，以及每個位置的擺設 |
 | `site/night.mjs`、`site/recall.mjs` | 夜讀和靠記憶複習 |
 | `site/sentences.mjs`、`site/typing.mjs` | 打字判定和成績 |
 | `site/storage.mjs`、`site/backup.mjs` | IndexedDB、localStorage 和備份 |

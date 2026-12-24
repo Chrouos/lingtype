@@ -8,7 +8,7 @@ import { EDGE, HOME, createFooting, front, heightAt, placeAt } from './footing.m
 import { FIGURE, bookColor, buildReader } from './people.mjs';
 import { createCat } from './cat.mjs';
 import { createWeather } from './weather.mjs';
-import { HOUSE_SPOTS, colours, furniture, roomOf } from './decor.mjs';
+import { HOUSE_SPOTS, colours, fixed, forGuests, furniture, roomOf } from './decor.mjs';
 
 
 let roll = scatter(11);
@@ -31,6 +31,7 @@ function lily(s, x, y, z, color, lit) {
 const LILIES = [[16, 29, 3], [68, 29, 3], [97, 33, 20], [100, 37, 20], [103, 33, 20]];
 
 
+const CHAIRS_AT = [[9, 14], [9, 35], [40, 46]];
 function armchair(s, x0, z0, [PLUM, ROSE]) {
   s.fill(x0, x0 + 10, 0, 5, z0, z0 + 11, PLUM).fill(x0, x0 + 2, 6, 16, z0, z0 + 11, PLUM).fill(x0 + 3, x0 + 10, 6, 9, z0, z0 + 1, PLUM).fill(x0 + 3, x0 + 10, 6, 9, z0 + 10, z0 + 11, PLUM);
   s.fill(x0 + 3, x0 + 9, 6, 6, z0 + 2, z0 + 9, ROSE).fill(x0 + 3, x0 + 3, 7, 14, z0 + 2, z0 + 9, ROSE);
@@ -50,9 +51,9 @@ function hairOf(s, x0, z0, color, lit) {
 function room(style) {
   // The same books stand on the shelf however often the room is done up.
   const before = roll; roll = scatter(11);
-  const s = stack(), { chairs:seats, rug:[edge, line, dots, woven], wall:[spots, paper], trim:[board, gap, ledge], floor:planks, picture } = colours(style);
+  const s = stack(), { seats, table:[top, leg], lamp:metal, curtain, rug:[edge, line, dots, woven], wall:[spots, paper], trim:[board, gap, ledge], floor:planks, picture } = colours(style), has = part => fixed(style.set, part) > 0, laid = has('rug');
   s.fill(0, 111, -2, -1, 0, 63, (x, y, z) => {
-    if (y === -1 && x >= 28 && x <= 86 && z >= 24 && z <= 61) return x < 30 || x > 84 || z < 26 || z > 59 ? edge : x === 33 || x === 81 || z === 29 || z === 56 ? line : (style.rug === 'rug-stars' ? (x * 7 + z * 11) % 53 === 0 : (x + z) % 14 === 0) ? dots : woven;
+    if (laid && y === -1 && x >= 28 && x <= 86 && z >= 24 && z <= 61) return x < 30 || x > 84 || z < 26 || z > 59 ? edge : x === 33 || x === 81 || z === 29 || z === 56 ? line : (style.rug === 'rug-stars' && fixed(style.set, 'rug') === 1 ? (x * 7 + z * 11) % 53 === 0 : (x + z) % 14 === 0) ? dots : woven;
     return planks[(Math.floor(z / 4) + (x % 29 === 0 ? 1 : 0)) % 4];
   });
   s.fill(-3, 113, -6, -3, -3, 65, (x, y, z) => (x * 7 + y * 3 + z * 5) % 11 < 2 ? '#7d7793' : '#6d6785');
@@ -60,7 +61,7 @@ function room(style) {
   s.fill(-2, 111, 0, 47, -2, -1, (x, y) => wall(x + 2, y)).fill(-2, -1, 0, 47, 0, 63, (x, y, z) => wall(z + 3, y));
   // The window, and the night behind it.
   s.fill(77, 99, 15, 37, -2, -1, CREAM).fill(78, 98, 16, 36, -2, -1, null).fill(88, 88, 16, 36, -1, -1, CREAM).fill(78, 98, 26, 26, -1, -1, CREAM);
-  s.fill(74, 76, 10, 40, 0, 1, '#a8484a').fill(100, 102, 10, 40, 0, 1, '#a8484a').fill(73, 103, 40, 41, 0, 2, COPPER);
+  if (has('curtain')) s.fill(74, 76, 10, 40, 0, 1, curtain).fill(100, 102, 10, 40, 0, 1, curtain).fill(73, 103, 40, 41, 0, 2, COPPER);
   // The chimney breast and the hearth.
   s.fill(28, 60, 0, 47, 0, 3, (x, y) => y >= 46 ? CREAM : y < 22 ? ((x * 5 + y * 3) % 7 === 0 ? '#7d7793' : STONE) : (x + y) % 9 === 0 ? '#63607f' : SLATE);
   s.fill(36, 52, 0, 13, 0, 3, null).fill(36, 52, 0, 13, -1, -1, '#241f2c').fill(35, 53, 14, 14, 0, 4, '#a59bb5');
@@ -70,25 +71,27 @@ function room(style) {
   for (const x of [30, 58]) s.fill(x - 1, x + 1, 24, 24, 2, 4, SILVER).fill(x, x, 25, 25, 3, 3, SILVER).fill(x, x, 26, 28, 3, 3, '#efe6d0');
   // Lilies of silver: two on the wall, three on a standing lamp.
   for (const x of [16, 68]) s.fill(x, x, 25, 26, 0, 3, SILVER).fill(x, x, 27, 28, 3, 3, SILVER).fill(x - 1, x + 1, 24, 24, 0, 0, SILVER);
-  s.fill(98, 102, 0, 0, 18, 22, SILVER).fill(100, 100, 1, 36, 20, 20, SILVER).fill(97, 103, 30, 30, 20, 20, SILVER).fill(97, 97, 31, 32, 20, 20, SILVER).fill(103, 103, 31, 32, 20, 20, SILVER);
+  if (has('lamp')) s.fill(98, 102, 0, 0, 18, 22, metal).fill(100, 100, 1, 36, 20, 20, metal).fill(97, 103, 30, 30, 20, 20, metal).fill(97, 97, 31, 32, 20, 20, metal).fill(103, 103, 31, 32, 20, 20, metal);
   // Books along the left wall.
   s.fill(0, 4, 0, 41, 3, 33, WOOD).fill(1, 4, 1, 40, 4, 32, null);
   for (const y of [0, 10, 20, 30]) { s.fill(0, 4, y, y, 4, 32, WOOD); for (let z = 4; z <= 32; z++) if (chance() > .1) s.fill(1, 3, y + 1, y + 5 + Math.floor(chance() * 4), z, z, pick(BOOKS)); }
   // A slate from a schoolroom.
   s.fill(0, 0, 13, 35, 37, 59, WOOD).fill(0, 0, 14, 34, 38, 58, '#27303a').fill(0, 1, 12, 12, 38, 58, WOOD);
   // The table with our glasses.
-  s.fill(82, 98, 9, 9, 32, 46, (x, y, z) => (x < 84 || x > 96) && (z < 34 || z > 44) ? null : OAK).fill(89, 91, 1, 8, 38, 40, WOOD).fill(86, 94, 0, 0, 35, 43, WOOD);
-  for (const [x, z] of [[85, 37], [94, 42], [88, 44]]) s.fill(x, x + 1, 10, 12, z, z + 1, '#bfe3e6').fill(x, x + 1, 10, 10, z, z + 1, '#e6c36a');
-  s.fill(92, 94, 10, 14, 34, 36, '#9c4a52').fill(93, 93, 15, 16, 35, 35, '#9c4a52');
+  if (has('table')) {
+    s.fill(82, 98, 9, 9, 32, 46, (x, y, z) => (x < 84 || x > 96) && (z < 34 || z > 44) ? null : top).fill(89, 91, 1, 8, 38, 40, leg).fill(86, 94, 0, 0, 35, 43, leg);
+    for (const [x, z] of [[85, 37], [94, 42], [88, 44]]) s.fill(x, x + 1, 10, 12, z, z + 1, '#bfe3e6').fill(x, x + 1, 10, 10, z, z + 1, '#e6c36a');
+    s.fill(92, 94, 10, 14, 34, 36, '#9c4a52').fill(93, 93, 15, 16, 35, 35, '#9c4a52');
+  }
   // Chairs that embrace. Two guests on the left, and the reader's own chair on the rug, its open side where the reader is seen.
-  armchair(s, 9, 14, seats); armchair(s, 9, 35, seats); armchair(s, 40, 46, seats);
+  CHAIRS_AT.forEach(([x, z], i) => { if (seats[i]) armchair(s, x, z, seats[i]); });
   furniture(s, style.place, HOUSE_SPOTS);
   // The paint last used, with its brush.
   s.fill(90, 94, 0, 5, 54, 58, SILVER).fill(91, 93, 5, 5, 55, 57, paper).set(94, 4, 58, paper).set(94, 3, 58, paper).fill(92, 92, 6, 9, 56, 56, OAK).fill(91, 93, 6, 6, 56, 56, paper);
   // Vines over the walls, and books that found no room on the shelf.
   for (let x = 88; x <= 111; x++) s.fill(x, x, 47 - Math.floor(chance() * (x - 82) * .55), 48, 0, 0, () => chance() > .2 ? pick(LEAVES) : null);
   for (let z = 36; z <= 63; z++) s.fill(0, 0, 47 - Math.floor(chance() * 8), 48, z, z, () => chance() > .25 ? pick(LEAVES) : null);
-  for (const [x, z, high] of [[24, 30, 3], [70, 46, 5]]) for (let i = 0; i < high; i++) s.fill(x + i % 2, x + 5 + i % 2, i, i, z, z + 3, pick(BOOKS));
+  if (has('books')) for (const [x, z, high] of [[24, 30, 3], [70, 46, 5]]) for (let i = 0; i < high; i++) s.fill(x + i % 2, x + 5 + i % 2, i, i, z, z + 3, pick(BOOKS));
   s.fill(48, 50, 24, 26, 3, 5, '#e9b44f').set(51, 25, 4, '#e9b44f').fill(33, 37, 24, 24, 2, 5, '#5b86c4').fill(33, 37, 25, 25, 2, 5, '#d9604f');
   // The lantern the reader carried in.
   s.fill(63, 65, 0, 0, 55, 57, IRON).fill(63, 65, 5, 5, 55, 57, IRON).set(64, 6, 56, IRON);
@@ -267,6 +270,8 @@ export function createHouse(canvas) {
 
   const things = {};
   const lamp = (color, x, y, z, power, reach) => { const light = new THREE.PointLight(color, 0, reach, 1.7); light.position.set(x, y, z); scene.add(light); return [light, power]; };
+  // The light on a piece of furniture goes where the furniture goes.
+  const upon = [], glowingUpon = parts => { const all = new THREE.Group(); for (const [part, build] of parts) { const group = glowing(build); if (part) upon.push([part, group.children.slice()]); all.add(...group.children); scene.remove(group); } scene.add(all); return all; };
   const glowing = build => { const s = stack(); build(s); const group = s.build(false); scene.add(group); return group; };
   function thing(id, at, { glow, lights = [], dim = .18, seat, each }) { things[id] = { id, at, glow, lights, dim:dim ** 2.2, seat:seat || [at[0], 0, at[2] + 6], each, level:0, goal:0, met:false }; }
 
@@ -284,10 +289,10 @@ export function createHouse(canvas) {
     embers.children[0].material.color.setScalar(.012 + level * .988);
     for (const flame of flames) { const { x, z, beat } = flame.userData, tall = Math.min(level, 1.15) * (2 + 5.5 * Math.abs(Math.sin(Math.floor(time * 9 + beat * 7) * 1.7 + beat)) * (1 - Math.abs(x - 44) / 9)); flame.visible = tall > .6; flame.scale.set(1, tall, 1); flame.position.set(x + lean, 2.5 + tall / 2, z); }
   } });
-  thing('lamps', [68, 34, 3], { glow:glowing(s => { for (const [x, y, z] of LILIES) lily(s, x, y, z, '#fff1c9', true); }), lights:[lamp('#ffe7b8', 16, 31, 10, 430, 96), lamp('#ffe7b8', 68, 31, 10, 430, 96), lamp('#ffe7b8', 100, 36, 26, 400, 96)], dim:.3, seat:[98, 0, 28] });
+  thing('lamps', [68, 34, 3], { glow:glowingUpon([['', LILIES.slice(0, 2)], ['lamp', LILIES.slice(2)]].map(([part, some]) => [part, s => { for (const [x, y, z] of some) lily(s, x, y, z, '#fff1c9', true); }])), lights:[lamp('#ffe7b8', 16, 31, 10, 430, 96), lamp('#ffe7b8', 68, 31, 10, 430, 96), lamp('#ffe7b8', 100, 36, 26, 400, 96)], dim:.3, seat:[98, 0, 28] });
   const bubbles = Array.from({ length:9 }, (_, i) => { const mesh = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color:'#eafcff', fog:false })); mesh.scale.setScalar(.7); mesh.userData = { x:[85.5, 94.5, 88.5][i % 3], z:[37.5, 42.5, 44.5][i % 3], beat:i * .37 }; scene.add(mesh); return mesh; });
-  thing('bubbles', [90, 15, 40], { lights:[lamp('#cfefff', 90, 15, 41, 130, 34)], seat:[78, 0, 44], each:(level, time) => { for (const bubble of bubbles) { const { x, z, beat } = bubble.userData, rise = (time * .5 + beat) % 1; bubble.visible = level > .05; bubble.material.color.setScalar(.3 + level * .7 * (1 - rise)); bubble.position.set(x + (beat * 7 % 1 - .5), 12 + rise * 7 * (.4 + level * .6), z); } } });
-  thing('chairs', [15, 19, 30], { glow:glowing(s => { for (const z of [14, 35]) s.fill(9, 11, 17, 17, z, z + 11, '#ffd27a', true).fill(12, 19, 10, 10, z, z + 1, '#ffd27a', true).fill(12, 19, 10, 10, z + 10, z + 11, '#ffd27a', true); s.fill(40, 42, 17, 17, 46, 57, '#ffd27a', true).fill(43, 50, 10, 10, 46, 47, '#ffd27a', true).fill(43, 50, 10, 10, 56, 57, '#ffd27a', true); }), lights:[lamp('#ffc98a', 24, 15, 31, 300, 60), lamp('#ffc98a', 54, 16, 50, 180, 50)], dim:.3, seat:[26, 0, 30] });
+  thing('bubbles', [90, 15, 40], { lights:[lamp('#cfefff', 90, 15, 41, 130, 34)], seat:[78, 0, 44], each:(level, time) => { for (const bubble of bubbles) { const { x, z, beat } = bubble.userData, rise = (time * .5 + beat) % 1; bubble.visible = level > .05 && stands('table'); bubble.material.color.setScalar(.3 + level * .7 * (1 - rise)); bubble.position.set(x + (beat * 7 % 1 - .5), 12 + rise * 7 * (.4 + level * .6), z); } } });
+  thing('chairs', [15, 19, 30], { glow:glowingUpon(['back', 'front', ''].map((part, i) => [part, s => { const [x, z] = CHAIRS_AT[i]; s.fill(x, x + 2, 17, 17, z, z + 11, '#ffd27a', true).fill(x + 3, x + 10, 10, 10, z, z + 1, '#ffd27a', true).fill(x + 3, x + 10, 10, 10, z + 10, z + 11, '#ffd27a', true); }])), lights:[lamp('#ffc98a', 24, 15, 31, 300, 60), lamp('#ffc98a', 54, 16, 50, 180, 50)], dim:.3, seat:[26, 0, 30] });
   const armDown = stack().fill(70, 70, 9, 16, 10, 11, '#34506a').fill(70, 70, 8, 8, 10, 11, SKIN).build(), armUp = stack().fill(70, 71, 15, 16, 10, 11, '#34506a').fill(72, 72, 15, 21, 10, 11, '#34506a').fill(72, 72, 22, 22, 10, 11, SKIN).build();
   scene.add(armDown, armUp);
   thing('finger', [72, 25, 11], { glow:glowing(s => s.fill(72, 72, 23, 24, 11, 11, '#fff1c9', true)), lights:[lamp('#fff1c9', 74, 25, 15, 60, 26)], dim:0, seat:[76, 0, 18], each:level => { armUp.visible = things.finger.glow.visible = peopled && level > .3; armDown.visible = peopled && !armUp.visible; } });
@@ -500,7 +505,7 @@ export function createHouse(canvas) {
     for (const one of Object.values(things)) {
       one.level += (one.goal - one.level) * ease; if (Math.abs(one.goal - one.level) < .004) one.level = one.goal;
       const flicker = one.id === 'fire' || one.id === 'lantern' || one.id.startsWith('candle') ? .9 + .1 * Math.sin(Math.floor(time * 11) * 2.3 + one.at[0]) - (wind > 0 ? .35 : 0) : one.id === 'eyes' ? .55 + .45 * Math.abs(Math.sin(Math.floor(time * 6) * 1.9)) : 1;
-      for (const [light, power] of one.lights) light.intensity = power * one.level * Math.max(.2, flicker);
+      for (const [light, power] of one.lights) light.intensity = light.userData.off ? 0 : power * one.level * Math.max(.2, flicker);
       if (one.glow) one.glow.children.forEach(mesh => { if (!mesh.material.isMeshLambertMaterial) mesh.material.color.setScalar(one.dim + (1 - one.dim) * one.level * (one.id === 'eyes' ? flicker : 1)); });
       one.each?.(one.level, time);
       if (one.id !== 'lantern' && !one.id.startsWith('book')) sum += one.level * (one.id === 'fire' ? 4 : 1);
@@ -571,17 +576,21 @@ export function createHouse(canvas) {
   }
   addEventListener('resize', run); document.addEventListener('visibilitychange', run); still?.addEventListener?.('change', run);
   function people(on) {
-    peopled = on;
+    if (peopled !== on) { peopled = on; furnish(wanted); }
     for (const mesh of [guests, face, things.eyes.glow, things.filby.glow]) mesh.visible = on;
   }
   people(false);
   scene.add(weather.mesh);
   for (const child of scene.children) if (![...sky, gems, frames, cat, weather.mesh].includes(child)) onLayer(child, child === land ? LAND : child === town || child === clouds ? TOWN : 1);
 
-  let inside = null, done = '';
+  let inside = null, done = '', wanted = null, set = '';
+  function stands(part) { return !set || fixed(set, part) > 0; }
   function clean(group) { scene.remove(group); group.traverse(one => { if (one.isMesh) { one.dispose?.(); if (one.material !== shape) one.material.dispose(); } }); }
   function furnish(value) {
-    const style = roomOf(value), key = Object.values(style).join(); if (key === done) return; done = key;
+    wanted = value; const style = roomOf(value); if (peopled) style.set = forGuests(style.set);
+    const key = Object.values(style).join(); if (key === done) return; done = key; set = style.set;
+    for (const [part, meshes] of upon) for (const mesh of meshes) mesh.visible = stands(part);
+    things.lamps.lights[2][0].userData.off = !stands('lamp'); things.bubbles.lights[0][0].userData.off = !stands('table');
     if (inside) clean(inside);
     inside = room(style); footing = null; onLayer(inside, 1); scene.add(inside); if (still?.matches && view) draw(0, true);
   }

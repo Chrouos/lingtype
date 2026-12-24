@@ -5,7 +5,7 @@ import { DYES, SKINS, TOPS } from './faces.mjs';
 
 const IRON = '#3c3a52', BOOKS = ['#d9604f', '#e9b44f', '#5b86c4', '#7fae6a', '#a27bc0', '#f0dcb4', '#c97a4a', '#4f8f8a'];
 export const bookColor = title => title ? BOOKS[[...title].reduce((sum, char) => sum + char.codePointAt(0), 0) % BOOKS.length] : null;
-// A look is six digits, each up to f: skin, hair, its colour, top, trousers, and what is on the head.
+// A look is six digits, each up to f, and further into the alphabet for hair and hats: skin, hair, its colour, top, trousers, and what is on the head.
 const looks = {
   skin:SKINS, dye:DYES,
   top:[...TOPS,
@@ -22,6 +22,7 @@ const looks = {
 const SKIRTS = { 12:['#b5423f', '#6d2430', 4], 13:['#2f4f86', '#27406b', 7], 14:['#e79ab4', '#f3bccd', 4], 15:['#4f9a6a', '#3f7a5c', 7] };
 // What the sleeves of a patterned top are made of, where the pattern itself would not do.
 const SLEEVES = { 13:'#3a4058', 14:'#8f4f7f', 15:'#e8762c' };
+const WHOLE = 16, cropped = (s, c) => s.fill(-2, 2, 3, 5, 0, 0, c).fill(-2, -2, 4, 5, 1, 2, c).fill(2, 2, 4, 5, 1, 2, c);
 const hairs = [
   () => {}, (s, c) => s.fill(-2, -2, 2, 5, 0, 2, c).fill(2, 2, 2, 5, 0, 2, c),
   (s, c) => s.fill(-3, -3, 0, 5, 0, 3, c).fill(3, 3, 0, 5, 0, 3, c).fill(-2, 2, -1, 5, -1, -1, c), (s, c) => s.fill(-3, -3, -5, 5, -1, 2, c).fill(3, 3, -5, 5, -1, 2, c).fill(-2, 2, -5, 5, -1, -1, c),
@@ -36,9 +37,15 @@ const hairs = [
   (s, c) => { for (let y = -7; y <= 6; y++) for (let x = -3; x <= 3; x++) if (Math.abs(x) < 3 || y > -6 && (y & 3) !== 1) { s.set(x, y, -1, c); if ((x + y) & 1) s.set(x, y, -2, c); if (Math.abs(x) === 3) s.set(x, y, 0, c).set(x, y, 1, c); } },
   (s, c) => s.fill(-1, 1, 6, 8, -1, 0, c).fill(-1, 1, 6, 6, -1, -1, '#e9b44f').fill(-1, 1, 0, 7, -3, -2, c).fill(0, 0, -3, -1, -3, -2, c),
   (s, c) => { for (let x = -5; x <= 5; x++) for (let y = 0; y <= 10; y++) for (let z = -3; z <= 5; z++) if (Math.hypot(x, y - 5.5, z - 1.5) < 4.9 && (z < 4 || y > 6) && (z < 0 || y > 5 || Math.abs(x) > 2)) s.set(x, y, z, c); },
+  // From here on the whole head of hair, close at the neck: a crew cut, a side parting, spikes, a quiff, and curtains.
+  (s, c) => cropped(s, c).fill(-2, 2, 6, 6, 0, 3, c),
+  (s, c) => cropped(s, c).fill(-2, 2, 6, 6, 0, 4, c).fill(-1, 2, 7, 7, 0, 4, c).fill(0, 2, 5, 5, 4, 4, c).fill(3, 3, 5, 6, 1, 4, c),
+  (s, c) => { cropped(s, c).fill(-2, 2, 6, 6, 0, 4, c); for (const [x, z, y] of [[-2, 1, 7], [0, 0, 7], [2, 1, 7], [-1, 2, 8], [1, 2, 8], [-2, 4, 7], [0, 4, 8], [2, 4, 7]]) s.fill(x, x, 7, y, z, z, c); for (const x of [-2, 0, 2]) s.set(x, 5, 4, c); },
+  (s, c) => cropped(s, c).fill(-2, 2, 6, 6, 0, 4, c).fill(-2, 2, 7, 7, 1, 5, c).fill(-1, 2, 8, 8, 3, 5, c),
+  (s, c) => cropped(s, c).fill(-2, 2, 6, 6, 0, 4, c).fill(-2, 2, 7, 7, 1, 3, c).fill(-3, -3, 4, 6, 1, 4, c).fill(3, 3, 4, 6, 1, 4, c).fill(-2, -1, 5, 5, 4, 4, c).fill(1, 2, 5, 5, 4, 4, c).set(-2, 4, 4, c).set(2, 4, 4, c),
 ];
 // Hats that cover the top of the head: no hair stands up through them.
-const COVERS = '126789cf';
+const COVERS = '126789cfgh', HEADPHONES = [4, 18];
 const headphones = s => s.fill(-3, 3, 7, 7, 1, 1, IRON).fill(-3, -3, 2, 6, 1, 2, '#e9695c').fill(3, 3, 2, 6, 1, 2, '#e9695c');
 const hats = [
   () => {}, s => s.fill(-3, 3, 7, 8, -1, 4, '#d9604f').set(0, 9, 1, '#d9604f'), s => s.fill(-4, 4, 7, 7, -2, 5, '#e0c38f').fill(-2, 2, 8, 9, 0, 3, '#e0c38f').fill(-2, 2, 8, 8, 4, 4, '#d9604f'),
@@ -54,6 +61,10 @@ const hats = [
   s => s.fill(-2, -1, 3, 3, 5, 5, '#2a2030').fill(1, 2, 3, 3, 5, 5, '#2a2030').set(0, 3, 5, '#e9b44f'),
   s => s.fill(-4, -2, 7, 10, 1, 2, '#e0567a').fill(2, 4, 7, 10, 1, 2, '#e0567a').fill(-1, 1, 7, 8, 1, 2, '#e0567a').set(0, 8, 3, '#f7b2c4').set(0, 7, 3, '#f7b2c4'),
   s => s.fill(-4, 4, 7, 7, -2, 5, '#3f7a4c').fill(-3, 3, 8, 8, -1, 4, '#4f9a5c').fill(-2, 2, 9, 9, -1, 3, '#4f9a5c').fill(-1, 1, 10, 10, -1, 2, '#4f9a5c').fill(4, 4, 8, 9, 0, 0, '#d9604f').fill(4, 4, 10, 12, -1, -1, '#f0c27a'),
+  // A baseball cap, the same worn backwards, and large headphones.
+  s => s.fill(-3, 3, 6, 7, -1, 4, '#c23b4e').fill(-2, 2, 8, 8, 0, 3, '#c23b4e').fill(-1, 1, 7, 7, 5, 5, '#f6ecd6').fill(-3, 3, 6, 6, 5, 7, '#8a2637').set(0, 9, 1, '#f6ecd6'),
+  s => s.fill(-3, 3, 6, 7, -1, 4, '#2f4f86').fill(-2, 2, 8, 8, 0, 3, '#2f4f86').fill(-3, 3, 6, 6, -4, -2, '#27406b').fill(-1, 1, 6, 6, 4, 4, '#f6ecd6').set(0, 9, 1, '#f6ecd6'),
+  s => { s.fill(-3, 3, 8, 8, 1, 2, '#f6ecd6'); for (const x of [-1, 1]) s.fill(x * 3, x * 3, 6, 7, 1, 2, '#f6ecd6').fill(x * 3, x * 3, 1, 5, 0, 3, '#3c3a52').fill(x * 4, x * 4, 2, 4, 0, 3, '#5fc4b8'); },
 ];
 const SIGNS = {
   heart:['#ff6f7d', '.#.#.', '#####', '#####', '.###.', '..#..'], sleep:['#bcd0ff', '####', '..#.', '.#..', '####'], think:['#ffe08a', '.##.', '#..#', '..#.', '....', '..#.'],
@@ -83,7 +94,7 @@ const DOING = {
 // How large people are beside the things around them; small enough not to hide one another.
 export const FIGURE = .8;
 export function buildReader(look, book, away, { floor = false } = {}) {
-  const [skin, hair, dye, top, legs, hat] = [...look].map(digit => parseInt(digit, 16)), plain = name => looks[name][{ skin, dye, top, legs }[name]], bare = looks.skin[skin],
+  const [skin, hair, dye, top, legs, hat] = [...look].map(digit => parseInt(digit, 36)), plain = name => looks[name][{ skin, dye, top, legs }[name]], bare = looks.skin[skin],
     // Where trousers end the skin shows.
     color = name => { const one = plain(name); return name === 'legs' && typeof one === 'function' ? (x, y, z) => { const c = one(x, y, z); return c === 'skin' ? bare : c; } : one; }, sleeve = SLEEVES[top] || color('top'), stack = () => blocks(scatter(5));
   const root = new THREE.Group(), body = new THREE.Group(), all = {}; root.scale.setScalar(FIGURE);
@@ -93,7 +104,7 @@ export function buildReader(look, book, away, { floor = false } = {}) {
   const head = part(body, [0, 9, 1], s => {
     s.fill(-2, 2, 1, 5, -1, 3, color('skin')).set(-1, 3, 3, '#2a2030').set(1, 3, 3, '#2a2030').set(-2, 2, 3, '#e79a8c').set(2, 2, 3, '#e79a8c');
     const shifted = { fill(x0, x1, y0, y1, z0, z1, c) { s.fill(x0, x1, y0, y1, z0 - 1, z1 - 1, c); return shifted; }, set(x, y, z, c) { s.set(x, y, z - 1, c); return shifted; } };
-    if (hair) shifted.fill(-2, 2, 6, 6, 0, 4, color('dye')).fill(-2, 2, 1, 5, 0, 0, color('dye')).fill(-2, 2, 5, 5, 4, 4, color('dye'));
+    if (hair && hair < WHOLE) shifted.fill(-2, 2, 6, 6, 0, 4, color('dye')).fill(-2, 2, 1, 5, 0, 0, color('dye')).fill(-2, 2, 5, 5, 4, 4, color('dye'));
     const under = COVERS.includes(look[5]), flat = { fill(x0, x1, y0, y1, ...rest) { if (!under || y0 < 7) shifted.fill(x0, x1, y0, under ? Math.min(6, y1) : y1, ...rest); return flat; }, set(x, y, ...rest) { if (!under || y < 7) shifted.set(x, y, ...rest); return flat; } };
     hairs[hair](flat, color('dye')); hats[hat](shifted);
   });
@@ -108,11 +119,11 @@ export function buildReader(look, book, away, { floor = false } = {}) {
   if (book) all.book = part(body, [0, 0, 0], s => s.fill(-3, 3, 3, 7, 6, 6, '#fff6e2').fill(-4, 4, 3, 8, 7, 7, book).fill(0, 0, 3, 8, 7, 7, '#fff1c9'));
   all.tea = part(right, [0, 0, 0], s => s.fill(-1, 1, -3, -1, 6, 8, '#f6ecd6').set(0, -1, 7, '#8a5f48').set(2, -2, 7, '#f6ecd6'));
   all.write = part(body, [0, 0, 0], s => s.fill(-3, 3, 2, 2, 3, 7, '#fff6e2').fill(3, 3, 4, 6, 6, 6, '#e9b44f'));
-  if (hat !== 4) { all.music = new THREE.Group(); head.add(all.music); const s = stack(); headphones(s); all.music.add(s.build(true, away)); all.music.position.z = -1; all.dance = all.music; }
+  if (!HEADPHONES.includes(hat)) { all.music = new THREE.Group(); head.add(all.music); const s = stack(); headphones(s); all.music.add(s.build(true, away)); all.music.position.z = -1; all.dance = all.music; }
   // Little signs rise from the head while a feeling lasts.
   const signs = {}, facing = Math.atan2(-away[0], -away[2]);
   for (const [name, [hex, ...rows]] of Object.entries(SIGNS)) { signs[name] = [0, 1].map(() => { const s = stack(); rows.forEach((row, y) => [...row].forEach((cell, x) => { if (cell === '#') s.set(x - 2, rows.length - y, 0, hex, true); })); const sign = s.build(false); sign.rotation.y = facing; sign.visible = false; root.add(sign); return sign; }); }
-  const beat = [...look].reduce((sum, digit) => sum * 3 + parseInt(digit, 16), 0) % 40;
+  const beat = [...look].reduce((sum, digit) => sum * 3 + parseInt(digit, 36), 0) % 40;
   let doing = null, now = null;
   function animate(status, time, instant) {
     const t = time + beat, up = status === 'dance' || status === 'walk' || status === 'stand', next = { ...still, ...(DOING[status] || DOING.book)(t) };

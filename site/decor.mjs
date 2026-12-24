@@ -31,13 +31,42 @@ export const placeOf = (room, rest) => PLACE.test(room?.place || '') ? room.plac
 // A room as it was sent, with the plain one in place of anything unknown.
 export function roomOf(value) {
   const known = { chairs:Object.keys(CHAIRS), rug:Object.keys(RUGS), wall:['wall', ...Object.keys(PAPERS)] };
-  return { ...Object.fromEntries(Object.keys(known).map(kind => [kind, known[kind].includes(value?.[kind]) ? value[kind] : PLAIN[kind]])), paint:PAINT.test(value?.paint || '') ? value.paint : PLAIN.paint, place:placeOf(value) };
+  return { ...Object.fromEntries(Object.keys(known).map(kind => [kind, known[kind].includes(value?.[kind]) ? value[kind] : PLAIN[kind]])), paint:PAINT.test(value?.paint || '') ? value.paint : PLAIN.paint, place:placeOf(value), set:SET.test(value?.set || '') ? value.set : PLAIN_SET };
 }
-export const colours = room => ({ chairs:CHAIRS[room.chairs], rug:RUGS[room.rug], wall:PAPERS[room.wall] || PARTS.wall[choiceOf(room.paint, 'wall')], trim:PARTS.trim[choiceOf(room.paint, 'trim')], floor:PARTS.floor[choiceOf(room.paint, 'floor')], picture:PICTURES[choiceOf(room.paint, 'picture')] });
+// `seats` are the chairs at the back, in front and the reader's own; one that is put away is null.
+export const colours = room => ({ seats:['back', 'front', 'own'].map(part => fixed(room.set, part) ? seatOf(room, fixed(room.set, part)) : null), table:TABLES[Math.max(0, fixed(room.set, 'table') - 1)], lamp:LAMPS[Math.max(0, fixed(room.set, 'lamp') - 1)], curtain:CURTAINS[Math.max(0, fixed(room.set, 'curtain') - 1)],
+  chairs:CHAIRS[room.chairs], rug:fixed(room.set, 'rug') > 1 ? PLAIN_RUGS[fixed(room.set, 'rug') - 2] : RUGS[room.rug], wall:PAPERS[room.wall] || PARTS.wall[choiceOf(room.paint, 'wall')], trim:PARTS.trim[choiceOf(room.paint, 'trim')], floor:PARTS.floor[choiceOf(room.paint, 'floor')], picture:PICTURES[choiceOf(room.paint, 'picture')] });
 // What a choice looks like on a button.
 export function swatch(part, i) {
   const cell = part === 'picture' ? (x, y) => PICTURES[i]((x + .5) / 12, 1 - (y + .5) / 8) : part === 'floor' ? (x, y) => PARTS.floor[i][(Math.floor(y / 2) + (x === y * 5 % 12 ? 1 : 0)) % 4] : part === 'trim' ? (x, y) => PARTS.trim[i][y < 1 ? 2 : x % 4 ? 0 : 1] : (x, y) => PARTS.wall[i][x % 4 === 1 && y % 4 === 1 ? 0 : 1];
   return `<svg class="pixels" viewBox="0 0 12 8" aria-hidden="true" shape-rendering="crispEdges">${Array.from({ length:96 }, (_, n) => `<path fill="${cell(n % 12, Math.floor(n / 12))}" d="M${n % 12} ${Math.floor(n / 12)}h1v1h-1z"/>`).join('')}</svg>`;
+}
+// ---- the furniture that comes with the house
+// One digit for each: 0 is put away, 1 is as it came, and the rest are other colours. The reader's own chair always stays, to be read in.
+const FABRICS = [['#8a8598', '#a8a3b5'], ['#c9b48c', '#e2d2b0'], ['#b9657f', '#d98aa0'], ['#6a5496', '#8a74b8'], ['#2f7a78', '#4a9c96']];
+const TABLES = [['#a8683c', '#7a4a3a'], ['#5c4238', '#3f2c26'], ['#efe4cf', '#c4b596'], ['#5f8fa8', '#44708a']], LAMPS = ['#c9c6dc', '#e9b44f', '#57546e'];
+const PLAIN_RUGS = [['#d9d4e2', '#a8a3b5', '#8a8598', '#77728a'], ['#f6e2dc', '#e0a3ac', '#c97f8e', '#b96f80'], ['#e6efe0', '#7fb8a8', '#4a8f88', '#3f827c']], CURTAINS = ['#a8484a', '#3f7a5c', '#3f5490', '#d8a24e', '#e6dac2', '#7b5ea8'];
+export const FIXTURES = { back:FABRICS.length + 1, front:FABRICS.length + 1, own:FABRICS.length + 1, table:TABLES.length, lamp:LAMPS.length, rug:PLAIN_RUGS.length + 1, books:1, curtain:CURTAINS.length };
+const FIXED = Object.keys(FIXTURES);
+// A house starts with one chair for a guest, so that there is room to walk.
+export const SET = /^[0-6]{2}[1-6][0-4][0-3][0-4][01][0-6]$/, PLAIN_SET = '01111101';
+export const optionsOf = part => Array.from({ length:FIXTURES[part] + 1 }, (_, i) => i).slice(part === 'own' ? 1 : 0);
+export const fixed = (set, part) => Number(set[FIXED.indexOf(part)]);
+export const refit = (set, part, i) => [...set].map((digit, at) => FIXED[at] === part ? String(i) : digit).join('');
+export const mixedSet = () => FIXED.map(part => { const all = optionsOf(part); return all[Math.floor(Math.random() * all.length)]; }).join('');
+// The guests of a story sit somewhere, by the table and under the lamp.
+export const forGuests = set => ['back', 'front', 'table', 'lamp'].reduce((all, part) => fixed(all, part) ? all : refit(all, part, 1), set);
+const seatOf = (room, i) => i < 2 ? CHAIRS[room.chairs] : FABRICS[i - 2];
+const LOOKS = {
+  chair:['...ddddd...', '..dfffffd..', '..dfffffd..', 'dd.fffff.dd', 'dddfffffddd', 'ddddddddddd', '.d.......d.'], table:['.fffffffff.', 'fffffffffff', '.ddddddddd.', '....ddd....', '....ddd....', '....ddd....', '..ddddddd..'],
+  lamp:['..y..y..y..', '..y..y..y..', '..fffffff..', '.....f.....', '.....f.....', '.....f.....', '...fffff...'], rug:['fffffffffff', 'fdddddddddf', 'fdaaaaaaadf', 'fdaaaaaaadf', 'fdaaaaaaadf', 'fdddddddddf', 'fffffffffff'],
+  books:['...........', '..rrrrrrr..', '...bbbbbbb.', '..yyyyyyy..', '...gggggggg', '.pppppppp..', '...........'], curtain:['nnnnnnnnnnn', '.fff...fff.', '.fff...fff.', '.fff...fff.', '.fff...fff.', '.fff...fff.', '.fff...fff.'],
+};
+// A piece of furniture on a button, in the colours of a choice.
+export function fixtureLook(part, i, room) {
+  const seat = ['back', 'front', 'own'].includes(part), [f, d, , a] = seat ? seatOf(room, i) : part === 'table' ? TABLES[i - 1] : part === 'lamp' ? [LAMPS[i - 1]] : part === 'rug' ? i === 1 ? RUGS[room.rug] : PLAIN_RUGS[i - 2] : part === 'curtain' ? [CURTAINS[i - 1]] : [];
+  const ink = { f:seat ? d : f, d:seat ? f : d, a, y:'#fff1c9', n:'#d0804f', r:'#d9604f', b:'#5b86c4', g:'#7fae6a', p:'#a27bc0' }; ink.y = part === 'books' ? '#e9b44f' : ink.y;
+  return `<svg class="pixels" viewBox="0 0 11 7" aria-hidden="true" shape-rendering="crispEdges">${LOOKS[seat ? 'chair' : part].flatMap((row, y) => [...row].map((dot, x) => dot === '.' ? '' : `<path fill="${ink[dot]}" d="M${x} ${y}h1v1h-1z"/>`)).join('')}</svg>`;
 }
 // ---- what stands about the room
 // Six places can each hold one thing, written as one digit a place. The first is under the window.
@@ -46,7 +75,8 @@ export const PLACE = /^[0-9ab]{6}$/, SPOTS = 6;
 export const FREE = 6;
 const BOUGHT = { 'corner-globe':'6', 'corner-tank':'7', 'corner-gramophone':'8', clock:'9', telescope:'a', petbed:'b' };
 export const codeOf = id => BOUGHT[id], pieceOf = code => Object.keys(BOUGHT).find(id => BOUGHT[id] === code);
-export const firstPlace = number => `0${Array.from({ length:SPOTS - 1 }, (_, i) => (parseInt(String(number).slice(16 + i * 2, 18 + i * 2), 16) || 0) % FREE).join('')}`;
+// Half the places start empty.
+export const firstPlace = number => `0${Array.from({ length:SPOTS - 1 }, (_, i) => { const code = (parseInt(String(number).slice(16 + i * 2, 18 + i * 2), 16) || 0) % (FREE * 2); return code < FREE ? code : 0; }).join('')}`;
 // Puts a thing somewhere: where it is asked for, else where it stands, else the first empty place. What was bought is only in one place at a time.
 export function put(place, code, spot = place.includes(code) ? place.indexOf(code) : Math.max(0, place.indexOf('0'))) {
   return [...place].map((old, i) => i === spot ? code : old === code && parseInt(code, 16) >= FREE ? '0' : old).join('');

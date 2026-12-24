@@ -165,7 +165,7 @@ class PlacesTests(unittest.TestCase):
         self.sit(A, 0)
         sync = dict(place='library', visitor=A, room='', seat=0, name='', look=LOOK, book_id=None, typing=False, after=0)
         for change in ({'visitor':'bad'}, {'visitor':None}, {'room':'ABCD1234'}, {'room':'abc'}, {'room':None}, {'seat':10}, {'seat':-1}, {'seat':True}, {'seat':1.0},
-                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'01234g'}, {'look':None}, {'book_id':5}, {'typing':1}, {'at':-1}, {'at':2, 'of':1}, {'of':True}, {'of':10 ** 9}, {'status':'fly'}, {'note':'x' * 61}, {'note':None}, {'to':'a'}, {'to':None}, {'status':None, 'at':'1'}, {'after':-1}, {'after':'0'}, {'after':True}):
+                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'01234z'}, {'look':None}, {'book_id':5}, {'typing':1}, {'at':-1}, {'at':2, 'of':1}, {'of':True}, {'of':10 ** 9}, {'status':'fly'}, {'note':'x' * 61}, {'note':None}, {'to':'a'}, {'to':None}, {'status':None, 'at':'1'}, {'after':-1}, {'after':'0'}, {'after':True}):
             with self.subTest(change=change), self.assertRaises(ValueError) as caught: self.places.sync(**{**sync, **change})
             self.assertNotIsInstance(caught.exception, PlaceError)
         for kind, text in (('say', ''), ('say', ' \n '), ('say', 'x' * 121), ('say', None), ('emote', 'fly'), ('emote', []), ('shout', 'Hi'), (None, 'Hi')):

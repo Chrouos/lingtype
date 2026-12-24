@@ -81,11 +81,12 @@ def check_publishable(workbook):
 VISITOR = re.compile(r'[0-9a-f]{32}')
 # A character's look: one digit for each part of the figure.
 # One digit for each part; tops and hats also have four from the shop (site/purse.mjs).
-LOOK = re.compile(r'[0-7][0-9a-f]{5}')
+LOOK = re.compile(r'[0-7][0-9a-k][0-9a-f]{3}[0-9a-i]')
 # A reader's pet and how their room is done up, as in site/decor.mjs and site/purse.mjs.
 ROOM = {part:re.compile(allowed) for part, allowed in {
     'pet':'cat|shiba|rabbit|fox|penguin|owl', 'chairs':'chairs(-(forest|navy|honey))?', 'rug':'rug(-(ocean|moss|stars))?',
-    'wall':'wall(-(rose|sage|dusk))?', 'place':'[0-9ab]{6}', 'paint':'[0-9a][0-5][0-4][0-5]'}.items()}
+    'wall':'wall(-(rose|sage|dusk))?', 'place':'[0-9ab]{6}', 'paint':'[0-9a][0-5][0-4][0-5]',
+    'set':'[0-6]{2}[1-6][0-4][0-3][0-4][01][0-6]'}.items()}
 # What readers pass to each other to meet: a private room or a home.
 MAX_REPORTS = 2000
 CODE = re.compile(r'[a-z0-9]{8}')
@@ -621,10 +622,10 @@ class PublicLibrary:
         if not isinstance(books, list) or any(not isinstance(book, str) for book in books): raise ValueError('藏書資料無效。')
         if not isinstance(stats, dict) or any(type(stats.get(key)) is not int or not 0 <= stats[key] <= most for key, most in HOME_STATS.items()):
             raise ValueError('閱讀紀錄無效。')
-        # Pages from before rooms could be done up send none.
-        if room is not None and (not isinstance(room, dict) or set(room) != set(ROOM) or any(not isinstance(room[part], str) or not allowed.fullmatch(room[part]) for part, allowed in ROOM.items())):
+        # Pages from before rooms could be done up send none, and those from before the furniture could be put away send no set.
+        if room is not None and (not isinstance(room, dict) or {*room, 'set'} != set(ROOM) or any(not isinstance(room[part], str) or not ROOM[part].fullmatch(room[part]) for part in room)):
             raise ValueError('小屋布置無效。')
-        room = json.dumps({part:room[part] for part in ROOM}) if room else ''
+        room = json.dumps({part:room[part] for part in ROOM if part in room}) if room else ''
         stats = json.dumps({key:stats[key] for key in HOME_STATS})
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN IMMEDIATE')

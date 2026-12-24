@@ -17,6 +17,11 @@ try {
   await Promise.all([ann.hold('KeyS', 700), ben.hold('KeyS', 700)]); await Promise.all([ann, ben].map(who => who.wait(() => document.querySelector('[data-thing^="ground:"]'), 'the road and the places round it'))); await pause(1300);
   const start = await find('Ann'); assert.ok(start, 'Ann is out'); assert.deepEqual([start.place, start.seat, start.pet], ['town', null, 'shiba']);
   await ann.hold('KeyD', 900); await pause(1300); const moved = await find('Ann'); assert.ok(Math.hypot(moved.x - start.x, moved.z - start.z) > 25, `she walked: ${JSON.stringify([start.x, start.z, moved.x, moved.z])}`);
+  // On a busy computer a key is held for longer and they drift apart, so Ben goes after her until he is near.
+  for (let i = 0; i < 20; i++) {
+    const a = await find('Ann'), b = await find('Ben'), dx = a.x - b.x, dz = a.z - b.z; if (Math.hypot(dx, dz) < 45) break;
+    const across = dx * Math.cos(.52) - dz * Math.sin(.52), down = dx * Math.sin(.52) + dz * Math.cos(.52); await ben.hold(Math.abs(across) > Math.abs(down) ? across > 0 ? 'KeyD' : 'KeyA' : down > 0 ? 'KeyS' : 'KeyW', 250); await pause(1200);
+  }
   await ann.wait(() => [...document.querySelectorAll('[data-thing^="walker:"]')].some(node => /Ben/.test(node.innerText)), 'sees Ben'); await ben.wait(() => [...document.querySelectorAll('[data-thing^="walker:"]')].some(node => /Ann/.test(node.innerText)), 'sees Ann');
   await ann.shot('1-street');
   // The ground can be clicked, and the way there is walked.
