@@ -175,7 +175,8 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
     },
     // So much of it has been typed. Going on to the next section, the last sentence of the one before can still be marked for a while.
     at(typed) {
-      if (!here) return; const from = length, begun = here.fresh; length = typed; here.fresh = false;
+      if (!here) return; if (typed && !asked) load(); // the page may have been slow to open
+      const from = length, begun = here.fresh; length = typed; here.fresh = false;
       let i = finished; while (i >= 0 && here.ends[i] > typed) i--; while (here.ends[i + 1] <= typed) i++;
       if (i !== finished) { finished = i; if (i >= 0) last = at(here.sentences[i]); else if (!begun || last?.section === here.section) last = null; if (pinned && !begun && typed > from && !draft()) shut(); }
       const n = begun ? -1 : partEnded(week.now, here.book, here.section, here.offsets, here.base + from, here.base + typed);
