@@ -29,7 +29,8 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
   const invited = list => list.map(person => person.status === 'invite' ? { ...person, status:'wave', asks:person.invite } : person);
   // News of the game comes by two ways, and the older one of them is no news.
   function play(next) { if (next && game?.id === next.id && next.version < game.version) return; game = next || null; }
-  const post = (where, action, body, more) => fetch(`/api/places/${where}/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor, room, ...body }), ...more });
+  // A request that hangs is given up, or the next news would never be asked for and the seat would be lost.
+  const post = (where, action, body, more) => fetch(`/api/places/${where}/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor, room, ...body }), signal:AbortSignal.timeout(20000), ...more });
   async function sync() {
     clearTimeout(timer); if (!place) return;
     const mine = ++run, asked = last, moves = moved;

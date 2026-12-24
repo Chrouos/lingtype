@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Browser } from './helpers/browser.mjs';
 const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8791/', shots = process.env.STUDY_SHOTS, pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 // The page's clock is set so that its round is where the check needs it.
-const clock = { source:`{ const real = Date.now.bind(Date), round = 30 * 60000; let ahead = 0; window.roundTo = minutes => { ahead += (minutes * 60000 - (real() + ahead) % round + round) % round; }; Date.now = () => real() + ahead; roundTo(5); }` };
+const clock = { source:`{ const real = Date.now.bind(Date), round = 30 * 60000; let ahead = 0; window.roundTo = minutes => { ahead += (minutes * 60000 - (real() + ahead) % round + round) % round; }; Date.now = () => real() + ahead; roundTo(2); }` };
 const browser = await Browser.launch();
 try {
   const page = await browser.newPage(); await page.send('Page.addScriptToEvaluateOnNewDocument', clock); await page.setViewport({ width:1280, height:800 });
@@ -40,6 +40,7 @@ try {
   assert.match(await page.eval(() => document.getElementById('talk-text').placeholder), /專注中/);
   await place('sync', friend); await page.eval(() => roundTo(24.96)); await wait(() => /休息/.test(document.getElementById('focus-clock').textContent), 'the break');
   await wait(() => /休息 5 分鐘/.test(document.getElementById('home-message').textContent), 'said once'); assert.match(await text('#talk-log'), /Done soon/, 'now it is heard'); await pause(900); await shot('rest');
+  assert.equal(await text('#purse b'), '5', 'the round is paid for');
   assert.equal(mine(await place('sync', friend)).status, 'stretch');
 
   // On a phone everything has room, and getting up puts the task down.

@@ -67,8 +67,6 @@ export const sights = {
   stars:{ name:['望遠鏡', '望遠鏡', '망원경'], title:TIME, line:'Above me shone the stars, for the night was very clear.', means:['星星在我頭上閃耀，因為那晚的天空非常清朗。', '頭上には星が輝いていた。とても澄んだ夜だったのだ。', '머리 위로 별이 빛났다. 무척 맑은 밤이었기 때문이다.'] },
   beach:{ name:['海邊的火堆', '浜のたき火', '바닷가 모닥불'], title:TIME, line:'From the edge of the sea came a ripple and whisper.', means:['海的邊緣傳來漣漪和低語。', '海の際から、さざ波とささやきが聞こえてきた。', '바다 끝에서 잔물결과 속삭임이 들려왔다.'] },
 };
-// Where everyone is told to go when nobody is anywhere yet: one place a day, the same for all.
-export const tonight = (places, now = Date.now()) => places[Math.floor(now / 86400000) % places.length];
 export const LANGUAGES = ['zh', 'ja', 'ko'];
 // Everyone is in one place at a time; two or three to a place, on seats that differ each time.
 export function residentsIn(place, places, seats, slot) {

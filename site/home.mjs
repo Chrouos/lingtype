@@ -4,11 +4,11 @@
 // and the fire grows with today's reading.
 import { remembered } from './recall.mjs';
 import { NOTE, STATUSES } from './company.mjs';
-import { LANGUAGES, answers, guestsIn, seated, sights, slotOf, tonight } from './moment.mjs';
+import { LANGUAGES, answers, guestsIn, seated, sights, slotOf } from './moment.mjs';
 import { escapeHtml } from './data.mjs';
 import { picture } from './pixels.mjs';
 import { createRelay } from './relay.mjs';
-import { MOODS, ROUND, TASKS, clockFace, poseOf, roundAt } from './studying.mjs';
+import { MOODS, ROUND, TASKS, clockFace, didRound, poseOf, roundAt } from './studying.mjs';
 import { createDuel, echo, folk } from './village.mjs';
 import { FIXTURES, FREE, PARTS as PAINTED, SPOTS, choiceOf, codeOf, fixed, fixtureLook, mixedSet, optionsOf, pieceOf, refit, put, painted as paintedWith, swatch } from './decor.mjs';
 
@@ -242,15 +242,15 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     settle(); const me = everyone().find(person => person.mine); if (me) ring(me);
   }
   // Where most people are; with nobody anywhere, the place of the day, so that the first two still meet.
-  function lively() { const most = PLACES.reduce((best, name) => (counts[name] || 0) > (counts[best] || 0) ? name : best, PLACES[0]); return counts[most] ? { name:most, key:'place.lively' } : { name:tonight(PLACES), key:'place.tonight' }; }
-  const tomorrow = () => tonight(PLACES, Date.now() + 86400000);
+  // With nobody about anywhere, everyone is sent to the same place, so that they meet.
+  function lively() { const most = PLACES.reduce((best, name) => (counts[name] || 0) > (counts[best] || 0) ? name : best, PLACES[0]); return counts[most] ? { name:most, key:'place.lively' } : { name:'classroom', key:'place.gather' }; }
   function list() {
     if (travelling) return [];
     // A book's own page counts as the reader too, but lies over the place.
     if (page !== 'world') return page === 'practice' && atmosphere.reading() && inPlace() ? people().filter(({ person }) => !person.onFoot || world?.far(`ground:${spot()}`, person) < 4) : [];
     if (walking()) return world?.at() ? street() : [];
     if (arranging()) return Array.from({ length:SPOTS }, (_, i) => ({ id:`spot:${i}`, name:t(`spot.${i}`), act() { chosenSpot = i; decorate(); } }));
-    if (spot() === 'map') return [{ id:'ground:home', name:t('world.title'), act:() => travel('home') }, ...PLACES.map(name => ({ id:`ground:${name}`, name:[t(`place.${name}`), counts[name] ? t('place.count', { n:counts[name] }) : '', name === lively().name ? t(lively().key) : '', name === tomorrow() ? t('place.tomorrow') : ''].filter(Boolean).join(' · '), act:() => travel(name) })), { id:'ground:parlour', name:t(parlour.code ? 'parlour.mineOpen' : 'parlour.mine'), act:() => travel('parlour') }];
+    if (spot() === 'map') return [{ id:'ground:home', name:t('world.title'), act:() => travel('home') }, ...PLACES.map(name => ({ id:`ground:${name}`, name:[t(`place.${name}`), counts[name] ? t('place.count', { n:counts[name] }) : '', name === lively().name ? t(lively().key) : ''].filter(Boolean).join(' · '), act:() => travel(name) })), { id:'ground:parlour', name:t(parlour.code ? 'parlour.mineOpen' : 'parlour.mine'), act:() => travel('parlour') }];
     if (inPlace()) {
       const here = people(), taken = new Set(here.map(one => one.person.seat));
       return [...here, ...Array.from({ length:SEATS }, (_, seat) => seat).filter(seat => !taken.has(seat)).map(seat => ({ id:`seat:${spot()}:${seat}`, name:t('place.sit'), seat:true, act:() => company.sit(seat).then(() => { const me = everyone().find(person => person.mine); if (me) ring(me); }) })),
@@ -412,7 +412,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   function lookAbout() {
     const at = world.at(); if (!at) return;
     const place = ROOMS.find(standsAt) || (world.far('library') < 60 ? 'library' : null);
-    if (place !== beside || !from || world.homely !== atHome || Math.hypot(at.x - from.x, at.z - from.z) > 24) { const moved = place !== beside; beside = place; from = at; const out = atHome && !world.homely; atHome = world.homely; if (atHome) { if (moved) atmosphere.at('map'); } else if (moved || out) { atmosphere.at(place || 'map'); if (place) tell(place === tonight(PLACES) ? 'walk.tonight' : 'walk.at', { next:t(`place.${tomorrow()}`), place:place === 'parlour' ? t('parlour.mine') : t(`place.${place}`) }); } return void Promise.resolve().then(paint); }
+    if (place !== beside || !from || world.homely !== atHome || Math.hypot(at.x - from.x, at.z - from.z) > 24) { const moved = place !== beside; beside = place; from = at; const out = atHome && !world.homely; atHome = world.homely; if (atHome) { if (moved) atmosphere.at('map'); } else if (moved || out) { atmosphere.at(place || 'map'); if (place) tell('walk.at', { place:place === 'parlour' ? t('parlour.mine') : t(`place.${place}`) }); } return void Promise.resolve().then(paint); }
     // What was clicked from afar is used on getting there.
     if (going && (world.far(going) <= 20 || !at.moving && Date.now() - goneAt > 400)) { const id = going; going = null; if (world.far(id) < 45) return void act(id); }
     let best = null, near = 15; for (const { id, person, sign } of targets) { if (person?.mine || sign || id === 'cat' || id.startsWith('cottage')) continue; const far = world.far(id); if (far < near) { near = far; best = id; } }
@@ -476,19 +476,22 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   const hushed = () => company.seat !== null && inPlace() && Boolean(company.task) && roundAt().focus;
   // In the break the words of the whole round are there, however long ago they were said.
   const heardNow = () => { if (hushed()) return company.said().filter(line => line.mine || line.did); const { focus, left } = roundAt(); return !focus && company.task && company.seat !== null && page === 'world' ? company.history().filter(line => line.at >= Date.now() + left - ROUND) : company.said(); };
-  let ticking = null, focusing = null;
+  let ticking = null, focusing = null, since = null;
   function tick() {
     const clock = get('focus-clock'); if (!clock) return;
-    const { focus, left } = roundAt(), was = focusing; clock.hidden = !atWork(); focusing = focus;
+    const { round, focus, left } = roundAt(), was = focusing; clock.hidden = !atWork(); focusing = focus;
     if (!clock.hidden) {
       const busy = [...company.people.filter(person => person.task)].length, text = t(focus ? 'focus.on' : 'focus.off', { left:clockFace(left) });
       clock.firstElementChild.textContent = text; clock.lastElementChild.textContent = busy ? t('focus.with', { n:busy }) : t('focus.pick'); clock.dataset.focus = String(focus);
     }
+    // How long the reader has been at something, whatever it was.
+    if (!company.task || company.seat === null) since = null; else since ??= Date.now();
     if (was === null || was === focus) return;
+    if (!focus && didRound(since)) acts.focused(round);
     // The bell rings for whoever is at something, also from a page left in the background.
     if (company.task && company.seat !== null) { clearTimeout(answerTimer); world?.act(idle()); company.feel(idle()); atmosphere.chime(focus ? 'sentence' : 'present'); tell(focus ? 'focus.begins' : 'focus.ends'); } else paint();
   }
-  function wind() { const on = inPlace(); if (!on) { clearInterval(ticking); ticking = focusing = null; } else ticking ||= setInterval(tick, 1000); tick(); }
+  function wind() { const on = inPlace(); if (!on) { clearInterval(ticking); ticking = focusing = since = null; } else ticking ||= setInterval(tick, 1000); tick(); }
   function answer(id, status) { answering.set(id, status); paint(); setTimeout(() => { answering.delete(id); paint(); }, 6300); }
   // One press on someone who has just finished a page is a cheer for them.
   function act(id) { const target = targets.find(target => target.id === id), person = target?.person; if (person && !person.mine && finished.has(person.id)) { finished.delete(person.id); return greet(person, 'cheer'); } target?.act?.(); }
