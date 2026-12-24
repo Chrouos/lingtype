@@ -216,6 +216,11 @@ def _usage_expression(table, row):
         'homes': ('code', 'owner_hash', 'name', 'look', 'worn', 'books', 'stats', 'updated', 'room'),
         'characters': ('id', 'owner_hash', 'name', 'look', 'line', 'does', 'book', 'updated'),
         'retired_comments': ('id', 'book_id'),
+        'margin_marks': ('book_id', 'section', 'number', 'mark', 'visitor', 'kind', 'created'),
+        'margin_notes': ('id', 'book_id', 'section', 'number', 'mark', 'visitor', 'author', 'language', 'text', 'created', 'owner_hash'),
+        'margin_thanks': ('note_id', 'visitor'),
+        'retired_notes': ('id', 'book_id'),
+        'week_reads': ('week', 'part', 'visitor', 'book_id'),
         'attempts': ('id', 'book_id', 'author', 'created', 'visitor'),
     }[table]
     lengths = [f'LENGTH(CAST({row}.{column} AS BLOB))' for column in columns]
@@ -236,11 +241,12 @@ def _check_capacity(db, maximum, additional):
 
 
 def _delete_book_dependents(db, identifier):
-    for table in ('likes', 'comments', 'attempts', 'covers', 'reads', 'starts'):
+    for table in ('likes', 'comments', 'attempts', 'covers', 'reads', 'starts', 'margin_marks', 'margin_notes', 'week_reads'):
         db.execute(f'DELETE FROM {table} WHERE book_id = ?', (identifier,))
     # The retired book ID already prevents any delayed comment being reposted
     # through a later reuse of that ID. Its individual comment tombstones can go.
     db.execute('DELETE FROM retired_comments WHERE book_id = ?', (identifier,))
+    db.execute('DELETE FROM retired_notes WHERE book_id = ?', (identifier,))
 
 
 class PublicLibrary:
@@ -277,6 +283,12 @@ class PublicLibrary:
             db.execute('CREATE TABLE IF NOT EXISTS characters (id TEXT PRIMARY KEY, owner_hash TEXT NOT NULL, name TEXT NOT NULL, look TEXT NOT NULL, line TEXT NOT NULL, does TEXT NOT NULL, book TEXT NOT NULL, out INTEGER NOT NULL, updated TEXT NOT NULL)')
             db.execute('CREATE INDEX IF NOT EXISTS characters_owner ON characters (owner_hash)')
             db.execute('CREATE TABLE IF NOT EXISTS reports (kind TEXT NOT NULL, target TEXT NOT NULL, visitor TEXT NOT NULL, words TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY (kind, target, visitor))')
+            # What margin.py keeps: marks and notes at the sentences of a book, and who has read which part of the week's reading.
+            db.execute('CREATE TABLE IF NOT EXISTS margin_marks (book_id TEXT NOT NULL, section TEXT NOT NULL, number INTEGER NOT NULL, mark TEXT NOT NULL, visitor TEXT NOT NULL, kind TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY (book_id, section, number, mark, kind, visitor)) WITHOUT ROWID')
+            db.execute('CREATE TABLE IF NOT EXISTS margin_notes (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, section TEXT NOT NULL, number INTEGER NOT NULL, mark TEXT NOT NULL, visitor TEXT NOT NULL, author TEXT NOT NULL, language TEXT NOT NULL, text TEXT NOT NULL, created TEXT NOT NULL, owner_hash TEXT NOT NULL, UNIQUE (book_id, section, number, mark, visitor))')
+            db.execute('CREATE TABLE IF NOT EXISTS margin_thanks (note_id TEXT NOT NULL, visitor TEXT NOT NULL, PRIMARY KEY (note_id, visitor)) WITHOUT ROWID')
+            db.execute('CREATE TABLE IF NOT EXISTS retired_notes (id TEXT PRIMARY KEY, book_id TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS week_reads (week INTEGER NOT NULL, part INTEGER NOT NULL, visitor TEXT NOT NULL, book_id TEXT NOT NULL, PRIMARY KEY (week, part, visitor)) WITHOUT ROWID')
             db.execute('CREATE TABLE IF NOT EXISTS retired_comments (id TEXT PRIMARY KEY, book_id TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, author TEXT NOT NULL, wpm REAL NOT NULL, accuracy REAL NOT NULL, created TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS covers (book_id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL)')
@@ -316,7 +328,7 @@ class PublicLibrary:
             # Triggers keep accounting correct across inserts, updates, deletions,
             # retries and multiple server processes, without scanning every table
             # on each community request. Existing databases are counted once.
-            tables = ('books', 'retired_books', 'covers', 'likes', 'reads', 'starts', 'comments', 'reactions', 'retired_comments', 'attempts', 'homes', 'characters')
+            tables = ('books', 'retired_books', 'covers', 'likes', 'reads', 'starts', 'comments', 'reactions', 'retired_comments', 'attempts', 'homes', 'characters', 'margin_marks', 'margin_notes', 'margin_thanks', 'retired_notes', 'week_reads')
             db.execute('CREATE TABLE IF NOT EXISTS content_usage (id INTEGER PRIMARY KEY CHECK(id = 1), bytes INTEGER NOT NULL)')
             if not db.execute('SELECT 1 FROM content_usage WHERE id = 1').fetchone():
                 used = sum(db.execute(f'SELECT COALESCE(SUM({_usage_expression(table, table)}), 0) FROM {table}').fetchone()[0] for table in tables)
@@ -333,6 +345,7 @@ class PublicLibrary:
             # are two triggers because one does not run again for the replies it removes.
             db.execute('CREATE TRIGGER IF NOT EXISTS comments_reactions AFTER DELETE ON comments BEGIN DELETE FROM reactions WHERE comment_id = OLD.id; END')
             db.execute('CREATE TRIGGER IF NOT EXISTS comments_replies AFTER DELETE ON comments BEGIN DELETE FROM comments WHERE book_id = OLD.book_id AND parent = OLD.id; END')
+            db.execute('CREATE TRIGGER IF NOT EXISTS notes_retire AFTER DELETE ON margin_notes BEGIN DELETE FROM margin_thanks WHERE note_id = OLD.id; INSERT OR IGNORE INTO retired_notes (id, book_id) VALUES (OLD.id, OLD.book_id); END')
             db.execute('CREATE TRIGGER IF NOT EXISTS books_retire AFTER DELETE ON books BEGIN INSERT OR IGNORE INTO retired_books (id) VALUES (OLD.id); END')
 
     def publish(self, workbook, identifier=None, owner_key=None):

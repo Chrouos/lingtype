@@ -23,6 +23,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from arxiv_import import canonical_url, parse_article
 from importers import extract_file, fetch_article, youtube_id, youtube_transcript, PdfPageLimitError, EpubSpineError
+from margin import STORIES, Margin
 from places import PLACES, PUBLIC, PlaceError, Places
 from public_library import SLOT_SECONDS, check_publishable, PublicLibrary, StorageFullError, CommentRemovedError, CoverConflictError
 sys.path.insert(0, str(Path(__file__).resolve().parent / '.deps'))
@@ -61,10 +62,15 @@ class RequestLimiter:
 request_limiter = RequestLimiter()
 # Whoever walks among others asks about once a second, and friends may share one address.
 places_limiter = RequestLimiter(limit=4000)
+# Marks at the margin are asked for again and again while reading, and those left are kept: few in a minute from one address, and
+# in a day no more than a whole class would leave.
+margin_limiter, mark_limiter, mark_day_limiter = RequestLimiter(limit=600), RequestLimiter(limit=60), RequestLimiter(limit=3000, window=86400)
 # A long text is translated over many requests, which must not use up those for the rest of the site.
 translate_limiter = RequestLimiter()
 
 
+# A book of the library, or a story every page has of its own.
+MARGIN_BOOK = '[0-9a-f]{32}|' + '|'.join(STORIES)
 # A little over the largest upload, so that a file just too large is still told so.
 MAX_DISCARD = 24_000_000
 # Small ones can unpack into something large, or take long to read.
@@ -325,6 +331,20 @@ class Handler(SimpleHTTPRequestHandler):
         return vars(server).get('places') or vars(server).setdefault('places', Places(
             lambda book: (server.library.heading(book) or (None,))[0], homes=lambda code: server.library.has_home(code), books=server.library.get))
 
+    def margin(self):
+        server = self.server
+        return vars(server).get('margin') or vars(server).setdefault('margin', Margin(server.library))
+
+    def post_margin(self, book, action, payload):
+        visitor, section, number, mark, text, identifier = map(payload.get, ('visitor', 'section', 'number', 'mark', 'text', 'id'))
+        if action == 'mark':
+            self.margin().mark(book, visitor, section, number, mark, text, payload.get('kind'), payload.get('on'))
+            return {'saved':True}
+        if action == 'note': return {'id':self.margin().write(book, visitor, section, number, mark, text, identifier, payload.get('author', ''), payload.get('language'), payload.get('note'), self.headers.get('X-Comment-Key', ''))}
+        if action == 'thank': return {'helpful':self.margin().thank(book, visitor, identifier, payload.get('on'))}
+        self.margin().report(book, identifier, visitor, self.client())
+        return {'reported':True}
+
     def characters(self):
         slot = int(time.time() // SLOT_SECONDS)
         return {'slot':slot, 'places':self.server.library.characters(PUBLIC, slot)}
@@ -342,7 +362,7 @@ class Handler(SimpleHTTPRequestHandler):
         if action == 'relay': return self.places().relay(place, visitor, room, payload.get('action'), payload.get('bookId', ''), payload.get('spot', 'all:0'), payload.get('turn', 0), payload.get('typed', 0), payload.get('done', False))
         if action == 'say': return self.places().say(place, visitor, room, payload.get('kind'), payload.get('text'), after)
         return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after, payload.get('at', 0), payload.get('of', 0), payload.get('status', ''), payload.get('note', ''), payload.get('to', ''), self.client(),
-                                  payload.get('x'), payload.get('z'), payload.get('turn', 0), payload.get('pet', ''), payload.get('invite', ''), payload.get('near', ''))
+                                  payload.get('x'), payload.get('z'), payload.get('turn', 0), payload.get('pet', ''), payload.get('invite', ''), payload.get('near', ''), payload.get('line', ''))
 
     def extract(self, length):
         """An uploaded document arrives as raw bytes, its file name in the query string."""
@@ -367,16 +387,25 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/(like|comments|react|report|attempts|read|start|presence)', path)
         cover = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/cover', path)
+        margin = re.fullmatch(rf'/api/margins/({MARGIN_BOOK})/(mark|note|thank|report)', path)
         place = re.fullmatch(rf'/api/places/({"|".join(PLACES)})/(sync|say|leave|report|relay)', path)
-        if path not in ('/api/translate', '/api/workbooks', '/api/extract', '/api/homes', '/api/homes/close', '/api/characters', '/api/characters/report') and not community and not cover and not place:
+        if path not in ('/api/translate', '/api/workbooks', '/api/extract', '/api/homes', '/api/homes/close', '/api/characters', '/api/characters/report', '/api/week') and not community and not cover and not place and not margin:
             self.send_error(404)
             return
         if not self.same_origin():
             self.send_error(403)
             return
         # Reports are kept, so they are not as frequent as the news of who sits where.
-        if not self.allowed_request(places_limiter if place and place[2] != 'report' else translate_limiter if path == '/api/translate' else None): return
+        if not self.allowed_request(places_limiter if place and place[2] != 'report' else translate_limiter if path == '/api/translate' else mark_limiter if path == '/api/week' or margin and margin[2] != 'report' else None): return
+        if margin and margin[2] != 'report' and not self.allowed_request(mark_day_limiter): return
         try:
+            if margin:
+                self.send_json(self.post_margin(*margin.groups(), self.read_json(length, 50_000)))
+                return
+            if path == '/api/week':
+                read = self.read_json(length, 1000)
+                self.send_json(self.margin().read_week(read.get('visitor'), read.get('week'), read.get('part')))
+                return
             if place:
                 self.send_json(self.post_place(*place.groups(), self.read_json(length, 10_000)))
                 return
@@ -472,6 +501,14 @@ class Handler(SimpleHTTPRequestHandler):
             try: removed = self.server.library.remove_comment(*comment.groups(), self.headers.get('X-Owner-Key', ''), self.headers.get('X-Comment-Key', ''))
             except sqlite3.Error: return self.send_json({'error':'無法刪除留言。'}, 500)
             return self.send_json({'removed':True} if removed else {'error':'找不到留言或沒有刪除權限。'}, 200 if removed else 404)
+        note = re.fullmatch(rf'/api/margins/({MARGIN_BOOK})/notes/([0-9a-f]{{32}})', urlsplit(self.path).path)
+        if note:
+            if not self.same_origin(): return self.send_error(403)
+            if not self.allowed_request(mark_limiter): return
+            try: removed = self.margin().remove(*note.groups(), self.headers.get('X-Comment-Key', ''))
+            except ValueError: removed = False
+            except sqlite3.Error: return self.send_json({'error':'無法刪除理解。'}, 500)
+            return self.send_json({'removed':True} if removed else {'error':'找不到這則理解或沒有刪除權限。'}, 200 if removed else 404)
         match = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})', urlsplit(self.path).path)
         if not match:
             self.send_error(404)
@@ -492,6 +529,13 @@ class Handler(SimpleHTTPRequestHandler):
         if request.path == '/api/places':
             if self.allowed_request(places_limiter): self.send_json(self.places().counts())
             return
+        margin = re.fullmatch(rf'/api/margins/({MARGIN_BOOK})/(all|[0-9]{{1,4}})', request.path)
+        if margin or request.path == '/api/week':
+            if not self.allowed_request(margin_limiter): return
+            asked = {name:values[0] for name, values in parse_qs(request.query).items()}
+            try: return self.send_json(self.margin().read(*margin.groups(), asked.get('visitor', ''), asked.get('language', ''), self.headers.get('X-Comment-Key', ''), asked.get('have', '')) if margin else self.margin().week(asked.get('visitor', '')))
+            except ValueError as error: return self.send_json({'error':reason(error)}, 404)
+            except sqlite3.Error: return self.send_json({'error':'無法讀取頁邊記號。'}, 500)
         if (shared or request.path.startswith('/api/')) and not self.allowed_request(): return
         if shared:
             try: found = self.server.library.heading(shared.group(1))
