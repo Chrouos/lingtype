@@ -38,12 +38,19 @@ try {
   await ben.close(); await ben.tap('#nav-world'); await ben.tap('#nav-world'); await ben.has('[data-thing="self"]', 'Ben is on foot'); await ann.close(); await ann.tap('#nav-world'); await ann.tap('#nav-world'); await ann.has('[data-thing="self"]', 'Ann is on foot');
   await cleo.wait(() => { const text = document.querySelector('[data-thing="table:0"]')?.innerText; return text && !/正在下棋/.test(text); }, 'the table is free again');
   await ben.thing('table:0'); await ben.has('.tables-desk [data-go]', 'his game is listed'); assert.match(await ben.text('.tables-desk ul'), /Ann/); await ben.tap('.tables-desk ul [data-go]'); await ben.has(board, 'and goes on'); assert.equal(await ben.page.eval(() => document.querySelectorAll('.tables-board .cell > .pixels').length), 1, 'with the stone on it');
+  // Ann comes back to the same table: she sits down across from him and is in her own game, not looking on at it.
+  await label(ann, 0, '正在下棋'); await ann.thing('table:0'); await ann.has(board, 'her game goes on'); assert.equal(await ann.page.eval(() => [0, 1].some(seat => document.querySelector(`.thing.person[data-thing="seat:pavilion:${seat}"]`)?.innerText.includes('我'))), true, 'Ann has her seat again');
+  await ann.close(); await ann.tap('#world-ring [data-tables]'); await ann.has(board, 'the button on the seat leads to it too');
   assert.deepEqual([ann, ben, cleo].flatMap(one => one.page.consoleErrors).filter(text => !/WebGL/.test(text)), []);
 
   // Two who press for somebody at the same moment, across one table, get each other. Zed is on his seat already.
   await open.shift().close(); await open.shift().close(); const zed = 'd'.repeat(32), sit = code => post('places/pavilion/sync', { visitor:zed, seat:4, look:'012345', name:'Zed', x:80, z:479, board:code }); await sit('');
   await cleo.thing('table:2'); await cleo.has('.tables-desk', 'a desk'); assert.equal(await cleo.page.eval(() => document.querySelectorAll('.tables-desk [data-join]').length), 0); const waits = await post('tables/open', { visitor:zed, game:'chess', name:'Zed', seated:true });
   await cleo.tap('.tables-desk [data-open="true"]'); await cleo.has(board, 'they play each other'); assert.equal((await post('tables/look', { visitor:zed, code:waits.code, news:0 })).phase, 'play');
+  // A table for a friend stays when its owner plays with whoever waits here: the link has been given away.
+  const friend = await post('tables/open', { visitor:await cleo.page.eval(() => localStorage.getItem('lingtype-visitor')), game:'gomoku', listed:false }), next = await post('tables/open', { visitor:zed, game:'gomoku', name:'Zed' }); await cleo.close(); await pause(600);
+  await post('places/pavilion/sync', { visitor:zed, seat:8, look:'012345', name:'Zed', x:80, z:479, board:next.code }); await label(cleo, 4, '有人在等'); await cleo.thing('table:4'); await cleo.tap('.tables-wait [data-act="join"]'); await cleo.has(board, 'plays Zed'); await pause(600);
+  assert.equal((await post('tables/look', { visitor:zed, code:friend.code, news:0 })).phase, 'open', 'the friend can still come');
 
   // On a phone the window has room for everything there is to press.
   await open.shift().close(); const phone = await reader('Dan', { width:375, height:667, mobile:true }); await phone.thing('table:3'); await phone.has('.tables-desk', 'the desk on a phone'); await pause(400); await phone.shot('pavilion-phone');

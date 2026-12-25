@@ -270,7 +270,8 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
     if (on('act')) { const what = on('act'); if (what === 'join') return join(at); await act(what, {}); if (what === 'leave') glance(); }
   });
   call?.addEventListener('click', () => { const own = turns(); open(own.length === 1 ? own[0].code : 'list'); });
-  box?.addEventListener('close', () => { still(false); thinking++; at = 'list'; table = sent = null; drawn = ''; if (from?.isConnected && document.activeElement === document.body) from.focus({ preventScroll:true }); paint(); glance(); });
+  // Opened again before the news of the closing came, it stays as it is.
+  box?.addEventListener('close', () => { if (box.open) return; still(false); thinking++; at = 'list'; table = sent = null; drawn = ''; if (from?.isConnected && document.activeElement === document.body) from.focus({ preventScroll:true }); paint(); glance(); });
   // Escape puts down the piece in hand first. It is taken before the page behind hears of it.
   if (able) document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !box.open || event.isComposing || event.keyCode === 229 || document.querySelector('dialog:modal') || event.target.id === 'talk-text') return;

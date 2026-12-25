@@ -255,6 +255,7 @@ class TablesTests(unittest.TestCase):
         self.tables.act('resign', A, code, state['version'])
         self.assertIsNone(self.tables.laid(A, code))
         friend = self.tables.open(A, 'chess', listed=False)['code']
+        self.assertEqual([one['listed'] for one in self.tables.list(A)['mine'] if one['code'] == friend], [False])
         for wrong in (friend, 'zzzzzzzz', '', None, 'no'): self.assertIsNone(self.tables.laid(A, wrong))
 
     def test_addresses_are_not_written_down(self):

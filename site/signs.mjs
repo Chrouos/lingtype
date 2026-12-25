@@ -33,7 +33,7 @@ export const NOTICES = [
     [['Half Price', '半價', '半額', '반값'], ['These apples look funny but taste great.', '這些蘋果長得怪，但很好吃。', '見た目は変わっていますが、味は抜群のりんごです。', '생김새는 우스워도 맛은 아주 좋은 사과예요.'], ['Ask us for a free sample.', '可以向我們要一塊免費試吃。', '無料の試食は、お声がけください。', '무료 시식은 저희에게 말씀하세요.'], ['No refunds on sale items.', '特價品不能退款。', '値引き品の返金はできません。', '할인 상품은 환불되지 않아요.']],
   ], [
     [BOOKS, ['Every book here has been loved before.', '這裡的每本書都曾有人愛過。', 'ここの本はどれも、誰かに愛されてきました。', '여기 있는 책은 모두 누군가에게 사랑받았던 책이에요.']],
-    [BOOKS, ['We buy used books. Bring them in any night.', '我們收購二手書，哪天晚上帶來都可以。', '古本を買い取ります。いつの夜でもお持ちください。', '헌책을 삽니다. 아무 밤에나 가져오세요.']],
+    [BOOKS, ['We buy used books. Bring them in any night.', '我們收購二手書，哪天晚上帶來都可以。', '古本を買い取ります。夜ならいつでもお持ちください。', '헌책을 삽니다. 밤에는 언제든 가져오세요.']],
     [BOOKS, ['Read a page before you buy.', '買之前先讀一頁吧。', '買う前に、一ページ読んでみてください。', '사기 전에 한 쪽 읽어 보세요.']],
   ], [
     [['Take One, Leave One', '拿一本，留一本', '一冊どうぞ、一冊置いて', '한 권 가져가고, 한 권 두고 가세요'], ['Take a free book from this box.', '從這個箱子免費拿一本書。', 'この箱から無料で一冊お持ちください。', '이 상자에서 책 한 권을 무료로 가져가세요.'], ['Leave one that you have finished.', '留下一本你讀完的。', '読み終わった本を一冊置いていってください。', '다 읽은 책을 한 권 두고 가세요.'], ['Tell the next reader why you liked it.', '告訴下一位讀者你為什麼喜歡它。', '気に入った理由を、次の読者に伝えてください。', '왜 좋았는지 다음 독자에게 알려 주세요.']],
@@ -57,7 +57,7 @@ export const NOTICES = [
     [['We Can Fix It', '我們會修', '修理します', '고쳐 드려요'], ['Is your lamp broken? Bring it in.', '燈壞了嗎？拿來給我們。', 'ランプが壊れましたか？お持ちください。', '램프가 고장 났나요? 가져오세요.'], ['Most repairs take two days.', '大部分的修理要兩天。', '修理はたいてい二日かかります。', '수리는 대부분 이틀 걸려요.'], ['Pay when you pick it up.', '取件時再付錢。', 'お支払いは受け取りのときに。', '찾아가실 때 돈을 내세요.']],
   ], [
     [['Night Market', '夜市', '夜市', '야시장'], ['Open every night from sunset to midnight.', '每晚日落到午夜營業。', '毎晩、日没から真夜中まで開いています。', '매일 밤 해 질 녘부터 자정까지 열어요.'], ['Some stalls take cash only.', '有些攤位只收現金。', '現金しか使えない屋台もあります。', '현금만 받는 가게도 있어요.'], ['Please put your trash in the bins.', '垃圾請丟進垃圾桶。', 'ごみはごみ箱に入れてください。', '쓰레기는 쓰레기통에 버려 주세요.']],
-    [['Please Note', '請注意', 'お知らせ', '알려 드립니다'], ['Stalls close early if it rains.', '下雨的話攤位會提早收攤。', '雨の日は屋台が早く閉まります。', '비가 오면 가게가 일찍 문을 닫아요.'], ['Children must stay with an adult.', '兒童必須有大人陪同。', 'お子さまは大人と一緒にいてください。', '어린이는 어른과 함께 있어야 해요.'], ['Dogs are welcome on a leash.', '歡迎帶狗，請繫牽繩。', 'リードを付ければ犬も歓迎です。', '목줄을 한 개는 환영해요.']],
+    [['Please Note', '請注意', 'お知らせ', '알려 드립니다'], ['Stalls close early if it rains.', '下雨的話攤位會提早收攤。', '雨の日は屋台が早く閉まります。', '비가 오면 가게가 일찍 문을 닫아요.'], ['Children must stay with an adult.', '兒童必須有大人陪同。', 'お子さまは大人と一緒にいてください。', '어린이는 어른과 함께 있어야 해요.'], ['Dogs are welcome on a leash.', '歡迎帶狗，請繫牽繩。', 'リードを付ければ犬も歓迎です。', '목줄을 맨 강아지는 환영해요.']],
     [['This Weekend', '這個週末', '今週末', '이번 주말'], ['Live music on Saturday at 8 p.m.', '星期六晚上八點有現場音樂。', '土曜日の夜八時に生演奏があります。', '토요일 저녁 8시에 라이브 음악이 있어요.'], ['Come early to get a good seat.', '早點來才有好位子。', 'いい席を取るなら、早めにどうぞ。', '좋은 자리에 앉으려면 일찍 오세요.'], ['Entry is free for everyone.', '所有人都免費入場。', '入場はどなたも無料です。', '누구나 무료로 들어올 수 있어요.']],
   ], [
     [['Lost Cat', '尋貓啟事', '猫を探しています', '고양이를 찾습니다'], ['She is small and gray, with one white paw.', '她小小的，灰色，一隻腳掌是白的。', '小さな灰色の猫で、足先が一つだけ白いです。', '작고 회색이며 한쪽 발만 하얘요.'], ['Her name is Pepper.', '她叫胡椒。', '名前はペッパーです。', '이름은 페퍼예요.'], ['If you see her, please tell the baker.', '看到她的話，請告訴麵包師傅。', '見かけたら、パン屋さんに知らせてください。', '보시면 빵집 주인에게 알려 주세요.']],
