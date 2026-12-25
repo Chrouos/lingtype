@@ -13,13 +13,18 @@ const related = (a, b) => a === b || a.slice(0, 5) === b.slice(0, 5) || Math.min
 const alike = `carefully gently slowly softly quietly quiet calm|strange curious odd queer peculiar unusual remarkable remarkably extraordinary extravagant wonderful|foolish silly stupid absurd humbug nonsense
 said exclaimed murmured whispered cried replied answered continued proceeded spoke told shouted asked remarked|laughter laughed smile joy cheerfulness happy merry glad delighted pleased|home house neighborhood cottage building
 rushing hurried quickly suddenly instantaneous fast swift haste velocity|path way road direction street|light lamp fire radiance bright brightening candle glow shone twinkled flame|ocean marine sea water wave|scent smell breeze wind air
-thought thoughts reflect think consider idea theories abstractions pensive introspective thoughtful wonder believe|looked gazed stared watched seen glanced noticed observed regarded perspective|brain mind consciousness reason sense wits
+thought thoughts reflect recalling think consider idea theories abstractions pensive introspective thoughtful wonder believe|looked gazed stared watched seen glanced noticed observed regarded perspective|brain mind consciousness reason sense wits
 follow understand know learn discover discovery discovered found recalling remember perceive|movement travel walked journey went moved shuffling proceeded marched wandered|improved progress better growth developed advance
 argument argumentative quarrel debate dispute discussion|agreed accepted admit promised allowed consent|interrupted collapsed stopped paused ceased ended finished conclude results|evidently exactly strictly certainly clearly plainly obviously surely truly
 difficulty trouble problem obstacle|required needed wanted wished desired expect hoped|scholars historian teacher student professor scientific|anecdote account story tale report history|incident instance event accident case matter
 breadth length thickness dimensions width height size|transitory instantaneous brief short moment|solid hard thick firm|ancestors ancient civilised savage old|conjuror wizard witch magician sorcerer|finger forefinger hand|trousers slippers shoes clothes
 invest interest accumulate money gather collect|popular universally common general usual ordinary|laboratory experiment experimental verify verification investigations examine tested|against object refuse opposed|gentle soft tender kind mild|unfold open spread|patience tolerance|shared divided|please pleasant rewarding
-surface plane flat ground|staying remained exist existence lived dwelt|convince inspired persuade encouraged|tendency habit custom|infirmity weakness ill sick feeble|overlook ignored forgot neglected|absent away gone missing|attract attention notice heed|freely easier easily|cube diagram geometry mathematical`
+surface plane flat ground|staying remained exist existence lived dwelt|convince inspired persuade encouraged|tendency habit custom|infirmity weakness ill sick feeble|overlook ignored forgot neglected|absent away gone missing|attract attention notice heed|freely easier easily|cube diagram geometry mathematical
+fairy witch witches goblins giant gods monster|trick humbug cunning|robber robbers enemy enemies thief|eagle falcon|fowl fowls hens turkey duckling swan partridge quail birdie|castle palace barn attic cottage residence lodging cell academy|dust dirt muddy|pole club rod cane wand plank beam
+coward grief pity fright despair astonishment startled trembling uneasily|captain chief judge|attack capture seized swooped|fiery blazed coals steam|crowing brayed growl growling|tumbled dipped mount|awoke aroused wakened waken|earn earned wages penny coppers rent fortune purse bargain|hives beehives honey
+statue portrait|jewels necklace wreath wreaths|ugly horrible wicked coarse crude dingy awkward base|lonely bashful ashamed absent|grant granted allow mercy|risk trap plight ruin destruction pinch|bumped stinging scratched snap gnawed chafes|sunrise sunshine peep midnight|counting calculating dozen
+feast porridge refreshment fare supper|honest truthful faithful|falsehood humbug|servant slave messenger page errand errands|compliments politely manners bowed gracefully behave|wise wisdom knowledge memory brain|shepherd flock cattle|admire admired praised|frowned complained|rags cloak veil frock lining|pebble rock stone|hoofs claws paw beak muzzle jaws|thirst thirsty hunger starve|pond lake brook river
+plump broad thick|gaunt numb overwearied|tossed threw casting|dispute disputing objection complained|roaming slouched scamper wandered crawled hopping|branch branches pine oak bushes vine needles|statesman orator advisor|barrels pitcher|share divided`
   .split(/[|\n]/).map(group => group.split(' '));
 const near = (a, b) => related(a, b) || alike.some(group => group.some(one => related(one, a)) && group.some(one => related(one, b)));
 
@@ -36,20 +41,40 @@ export function meaningsMeet(a, b, language) {
 const LETTERS = { zh:/\p{Script=Han}/u, ja:/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u, ko:/\p{Script=Hangul}/u };
 const usable = (text, language) => typeof text === 'string' && LETTERS[language].test(text) && !/[a-z]/i.test(text) && bare(text).length <= 14;
 
-// What sort of word it is, as far as its endings tell: a noun among adjectives would give itself away.
-const sort = (word, meaning) => `${/ly$/.test(word) ? 'ly' : /(?:ed|ing)$/.test(word) ? 'ed' : ''}${/(?:的|地|い|な|に|く|た|の|る|う|다|한|적인|게|히)$/.exec(bare(meaning))?.[0] || ''}`;
+// What sort of word a meaning is given as: a noun among verbs would give itself away. Japanese and Korean endings tell it, best where
+// both are known; Chinese has only 的 and 地, and the English word helps out. `row` is the word with its meanings in zh, ja and ko.
+const final = text => (text.charCodeAt(text.length - 1) - 0xAC00) % 28;
+export function kindOf(word, meaning, language, row = []) {
+  const [zh, ja, ko] = ['zh', 'ja', 'ko'].map((code, i) => bare(row[i + 1] || (code === language ? meaning : '')));
+  let kind = 'thing';
+  if (/ly$/.test(word) && (/地$/.test(zh) || /[にとど]$/.test(ja) || /[게히]$/.test(ko)) || /[にへ]$/.test(ja) && /[로게히]$/.test(ko)) kind = 'how';
+  // 바다 is the sea and 海 ends in no kana.
+  else if (/다$/.test(ko) && !/[^\p{Script=Hiragana}]$/u.test(ja)) kind = final(ko.slice(0, -1)) === 20 ? 'did' : 'do';
+  else if (!ko && /\p{Script=Han}.*[うくぐすつぬぶむる]$/u.test(ja)) kind = 'do';
+  else if (!ko && /.{2}[ただ]$/.test(ja)) kind = 'did';
+  else if (/.인$/.test(ko) && ja ? /[なの]$/.test(ja) : /.의$/.test(ko) && ja ? /の$/.test(ja) : ko ? final(ko) === 4 && (/[いなのただるくうすんてで]$/.test(ja) || !ja && /[은는한운된]$/.test(ko)) : ja ? /.{2}[いなの]$/.test(ja) : /的$/.test(zh)) kind = 'like';
+  else if (/ing$/.test(word) && /[てで]$/.test(ja)) kind = 'like';
+  else if (!ko && !ja) kind = /ed$/.test(word) ? 'did' : /ing$/.test(word) ? 'do' : 'thing';
+  // What is "eating" in English is a word with 的 or without it, and "broken" may look like "broke".
+  if (kind === 'like' && language === 'zh' && !/的$/.test(zh)) return 'do';
+  return kind === 'like' && language === 'ja' && /[ただ]$/.test(ja) ? 'did' : kind;
+}
+const apart = (one, two) => one === two ? 0 : [one, two].every(kind => ['do', 'did'].includes(kind)) ? 2 : 8;
+// A note in brackets explains the right meaning and gives it away beside the others: it is told after the answer.
+const shown = text => text.replace(/\s*[（(][^）)]*[)）]\s*/g, ' ').trim();
 
-// Meanings to choose from, the right one among them. `known` is all the word is known to mean, and `pool` what other words do.
-// Null when there are not enough that are surely wrong.
+// Meanings to choose from, the right one among them. `known` is all the word is known to mean, and `pool` what words
+// mean, each with its kind. Null when there are not enough that are surely wrong.
 export function choicesFor(word, meaning, pool, language, { known = [], random = Math.random } = {}) {
   if (!usable(meaning, language)) return null;
-  const right = [meaning, ...known].filter(Boolean), wrong = [], size = bare(meaning).length, kind = sort(word, meaning);
+  const right = [meaning, ...known].filter(Boolean), wrong = [], size = bare(meaning).length, two = /[、,，]/.test(shown(meaning));
+  const kind = pool.find(one => one.word === word && one.meaning === meaning)?.kind || kindOf(word, meaning, language);
   // Those that look like the right one come first, or it could be told by its form.
   const others = pool.filter(one => usable(one.meaning, language) && !near(one.word, word) && !right.some(text => meaningsMeet(text, one.meaning, language)))
-    .map(one => ({ ...one, far:(sort(one.word, one.meaning) === kind ? 0 : 4) + Math.abs(bare(one.meaning).length - size) + random() * 2 })).sort((a, b) => a.far - b.far);
-  for (const one of others) { if (wrong.length === 3) break; if (!wrong.some(other => meaningsMeet(other.meaning, one.meaning, language))) wrong.push(one); }
+    .map(one => ({ ...one, far:apart(one.kind || kindOf(one.word, one.meaning, language), kind) + Math.abs(bare(one.meaning).length - size) + (/[、,，]/.test(shown(one.meaning)) === two ? 0 : 3) + random() * 2 })).sort((a, b) => a.far - b.far);
+  for (const one of others) { if (wrong.length === 3) break; if (!wrong.some(other => near(other.word, one.word) || meaningsMeet(other.meaning, one.meaning, language))) wrong.push(one); }
   if (wrong.length < 2) return null;
-  const choices = wrong.map(one => one.meaning), answer = Math.floor(random() * (choices.length + 1)); choices.splice(answer, 0, meaning);
+  const choices = wrong.map(one => shown(one.meaning)), answer = Math.floor(random() * (choices.length + 1)); choices.splice(answer, 0, shown(meaning));
   return { choices, answer };
 }
 

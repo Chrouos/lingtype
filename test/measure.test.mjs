@@ -85,9 +85,9 @@ test('what was found is kept, and goes into a backup', () => {
 
 test('the words explained by hand stand in their book', async () => {
   const { glossed } = await import('../site/glossary.mjs'), tales = await import('../site/glossary-tales.mjs');
-  for (const [name, list] of [['first-tales', tales.firstTales], ['tales-from-many-lands', tales.manyLands]]) {
+  for (const [name, list] of [['first-tales', tales.firstTales], ['tales-from-many-lands', tales.manyLands], ['people-worth-knowing', tales.worthKnowing], ['short-fables', tales.shortFables]]) {
     const { title, text } = book(name), there = new Set(text.toLowerCase().match(/[a-z]+/g)), rows = list.trim().split('\n').map(line => line.split('|'));
     assert.equal(new Set(rows.map(([word]) => word)).size, rows.length); assert.ok(rows.length > 40);
-    for (const row of rows) { assert.equal(row.length, 4, row[0]); assert.ok(row.every(Boolean), row[0]); assert.ok(there.has(row[0]), row[0]); assert.equal(glossed(title, row[0], 'ko'), row[3]); }
+    for (const row of rows) { assert.equal(row.length, 4, row[0]); assert.ok(row.every(one => one && !/[()（）]/.test(one) && (row[0] === 'gods' || !/(?:們|たち|들)$/.test(one))), `${row}`); assert.ok(there.has(row[0]), row[0]); assert.equal(glossed(title, row[0], 'ko'), row[3]); }
   }
 });

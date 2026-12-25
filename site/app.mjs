@@ -31,7 +31,7 @@ import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
 import { createVeil } from './veil.mjs';
 import { createLookup } from './lookup.mjs';
-import { choicesFor, createMeet, MOST, wordsToMeet } from './meet.mjs';
+import { choicesFor, createMeet, kindOf, MOST, wordsToMeet } from './meet.mjs';
 import { createHome } from './home.mjs';
 import { createTables, tableOf } from './tables.mjs';
 import { createLeaves } from './leaves.mjs';
@@ -248,7 +248,7 @@ async function questionsFor(words, most = MOST) {
   const code = language.value, missing = words.filter(({ word }) => !wordMeaning(word)).map(({ word }) => word);
   if (missing.length) await Promise.race([translationService.translate(missing, code).catch(() => []), new Promise(resolve => setTimeout(resolve, 4000))]);
   if (language.value !== code) return [];
-  const at = languageIndex(), pool = [...lessons.flatMap(item => item.words || []), ...glossedWords(), ...notebook.map(entry => [entry.word, entry.translations.zh, entry.translations.ja, entry.translations.ko])].filter(row => row?.[at]).map(row => ({ word:row[0].toLowerCase(), meaning:row[at] })), questions = [];
+  const at = languageIndex(), pool = [...lessons.flatMap(item => item.words || []), ...glossedWords(), ...notebook.map(entry => [entry.word, entry.translations.zh, entry.translations.ja, entry.translations.ko])].filter(row => row?.[at]).map(row => ({ word:row[0].toLowerCase(), meaning:row[at], kind:kindOf(row[0].toLowerCase(), row[at], code, row) })), questions = [];
   for (const { word, sentence } of words) {
     if (questions.length === most) break;
     const meaning = wordMeaning(word), known = [...pool.filter(one => one.word === word).map(one => one.meaning), translationService.get(word, code)], quiz = meaning && choicesFor(word, meaning, pool, code, { known });
