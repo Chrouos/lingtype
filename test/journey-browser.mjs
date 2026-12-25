@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { Browser } from './helpers/browser.mjs';
 import { guest } from './helpers/table.mjs';
-const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8791/', browser = await Browser.launch();
+const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8791/', browser = await Browser.launch(), others = await Browser.launch();
 try {
   const tales = (await (await fetch(`${base}api/workbooks?q=First%20Tales`)).json()).books.find(book => book.title === 'First Tales').id, day = 86400000;
   const word = { word:'pine', translations:{ zh:'松樹' }, sentences:[{ text:'A little pine tree was in the woods.', source:'First Tales' }], added:Date.now() - 3 * day, practiced:0, missed:0, recognised:0, metAt:Date.now() - 2 * day, metIntervalDays:0, metDue:Date.now() - day };
@@ -32,4 +32,8 @@ try {
   // What was hard is read again whenever there is time, not always tomorrow.
   await ann.press('#nav-notebook'); await ann.wait(() => document.querySelector('#margin-hard li'), 'the hard sentences'); assert.match(await look(() => document.getElementById('margin-hard').textContent), /讀過的難句 1花五分鐘，再讀一次。/);
   assert.deepEqual(ann.page.consoleErrors, []);
-} finally { await browser.close(); }
+  // A story read to its end at a table is done: the next one is in hand, in the corner and at the seat.
+  const ben = await guest(others, 'Ben'); await ben.group(); await ben.press('[data-round-open="desk"]'); await ben.phase('read', 1); await ben.act('way'); for (let i = 0; i < 3; i++) { await ben.act('line'); await ben.pause(150); }
+  await ben.phase('pick'); assert.match(await ben.page.eval(() => document.getElementById('carried').innerText), /^A better meeting\s+第 1／2 段$/); await ben.act('quit'); await ben.press('#together [data-do="close"]');
+  await ben.page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => node.querySelector('.tag-name')?.textContent.trim() === '我').click()); await ben.wait(() => /讀《A better meeting》/.test(document.querySelector('#world-ring [data-read]')?.textContent), 'the next story');
+} finally { await browser.close(); await others.close(); }

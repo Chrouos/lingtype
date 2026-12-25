@@ -186,7 +186,11 @@ const tableBooks = createTableBooks({ storage, visitor, language:() => language.
     const ask = async address => { const response = await fetch(address); return response.ok ? response.json() : null; }, id = [...shelf.path, ...(await ask(`/api/workbooks?${new URLSearchParams({ query:title })}`))?.books || []].find(book => book.title === title)?.id, data = id && await ask(`/api/workbooks/${id}`); return data ? { id, item:readWorkbook(JSON.stringify(data)) } : null;
   },
   // Those who sit there see how far the book has come.
-  moved(item, goes) { if (goes) turnPageTo(item); if (item.id === (chosen || recentBook)) carried = carriedFrom(item); },
+  // A book read to its end there is put down as on the page, and the next one is in hand.
+  moved(item, goes) {
+    if (goes) turnPageTo(item); const inHand = item.id === (chosen || recentBook), ended = !nextUnread(item, readReading(storage)[item.id]); if (ended && chosen === item.id) chosen = null;
+    if (ended && currentView === 'world') renderMyShelf(); if (ended || inHand) carried = { bookId:null, at:0, of:0 };
+  },
   rewarded(chars, ms, record) { const before = readCompanion(storage); record(); rewardTyping(before, chars, ms); } });
 async function readOnFrom(passage) {
   if (!tableBooks.place(passage).item && await onShelf(passage.bookId) < 0) return;
