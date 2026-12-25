@@ -73,12 +73,16 @@ export function levelOf(item) {
   if (!item || item.notebook) return 0;
   let fresh, sentence;
   // In a text shorter than a hundred words, a single new word is not yet a hard text.
-  if (typeof item.text === 'string') { const found = counted(item); if (!found.words) return 0; fresh = inHundred(found, family => family <= 1000) * Math.min(1, found.words / 100); sentence = found.sentence; }
+  // Of a few lines somebody has put in themselves nothing is said: they may be anything.
+  if (typeof item.text === 'string') { const found = counted(item); if (!found.words || item.custom && found.words < 100) return 0; fresh = inHundred(found, family => family <= 1000) * Math.min(1, found.words / 100); sentence = found.sentence; }
   else if (item.measure) { fresh = item.measure.new[2]; sentence = item.measure.sentence; }
   else return 0;
   const hard = fresh + Math.min(sentence, 30) / 3;
   return hard <= 9 ? 1 : hard <= 12.5 ? 2 : hard <= 18 ? 3 : hard <= 22 ? 4 : 5;
 }
+
+// The level of a book of which only the title is told, as a game of typing in turns does.
+export const levelNamed = (title, ...lists) => levelOf(lists.flat().find(item => item.title === title));
 
 // What this reader knows: the commonest `size` families, and whatever they have shown to know or not to know.
 // `notebook` is the word notebook, `words` those marked as known, `typed` the paragraphs read, each as its list of families.

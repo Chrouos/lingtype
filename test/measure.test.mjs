@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { cleanMeasure, createReader, estimate, familiesIn, familyOf, levelOf, measure, newWords, rank, START, STEPS } from '../site/measure.mjs';
+import { cleanMeasure, createReader, estimate, familiesIn, familyOf, levelNamed, levelOf, measure, newWords, rank, START, STEPS } from '../site/measure.mjs';
 import { nextOnWay } from '../site/way.mjs';
 import { BANDS, judge, MADE_UP, pickWords, readVocabulary, saveVocabulary, validVocabulary } from '../site/word-check.mjs';
 import { createBackup, readBackup } from '../site/backup.mjs';
@@ -30,7 +30,9 @@ test('levels come from the text and not from its title', () => {
   assert.deepEqual(PATH.map(name => levelOf({ title:'Whatever', text:book(name).text })), [1, 2, 2, 3, 3]);
   for (const name of ['time-machine', 'llama', 'mistral-7b']) assert.equal(levelOf({ text:book(name).text }), 5, name);
   for (const step of path) assert.equal(levelOf(step), levelOf({ text:book(step.id).text }), 'unopened, by the measure of the server');
+  assert.equal(levelNamed(lessons[0].title, lessons, []), levelOf(lessons[0]), 'a game of typing in turns tells the title only'); assert.equal(levelNamed('Nowhere', lessons), 0);
   assert.equal(levelOf({ notebook:true, text:'Some words.' }), 0); assert.equal(levelOf({ title:'Nothing known' }), 0); assert.equal(levelOf({ text:'沒有英文' }), 0);
+  assert.equal(levelOf({ custom:true, text:'The mitochondrion synthesises adenosine triphosphate.' }), 0, 'no few lines of one’s own are called easy'); assert.equal(levelOf({ custom:true, text:book('first-tales').text }), 1);
   const item = { text:book('first-tales').text }; assert.equal(levelOf(item), 1); item.text = book('llama').text; assert.equal(levelOf(item), 5, 'an edited text is measured anew');
 });
 
@@ -63,6 +65,8 @@ test('the way goes from the easiest book to Oz and never back', () => {
   assert.equal(next({ 'wizard-of-oz':'begun' }), 'wizard-of-oz', 'a reader of Oz stays there'); assert.equal(next({ 'short-fables':'read' }), 'wizard-of-oz');
   assert.equal(next({ 'wizard-of-oz':'read' }), undefined); assert.equal(next({}, { far:true }), 'wizard-of-oz');
   assert.equal(next({}, { reach:1000 }), 'first-tales'); assert.equal(next({}, { reach:4500 }), 'wizard-of-oz'); assert.equal(nextOnWay([], () => 'new'), null);
+  // Somebody who opened the first book and then turns out to know far more is told of a harder one, and goes on where they were otherwise.
+  assert.equal(next({ 'first-tales':'begun' }, { reach:4500 }), 'first-tales'); assert.equal(next({ 'first-tales':'begun' }, { reach:4500, ahead:true }), 'wizard-of-oz'); assert.equal(next({ 'short-fables':'begun' }, { reach:300, ahead:true }), 'short-fables');
 });
 
 test('the word check asks for twenty words and does not believe a guess', () => {

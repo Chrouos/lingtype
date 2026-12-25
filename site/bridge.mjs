@@ -33,11 +33,11 @@ export function createBridge({ get, t, storage, lessons, notebook, knownWords, p
     // The same in the few letters a cover has room for.
     short(item) { const n = newWords(item, who()); return n === null || n < 1 ? '' : t('new.cover', { n:Math.round(n) }); },
     // The book of the way a reader is led to now, and null when there is none left.
-    next() {
+    next(ahead = false) {
       if (!path().length) return null;
       const reading = readReading(storage), steps = new Set(path().map(book => book.id));
       const far = lessons.some(item => item.custom && !item.notebook && !steps.has(item.publicId) && reading[item.id] && levelOf(item) > 2 && bookProgress(item, reading[item.id]).percent >= 20);
-      return nextOnWay(path(), stepOf(reading), { reach:size && who().reach, far });
+      return nextOnWay(path(), stepOf(reading), { reach:size && who().reach, far, ahead });
     },
     has:id => path().some(book => book.id === id),
     checked:() => size > 0,
@@ -60,7 +60,7 @@ export function createBridge({ get, t, storage, lessons, notebook, knownWords, p
     card:(book, cover) => `<div class="continue-cover" aria-hidden="true">${cover}</div><div class="continue-info"><p class="eyebrow">${escapeHtml(t('way.next'))}</p><h2 lang="en">${escapeHtml(book.title)}</h2><p class="muted">${escapeHtml(bridge.text(own(book.id) || book))}</p></div><button class="btn primary" type="button" data-way="${book.id}">${escapeHtml(t('way.start'))}</button>`,
     repaint:() => check.repaint(),
   };
-  const check = createWordCheck({ get, t, storage, advice:() => bridge.next(), go:book => read(book.id), done(found) { size = found; changed(); } });
+  const check = createWordCheck({ get, t, storage, advice:() => bridge.next(true), go:book => read(book.id), done(found) { size = found; changed(); } });
   globalThis.document?.addEventListener?.('click', event => {
     const target = event.target.closest?.('[data-word-check],[data-way]'); if (!target) return;
     if ('wordCheck' in target.dataset) check.open(target); else read(target.dataset.way);

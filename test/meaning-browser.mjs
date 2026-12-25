@@ -32,6 +32,8 @@ try {
   await choose('ask'); now = await state(); assert.equal(now.veiled, true); assert.equal(now.past, ''); await choose('always'); assert.equal((await state()).veiled, false); await choose('ask');
   await press('Escape'); await press('ArrowDown'); assert.match((await state()).now, /40/); await press('ArrowDown');
   await type(lines[2].slice(4)); await wait(() => !document.getElementById('result').hidden, 'the result'); assert.equal(await text('.result-last'), null, 'who asks for each is not shown the last');
+  // What was said the first time stays for nine seconds; only when it has gone can it be told from a second time.
+  for (let i = 0; i < 100 && await text('#session-toast'); i++) await pause(120);
   await page.eval(() => { document.getElementById('mood-menu').open = true; document.querySelector('[data-mood="meaning"][data-value="after"]').click(); document.getElementById('again-article').click(); });
   await wait(() => document.querySelector('.tr.veiled'), 'once more'); await pause(200); assert.equal(await text('#session-toast') || '', '', 'it is not said twice');
   // The easiest texts show everything; so nothing changes for whoever begins.
