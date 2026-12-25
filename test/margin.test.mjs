@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { python } from './helpers/python.mjs';
 import { cleanMarks, createMargins, fingerprint, inOrder, languageOf, placeMarks, sentencesOf, tidyNote, validMargin } from '../site/margin.mjs';
 import { whereIs } from '../site/margin-page.mjs';
 import { cleanWeek, createWeek, partAt, partEnded } from '../site/week.mjs';
@@ -13,7 +14,7 @@ const at = (more = {}) => ({ lesson:'one', title:'One', book:BOOK, section:'0', 
 
 test('a sentence has the same fingerprint here and on the server', () => {
   const texts = ['A hard line.', 'It’s a café — naïve?', ' two  spaces\nand a line ', '難しい文 🙂'];
-  const out = execFileSync('python3.12', ['-c', 'import json,sys\nfrom margin import fingerprint\nprint(json.dumps([fingerprint(one) for one in json.loads(sys.argv[1])]))', JSON.stringify(texts)], { cwd:new URL('..', import.meta.url), env:{ ...process.env, PYTHONPATH:'.deps:.' }, encoding:'utf8' });
+  const out = execFileSync(python, ['-c', 'import json,sys\nfrom margin import fingerprint\nprint(json.dumps([fingerprint(one) for one in json.loads(sys.argv[1])]))', JSON.stringify(texts)], { cwd:new URL('..', import.meta.url), env:{ ...process.env, PYTHONPATH:'.deps:.' }, encoding:'utf8' });
   assert.deepEqual(texts.map(fingerprint), JSON.parse(out));
 });
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { python } from './helpers/python.mjs';
 import { readFileSync } from 'node:fs';
 import { cleanMeasure, createReader, estimate, familiesIn, familyOf, levelNamed, levelOf, measure, newWords, rank, START, STEPS } from '../site/measure.mjs';
 import { createBridge } from '../site/bridge.mjs';
@@ -16,7 +17,7 @@ const near = (a, b, about = .11) => assert.ok(Math.abs(a - b) <= about, `${a} is
 
 test('the page and the server measure alike', () => {
   const texts = ['', 'He saw Zzyzx. “Don’t!” said Zzyzx’s café-owner; she stopped the children’s walks.', 'the quokka '.repeat(50), book('first-tales').text, book('short-fables').text, book('sherlock-holmes').text, book('mistral-7b').text];
-  const theirs = JSON.parse(execFileSync('python3.12', ['-c', 'import json,sys\nfrom measure import measure\nprint(json.dumps([measure(one) for one in json.load(sys.stdin)]))'], { cwd:new URL('..', import.meta.url), input:JSON.stringify(texts), encoding:'utf8' }));
+  const theirs = JSON.parse(execFileSync(python, ['-c', 'import json,sys\nfrom measure import measure\nprint(json.dumps([measure(one) for one in json.load(sys.stdin)]))'], { cwd:new URL('..', import.meta.url), input:JSON.stringify(texts), encoding:'utf8' }));
   texts.forEach((text, i) => { const ours = measure(text); assert.equal(ours.words, theirs[i].words); near(ours.sentence, theirs[i].sentence); ours.new.forEach((n, at) => near(n, theirs[i].new[at])); });
 });
 
