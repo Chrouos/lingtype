@@ -6,11 +6,11 @@ import { dueWords } from './notebook.mjs';
 import { escapeHtml } from './data.mjs';
 import { typeable } from './sentences.mjs';
 
-const FORMULA = /[\uE000-\uF8FF]/, SHELF = 28, REVIEWS = 4, ROUND = 10, MET = .4, APART = 6;
+const FORMULA = /[\uE000-\uF8FF]/, SHELF = 28, REVIEWS = 4, ROUND = 10, MET = .4, APART = 6, PAUSE = 450;
 
-export function createNight({ get, t, atmosphere, lesson, notebook, language, meaning, explain, translation, keep, ready, now = () => Date.now() }) {
+export function createNight({ get, t, atmosphere, lesson, notebook, language, meaning, explain, translation, keep, ready, away = () => [], now = () => Date.now() }) {
   const dialog = get('recall-dialog'), answer = get('recall-answer');
-  let book = null, title = '', echoes = null, met = new Map(), places = new Map(), levels = new Map(), recalled = 0, sentence = null, asking = null, labelTimer, closing, waitUntil = 0, escaped = 0, kept = '', moves = 0;
+  let book = null, title = '', echoes = null, met = new Map(), places = new Map(), levels = new Map(), recalled = 0, sentence = null, asking = null, labelTimer, closing, waitUntil = 0, spilled = false, escaped = 0, kept = '', moves = 0;
 
   // ---- the house
   const house = change => atmosphere.house()?.then(world => world && change(world));
@@ -70,7 +70,7 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
     if (!echoes) return '';
     if (sentence?.text === body) return sentence.word;
     const worth = !FORMULA.test(body) && body.split(/\s+/).length > 4;
-    const word = worth ? targetWords(body, { title, skip:new Set(met.keys()) })[0] || '' : '';
+    const word = worth ? targetWords(body, { title, skip:new Set([...met.keys(), ...away()]) })[0] || '' : '';
     sentence = { text:body, word }; if (word && !meaning(word)) explain([word]);
     return word;
   }
@@ -90,10 +90,12 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
   function begin(kind, details) {
     asking = { kind, ...details }; answer.value = ''; answer.hidden = kind === 'end'; get('recall-note').textContent = ''; dialog.dataset.kind = kind;
     // Someone typing fast is still typing the book when the question appears.
-    waitUntil = performance.now() + 450;
+    waitUntil = performance.now() + PAUSE; spilled = false;
     if (!dialog.open) dialog.showModal();
     if (kind !== 'end') answer.focus(); else get('recall-skip').focus();
   }
+  // It listens after a short pause in the typing: a key that comes before that still belongs to the book, and the wait begins again.
+  function listening() { const time = performance.now(); if (time >= waitUntil) return true; waitUntil = time + PAUSE; return false; }
   async function echo(item) {
     const from = echoes, at = moves, translated = explained(item).translation || await translation(item.sentence);
     // The reader may have gone on, stopped or changed book while the translation came.
@@ -208,22 +210,26 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
   // Put away in one go, as the browser's Back does it: what was asked is written down, but the summary of a round is not shown.
   function shut() { if (asking?.kind === 'round') end(); if (asking?.kind === 'end') close(); else leave(); }
 
-  dialog?.addEventListener?.('cancel', event => { event.preventDefault(); if (performance.now() > Math.max(waitUntil, escaped)) leave(); });
+  dialog?.addEventListener?.('cancel', event => { event.preventDefault(); if (listening() && performance.now() > escaped) leave(); });
   dialog?.addEventListener?.('close', () => {
     clearTimeout(closing); const closed = asking?.closed; asking = null; delete answer.dataset.right; answer.placeholder = '';
     get('recall-form').prepend(answer); house(world => { world.view('room'); world.cat(); });
     if (closed) closed(); else get('typing')?.focus?.({ preventScroll:true });
   });
-  get('recall-form')?.addEventListener?.('submit', event => { event.preventDefault(); if (!refused(false)) check(true); });
-  answer?.addEventListener?.('beforeinput', event => { if (performance.now() < waitUntil || asking?.done) event.preventDefault(); });
-  answer?.addEventListener?.('input', event => write(event.isComposing));
+  get('recall-form')?.addEventListener?.('submit', event => { event.preventDefault(); if (listening() && !refused(false)) check(true); });
+  answer?.addEventListener?.('beforeinput', event => {
+    if (asking?.done) event.preventDefault();
+    // What an input method writes cannot be stopped, so it is taken out when it is done.
+    else if (!listening()) { event.preventDefault(); if (!event.cancelable) spilled = true; }
+  });
+  answer?.addEventListener?.('input', event => { if (spilled) { if (!event.isComposing) { spilled = false; answer.value = ''; } return; } write(event.isComposing); });
   // A word a phone has composed is looked at when it is whole.
-  answer?.addEventListener?.('compositionend', () => write(false));
+  answer?.addEventListener?.('compositionend', () => { if (spilled) { spilled = false; answer.value = ''; } else write(false); });
   answer?.addEventListener?.('paste', event => event.preventDefault());
   answer?.addEventListener?.('keydown', event => {
     // The keys of an input method are its own. Safari tells the last of them only by the code 229, and may close the window by its Escape.
     if (event.isComposing || event.keyCode === 229) { if (event.key === 'Escape') escaped = performance.now() + 100; return; }
-    if (event.key === 'Tab' && !event.shiftKey) { event.preventDefault(); if (performance.now() > waitUntil) help(); }
+    if (event.key === 'Tab' && !event.shiftKey) { event.preventDefault(); if (listening()) help(); }
   });
   get('recall-hint')?.addEventListener?.('click', help);
   get('recall-skip')?.addEventListener?.('click', leave);

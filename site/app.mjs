@@ -1,7 +1,7 @@
 import { lessons, selectPassageSelection, passageParts, splitSentences, nextPassageSelection, importedSections, escapeHtml, storedKey, tidyPasted } from './data.mjs';
 import { wordEdit, articleResult, typedCounts, sessionStats, activeTypingEnd } from './typing.mjs';
 import { wordPage, activeArticleWord, articleWords, practicedArticleWords, nextWordFocus } from './vocabulary.mjs';
-import { readNotebook, saveNotebook, sentenceWith, addWord, removeWord, recordPractice, recordRecall, notebookLesson, dueWords, nextReviewTime, updateWordTranslation } from './notebook.mjs';
+import { readNotebook, saveNotebook, sentenceWith, addWord, removeWord, recordPractice, recordRecall, notebookLesson, dueWords, nextReviewTime, updateWordTranslation, recordMeeting, toRecognise, mayMeet, setKnown, readKnown, saveKnown, wholeWordOffset } from './notebook.mjs';
 import { readCustomLessons, addCustomLesson, persistLessonRemoval, persistEditedCopy, readBuiltinWords, saveBuiltinWords } from './library.mjs';
 import { editableLessonText, createEditedLessonCopy } from './lesson-edit.mjs';
 import { readHistory, saveResult } from './history.mjs';
@@ -29,6 +29,9 @@ import { createCoverUploadQueue } from './cover-upload.mjs';
 import { mountIcons } from './icons.mjs';
 import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
+import { createVeil } from './veil.mjs';
+import { createLookup } from './lookup.mjs';
+import { choicesFor, createMeet, MOST, wordsToMeet } from './meet.mjs';
 import { createHome } from './home.mjs';
 import { createLeaves } from './leaves.mjs';
 import { arrive, place } from './turning.mjs';
@@ -40,7 +43,7 @@ import { firstPaint, firstPlace } from './decor.mjs';
 import { createShop } from './shop.mjs';
 import { picture } from './pixels.mjs';
 import { createCompany } from './company.mjs';
-import { glossed } from './glossary.mjs';
+import { glossed, glossedWords } from './glossary.mjs';
 import { readSigned, sign, signaturesHtml } from './village.mjs';
 import { faceHtml } from './faces.mjs';
 import { common as smallWords } from './vocabulary.mjs';
@@ -178,7 +181,7 @@ const home = createHome({ get:$, t:homeText, language:() => language.value, atmo
     // The stories of the house follow one another, so another game goes on where the last one stopped.
     const from = STORIES.indexOf(item.id), tales = STORIES.map((_, i) => lessons.find(one => one.id === STORIES[(Math.max(0, from) + i) % STORIES.length])).filter(Boolean).flatMap(one => fit(one.text || '').map(piece => ({ piece, title:one.title }))), line = from < 0 && own.length >= 6 ? own.map(piece => ({ piece, title:item.title })) : from < 0 ? [...own.map(piece => ({ piece, title:item.title })), ...tales] : tales;
     const at = line.length > 6 ? round * 6 % line.length : 0, part = [...line.slice(at), ...line.slice(0, at)].slice(0, 6); return { title:part[0]?.title || item.title, pieces:part.map(one => one.piece) }; }, firstBook() { const book = firstNight(); return book ? { id:book.id, spot:'all:0' } : null; }, together:readTogether,
-  meaning:async text => (await translationService.translate([text], language.value))[0] || '', // Typing in turns is reading too: the time of the game and one's own letters count for today.
+  seen:title => atmosphere.meaning(levelOf({ title })), meaning:async text => (await translationService.translate([text], language.value))[0] || '', // Typing in turns is reading too: the time of the game and one's own letters count for today.
   // A page opened again is shown the same finished game, which has been counted already.
   relayed(id, letters, seconds) { try { if (storage?.getItem('lingtype-relay') === id) return; storage?.setItem('lingtype-relay', id); } catch { /* storage is off */ } const before = readCompanion(storage), ms = seconds * 1000; recordActivity(storage, { ms, chars:letters }); rewardTyping(before, letters, ms); reward('relay', id); },
   copy:text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false),
@@ -191,7 +194,80 @@ const home = createHome({ get:$, t:homeText, language:() => language.value, atmo
 const margin = createMarginPage({ get:$, t, language:() => language.value, storage, visitor, commentKey, name:readerName, company:() => company, stopped:() => restoringBackup, weekly:() => paintWeek(),
   reported:{ has:id => reportedComments.has(id), add:id => reportedComments.add(id), delete:id => reportedComments.delete(id), keep:() => keepReported() },
   hear:text => atmosphere.hear(text), goTo:rereadHard, gone:book => BOOK_ID.test(book) && askBook(book), refocus() { if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); } });
-const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), notebook:() => notebook, language:() => language.value, meaning:wordMeaning, keep:keepRecall,
+// Whether the translation of the sentence being typed is seen yet.
+const veil = createVeil({ t, mode:() => atmosphere.meaning(levelOf(lesson())), rich:text => richText(text, articleFormulas) });
+// A word of the page asked about where it stands, and kept with the sentence it stands in.
+const lookup = createLookup({
+  get:$, t, meaning:word => wordMeaning(word), hear:word => word && atmosphere.hear(word, .8), say:text => sayQuietly(text),
+  busy:() => mode !== 'article' || finished || paused || currentView !== 'practice', has:word => notebook.some(entry => entry.word === word),
+  caret:() => { const piece = sentenceAt(articleSentences, input.length); return { index:piece.index, place:input.length - piece.start }; },
+  find:async word => (await translationService.translate([word], language.value))[0] || '',
+  keep:keepWord,
+});
+function keepWord(word, sentence, meaning) {
+  const item = lesson(), code = language.value, known = Object.fromEntries(['zh', 'ja', 'ko'].map((one, i) => [one, item.words?.find(entry => entry[0].toLowerCase() === word)?.[i + 1] || glossed(item.title, word, one) || '']));
+  notebook = addWord(notebook, { word, sentence, source:item.notebook ? '' : item.title, translations:{ ...known, [code]:meaning || known[code] } });
+  // Whoever keeps a word wants it back from those put away.
+  if (knownWords.delete(word)) saveKnown(storage, knownWords);
+  return storeNotebook();
+}
+// The notebook read as a text stays the text it was until it is opened again.
+function storeNotebook() { const saved = saveNotebook(storage, notebook); if (!saved) setHint('result.pickStorage'); if (!lesson().notebook) syncNotebookLesson(); renderNotebook(); return saved; }
+
+// ---- words met once more by their meaning: after a chapter, at the end of a text, and first of all in a review
+const knownWords = readKnown(storage), metNow = new Set(); let readSince = '', prepared = '';
+const putAway = () => new Set([...knownWords, ...(lesson()?.knownWords || []), ...notebook.filter(entry => entry.known).map(entry => entry.word)]);
+const meet = createMeet({
+  t, hear:word => atmosphere.hear(word, .8), say:text => sayQuietly(text), has:word => notebook.some(entry => entry.word === word),
+  answered(one, right) {
+    metNow.add(one.word); const had = notebook.some(entry => entry.word === one.word); atmosphere.chime(right ? 'sentence' : 'error');
+    // One that was missed is kept, so that it comes back in a review.
+    if (!had && right) return; if (!had) keepWord(one.word, one.sentence, one.meaning);
+    notebook = recordMeeting(notebook, one.word, right); storeNotebook();
+  },
+  keep(one) { keepWord(one.word, one.sentence, one.meaning); notebook = recordMeeting(notebook, one.word, true); storeNotebook(); markPicked(); },
+  known(word) { metNow.add(word); if (notebook.some(entry => entry.word === word)) { notebook = setKnown(notebook, word, true); storeNotebook(); } else { knownWords.add(word); if (!saveKnown(storage, knownWords)) setHint('result.pickStorage'); } },
+});
+function toMeet(text) {
+  const words = new Set(practicedArticleWords(text, text.length)), away = putAway(), noted = new Map(notebook.map(entry => [entry.word, entry]));
+  return wordsToMeet(splitSentences(text), { title:lesson().title, chosen:(lesson().words || []).map(([word]) => word.toLowerCase()).filter(word => words.has(word)),
+    kept:notebook.filter(entry => mayMeet(entry) && (words.has(entry.word) || /[ -]/.test(entry.word) && wholeWordOffset(text, entry.word) >= 0)).map(entry => entry.word).reverse(),
+    skip:word => away.has(word) || metNow.has(word) || noted.has(word) && !mayMeet(noted.get(word)) }).slice(0, 8);
+}
+// Meanings are asked for together, and not waited for long.
+async function questionsFor(words, most = MOST) {
+  const code = language.value, missing = words.filter(({ word }) => !wordMeaning(word)).map(({ word }) => word);
+  if (missing.length) await Promise.race([translationService.translate(missing, code).catch(() => []), new Promise(resolve => setTimeout(resolve, 4000))]);
+  if (language.value !== code) return [];
+  const at = languageIndex(), pool = [...lessons.flatMap(item => item.words || []), ...glossedWords(), ...notebook.map(entry => [entry.word, entry.translations.zh, entry.translations.ja, entry.translations.ko])].filter(row => row?.[at]).map(row => ({ word:row[0].toLowerCase(), meaning:row[at] })), questions = [];
+  for (const { word, sentence } of words) {
+    if (questions.length === most) break;
+    const meaning = wordMeaning(word), known = [...pool.filter(one => one.word === word).map(one => one.meaning), translationService.get(word, code)], quiz = meaning && choicesFor(word, meaning, pool, code, { known });
+    if (quiz) questions.push({ word, sentence, meaning, ...quiz });
+  }
+  return questions;
+}
+// Near the end of a text the meanings are fetched, so that nobody waits for them there.
+function prepareMeeting() {
+  if (mode !== 'article' || prepared === articleText || articleText.length - input.length > 240) return;
+  prepared = articleText; const missing = toMeet(readSince + articleText).filter(({ word }) => !wordMeaning(word)).map(({ word }) => word); if (missing.length) translationService.translate(missing, language.value).catch(() => []);
+}
+// Between two chapters it stands over the new one, whose first letter puts it away.
+async function meetBetween(text) {
+  const run = loadRun, questions = await questionsFor(toMeet(text));
+  if (run === loadRun && questions.length && !input.length && !finished && !paused && currentView === 'practice' && $('meet-float') && !document.querySelector?.('dialog[open]')) meet.start($('meet-float'), questions, { floats:true });
+}
+// On the result it is part of the page. Going on is never held up by it.
+let resultMeeting = null;
+async function meetAtEnd(words) {
+  const box = $('result-meet'); if (!box) return;
+  if (resultMeeting?.words === words && resultMeeting.code === language.value) { if (meet.open) meet.move(box); return; }
+  const mine = resultMeeting = { words, code:language.value }; meet.close(); if (!words.length) return;
+  if (words.some(({ word }) => !wordMeaning(word))) { box.hidden = false; box.innerHTML = `<p class="muted small">${escapeHtml(t('meet.wait'))}</p>`; }
+  const questions = await questionsFor(words); if (resultMeeting !== mine || !finished) return;
+  if (questions.length) meet.start($('result-meet'), questions); else $('result-meet').hidden = true;
+}
+const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), notebook:() => notebook, language:() => language.value, meaning:wordMeaning, keep:keepRecall, away:putAway,
   // Nothing is asked over a result, a pause, another page or another dialog.
   ready:() => currentView === 'practice' && !finished && !paused && $('lesson-chooser')?.hidden !== false && !globalThis.document?.querySelector?.('dialog[open]'),
   explain:words => translationService.translate(words, language.value).catch(() => []),
@@ -308,7 +384,7 @@ let creditedWords = new Set(), creditedMistakes = new Set();
 let paintResult = null, hintKey = null, resultKeys = null;
 // Texts finished one after another form a session; its totals are shown when the typist stops.
 const newSession = () => ({ pieces:0, correct:0, total:0, time:0, wrong:new Set() });
-let session = newSession(), keepSession = false, toastTimer = null;
+let session = newSession(), loadRun = 0, keepSession = false, toastTimer = null;
 let restoringBackup = false;
 let deletingLesson = false;
 let lessonEditSaving = false;
@@ -463,11 +539,11 @@ function renderReaderHeading() {
 function scheduleProgress() { clearTimeout(saveTimer); saveTimer = setTimeout(saveProgress, 400); }
 function resetClock() { clearInterval(timer); clearTimeout(saveTimer); timer = null; saveTimer = null; started = null; elapsedBase = 0; paused = false; }
 function loadPractice(restore = true, initialRetry = null, initialArticle = null, initialPassageIndex = null, wordScope = null) {
-  if (!keepSession) session = newSession();
+  if (!keepSession) { session = newSession(); readSince = ''; }
   if (nightBook !== lesson().id) atmosphere.dawn();
   if (presence.id && presence.id !== lesson().publicId) { presence = { id:null, at:0 }; atmosphere.friends(0); }
   unfinishedSavePending = false;
-  resetClock(); progressEdited = false; spare = false; activityLogged = { ms:0, chars:0, day:'' }; wordIndex = 0; errors = 0; finished = false; input = ''; retryWords = initialRetry; wrongWords = new Set(); creditedWords = new Set(); creditedMistakes = new Set(); sentenceTranslations = null; paintResult = null; ++translationRun;
+  resetClock(); progressEdited = false; spare = false; activityLogged = { ms:0, chars:0, day:'' }; wordIndex = 0; errors = 0; finished = false; input = ''; retryWords = initialRetry; wrongWords = new Set(); creditedWords = new Set(); creditedMistakes = new Set(); sentenceTranslations = null; paintResult = null; ++translationRun; veil.clear(); lookup.close(); meet.close(); resultMeeting = null; loadRun++;
   const item = lesson(), sectionValue = $('section-mode').value || 'all', passageValue = $('passage-mode').value || 'full';
   activeSettings = { id:item.id, mode, section:sectionValue, passage:passageValue, ...(mode === 'word' && wordScope ? { wordScope } : {}) };
   activeKey = snapshotKey(item.id, mode, sectionValue, passageValue, mode === 'word' ? wordScope : null);
@@ -625,7 +701,7 @@ function render() {
     updateCurrentWordTranslationStatus(item, word[0], language.value);
   } else {
     const translation = item.translations?.[language.value] || t('article.noTranslation');
-    exercise.innerHTML = `<div class="typing-stage article-stage" id="typing-stage"><div class="article-text reader" id="article-text"></div><div class="focus-veil" aria-hidden="true"><span id="focus-veil">${escapeHtml(t(paused ? 'hint.paused' : 'focus.click'))}</span></div><textarea id="typing" class="typing-overlay caret-input" aria-label="${escapeHtml(t('typing.article'))}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea></div><div id="article-translation" class="article-translation">${escapeHtml(translation)}</div><p id="article-word-translation" class="article-word-translation"></p><button class="btn-quiet translation-edit" id="edit-translation" type="button">${escapeHtml(t('translation.edit'))}</button>${publicIdOf(item) ? `<button class="btn-quiet" id="share-quote" type="button">${escapeHtml(t('quote.open'))}</button>` : ''}<aside class="figure-panel" id="figure-panel" aria-label="${escapeHtml(t('figure.panel'))}" hidden></aside>`;
+    exercise.innerHTML = `<div class="typing-stage article-stage" id="typing-stage"><div class="article-text reader" id="article-text"></div><div class="focus-veil" aria-hidden="true"><span id="focus-veil">${escapeHtml(t(paused ? 'hint.paused' : 'focus.click'))}</span></div><textarea id="typing" class="typing-overlay caret-input" aria-label="${escapeHtml(t('typing.article'))}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea></div><div id="article-translation" class="article-translation">${escapeHtml(translation)}</div><button type="button" class="btn-quiet peek-all" id="peek-all" data-peek tabindex="-1" hidden>${escapeHtml(t('meaning.whole'))}<kbd>↓</kbd></button><p id="article-word-translation" class="article-word-translation"></p><button class="btn-quiet translation-edit" id="edit-translation" type="button">${escapeHtml(t('translation.edit'))}</button>${publicIdOf(item) ? `<button class="btn-quiet" id="share-quote" type="button">${escapeHtml(t('quote.open'))}</button>` : ''}<aside class="figure-panel" id="figure-panel" aria-label="${escapeHtml(t('figure.panel'))}" hidden></aside>`;
     shownFigure = undefined;
     $('figure-panel')?.addEventListener?.('click', onFigurePanel);
     $('share-quote')?.addEventListener?.('click', shareQuote);
@@ -640,8 +716,12 @@ function render() {
   $('typing').addEventListener('blur', () => { if (!finished) holdClock(); });
   $('typing').addEventListener('focus', event => { const field = event.target; field.setSelectionRange?.(field.value.length, field.value.length); keepCaretInView(); if (mode === 'article') paintArticleWord(sentenceAt(articleSentences, input.length)); });
   // In article mode the input is a small field at the caret, so clicking anywhere on the text focuses it.
-  $('typing').addEventListener('keydown', event => { if (event.key === 'ArrowUp' && mode === 'article' && !finished && !event.repeat && !event.isComposing && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); hearLine(); } });
-  $('typing-stage')?.addEventListener('click', event => { if (finished) return; if (event?.target?.closest?.('[data-hear]')) hearLine(); if (paused) return resumePractice(); if (document.documentElement?.dataset?.askKeys) $('typing').blur(); $('typing').focus({ preventScroll:true }); });
+  $('typing').addEventListener('keydown', event => { if (event.key === 'ArrowUp' && mode === 'article' && !finished && !event.repeat && !event.isComposing && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); hearLine(); }
+    else if (event.key === 'ArrowDown' && mode === 'article' && !finished && !event.isComposing && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); if (!event.repeat) peekMeaning(); } });
+  // A look at the translation does not take the reader away from the letter they are at.
+  exercise.querySelectorAll?.('.typing-stage,#peek-all').forEach(node => node.addEventListener('mousedown', event => { if (event.target.closest?.('[data-peek]')) event.preventDefault(); lookup.press(event); }));
+  $('peek-all')?.addEventListener('click', () => { peekMeaning(); $('typing').focus({ preventScroll:true }); });
+  $('typing-stage')?.addEventListener('click', event => { if (finished) return lookup.close(); if (event?.target?.closest?.('[data-hear]')) hearLine(); if (event?.target?.closest?.('[data-peek]')) peekMeaning(); if (paused) return resumePractice(); if (mode === 'article' && lookup.click(event)) return; if (document.documentElement?.dataset?.askKeys) $('typing').blur(); $('typing').focus({ preventScroll:true }); });
   $('typing').addEventListener('input', () => askKeys(false));
 }
 async function prepareTranslation() {
@@ -791,7 +871,7 @@ function sentenceHtml(index, current) {
   // The space after a sentence is typed too: the caret waits on it, and a skipped one shows as a mistake.
   const waiting = input.length === gap, skipped = input.length > gap && !/\s/.test(input[gap]);
   const space = sentence.length === body.length ? '' : waiting || skipped ? `<span class="sep${skipped ? ' incorrect' : ''}${waiting ? ' cursor' : ''}"> </span>` : ' ';
-  if (index > current) return `<span class="s up">${richText(body, articleFormulas)}</span>${space}`;
+  if (index > current) return `<span class="s up" data-s="${index}">${richText(body, articleFormulas)}</span>${space}`;
   // Typed sentences stay plain text except for mistakes; only the current sentence is drawn per character.
   let html = '', position = sentenceStarts[index];
   const target = index === current ? night.target(body) : '', asked = target ? cutOut(body, target)[0].length + sentenceStarts[index] : -1;
@@ -801,23 +881,35 @@ function sentenceHtml(index, current) {
     html += index === current || wrong ? `<span class="${typed ? (wrong && !isFormula(char) ? 'incorrect' : 'correct') : ''}${here ? ' cursor' : ''}${asked >= 0 && position >= asked && position < asked + target.length ? ' target' : ''}">${shown}</span>` : shown;
     position += char.length;
   }
-  return `<span class="s ${index === current ? 'current-sentence' : 'done-sentence'}${margin.look(index)}">${html}</span>${margin.dot(index)}${space}`;
+  return `<span class="s ${index === current ? 'current-sentence' : 'done-sentence'}${margin.look(index)}" data-s="${index}">${html}</span>${margin.dot(index)}${space}`;
 }
 // Show the current sentence and its translation as the reader advances.
 // The sentence being typed, said aloud.
 let heardLine = '';
 function hearLine(piece = sentenceAt(articleSentences, input.length)) { heardLine = piece.text; atmosphere.hear(plainText(piece.text, articleFormulas)); }
+// Hidden translations are looked behind with a key or a tap, and hidden again with the same key.
+const sentenceDone = piece => input.length >= piece.start + piece.text.length;
+function peekMeaning() {
+  const piece = sentenceAt(articleSentences, input.length), translated = sentenceTranslations?.[piece.index];
+  if (translated ? !veil.peek(piece.index, sentenceDone(piece)) : sentenceTranslations?.some(Boolean) || !veil.peekWhole()) return;
+  paintArticle(); if (translated && veil.seen(piece.index)) sayQuietly(translated);
+}
+// Told to a screen reader only: on the page it is there to be seen.
+function sayQuietly(text) { const node = $('reader-said'); if (node) node.textContent = plainText(text, articleFormulas); }
+// Whoever first finds a translation hidden is told where that is set.
+function tellMeaning() { if (atmosphere.reading() && !finished && mode === 'article' && atmosphere.meaning(levelOf(lesson())) !== 'always' && sentenceTranslations?.some(Boolean) && atmosphere.tell()) announce(t('meaning.told'), 9000); }
 function paintArticle() {
   margin.at(input.length);
   const piece = sentenceAt(articleSentences, input.length);
-  const translated = sentenceTranslations?.[piece.index];
+  const translated = sentenceTranslations?.[piece.index], done = sentenceDone(piece); atmosphere.level(levelOf(lesson()));
   // The sentences on either side are there to be read, so the text is a page of a book and not one line at a time.
-  const near = (from, to) => { const list = []; for (let i = Math.max(0, from); i <= Math.min(to, articleSentences.length - 1); i++) list.push(sentenceHtml(i, piece.index)); return list.join(''); }, whole = atmosphere.around(), before = whole ? near(piece.index - 2, piece.index - 1) : '', after = whole ? near(piece.index + 1, piece.index + 3) : '';
-  $('article-text').innerHTML = `${before && `<p class="beside before" lang="en">${before}</p>`}<section class="para current"><p class="en">${sentenceHtml(piece.index, piece.index)}</p>${translated ? `<p class="tr"><span class="now">${richText(translated, articleFormulas)}</span></p>` : ''}<button type="button" class="hear needs-voice" data-hear tabindex="-1" title="${escapeHtml(t('hear.key'))}" aria-label="${escapeHtml(t('hear.line'))}">${picture('hear')}</button></section>${after && `<p class="beside after" lang="en">${after}</p>`}`;
+  const near = (from, to) => { const list = []; for (let i = Math.max(0, from); i <= Math.min(to, articleSentences.length - 1); i++) list.push(sentenceHtml(i, piece.index)); return list.join(''); }, whole = atmosphere.around(), parting = !piece.index && veil.parting(), before = !whole ? '' : parting ? `<span class="s done-sentence">${richText(parting.text, articleFormulas)}</span>` : near(piece.index - 2, piece.index - 1), past = veil.past(parting ? parting.translation : sentenceTranslations?.[piece.index - 1], piece.index - 1, !whole), after = whole ? near(piece.index + 1, piece.index + 3) : '';
+  $('article-text').innerHTML = `${before && `<p class="beside before" lang="en">${before}</p>`}${past}<section class="para current"><p class="en">${sentenceHtml(piece.index, piece.index)}</p>${veil.now(translated, piece.index, done)}<button type="button" class="hear needs-voice" data-hear tabindex="-1" title="${escapeHtml(t('hear.key'))}" aria-label="${escapeHtml(t('hear.line'))}">${picture('hear')}</button></section>${after && `<p class="beside after" lang="en">${after}</p>`}`;
   if (atmosphere.aloud() && !finished && !paused && currentView === 'practice' && heardLine !== piece.text) hearLine(piece);
   paintFigure(piece.start + piece.text.length);
-  const all = $('article-translation');
-  all.hidden = Boolean(sentenceTranslations?.some(Boolean)) || !all.textContent;
+  const all = $('article-translation'), none = Boolean(sentenceTranslations?.some(Boolean)) || !all.textContent, veiled = !none && Boolean(lesson().translations?.[language.value]) && !veil.whole();
+  all.hidden = none || veiled; if ($('peek-all')) $('peek-all').hidden = !veiled;
+  tellMeaning(); lookup.painted();
   paintArticleWord(piece);
   // A text read sentence by sentence already shows "第 3／48 句" under its title.
   const counted = readerPlaceOf(readerPart())?.unit === 'sentence';
@@ -968,7 +1060,9 @@ function onArticle(e) {
   if (input.length > previousInput.length && sentenceAt(articleSentences, input.length).index > sentenceAt(articleSentences, previousInput.length).index) atmosphere.sentence();
   paintArticle(); updateMetrics();
   const piece = sentenceAt(articleSentences, previousInput.length), ended = input.length >= articleText.length;
+  if (atmosphere.meaning(levelOf(lesson())) === 'after' && sentenceDone(piece) && previousInput.length < piece.start + piece.text.length && sentenceTranslations?.[piece.index]) sayQuietly(sentenceTranslations[piece.index]);
   night.typed(piece, previousInput.length, input.length, ended);
+  if (input.length && meet.open) meet.close(); prepareMeeting();
   if (ended) completeArticle(); else scheduleProgress();
 }
 // Daily practice counts what this run added since it was last counted: a run stopped early can be continued.
@@ -1006,6 +1100,11 @@ function tellNews() {
   atmosphere.present(); announce(waitingNews.splice(0).join('\n'), 4200);
 }
 globalThis.document?.addEventListener?.('visibilitychange', tellNews);
+// The last sentence has no next one to stay beside while its translation is read.
+function lastSentence() {
+  const index = articleSentences.length - 1, translation = mode === 'article' && atmosphere.meaning(levelOf(lesson())) !== 'always' && veil.seen(index, true) && sentenceTranslations?.[index];
+  return translation ? { text:articleSentences[index].trim(), translation } : null;
+}
 // An early finish scores only what was typed and keeps the place, so practice can continue from it.
 function finish(early = false, carryOn = null) {
   atmosphere.hush();
@@ -1037,16 +1136,21 @@ function finish(early = false, carryOn = null) {
     const counts = typedCounts(articleText, input, autoSeparators), place = readerPlace();
     session.pieces++; session.correct += counts.correct; session.total += counts.total; session.time += time;
     wrongWords.forEach(word => session.wrong.add(word));
-    keepSession = true;
+    keepSession = true; const last = lastSentence(), section = $('section-mode').value; readSince += `${articleText}\n\n`;
     try { carryOn.run(); } finally { keepSession = false; }
+    if (last) { veil.part(last.text, last.translation); paintArticle(); }
     announce(t('reading.done', { place, wpm:resultStats.wpm, accuracy:resultStats.accuracy }));
     atmosphere.finished();
     renderHistory();
+    // A chapter ends where its section does, not with each piece of it.
+    if ($('section-mode').value !== section) { const text = readSince; readSince = ''; void meetBetween(text); }
     if (paused) resumePractice(); else $('typing')?.focus();
     updateMetrics(); spare = !/^\s/.test(articleText.slice(input.length));
     return;
   }
-  const wordCount = currentWords().length, practicedText = articleText;
+  const wordCount = currentWords().length, practicedText = articleText, last = early ? null : lastSentence();
+  // Only sentences read to their end are asked about.
+  const meeting = mode === 'article' ? toMeet(readSince + articleSentences.filter((text, i) => sentenceStarts[i] + text.trimEnd().length <= input.length).join('')) : [];
   const multi = mode === 'article' && session.pieces > 0;
   const counts = mode === 'article' ? typedCounts(early ? articleText.slice(0, input.length) : articleText, input, autoSeparators) : null;
   const totalTime = multi ? session.time + time : time;
@@ -1055,7 +1159,7 @@ function finish(early = false, carryOn = null) {
   const texts = session.pieces + (input.length ? 1 : 0);
   // From the end back, a few words of what was read that say something, with what they mean.
   // The words chosen for this lesson come first.
-  const worth = [], fresh = word => !missed.has(word) && !worth.includes(word) && !notebook.some(entry => entry.word === word);
+  const worth = [], away = putAway(), fresh = word => !away.has(word) && !missed.has(word) && !worth.includes(word) && !notebook.some(entry => entry.word === word);
   if (mode === 'article') {
     const typed = articleText.slice(0, early ? input.length : articleText.length), chosenWords = new Set((lesson().words || []).map(([word]) => word.toLowerCase())); worth.push(...practicedArticleWords(articleText, typed.length).filter(word => chosenWords.has(word) && fresh(word)));
     for (const piece of splitSentences(typed).slice(-40).reverse()) worth.push(...targetWords(piece, { title:lesson().title }).filter(word => fresh(word) && wordMeaning(word)).slice(0, 2));
@@ -1093,7 +1197,7 @@ function finish(early = false, carryOn = null) {
     const mistyped = slipped.length ? `<div class="mistyped"><span>${escapeHtml(t('result.mistyped'))}</span>${slipped.map(mode === 'article' ? pick : word => `<b>${escapeHtml(word)}</b>`).join('')}</div>` : '';
     const review = mode === 'article' ? `<section class="review-words" id="result-words" style="--i:4">${rounds}<div class="review-head"><h2>${escapeHtml(t('result.pickTitle'))}</h2><span class="count" id="pick-count"></span></div><p>${escapeHtml(t('result.pickHelp'))} ${escapeHtml(t('result.keyboardHelp'))}</p>${worthy}${mistyped}<p class="review-text" id="review-text">${tokens}</p><button type="button" class="btn primary float-add" id="save-selected-words" hidden>${escapeHtml(t('result.pickAdd'))}</button><p id="selection-message" class="message" role="status"></p></section>` : rounds ? `<section class="review-words" id="result-words" style="--i:4">${mistyped}${rounds}</section>` : '';
     const down = review ? `<button type="button" class="result-down" id="result-down"><span aria-hidden="true">▼</span> ${escapeHtml(missed.size ? `${t('result.mistyped')} ${missed.size}` : t(mode === 'article' ? 'result.pickTitle' : 'nav.notebook'))}</button>` : '';
-    result.innerHTML = `<div class="result-first"><div class="result-head" style="--i:0"><h2 class="result-title">${escapeHtml(t(early ? 'result.stopped' : 'result.title'))}</h2><span class="result-goal${met && !early ? ' met' : ''}">${escapeHtml(goal)}</span></div><div class="stats" style="--i:1">${stats.map(([label, value], index) => `<div><strong${index === 0 ? ' class="headline" id="result-wpm"' : ''}>${value}</strong><span>${escapeHtml(label)}</span></div>`).join('')}</div><p class="result-comparison" style="--i:2">${escapeHtml(compare)}</p><div class="result-actions" style="--i:3">${buttons[0]}<span class="signs">${buttons.slice(1).join('')}</span></div>${down}</div>${review}`;
+    result.innerHTML = `<div class="result-first${mode === 'article' ? ' read' : ''}"><div class="result-head" style="--i:0"><h2 class="result-title">${escapeHtml(t(early ? 'result.stopped' : 'result.title'))}</h2><span class="result-goal${met && !early ? ' met' : ''}">${escapeHtml(goal)}</span></div>${meeting.length ? '<section class="meet" id="result-meet" hidden></section>' : ''}<div class="stats" style="--i:1">${stats.map(([label, value], index) => `<div><strong${index === 0 ? ' class="headline" id="result-wpm"' : ''}>${value}</strong><span>${escapeHtml(label)}</span></div>`).join('')}</div>${last ? `<p class="result-last" style="--i:2"><span class="sr-only">${escapeHtml(t('meaning.last'))}</span><q lang="en">${richText(last.text, articleFormulas)}</q><span>${richText(last.translation, articleFormulas)}</span></p>` : ''}<p class="result-comparison" style="--i:2">${escapeHtml(compare)}</p><div class="result-actions" style="--i:3">${buttons[0]}<span class="signs">${buttons.slice(1).join('')}</span></div>${down}</div>${review}`;
     $('result-down')?.addEventListener('click', () => $('result-words')?.scrollIntoView({ block:'start', behavior:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
     $('progress').textContent = t(early ? 'result.stopped' : 'progress.done');
     const forward = () => { if (!saveProgress()) return; if (mode === 'word') setMode('article'); else continueArticle(); };
@@ -1130,6 +1234,7 @@ function finish(early = false, carryOn = null) {
       selection.removeAllRanges?.(); $('save-selected-words').hidden = true;
       markPicked(additions);
     });
+    void meetAtEnd(meeting);
     markPicked();
     countUp($('result-wpm'), mode === 'word' ? wordWpm : shown.wpm);
   };
@@ -1300,7 +1405,7 @@ exercise.addEventListener('click', event => {
     openTranslationEditor(sentence, sentenceTranslations?.[position] || translationService.get(sentence, language.value) || '', value => {
       const ok = translationService.set(sentence, language.value, value);
       sentenceTranslations = articleSentences.map((s, i) => i === position ? value : (sentenceTranslations?.[i] || translationService.get(s.trim(), language.value)));
-      paintArticle(); setHint(ok ? 'translation.saved' : 'result.pickStorage');
+      veil.show(position); paintArticle(); setHint(ok ? 'translation.saved' : 'result.pickStorage');
     });
     return;
   }
@@ -1453,13 +1558,14 @@ function renderNotebook() {
     const date = next ? new Intl.DateTimeFormat(dateLocale[language.value], {dateStyle:'medium', timeStyle:'short'}).format(new Date(next)) : '';
     $('notebook-review-note').textContent = [t('notebook.reviewHelp'), ...(date ? [t('notebook.reviewNext', {date})] : [])].join(' ');
   }
+  const away = word => Boolean(notebook.find(entry => entry.word === word)?.known);
   const mark = (sentence, word) => escapeHtml(sentence).replace(new RegExp(`(^|[^A-Za-z&#;])(${escapeHtml(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?![A-Za-z])`, 'gi'), '$1<mark>$2</mark>');
-  list.innerHTML = item ? item.words.map(([word]) => {
+  list.innerHTML = item ? [...new Set([...item.words.map(([word]) => word), ...notebook.map(entry => entry.word)])].filter(word => notebook.some(note => note.word === word)).sort((a, b) => away(a) - away(b)).map(word => {
     const entry = notebook.find(note => note.word === word), example = entry.sentences.at(-1);
     const meta = [example?.source ? t('notebook.from', { title:example.source }) : '', t('notebook.stats', { p:entry.practiced, m:entry.missed })].filter(Boolean).join(' · ');
-    const due = !Number.isFinite(entry.reviewDue) || entry.reviewDue <= Date.now();
-    const review = due ? t('notebook.dueNow') : t('notebook.dueOn', {date:new Intl.DateTimeFormat(dateLocale[language.value], {dateStyle:'medium', timeStyle:'short'}).format(new Date(entry.reviewDue))});
-    return `<li><div class="note-word"><strong>${escapeHtml(word)}</strong><button type="button" class="hear needs-voice" data-hear-word="${escapeHtml(word)}" aria-label="${escapeHtml(t('hear.word', { word }))}" title="${escapeHtml(t('hear.word', { word }))}">${picture('hear')}</button><span>${escapeHtml(entry.translations[language.value] || '—')}</span><button type="button" class="btn-quiet" data-edit-note="${escapeHtml(word)}" aria-label="${escapeHtml(t('notebook.edit', { word }))}">${escapeHtml(t('translation.edit'))}</button></div><div class="note-body">${example ? `<p class="note-sentence">${mark(example.text, word)}</p>` : ''}<span class="note-meta">${escapeHtml(meta)}</span><span class="note-review" data-review-word="${escapeHtml(word)}" data-review-state="${due ? 'due' : 'scheduled'}">${escapeHtml(review)}</span></div><button type="button" class="btn-quiet note-remove" data-remove-note="${escapeHtml(word)}" aria-label="${escapeHtml(t('notebook.remove', { word }))}">×</button></li>`;
+    const next = nextReviewTime([entry]), due = !entry.known && next === null;
+    const review = entry.known ? t('notebook.away') : due ? t('notebook.dueNow') : t('notebook.dueOn', {date:new Intl.DateTimeFormat(dateLocale[language.value], {dateStyle:'medium', timeStyle:'short'}).format(new Date(next))});
+    return `<li><div class="note-word"><strong>${escapeHtml(word)}</strong><button type="button" class="hear needs-voice" data-hear-word="${escapeHtml(word)}" aria-label="${escapeHtml(t('hear.word', { word }))}" title="${escapeHtml(t('hear.word', { word }))}">${picture('hear')}</button><span>${escapeHtml(entry.translations[language.value] || '—')}</span><button type="button" class="btn-quiet" data-edit-note="${escapeHtml(word)}" aria-label="${escapeHtml(t('notebook.edit', { word }))}">${escapeHtml(t('translation.edit'))}</button></div><div class="note-body">${example ? `<p class="note-sentence">${mark(example.text, word)}</p>` : ''}<span class="note-meta">${escapeHtml(meta)}</span><span class="note-review" data-review-word="${escapeHtml(word)}" data-review-state="${entry.known ? 'known' : due ? 'due' : 'scheduled'}">${escapeHtml(review)}</span> <button type="button" class="note-known" data-known-note="${escapeHtml(word)}">${escapeHtml(t(entry.known ? 'notebook.back' : 'notebook.known'))}</button></div><button type="button" class="btn-quiet note-remove" data-remove-note="${escapeHtml(word)}" aria-label="${escapeHtml(t('notebook.remove', { word }))}">×</button></li>`;
   }).join('') : `<li class="notebook-empty"><strong>${escapeHtml(t('notebook.empty'))}</strong><span>${escapeHtml(t('notebook.emptyNote'))}</span><button type="button" class="btn primary" data-go-read>${escapeHtml(t('board.go'))}</button></li>`;
   if (item) fillWordTranslations(item);
 }
@@ -1467,6 +1573,8 @@ let removedNotebookEntry = null;
 $('notebook-list')?.addEventListener('click', function act(event) {
   const said = event.target.closest?.('[data-hear-word]')?.dataset.hearWord; if (said) { atmosphere.hear(said, .8); return; }
   if (event.target.closest?.('[data-go-read]')) { readOn(); return; }
+  const knownNote = event.target.dataset?.knownNote;
+  if (knownNote) { notebook = setKnown(notebook, knownNote, !notebook.find(entry => entry.word === knownNote)?.known); storeNotebook(); [...$('notebook-list').querySelectorAll('[data-known-note]')].find(node => node.dataset.knownNote === knownNote)?.focus({ preventScroll:true }); return; }
   const edit = event.target.dataset?.editNote;
   if (edit) { editWordTranslation(edit, notebook.find(entry => entry.word === edit)?.translations?.[language.value] || ''); return; }
   const word = event.target.dataset?.removeNote;
@@ -1522,11 +1630,27 @@ function practiceNotebook(practiceMode, onlyDue = false) {
 }
 $('notebook-words')?.addEventListener('click', () => practiceNotebook('word'));
 $('notebook-sentences')?.addEventListener('click', () => practiceNotebook('article'));
+// The cards of a review, in a window of their own. True when they were left before the end.
+function meetFirst(questions, more) {
+  const dialog = $('meet-dialog');
+  return new Promise(resolve => {
+    let gone = true; dialog.addEventListener('close', () => { meet.close(); resolve(gone); }, { once:true });
+    dialog.showModal(); meet.start($('meet-review'), questions, { modal:true, more, speak:text => { $('meet-said').textContent = text; }, finished:left => { gone = Boolean(left); dialog.close(); } });
+  });
+}
 // Words are reviewed from memory. Those without a meaning to ask by can only be typed.
 async function reviewDue(button, message, closed) {
   const from = currentView, note = $(message); if (button.getAttribute?.('aria-busy') === 'true') return;
   button.setAttribute?.('aria-busy', 'true'); if (note) note.textContent = t('hint.translating');
-  const asked = await night.review(dueWords(notebook), closed, () => currentView === from);
+  // A word never yet recognised is asked by its meaning first, and spelled from memory another day. One that no choices can be
+  // found for is spelled at once.
+  const due = dueWords(notebook), first = due.filter(toRecognise).slice(0, 12), here = () => currentView === from;
+  const questions = $('meet-dialog')?.showModal ? await questionsFor(first.map(({ word, sentences }) => ({ word, sentence:sentences.findLast(item => wholeWordOffset(item.text, word) >= 0)?.text || word })), first.length) : [];
+  const rest = due.filter(entry => !toRecognise(entry) || first.includes(entry) && !questions.some(one => one.word === entry.word));
+  if (questions.length && here() && !document.querySelector('dialog[open]')) {
+    button.removeAttribute?.('aria-busy'); if (note) note.textContent = ''; const gone = await meetFirst(questions, rest.length > 0); if (gone || !rest.length || !here()) { closed?.(); return; }
+  }
+  const asked = await night.review(rest, closed, here);
   button.removeAttribute?.('aria-busy'); if (note) note.textContent = '';
   // The reader may have gone to another page while the meanings came.
   if (!asked && currentView === from) practiceNotebook('word', true);
@@ -3143,7 +3267,7 @@ if ($('lesson-chooser')) {
   lessonPreview.open(Number(lessonSelect.value), false, false);
 }
 // The scene and its sound follow the reader itself, however it is opened or left.
-function syncReading() { if ($('view-practice')?.hidden !== false) atmosphere.dawn(); atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); if (atmosphere.reading()) night.enter(); else { atmosphere.hush(); home.light(); } home.changed(); }
+function syncReading() { if ($('view-practice')?.hidden !== false) atmosphere.dawn(); atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); if (atmosphere.reading()) { night.enter(); tellMeaning(); } else { atmosphere.hush(); home.light(); } home.changed(); }
 if (globalThis.MutationObserver) {
   const observer = new MutationObserver(syncReading);
   for (const id of ['view-practice', 'lesson-chooser']) if ($(id)) observer.observe($(id), { attributes:true, attributeFilter:['hidden'] });

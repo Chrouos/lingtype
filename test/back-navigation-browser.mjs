@@ -55,7 +55,7 @@ try {
   if (drawn) { await fresh(); await press('[data-thing="balloon"]', 500); await press('[data-thing="ground:cafe"]', 200); await back(200); await wait(() => document.querySelector('[data-thing="shelf"]') && document.getElementById('nav-world').hidden, 'home from the flight'); await shows('world', 0, 'turned back'); await left('and then out'); }
 
   // A round of words is closed at once, and keeps what was remembered.
-  await page.goto(base, { settleMs:500 }); await page.eval(() => localStorage.setItem('lingtype-notebook', JSON.stringify(['harbour', 'lantern'].map(word => ({ word, sentences:[{ text:`The ${word} is old.`, source:'' }], translations:{ zh:'意思' }, added:1, practiced:0, missed:0, reviewDue:Date.now() - 1000 })))));
+  await page.goto(base, { settleMs:500 }); await page.eval(() => localStorage.setItem('lingtype-notebook', JSON.stringify(['harbour', 'lantern'].map(word => ({ word, sentences:[{ text:`The ${word} is old.`, source:'' }], translations:{ zh:'意思' }, added:1, practiced:0, missed:0, recognised:1, reviewDue:Date.now() - 1000 })))));
   await fresh(); await wait(() => /2/.test(document.querySelector('[data-thing="fire"]')?.textContent), 'words are due'); await press('[data-thing="fire"]', 100); await wait(() => document.getElementById('recall-dialog').open && history.state.at === 1, 'a round'); await pause(500); await type('harbour'); await pause(200); await back(); assert.deepEqual(await windows(), []); await shows('world', 0, 'the round is over');
   assert.deepEqual(await page.eval(() => JSON.parse(localStorage.getItem('lingtype-notebook')).map(entry => entry.reviewDue > Date.now())), [true, false], 'what was remembered is written down, the rest is asked again'); await left('from the round and out');
 

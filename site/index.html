@@ -119,6 +119,8 @@
                 <h2 data-i18n="mood.scene">場景</h2>
                 <div class="mood-scenes" role="group" data-i18n-aria="mood.scene" aria-label="場景"><button type="button" data-mood="scene" data-value="house" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.house">夜讀小屋</span></button><button type="button" data-mood="scene" data-value="train" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.train">讀書列車</span></button><button type="button" data-mood="scene" data-value="paper" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.paper">素紙</span></button></div>
                 <label class="mood-volume"><span data-i18n="mood.sceneVolume">環境音量</span><input type="range" min="0" max="100" step="5" data-volume="sceneVolume"></label>
+                <h2 data-i18n="mood.meaning">譯文</h2>
+                <div class="mood-keys" role="group" data-i18n-aria="mood.meaning" aria-label="譯文"><button type="button" data-mood="meaning" data-value="always" aria-pressed="false" data-i18n="mood.meaning.always">一直顯示</button><button type="button" data-mood="meaning" data-value="after" aria-pressed="false" data-i18n="mood.meaning.after">打完再看</button><button type="button" data-mood="meaning" data-value="ask" aria-pressed="false" data-i18n="mood.meaning.ask">想看才看</button></div>
                 <h2 data-i18n="mood.keys">打字音</h2>
                 <div class="mood-keys" role="group" data-i18n-aria="mood.keys" aria-label="打字音"><button type="button" data-mood="keys" data-value="soft" aria-pressed="false"><span data-i18n="mood.keys.soft">柔軸鍵盤</span></button><button type="button" data-mood="keys" data-value="typewriter" aria-pressed="false"><span data-i18n="mood.keys.typewriter">打字機</span></button><button type="button" data-mood="keys" data-value="bubble" aria-pressed="false"><span data-i18n="mood.keys.bubble">泡泡</span></button><button type="button" data-mood="keys" data-value="music" aria-pressed="false"><span data-i18n="mood.keys.music">音樂盒</span></button><button type="button" data-mood="keys" data-value="off" aria-pressed="false"><span data-i18n="mood.keys.off">關閉</span></button></div>
                 <label class="mood-volume"><span data-i18n="mood.keyVolume">打字音量</span><input type="range" min="0" max="100" step="5" data-volume="keyVolume"></label>
@@ -156,6 +158,7 @@
         </div>
       </div>
       <div class="practice" id="practice"><div id="exercise"></div><section id="margin" class="margin" data-i18n-aria="margin.title" aria-label="頁邊記號" hidden></section><div id="result" hidden></div>
+        <p id="reader-said" class="sr-only" role="status"></p>
         <p id="reading-friends" class="reading-friends" role="status" hidden></p>
       </div>
     </section>
@@ -314,6 +317,8 @@
     <div class="recall-foot"><button id="recall-submit" class="btn primary" type="submit"><span data-i18n="night.check">確認</span><kbd>Enter</kbd></button><button id="recall-hint" class="btn" type="button"><span data-i18n="night.hint">給點提示</span><kbd>Tab</kbd></button><button id="recall-skip" class="btn-quiet" type="button"></button></div>
   </form>
 </dialog>
+<section id="meet-float" class="meet meet-float" hidden></section>
+<dialog id="meet-dialog" class="recall meet-dialog" data-i18n-aria="meet.title" aria-label="這個字是什麼意思？"><section id="meet-review" class="meet" tabindex="-1"></section><p id="meet-said" class="sr-only" role="status"></p></dialog>
 <p id="session-toast" class="toast" role="status" hidden></p>
 <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-heading" aria-describedby="share-lead">
   <form id="public-share-form" class="form">

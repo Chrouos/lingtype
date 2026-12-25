@@ -143,3 +143,5 @@ export function glossed(title, word, language) {
   if (!read.has(title)) read.set(title, new Map(books[title].trim().split('\n').map(line => { const [name, zh, ja, ko] = line.split('|'); return [name, { zh, ja, ko }]; })));
   return read.get(title).get(word)?.[language] || '';
 }
+// Every word explained by hand, with its three meanings.
+export const glossedWords = () => Object.values(books).flatMap(book => book.trim().split('\n').map(line => line.split('|')));

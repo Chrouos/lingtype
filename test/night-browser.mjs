@@ -43,9 +43,17 @@ try {
   assert.equal(entry.sentences[0].text, read[0].text);
 
   // The next one is remembered without help.
+  await page.eval(() => {
+    const dialog = document.getElementById('recall-dialog'), field = document.getElementById('recall-answer'); let last;
+    const press = () => { const event = new InputEvent('beforeinput', { data:'a', inputType:'insertText', cancelable:true, bubbles:true }), now = performance.now(); field.dispatchEvent(event); window.spilled.push([event.defaultPrevented, now - last]); last = now; if (window.spilled.length < 9) setTimeout(press, 100); };
+    new MutationObserver((_, watch) => { if (!dialog.open) return; watch.disconnect(); window.spilled = []; last = performance.now(); press(); }).observe(dialog, { attributes:true, attributeFilter:['open'] });
+  });
   for (let i = 0; i < 6; i++) await sentence();
   asked = await until(value => value.open, 'another sentence comes back');
   const item = read.find(({ text, target }) => target && target !== 'recondite' && text.replace(target, '') === asked.line);
+  // Keys that come without a pause still belong to the book, however long that lasts; after one, the answer is heard.
+  for (let i = 0; i < 80 && await page.eval(() => (window.spilled?.length || 0) < 9); i++) await pause(80);
+  assert.deepEqual((await page.eval(() => window.spilled)).filter(([, gap]) => gap < 440).filter(([taken]) => !taken), [], 'kept out of the answer');
   assert.ok(item, asked.line); await pause(500); await type(item.target);
   await until(value => !value.open, 'the question closes');
   entry = (await notes()).find(value => value.word === item.target); assert.equal(entry.recalled, 1);
