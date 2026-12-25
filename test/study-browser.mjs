@@ -75,6 +75,10 @@ try {
   const box = await page.eval(() => { const { top, bottom, left, right } = document.getElementById('world-ring').getBoundingClientRect(); return { top, bottom, left, right, wide:document.getElementById('world-ring').scrollWidth - document.getElementById('world-ring').clientWidth }; });
   assert.ok(box.top > 0 && box.bottom <= 844 && box.left >= 0 && box.right <= 390 && box.wide <= 0, JSON.stringify(box));
   await click('[data-task="work"]'); await pause(700); assert.equal(mine(await place('sync', friend)).task, '', 'a second press takes it back');
+  // On its side the phone has no height for all of the panel: it scrolls under the head of the page, and closes.
+  await page.setViewport({ width:667, height:375, mobile:true }); await pause(500); await shot('phone-side');
+  assert.deepEqual(await page.eval(() => ['[data-task="work"]', '[data-status]', '[data-away]'].map(selector => { const node = [...document.querySelectorAll(`#world-ring :is(${selector})`)].at(-1); if (selector !== '[data-away]') node.scrollIntoView({ block:'nearest' }); const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)); })), [true, true, true], 'the first, the last and the way out can be pressed');
+  await page.setViewport({ width:390, height:844 });
   assert.deepEqual(page.consoleErrors, []);
 
   // A full room on a phone: no name lies over another. The map lists what does not fit, and a link leads straight here.

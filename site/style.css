@@ -1478,3 +1478,11 @@ span.xp{display:block;height:8px;padding:2px;background:#0c0918}span.xp i{displa
 }
 /* What waits at a board is told beside the sound, and what the world has to say above it. */
 @media(min-width:901px) and (max-width:1400px){:root[data-place="world"]:has(#talk:not([hidden])):has(#tables-call:not([hidden])) #home-message{bottom:80px}}
+/* A phone on its side: the panel ends under the head of the page and scrolls, with the button to close it in sight. */
+@media(max-height:520px){
+  :root:has(#world-ring:not([hidden],[data-thing="carried"])) :is(#carried,#focus-clock){display:none}
+  .world-ring:not([data-thing="carried"]){top:auto;max-height:calc(100dvh - 156px);gap:9px;padding-right:62px;overflow:hidden auto;overscroll-behavior:contain}
+  .world-ring:not([data-thing="carried"]) .ring-head{display:none}
+  .world-ring:not([data-thing="carried"]) .ring-name{position:static;justify-self:start;max-width:100%}
+  .world-ring:not([data-thing="carried"]) .ring-shut{position:sticky;top:0;right:auto;bottom:auto;order:-1;justify-self:end;margin:0 -48px -41px 0}
+}
