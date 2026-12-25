@@ -54,3 +54,5 @@
 @media(max-width:420px){.round-menu span{font-size:12px}}
 /* With the keyboard of a phone open, what is being read or written gets the room there is. */
 @media(max-width:700px){.round:has(input:focus){bottom:calc(14px + var(--keys,0px));max-height:calc(100dvh - 90px - var(--keys,0px))}.round:has(input:focus) :is(.round-head,.round-players,.round-talk),.round:has(.round-form input:focus) .round-acts{display:none}:root:has(#together input:focus) :is(.talk,.sound-toggle){opacity:0;pointer-events:none}.round-form{position:sticky;bottom:0;padding-top:6px;background:var(--night)}.round-mend .round-form{position:static;background:none}}
+/* On its side a phone has a few lines for the text: the panel takes what there is, and the gap to fill scrolls with the sentence instead of lying over it. */
+@media(max-height:520px){:root:has(:is(#together,#relay):not([hidden])) #carried{display:none}.round:not(:has(input:focus)){max-height:calc(100dvh - 156px)}.round-mend{position:static;box-shadow:none}}
