@@ -24,8 +24,9 @@ try {
   }
   await ann.wait(() => [...document.querySelectorAll('[data-thing^="walker:"]')].some(node => /Ben/.test(node.innerText)), 'sees Ben'); await ben.wait(() => [...document.querySelectorAll('[data-thing^="walker:"]')].some(node => /Ann/.test(node.innerText)), 'sees Ann');
   await ann.shot('1-street');
-  // The ground can be clicked, and the way there is walked.
-  const before = await find('Ben'); await ben.click(1000, 560); let went = 0; for (let i = 0; i < 24 && went <= 20; i++) { await pause(500); const now = await find('Ben'); went = Math.hypot(now.x - before.x, now.z - before.z); } assert.ok(went > 20, `Ben walked to where he clicked: ${went}`); await pause(1500);
+  // The ground can be clicked, and the way there is walked. Ann may be standing just there, and a click on her would be for her.
+  const hers = await ben.page.eval(() => { const box = [...document.querySelectorAll('[data-thing^="walker:"]')].find(node => /Ann/.test(node.innerText)).getBoundingClientRect(); return box.left + box.width / 2; });
+  const before = await find('Ben'); await ben.click(Math.abs(hers - 1000) < 120 ? 1240 : 1000, 560); let went = 0; for (let i = 0; i < 24 && went <= 20; i++) { await pause(500); const now = await find('Ben'); went = Math.hypot(now.x - before.x, now.z - before.z); } assert.ok(went > 20, `Ben walked to where he clicked: ${went}`); await pause(1500);
   // What is said is heard by whoever is near, and does not stay.
   await ann.say('Hello Ben'); await ann.wait(() => /Hello Ben/.test(document.querySelector('[data-thing="self"] .tag-said')?.textContent), 'her own words'); await ben.wait(() => /Hello Ben/.test(document.querySelector('[data-thing^="walker:"] .tag-said')?.textContent), 'hears Ann'); await ben.shot('2-hello');
   await ben.say('<b>Hi!</b>'); await ann.wait(() => document.querySelector('[data-thing^="walker:"] .tag-said')?.textContent === '<b>Hi!</b>', 'hears Ben, as text');
