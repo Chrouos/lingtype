@@ -31,7 +31,7 @@ import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
 import { createVeil } from './veil.mjs';
 import { createLookup } from './lookup.mjs';
-import { choicesFor, createMeet, MOST, wordsToMeet } from './meet.mjs';
+import { choicesFor, createMeet, kindOf, MOST, wordsToMeet } from './meet.mjs';
 import { createHome } from './home.mjs';
 import { createTables, tableOf } from './tables.mjs';
 import { createLeaves } from './leaves.mjs';
@@ -53,7 +53,8 @@ import { readCompanion, saveCompanion, feed, presents, goals, strokeOf } from '.
 import { boardHtml } from './board.mjs';
 import { createMarginPage, whereIs } from './margin-page.mjs';
 import { createTableBooks } from './together-books.mjs';
-import { levelOf } from './measure.mjs';
+import { levelNamed, levelOf } from './measure.mjs';
+import { leaveBook, readLeft } from './way.mjs';
 import { createBridge } from './bridge.mjs';
 import { readReading, noteReading, forgetReading, readingSections, partOffsets, readingSpan, bookProgress, nextUnread, readingChapters, chapterPlace, bookUnit } from './reading.mjs';
 
@@ -116,7 +117,8 @@ reportStorageError = () => {
 // Server and parser messages are written in Chinese; other languages get a translated summary.
 // The few values kept in Chinese with a book or a comment, in the reader's language.
 const localText = value => storedKey(value) ? t(storedKey(value)) : value;
-const localError = (message, key) => language.value === 'zh' && message ? message : t(key);
+// The server explains in Chinese; what a browser says of a lost connection ("Failed to fetch") is for nobody.
+const localError = (message, key) => language.value === 'zh' && /\p{Script=Han}/u.test(message) ? message : t(key);
 applyStatic(globalThis.document, language.value);
 mountIcons(globalThis.document);
 if (!editorLock.protected && $('lock-warning')) { $('lock-warning').textContent = t('lock.unsupported'); $('lock-warning').hidden = false; }
@@ -204,7 +206,8 @@ const home = createHome({ get:$, t:homeText, language:() => language.value, atmo
     // The stories of the house follow one another, so another game goes on where the last one stopped.
     const from = STORIES.indexOf(item.id), tales = STORIES.map((_, i) => lessons.find(one => one.id === STORIES[(Math.max(0, from) + i) % STORIES.length])).filter(Boolean).flatMap(one => fit(one.text || '').map(piece => ({ piece, title:one.title }))), line = from < 0 && own.length >= 6 ? own.map(piece => ({ piece, title:item.title })) : from < 0 ? [...own.map(piece => ({ piece, title:item.title })), ...tales] : tales;
     const at = line.length > 6 ? round * 6 % line.length : 0, part = [...line.slice(at), ...line.slice(0, at)].slice(0, 6); return { title:part[0]?.title || item.title, pieces:part.map(one => one.piece) }; }, firstBook() { const book = firstNight(); return book ? { id:book.id, spot:'all:0' } : null; }, together:readTogether,
-  seen:title => atmosphere.meaning(levelOf({ title })), meaning:async text => (await translationService.translate([text], language.value))[0] || '', // Typing in turns is reading too: the time of the game and one's own letters count for today.
+  // A game knows its book by the title alone; how hard that is stands in the text.
+  seen:title => atmosphere.meaning(levelNamed(title, lessons, shelf.books, shelf.path)), meaning:async text => (await translationService.translate([text], language.value))[0] || '', // Typing in turns is reading too: the time of the game and one's own letters count for today.
   // A page opened again is shown the same finished game, which has been counted already.
   relayed(id, letters, seconds) { try { if (storage?.getItem('lingtype-relay') === id) return; storage?.setItem('lingtype-relay', id); } catch { /* storage is off */ } const before = readCompanion(storage), ms = seconds * 1000; recordActivity(storage, { ms, chars:letters }); rewardTyping(before, letters, ms); reward('relay', id); },
   copy:text => copyText(text), tables:() => tables.open(), tablesName:() => tables.label(), turns:() => tables.waits,
@@ -264,7 +267,7 @@ async function questionsFor(words, most = MOST) {
   const code = language.value, missing = words.filter(({ word }) => !wordMeaning(word)).map(({ word }) => word);
   if (missing.length) await Promise.race([translationService.translate(missing, code).catch(() => []), new Promise(resolve => setTimeout(resolve, 4000))]);
   if (language.value !== code) return [];
-  const at = languageIndex(), pool = [...lessons.flatMap(item => item.words || []), ...glossedWords(), ...notebook.map(entry => [entry.word, entry.translations.zh, entry.translations.ja, entry.translations.ko])].filter(row => row?.[at]).map(row => ({ word:row[0].toLowerCase(), meaning:row[at] })), questions = [];
+  const at = languageIndex(), pool = [...lessons.flatMap(item => item.words || []), ...glossedWords(), ...notebook.map(entry => [entry.word, entry.translations.zh, entry.translations.ja, entry.translations.ko])].filter(row => row?.[at]).map(row => ({ word:row[0].toLowerCase(), meaning:row[at], kind:kindOf(row[0].toLowerCase(), row[at], code, row) })), questions = [];
   for (const { word, sentence } of words) {
     if (questions.length === most) break;
     const meaning = wordMeaning(word), known = [...pool.filter(one => one.word === word).map(one => one.meaning), translationService.get(word, code)], quiz = meaning && choicesFor(word, meaning, pool, code, { known });
@@ -1699,10 +1702,11 @@ function firstStory() {
 // The shelf holds only what was last searched for, so the book found before is remembered.
 let wholeBook = null;
 function nextBook() {
-  const reading = readReading(storage), open = book => { const own = lessons.find(item => item.publicId === book.id); return !own || nextUnread(own, reading[own.id]); };
+  const reading = readReading(storage), left = readLeft(storage), open = book => { const own = lessons.find(item => item.publicId === book.id); return own ? nextUnread(own, reading[own.id]) : !left[book.id]; };
   // First the short books that lead on to it, as far as this reader has not passed them.
+  // After those, the one with the fewest new words: not the most liked, which may be the hardest of all.
   const step = bridge.next(); if (step) return wholeBook = shelf.books.find(book => book.id === step.id) || step;
-  return wholeBook = shelf.books.find(book => book.title === 'The Wonderful Wizard of Oz' && open(book)) || shelf.books.find(book => !bridge.has(book.id) && open(book)) || (wholeBook && open(wholeBook) ? wholeBook : shelf.books.find(open)) || null;
+  return wholeBook = shelf.books.find(book => book.title === 'The Wonderful Wizard of Oz' && open(book)) || bridge.easiest(shelf.books.filter(book => !bridge.has(book.id) && open(book))) || (wholeBook && open(wholeBook) ? wholeBook : shelf.books.find(open)) || null;
 }
 // Where the chair leads a reader with no book open: a story, then a whole book, and without either the first story again.
 const nextTale = () => firstStory() || nextBook() || lessons.find(item => item.id === STORIES[0]);
@@ -1806,6 +1810,7 @@ async function deleteBook(item, button) {
     updateLessonOptions();
     const selected = lessons.findIndex(entry => entry.id === selectedId);
     lessonSelect.value = String(selected < 0 ? 0 : selected);
+    if (item.publicId) leaveBook(storage, item.publicId, nextUnread(item, readReading(storage)[item.id]) ? 'left' : 'read');
     forgetReading(storage, item.id); margin.forget(item.id);
     clearLessonSnapshots(storage, item.id);
     if (selectedId === item.id) { updateSections(); mode = 'word'; loadPractice(); }

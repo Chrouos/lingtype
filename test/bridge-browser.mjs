@@ -34,6 +34,13 @@ try {
   await press('ArrowRight'); assert.equal(await page.eval(() => document.querySelector('.check-count').textContent), '2／20'); await press('Escape');
   await wait(() => !document.getElementById('word-check').open, 'the check is left'); assert.deepEqual(await page.eval(() => [localStorage.getItem('lingtype-vocabulary'), document.activeElement.hasAttribute('data-word-check')]), [null, true]);
 
+  // A key held down answers one word only, and whoever knows even the made-up words is told nothing that is not so.
+  await press('Enter'); await wait(() => document.getElementById('word-check').open, 'the check once more');
+  for (const autoRepeat of [false, true, true]) await page.send('Input.dispatchKeyEvent', { type:'keyDown', key:'Enter', code:'Enter', windowsVirtualKeyCode:13, text:'\r', autoRepeat }); await page.send('Input.dispatchKeyEvent', { type:'keyUp', key:'Enter', code:'Enter' });
+  assert.equal(await page.eval(() => document.querySelector('.check-count').textContent), '2／20'); for (let i = 1; i < 20; i++) await press('ArrowRight');
+  await wait(() => document.querySelector('[data-check="again"]'), 'all known'); assert.match(await page.eval(() => document.getElementById('word-check').textContent), /估不出來/); assert.equal(await page.eval(() => localStorage.getItem('lingtype-vocabulary')), null); await picture('2-unsure');
+  await press('Enter'); await wait(() => document.querySelector('.check-count')?.textContent === '1／20', 'from the beginning'); await press('Escape'); await wait(() => !document.getElementById('word-check').open && document.activeElement.hasAttribute('data-word-check'), 'back on the button');
+
   // Done by keys alone: the easier half is known.
   await press('Enter'); await wait(() => document.getElementById('word-check').open, 'the check again');
   for (let i = 0; i < 20; i++) { const known = await page.eval(async () => { const { BANDS } = await import('./word-check.mjs'), word = document.getElementById('check-word').textContent; return BANDS.slice(0, 3).some(band => band.words.includes(word)); }); await press(known ? 'ArrowRight' : 'ArrowLeft'); }

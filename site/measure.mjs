@@ -9,6 +9,8 @@ export const START = 1000;
 const LONG = 60_000, SLICES = 12, SLICE = 5_000, OFTEN = 3;
 const ENDINGS = [['ies', 'y'], ['ied', 'y'], ['ily', 'y'], ['es', ''], ['s', ''], ['ed', 'e'], ['ed', ''], ['ing', 'e'], ['ing', ''], ['ly', '']];
 const NO_STEMS = new Set('she the her his him not but and for was are has had you all any its our who out off why how yet nor mine this that then than what when with some'.split(' '));
+// Everybody knows a cry, and no list of words has one.
+const CRIES = new Set('oh ah ha ho ow eh hm um uh er aha hey wow ok okay'.split(' '));
 const places = new Map(ranked.split(' ').map((word, i) => [word, i + 1])), irregular = new Map(forms.split(' ').map(pair => pair.split(':')));
 
 function bases(word) {
@@ -24,7 +26,7 @@ function bases(word) {
 const ranks = new Map();
 // The place of a word's family from 1, or 0 when it is not among the commonest.
 export function rank(word) {
-  if (word.length === 1 || word.endsWith("n't")) return 1;
+  if (word.length === 1 || CRIES.has(word) || word.endsWith("n't")) return 1;
   word = word.split("'")[0];
   if (!ranks.has(word)) { const form = [word, irregular.get(word), ...bases(word)].find(form => places.has(form)); if (ranks.size > 50_000) ranks.clear(); ranks.set(word, form ? places.get(form) : 0); }
   return ranks.get(word);
@@ -71,12 +73,16 @@ export function levelOf(item) {
   if (!item || item.notebook) return 0;
   let fresh, sentence;
   // In a text shorter than a hundred words, a single new word is not yet a hard text.
-  if (typeof item.text === 'string') { const found = counted(item); if (!found.words) return 0; fresh = inHundred(found, family => family <= 1000) * Math.min(1, found.words / 100); sentence = found.sentence; }
+  // Of a few lines somebody has put in themselves nothing is said: they may be anything.
+  if (typeof item.text === 'string') { const found = counted(item); if (!found.words || item.custom && found.words < 100) return 0; fresh = inHundred(found, family => family <= 1000) * Math.min(1, found.words / 100); sentence = found.sentence; }
   else if (item.measure) { fresh = item.measure.new[2]; sentence = item.measure.sentence; }
   else return 0;
   const hard = fresh + Math.min(sentence, 30) / 3;
   return hard <= 9 ? 1 : hard <= 12.5 ? 2 : hard <= 18 ? 3 : hard <= 22 ? 4 : 5;
 }
+
+// The level of a book of which only the title is told, as a game of typing in turns does.
+export const levelNamed = (title, ...lists) => levelOf(lists.flat().find(item => item.title === title));
 
 // What this reader knows: the commonest `size` families, and whatever they have shown to know or not to know.
 // `notebook` is the word notebook, `words` those marked as known, `typed` the paragraphs read, each as its list of families.

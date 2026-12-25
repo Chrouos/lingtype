@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choicesFor, meaningsMeet, wordsToMeet } from '../site/meet.mjs';
+import { choicesFor, kindOf, meaningsMeet, wordsToMeet } from '../site/meet.mjs';
 import { glossedWords } from '../site/glossary.mjs';
 import { lessons } from '../site/data.mjs';
 import { addWord, dueWords, mayMeet, nextReviewTime, notebookLesson, readKnown, readNotebook, recordMeeting, recordRecall, saveKnown, setKnown, toRecognise, validKnown } from '../site/notebook.mjs';
 import { readBackup } from '../site/backup.mjs';
 
 const DAY = 86400000, rows = [...lessons.flatMap(item => item.words), ...glossedWords()], codes = ['zh', 'ja', 'ko'];
-const pool = code => rows.map(row => ({ word:row[0], meaning:row[codes.indexOf(code) + 1] }));
+const pool = code => rows.map(row => ({ word:row[0], meaning:row[codes.indexOf(code) + 1], kind:kindOf(row[0], row[codes.indexOf(code) + 1], code, row) })), bare = text => text.replace(/ ?[（(].*[)）]$/, '');
 
 test('meanings written with the same signs are never offered together', () => {
   assert.equal(meaningsMeet('承認', '認為', 'zh'), true); assert.equal(meaningsMeet('奇特的', '明亮的', 'zh'), false); assert.equal(meaningsMeet('草原（大片）', '大草原', 'zh'), true);
@@ -16,9 +16,17 @@ test('meanings written with the same signs are never offered together', () => {
 test('every glossed word has one right meaning among three or four, in each language', () => {
   for (const code of codes) for (const { word, meaning } of pool(code)) {
     const quiz = choicesFor(word, meaning, pool(code), code); assert.ok(quiz, `${code} ${word}`);
-    assert.ok(quiz.choices.length >= 3 && quiz.choices.length <= 4); assert.equal(quiz.choices[quiz.answer], meaning); assert.equal(new Set(quiz.choices).size, quiz.choices.length);
+    assert.ok(quiz.choices.length >= 3 && quiz.choices.length <= 4); assert.equal(quiz.choices[quiz.answer], bare(meaning)); assert.ok(quiz.choices.every(one => !/[()（）]/.test(one)), `a note would tell: ${quiz.choices}`); assert.equal(new Set(quiz.choices).size, quiz.choices.length);
     quiz.choices.forEach((one, i) => quiz.choices.forEach((two, j) => { if (i < j) assert.equal(meaningsMeet(one, two, code), false, `${code} ${word}: ${one} / ${two}`); }));
   }
+});
+test('wrong choices are the same sort of word as the right one', () => {
+  for (const [word, code, kind] of [['frozen', 'zh', 'like'], ['pond', 'zh', 'thing'], ['ocean', 'ko', 'thing'], ['starve', 'ja', 'do'], ['frowned', 'ko', 'did'], ['politely', 'ja', 'how'], ['servant', 'ko', 'thing'], ['regarded', 'zh', 'do'], ['charred', 'ja', 'did']])
+    assert.equal(pool(code).find(one => one.word === word).kind, kind, word);
+  // A meaning that came from a dictionary is told by its own form.
+  assert.deepEqual([kindOf('gloomy', '陰暗的', 'zh'), kindOf('walked', '歩いた', 'ja'), kindOf('walk', '걷다', 'ko'), kindOf('attic', '다락', 'ko'), kindOf('attic', '屋根裏', 'ja')], ['like', 'did', 'do', 'thing', 'thing']);
+  let same = 0, all = 0; for (const code of codes) for (const { word, meaning, kind } of pool(code)) { const { choices, answer } = choicesFor(word, meaning, pool(code), code); choices.forEach((one, i) => { if (i !== answer) { all++; same += Number(pool(code).some(other => bare(other.meaning) === one && (other.kind === kind || [other.kind, kind].every(sort => ['do', 'did'].includes(sort))))); } }); }
+  assert.ok(same / all > .97, `${same} of ${all}`);
 });
 test('near synonyms, other known meanings and English are left out; too few choices make no question', () => {
   const few = [{ word:'murmured', meaning:'低語' }, { word:'cellar', meaning:'地窖' }, { word:'prairie', meaning:'草原' }, { word:'barn', meaning:'barn' }, { word:'candle', meaning:'蠟燭' }];

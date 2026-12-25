@@ -8,8 +8,9 @@ import { validSigned } from './village.mjs';
 import { validSolo } from './tables.mjs';
 import { validMargin } from './margin.mjs';
 import { validVocabulary } from './word-check.mjs';
+import { validLeft } from './way.mjs';
 
-export const BACKUP_KEYS = ['lingtype-custom-lessons','lingtype-custom-lesson','lingtype-translations','lingtype-notebook','lingtype-builtin-words','lingtype-progress','lingtype-practice-history','lingtype-best-results','lingtype-last-practice','lingtype-language','lingtype-published-keys','lingtype-public-progress','lingtype-visitor','lingtype-comment-key','lingtype-reader-name','lingtype-pending-comments','lingtype-reading','lingtype-activity','lingtype-companion','lingtype-mood','lingtype-look','lingtype-purse','lingtype-signed','lingtype-margin','lingtype-known','lingtype-vocabulary','lingtype-solo','lingtype-together'];
+export const BACKUP_KEYS = ['lingtype-custom-lessons','lingtype-custom-lesson','lingtype-translations','lingtype-notebook','lingtype-builtin-words','lingtype-progress','lingtype-practice-history','lingtype-best-results','lingtype-last-practice','lingtype-language','lingtype-published-keys','lingtype-public-progress','lingtype-visitor','lingtype-comment-key','lingtype-reader-name','lingtype-pending-comments','lingtype-reading','lingtype-activity','lingtype-companion','lingtype-mood','lingtype-look','lingtype-purse','lingtype-signed','lingtype-margin','lingtype-known','lingtype-vocabulary','lingtype-solo','lingtype-together','lingtype-left'];
 const arrays = new Set(['lingtype-custom-lessons','lingtype-notebook','lingtype-practice-history','lingtype-signed','lingtype-known']);
 const legacyOptional = new Set(['lingtype-visitor', 'lingtype-comment-key', 'lingtype-reader-name', 'lingtype-pending-comments']);
 export const MAX_BACKUP_BYTES = 200_000_000;
@@ -75,6 +76,7 @@ export function readBackup(json) {
     if (key === 'lingtype-companion' && !validCompanion(parsed)) throw new Error('Invalid backup');
     if (key === 'lingtype-purse' && !validPurse(parsed)) throw new Error('Invalid backup');
     if (key === 'lingtype-signed' && !validSigned(parsed)) throw new Error('Invalid backup');
+    if (key === 'lingtype-left' && !validLeft(parsed)) throw new Error('Invalid backup');
     if (key === 'lingtype-vocabulary' && !validVocabulary(parsed)) throw new Error('Invalid backup');
     if (key === 'lingtype-solo' && !validSolo(parsed)) throw new Error('Invalid backup');
     if (key === 'lingtype-margin' && !validMargin(parsed)) throw new Error('Invalid backup');

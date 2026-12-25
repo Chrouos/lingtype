@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { cleanMeasure, createReader, estimate, familiesIn, familyOf, levelOf, measure, newWords, rank, START, STEPS } from '../site/measure.mjs';
-import { nextOnWay } from '../site/way.mjs';
+import { cleanMeasure, createReader, estimate, familiesIn, familyOf, levelNamed, levelOf, measure, newWords, rank, START, STEPS } from '../site/measure.mjs';
+import { createBridge } from '../site/bridge.mjs';
+import { leaveBook, nextOnWay } from '../site/way.mjs';
 import { BANDS, judge, MADE_UP, pickWords, readVocabulary, saveVocabulary, validVocabulary } from '../site/word-check.mjs';
 import { createBackup, readBackup } from '../site/backup.mjs';
 import { cleanShelf } from '../site/community.mjs';
@@ -30,7 +31,9 @@ test('levels come from the text and not from its title', () => {
   assert.deepEqual(PATH.map(name => levelOf({ title:'Whatever', text:book(name).text })), [1, 2, 2, 3, 3]);
   for (const name of ['time-machine', 'llama', 'mistral-7b']) assert.equal(levelOf({ text:book(name).text }), 5, name);
   for (const step of path) assert.equal(levelOf(step), levelOf({ text:book(step.id).text }), 'unopened, by the measure of the server');
+  assert.equal(levelNamed(lessons[0].title, lessons, []), levelOf(lessons[0]), 'a game of typing in turns tells the title only'); assert.equal(levelNamed('Nowhere', lessons), 0);
   assert.equal(levelOf({ notebook:true, text:'Some words.' }), 0); assert.equal(levelOf({ title:'Nothing known' }), 0); assert.equal(levelOf({ text:'沒有英文' }), 0);
+  assert.equal(levelOf({ custom:true, text:'The mitochondrion synthesises adenosine triphosphate.' }), 0, 'no few lines of one’s own are called easy'); assert.equal(levelOf({ custom:true, text:book('first-tales').text }), 1);
   const item = { text:book('first-tales').text }; assert.equal(levelOf(item), 1); item.text = book('llama').text; assert.equal(levelOf(item), 5, 'an edited text is measured anew');
 });
 
@@ -63,6 +66,19 @@ test('the way goes from the easiest book to Oz and never back', () => {
   assert.equal(next({ 'wizard-of-oz':'begun' }), 'wizard-of-oz', 'a reader of Oz stays there'); assert.equal(next({ 'short-fables':'read' }), 'wizard-of-oz');
   assert.equal(next({ 'wizard-of-oz':'read' }), undefined); assert.equal(next({}, { far:true }), 'wizard-of-oz');
   assert.equal(next({}, { reach:1000 }), 'first-tales'); assert.equal(next({}, { reach:4500 }), 'wizard-of-oz'); assert.equal(nextOnWay([], () => 'new'), null);
+  // Somebody who opened the first book and then turns out to know far more is told of a harder one, and goes on where they were otherwise.
+  assert.equal(next({ 'first-tales':'begun' }, { reach:4500 }), 'first-tales'); assert.equal(next({ 'first-tales':'begun' }, { reach:4500, ahead:true }), 'wizard-of-oz'); assert.equal(next({ 'short-fables':'begun' }, { reach:300, ahead:true }), 'short-fables');
+});
+
+test('nobody is led back to a book they have taken off their shelf', () => {
+  const ids = path.map((_, i) => String(i).repeat(32)), books = path.map((book, i) => ({ ...book, id:ids[i] })), data = {}, storage = { getItem:key => data[key] ?? null, setItem(key, value) { data[key] = value; } };
+  const bridge = createBridge({ get:() => null, t:key => key, storage, lessons:[], notebook:() => [], knownWords:new Set(), path:() => books, open() {}, read() {}, changed() {} });
+  assert.equal(bridge.next().id, ids[0]); assert.ok(leaveBook(storage, ids[4], 'left')); assert.equal(bridge.next().id, ids[0], 'Oz was too hard: the easy ones are still there');
+  leaveBook(storage, ids[0], 'left'); assert.equal(bridge.next().id, ids[1]); leaveBook(storage, ids[2], 'read'); assert.equal(bridge.next().id, ids[3], 'after the last one read to its end');
+  leaveBook(storage, ids[3], 'read'); assert.equal(bridge.next(), null); assert.equal(leaveBook(storage, 'x', 'left'), false);
+  const file = createBackup(storage); readBackup(JSON.stringify(file)); file.data['lingtype-left'] = '{"x":"read"}'; assert.throws(() => readBackup(JSON.stringify(file)));
+  const all = ['mistral-7b', 'time-machine', 'alice', 'peter-pan'].map(name => ({ id:name, measure:measure(book(name).text) })); assert.equal(bridge.easiest([{ id:'unmeasured' }, ...all]).id, 'alice', 'not the first, but the easiest'); assert.equal(bridge.easiest([{ id:'unmeasured' }]).id, 'unmeasured'); assert.equal(bridge.easiest([]), undefined);
+  data['lingtype-left'] = '['; assert.equal(bridge.next().id, ids[0]);
 });
 
 test('the word check asks for twenty words and does not believe a guess', () => {
@@ -85,9 +101,9 @@ test('what was found is kept, and goes into a backup', () => {
 
 test('the words explained by hand stand in their book', async () => {
   const { glossed } = await import('../site/glossary.mjs'), tales = await import('../site/glossary-tales.mjs');
-  for (const [name, list] of [['first-tales', tales.firstTales], ['tales-from-many-lands', tales.manyLands]]) {
+  for (const [name, list] of [['first-tales', tales.firstTales], ['tales-from-many-lands', tales.manyLands], ['people-worth-knowing', tales.worthKnowing], ['short-fables', tales.shortFables]]) {
     const { title, text } = book(name), there = new Set(text.toLowerCase().match(/[a-z]+/g)), rows = list.trim().split('\n').map(line => line.split('|'));
     assert.equal(new Set(rows.map(([word]) => word)).size, rows.length); assert.ok(rows.length > 40);
-    for (const row of rows) { assert.equal(row.length, 4, row[0]); assert.ok(row.every(Boolean), row[0]); assert.ok(there.has(row[0]), row[0]); assert.equal(glossed(title, row[0], 'ko'), row[3]); }
+    for (const row of rows) { assert.equal(row.length, 4, row[0]); assert.ok(row.every(one => one && !/[()（）]/.test(one) && (row[0] === 'gods' || !/(?:們|たち|들)$/.test(one))), `${row}`); assert.ok(there.has(row[0]), row[0]); assert.equal(glossed(title, row[0], 'ko'), row[3]); }
   }
 });
