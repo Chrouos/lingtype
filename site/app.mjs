@@ -2852,14 +2852,15 @@ function openAddress(hash) {
 globalThis.document?.querySelector?.('.skip-link')?.addEventListener('click', event => { event.preventDefault(); $('main-content').focus(); });
 // Outside a page lies the world: a click there goes back to it.
 // A click on the world beside a page puts the page away: one that began there, not the end of a double click or of selecting text.
-let pressed = null; globalThis.document?.addEventListener?.('pointerdown', event => { pressed = event.target; if ($('more-menu')?.open && !event.target.closest?.('#more-menu')) $('more-menu').open = false; }, true);
+let pressed = null, stood = 0; const topOf = node => node?.getBoundingClientRect?.().top ?? 0; globalThis.document?.addEventListener?.('pointerdown', event => { pressed = event.target; stood = topOf(pressed); if ($('more-menu')?.open && !event.target.closest?.('#more-menu')) $('more-menu').open = false; }, true);
 // The second half of a double click is not meant for what the first half opened, nor to shut it again.
 let clicked = null; globalThis.document?.addEventListener?.('click', event => {
   const on = event.target.closest?.('dialog,#world-ring,#wardrobe,#public-detail,#lesson-chooser,#result,main>.view') || null;
   if (event.detail < 2) clicked = on; else if (on !== clicked || event.target.closest?.('#carried,#book-contents')) { event.preventDefault(); event.stopImmediatePropagation(); }
 }, true);
 // In a low window the bar comes back as soon as the text is pressed and moves it from under the pointer: the click is still for the text.
-globalThis.document?.addEventListener?.('click', event => { if (event.detail === 1 && pressed?.isConnected && pressed.closest?.('#typing-stage') && !event.target.closest?.('#typing-stage') && !globalThis.getSelection?.().toString()) pressed.click?.(); });
+// So it is for a button in the row below, if that has moved; whoever draws the pointer off a button that stands still has thought better of it.
+globalThis.document?.addEventListener?.('click', event => { const meant = event.detail === 1 && pressed?.isConnected && (pressed.closest?.('#typing-stage') || topOf(pressed) !== stood && pressed.closest?.('.workspace-head :is(button,summary)')); if (meant && !meant.contains(event.target) && !globalThis.getSelection?.().toString()) (meant.id === 'typing-stage' ? pressed : meant).click?.(); });
 globalThis.document?.addEventListener?.('click', event => { if (event.detail < 2 && pressed === event.target && currentView !== 'world' && !atmosphere.reading() && [document.documentElement, document.body, $('main-content')].includes(event.target)) goWorld(); });
 $('brand')?.addEventListener('click', event => { event.preventDefault(); goWorld(); });
 let lastPractice;
