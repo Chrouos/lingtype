@@ -51,6 +51,7 @@ import { gap as cutOut, hasPeople, targetWords } from './recall.mjs';
 import { readCompanion, saveCompanion, feed, presents, goals, strokeOf } from './companion.mjs';
 import { boardHtml } from './board.mjs';
 import { createMarginPage, whereIs } from './margin-page.mjs';
+import { createTableBooks } from './together-books.mjs';
 import { readReading, noteReading, forgetReading, readingSections, partOffsets, readingSpan, bookProgress, nextUnread, readingChapters, chapterPlace, bookUnit } from './reading.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -170,7 +171,17 @@ const cast = createCast({ get:$, t, ask, storage:local, look, visitor, changed:(
 } });
 // Where the world cannot be drawn there are no roads to walk, only a list of places.
 const welcomes = ['world.welcome', 'world.welcomeTap'], homeText = (key, vars) => t(welcomes.includes(key) && document.documentElement?.dataset?.plain ? 'world.welcomePlain' : key, vars);
+// What a table takes from the shelf and leaves there.
+const tableBooks = createTableBooks({ storage, visitor, language:() => language.value, lessons:() => lessons, stories:() => STORIES.map(id => lessons.find(item => item.id === id)).filter(Boolean), shared:sharedIdOf, find:id => lessons.find(item => item.publicId === id),
+  inHand() { const item = [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(one => one && !one.notebook); return item && !(STORIES.includes(item.id) && !nextUnread(item, readReading(storage)[item.id])) ? item : firstStory() || item || lessons.find(one => one.id === STORIES[0]); },
+  translate:(list, code) => translationService.translate(list, code), meaning:word => wordMeaning(word), words:{ all:() => notebook, save(next) { notebook = next; storeNotebook(); } }, margins:() => margin,
+  rewarded(chars, ms, record) { const before = readCompanion(storage); record(); rewardTyping(before, chars, ms); } });
+async function readOnFrom(passage) {
+  if (!tableBooks.place(passage).item && await onShelf(passage.bookId) < 0) return;
+  const { item, section, index } = tableBooks.place(passage); if (!item || !saveProgress()) return; chosen = item.id; if (startReading(lessons.indexOf(item), section, index) !== false) showReader();
+}
 const home = createHome({ get:$, t:homeText, language:() => language.value, atmosphere, company, cast, parlour, acts:{
+  storage, books:tableBooks, goOn:readOnFrom, hear:(text, rate) => atmosphere.hear(text, rate), voice:() => document.documentElement.hasAttribute('data-voice'),
   petName, choices:purse.choices, trying:() => shopkeeper.look(), shopSpot:() => shopkeeper.spot(),
   room:() => purse.room, owned:() => WARES.filter(({ id, kind }) => [...ROOM, 'piece'].includes(kind) && purse.owns(id)), arrange(place) { kept(purse.arrange(place)); redecorated(); },
   paint(value, wall) { kept(purse.paint(value, wall)); redecorated(); }, use(id) { kept(purse.use(id)); redecorated(); },
@@ -1440,7 +1451,7 @@ language.addEventListener('change', () => {
   syncNotebookLesson(); renderNotebook(); renderHistory(); renderMyShelf(); updatePause(); updateMetrics();
   if (lessonPreview?.isOpen()) lessonPreview.render();
   if (currentView === 'public' && $('public-detail')?.hidden) loadPublicBooks();
-  atmosphere.friends(); margin.words();
+  atmosphere.friends(); margin.words(); home.words();
   if (finished) { paintResult?.(); if (hintKey) setHint(...hintKey); return; }
   ++translationRun; sentenceTranslations = passageWithEdits(lesson());
   if (unprepared?.lessonId === lesson().id && unprepared.code === language.value) prepareFullTranslation(unprepared.sentences, unprepared.code, unprepared.lessonId);
@@ -1725,6 +1736,8 @@ function carriedFrom(item) {
 }
 // A sentence to read again, in its book; the reader's place there stays where it was.
 function rereadHard(mark) {
+  // Read at a table from a book that was on nobody's shelf here: it is put there first.
+  if (mark.lesson.startsWith('public:') && !lessons.some(item => item.id === mark.lesson)) { const id = mark.lesson.slice(7); return void onShelf(id).then(index => { if (index >= 0) rereadHard({ ...mark, lesson:lessons[index].id }); }); }
   const index = lessons.findIndex(item => item.id === mark.lesson), at = index >= 0 && whereIs(lessons[index], mark); if (!at) return false;
   return readAside(index, at.section, at.index);
 }
@@ -3273,7 +3286,7 @@ if (globalThis.MutationObserver) {
   for (const id of ['view-practice', 'lesson-chooser']) if ($(id)) observer.observe($(id), { attributes:true, attributeFilter:['hidden'] });
   // Whatever opens or shuts is a step for the Back button.
   const steps = new MutationObserver(() => trail.soon());
-  for (const node of [...['view-world', 'view-import', 'view-practice', 'lesson-chooser', 'public-detail', 'nav-world', 'world-ring'].map($), ...document.querySelectorAll('dialog')]) if (node) steps.observe(node, { attributes:true, attributeFilter:['hidden', 'open'] });
+  for (const node of [...['view-world', 'view-import', 'view-practice', 'lesson-chooser', 'public-detail', 'nav-world', 'world-ring', 'together'].map($), ...document.querySelectorAll('dialog')]) if (node) steps.observe(node, { attributes:true, attributeFilter:['hidden', 'open'] });
 }
 syncReading();
 // The welcome is said again once it is known that nothing can be drawn.

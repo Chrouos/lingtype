@@ -11,7 +11,7 @@ try {
   // People out of books change seats with the hour, so any free one will do.
   const sit = async (who, first) => {
     await use(who, 'balloon'); await who.wait(() => document.querySelector('[data-thing="ground:cafe"]'), 'the map'); if (first) assert.equal(await who.page.eval(() => [...document.querySelectorAll('.thing')].filter(node => /下一處 \d+ 分後/.test(node.textContent)).length), 1, 'the map says where people meet tomorrow');
-    await use(who, 'ground:cafe'); await who.wait(() => document.querySelector('.thing.seat[data-thing^="seat:cafe"]'), 'a free seat'); await pause(first ? 0 : 1500); const id = await who.page.eval(() => { const node = document.querySelector('.thing.seat[data-thing^="seat:cafe"]'); node.click(); return node.dataset.thing; }); await who.wait(() => document.querySelector('#world-ring [data-relay]'), 'seated'); return id;
+    await use(who, 'ground:cafe'); await who.wait(() => document.querySelector('.thing.seat[data-thing^="seat:cafe"]'), 'a free seat'); await pause(first ? 0 : 1500); const id = await who.page.eval(() => { const node = document.querySelector('.thing.seat[data-thing^="seat:cafe"]'); node.click(); return node.dataset.thing; }); await who.wait(() => document.querySelector('#world-ring [data-rounds]'), 'seated'); return id;
   };
   const hers = await sit(ann, true); await sit(ben);
   // On a phone the panel of one's own seat is open from sitting down. What waits for an answer shows beside it, once, and leaves its buttons and the line to speak alone.
@@ -24,12 +24,12 @@ try {
     assert.ok(seen, `${what}: seen and in reach`); assert.equal(asks, 1, `${what}: once`); assert.deepEqual(over, [], `${what}: covers nothing`); return top;
   };
   await ben.page.setViewport({ width:375, height:667, mobile:true }); await pause(500); assert.equal(await ben.page.eval(() => document.getElementById('world-ring').hidden), false, 'his own panel is open');
-  await press(ann, '#world-ring [data-relay]'); await ben.wait(() => /Ann.*打字接力/.test(document.getElementById('lead').textContent) && !document.getElementById('lead').hidden, 'is told of the relay with the panel open'); await apart('#lead,#world-ring [data-relay]', 'the relay'); await ben.shot('r0-told-375');
-  await press(ann, '[data-relay-act="quit"]'); await ben.wait(() => document.getElementById('lead').hidden && document.querySelector('#world-ring [data-relay]').checkVisibility(), 'the relay is over'); await ben.page.setViewport({ width:1440, height:900 }); await use(ann, hers);
+  await press(ann, '#world-ring [data-rounds]'); await press(ann, '#world-ring [data-relay]'); await ben.wait(() => /Ann.*打字接力/.test(document.getElementById('lead').textContent) && !document.getElementById('lead').hidden, 'is told of the relay with the panel open'); await apart('#lead', 'the relay'); await ben.shot('r0-told-375');
+  await press(ann, '[data-relay-act="quit"]'); await ben.wait(() => document.getElementById('lead').hidden && document.querySelector('#world-ring [data-rounds]').checkVisibility(), 'the relay is over'); await ben.page.setViewport({ width:1440, height:900 }); await use(ann, hers);
   // Ben gets up again: on foot beside the table he is told of the game too, and one press finds him a seat and a turn.
   await press(ben, '#nav-world'); await pause(300); await ben.hold('KeyS', 250); await ben.wait(() => document.querySelector('[data-thing="self"]'), 'on foot');
   // One opens it, everyone in the place hears of it, and it starts with two.
-  await press(ann, '#world-ring [data-relay]'); await ann.wait(() => !document.getElementById('relay').hidden, 'the panel'); assert.equal(await ann.page.eval(() => document.querySelector('[data-relay-act="start"]').disabled), true, 'not alone');
+  await press(ann, '#world-ring [data-rounds]'); await press(ann, '#world-ring [data-relay]'); await ann.wait(() => !document.getElementById('relay').hidden, 'the panel'); assert.equal(await ann.page.eval(() => document.querySelector('[data-relay-act="start"]').disabled), true, 'not alone');
   await ben.wait(() => /Ann.*打字接力/.test(document.getElementById('lead').textContent) && !document.getElementById('lead').hidden, 'is told');
   // News that comes while the button is held down does not take the press away.
   const held = await ben.page.eval(() => { const box = document.querySelector('#lead span').getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; }); for (const [type, wait] of [['mouseMoved', 0], ['mousePressed', 2600], ['mouseReleased', 0]]) { await ben.page.send('Input.dispatchMouseEvent', { type, x:held[0], y:held[1], button:type === 'mouseMoved' ? 'none' : 'left', clickCount:type === 'mouseMoved' ? 0 : 1 }); await pause(wait); }

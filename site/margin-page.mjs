@@ -164,7 +164,9 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
   });
 
   return {
-    week, paintList, forget:lesson => { margins.forget(lesson); paintList(); },
+    week, paintList, reported:id => reported.has(id),
+    // What is kept or left from a table, where no page of the book is open.
+    set(one, kind, on) { const done = margins.set(one, kind, on); paintList(); return done; }, leave(one, text) { margins.write(one, tidyNote(text), languageOf(text, language())); flush(); return margins.kept; }, thank(book, id, on) { margins.thank(book, id, on); flush(); }, forget:lesson => { margins.forget(lesson); paintList(); },
     // A text has been opened for typing, or put away (null). `starts` and `base` say where its sentences are in the section.
     open(next) {
       const before = here, going = next && before && next.lesson === before.lesson; if (going && pinned && draft()) pinned.left = there(pinned); else shut(); finished = -1; length = 0;

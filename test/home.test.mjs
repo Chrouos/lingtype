@@ -62,7 +62,7 @@ test('a relay the server no longer has is told of where it was, and not to whoev
   await pass(10); game = { ...played, id:'i' }; await pass(5); assert.equal(company.game?.id, 'i'); game = null; home.out(); await settle(); await pass(2); assert.notEqual(message(), 'relay.broken', 'up and out');
 });
 test('a relay that is over leaves the way to the next one open', async context => {
-  let game = null; const { home, settle, pass, press, node } = await world(context, action => ['relay', 'sync'].includes(action) ? { relay:game } : null), offered = () => /data-relay/.test(node('world-ring').innerHTML);
+  let game = null; const { home, settle, pass, press, node } = await world(context, action => ['relay', 'sync'].includes(action) ? { relay:game } : null), offered = () => /data-rounds/.test(node('world-ring').innerHTML);
   const played = { id:'g', version:1, title:'T', phase:'play', pieces:['Hello there.'], turn:0, typed:0, who:0, me:0, seconds:0, left:60, players:[{ id:YOU, name:'A', letters:0 }], gone:[] };
   await home.call('abcd1234'); await settle(); game = played; await pass(5); press('seat:parlour:0'); await settle(); assert.equal(offered(), false, 'not while it is played');
   game = { ...played, version:2, phase:'done', seconds:9 }; await pass(5); press('seat:parlour:0'); await settle(); assert.equal(offered(), true, 'though the server still tells the result');
