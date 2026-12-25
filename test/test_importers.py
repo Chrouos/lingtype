@@ -649,11 +649,11 @@ class WebAndYoutubeTests(unittest.TestCase):
 
     def test_sentences_are_those_of_the_browser(self):
         # As Intl.Segmenter, and so splitSentences() in site/data.mjs, cuts them.
-        for sentences in (['It grew 3.5 percent in the U.S. last year. ', 'Visit example.com at 5 p.m. today. ', 'Ok.'], ['Wait! ', 'what? ', 'no. "and then" he. ', '"And" so'],
-                          ['See No. 5 is. ', '5 Men. (and) x. ', '(And) y'], ['He said "go." and left. ', 'He said "go." ', 'And left.'], ['Dr. ', 'Smith met Mr. ', 'Jones. e.g. this'],
-                          ['Yes?! ', 'no. ... ', 'And. ...and'], ['Hi. ; And. - C. , D'], ['“Go.” ', '“And” he. ', '[T]he. [t]he'],
+        for sentences in (['It grew 3.5 percent in the U.S. last year. ', 'Visit example.com at 5 p.m. today. ', 'Ok.'], ['Wait! what? no. "and then" he. ', '"And" so'],
+                          ['See No. 5 is. ', '5 Men. (and) x. ', '(And) y'], ['He said "go." and left. ', 'He said "go." ', 'And left.'], ['Dr. Smith met Mr. Jones. e.g. this. ', '“Oh, Mr. Darling!” said she. ', '"No." ', 'He left.'],
+                          ['Yes?! no. ... ', 'And. ...and'], ['Hi. ; And. - C. , D'], ['“Go.” ', '“And” he. ', '[T]he. [t]he'],
                           ['Well...', 'I am not sure. ', 'Really?', 'You said yes. ', 'So...', 'Tom left early.'], ['U.S.A and 3.5 example.com p.m. ', 'Node.js a.B End.Next'],
-                          ['No...5 So..5 a?', '5 5.', 'Foo 5...', 'Foo x.)', 'Foo x."', 'Foo x.)5 x.)foo x.-Foo x.,Foo'], ['What?', 'you ok?-B ok?,B ok?"', 'B x.', '中 A.B...', 'C']):
+                          ['No...5 So..5 a?', '5 5.', 'Foo 5...', 'Foo x.)', 'Foo x."', 'Foo x.)5 x.)foo x.-Foo x.,Foo'], ['What?you ok?-B ok?,B ok?"', 'B x.', '中 A.B...', 'C']):
             text = ''.join(sentences)
             self.assertEqual([text[start:end] for start, end in importers.sentence_spans(text)], sentences)
         cues = [{'text': 'Wait… what? A 2×3 of 1.5 ﬁlms.', 'start': 0, 'duration': 2}]

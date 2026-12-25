@@ -1,4 +1,4 @@
-import { splitSentences } from './data.mjs';
+import { sentencePieces, splitSentences } from './data.mjs';
 
 export function sentenceAt(sentences, cursor) {
   let start = 0;
@@ -150,7 +150,11 @@ export function separatorPositions(sentences) {
 export function alignedTranslations(sentences, text, language) {
   if (!text?.trim()) return null;
   const translated = splitSentences(text, language).map(part => part.trim()).filter(Boolean);
-  return translated.length === sentences.length ? translated : null;
+  if (translated.length === sentences.length) return translated;
+  // Written when a sentence with speech in it counted as two.
+  const parts = sentences.map(sentence => sentencePieces(sentence).filter(part => part.trim()).length);
+  if (parts.reduce((sum, n) => sum + n, 0) !== translated.length) return null;
+  let at = 0; return parts.map(n => translated.slice(at, at += n).join(language === 'ko' ? ' ' : ''));
 }
 
 export function passageTranslations(full, passage, text, language) {

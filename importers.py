@@ -885,8 +885,28 @@ def typeable(text):
     return text
 
 
+# As TITLE, GOES_ON and FAR in site/data.mjs.
+TITLE_END = re.compile(r'(?:^|[\W_])(?:M(?:rs?|s|essrs|me|lle)|Dr|St|Prof|Capt|Col|Gen|Lt|Sgt|Rev|Hon|vs|cf|e\.g|i\.e)\.[^\S\n]+$')
+SENTENCE_FAR = 400
+
+
 def sentence_spans(text):
     """Where each sentence starts and ends, as splitSentences() in site/data.mjs finds them; together they are the whole text."""
+    last = None
+    for start, end in _sentence_pieces(text):
+        if last is not None and not re.search(r'[\n\r]\s*$', text[last:start]):
+            following = text[start:end].lstrip('"\'([{' + ''.join(map(chr, range(0x2018, 0x2020))))
+            if TITLE_END.search(text[max(last, start - 40):start]) or following[:1].islower() and end - last <= SENTENCE_FAR:
+                continue
+        if last is not None:
+            yield last, start
+        last = start
+    if last is not None:
+        yield last, len(text)
+
+
+def _sentence_pieces(text):
+    """Where the browser itself would cut."""
     start = 0
     for match in SENTENCE_END.finditer(text):
         end = match.end()

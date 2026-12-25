@@ -102,7 +102,21 @@ function fallbackSentences(text, language) {
   return result;
 }
 
+// A title ends no sentence, and neither does a mark after which the sentence goes on: “Let them!” he answered.
+// Only so far, or a text without capitals would be a single sentence. sentence_spans() in importers.py cuts in the same places.
+const TITLE = /(?:^|[^\p{L}\p{N}])(?:M(?:rs?|s|essrs|me|lle)|Dr|St|Prof|Capt|Col|Gen|Lt|Sgt|Rev|Hon|vs|cf|e\.g|i\.e)\.[^\S\n]+$/u, GOES_ON = /^["'‘-‟([{]*\p{Ll}/u, FAR = 400;
 export function splitSentences(text, language = 'en') {
+  const pieces = sentencePieces(text, language); if (!/^en/i.test(language)) return pieces;
+  const result = [];
+  for (const piece of pieces) {
+    const last = result.at(-1);
+    if (last && !/[\n\r]\s*$/.test(last) && (TITLE.test(last) || GOES_ON.test(piece) && last.length + piece.length <= FAR)) result[result.length - 1] += piece; else result.push(piece);
+  }
+  return result;
+}
+
+// Where the browser itself would cut. Translations kept from when these were the sentences are found by them.
+export function sentencePieces(text, language = 'en') {
   if (!text) return [];
   if (typeof globalThis.Intl?.Segmenter !== 'function') return fallbackSentences(text, language);
   const result = [];
