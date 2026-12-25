@@ -187,7 +187,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (spot() === 'parlour') { company.enter('home', parlour.room); if (parlour.room) takeSeat(); } else if (inPlace()) company.enter(spot()); else if (walking()) company.enter('town'); else company.leave();
     // Past the road, a friend's house is behind.
     if (['home', 'map', 'town'].includes(spot())) parlour.goHome();
-    if (spot() !== 'me') cast.done(); else cast.paint();
+    if (spot() !== 'me') cast.done(); else { cast.paint(); cast.refresh(); }
     tally();
     ring(null); settle(); if (spot() === 'room') decorate();
   }
@@ -388,6 +388,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   }
   // What there is, and what to press for it: a narrow window breaks the line between them, never inside.
   const both = (what, how) => [what, how].map(text => Object.assign(document.createElement('span'), { textContent:text }));
+  // Only what is new is put in, or a press begun before the latest news would end on something that is gone.
+  let ledBy = ''; const leadTo = (lead, ...words) => { if (ledBy !== (ledBy = words.join('\n'))) lead.replaceChildren(...both(...words)); };
   // The last things said nearby. On the reading page they stand beside the text, so nobody has to leave the book to answer.
   let whole = false; const pastRow = globalThis.document?.createElement?.('li'); if (pastRow) { pastRow.className = 'past'; pastRow.innerHTML = '<button type="button" data-past></button>'; }
   function showPast(value) { whole = value; for (const { node } of rows.values()) node.remove(); rows.clear(); talk(); const log = get('talk-log'); log.scrollTop = log.scrollHeight; }
@@ -420,7 +422,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   }
   // Where the others are, and a relay that can be joined. The relay is told of beside an open panel too, which then has no button of its own for it.
   function leading() {
-    const lead = get('lead'); if (!lead) return; const { name, key } = lively(), call = page === 'world' && canPlay() && joinable() && !travelling, show = page === 'world' && walking() && !travelling && !open && beside !== name, near = page === 'world' && !travelling ? nearCall() : null; lead.hidden = !show && !call && !near; const offer = open?.mine && panel?.querySelector?.('[data-relay]'); if (offer) offer.hidden = call; if (near) lead.replaceChildren(...both(t('relay.opened', { name:company.hushed(near.id) ? '—' : near.name }), t('relay.join'))); else if (call) lead.replaceChildren(...both(t('relay.opened', { name:opener() }), t('relay.join'))); else if (show) lead.replaceChildren(...both(`${t(key)}：${t(`place.${name}`)}`, t('walk.lead')));
+    const lead = get('lead'); if (!lead) return; const { name, key } = lively(), call = page === 'world' && canPlay() && joinable() && !travelling, show = page === 'world' && walking() && !travelling && !open && beside !== name, near = page === 'world' && !travelling ? nearCall() : null; lead.hidden = !show && !call && !near; const offer = open?.mine && panel?.querySelector?.('[data-relay]'); if (offer) offer.hidden = call; if (near) leadTo(lead, t('relay.opened', { name:company.hushed(near.id) ? '—' : near.name }), t('relay.join')); else if (call) leadTo(lead, t('relay.opened', { name:opener() }), t('relay.join')); else if (show) leadTo(lead, `${t(key)}：${t(`place.${name}`)}`, t('walk.lead'));
   }
   get('lead')?.addEventListener?.('click', () => { if (joinable()) return playRelay(); const near = nearCall(); if (near) return joinFrom(near.place); going = null; walked = true; world?.lead(lively().name); company.sync(); });
   // The book in hand is always on show, so nobody sits down to find another one open.
@@ -506,7 +508,9 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   // The place being furnished stays framed.
   let pointed = null, touch = false, mouse = null, lay = '';
   // The view can move under a pointer that keeps still, so what is there is looked up again.
-  function repoint() { if (world && !(dragged && held.size)) point(mouse ? named(...mouse) || world.pick(...mouse) : null); }
+  // On the map a name that had to make room for another stands off its island; what lies between the two is still that place.
+  const beneath = (x, y) => spot() === 'map' ? named(x, y, 40) : null;
+  function repoint() { if (world && !(dragged && held.size)) point(mouse ? named(...mouse) || world.pick(...mouse) || beneath(...mouse) : null); }
   // A name that shows can be pressed like the thing it names. Where each stands is known from the last picture.
   const named = (x, y, more = 0) => [...labels].sort((a, b) => b.node.classList.contains('near') - a.node.classList.contains('near')).find(({ node, left, half, foot, high }) => Math.abs(x - left) <= half && y >= foot - 12 - high - more && y <= foot - 12 + more / 2 && node.isConnected && getComputedStyle(node).opacity >= .5)?.node.dataset.thing || null;
   function point(id) { pointed = id || null; world?.hover((targets.find(target => target.id === id)?.sign ? null : id) || (arranging() ? `spot:${chosenSpot}` : null)); view.style.cursor = id ? 'pointer' : world && page === 'world' ? 'grab' : ''; for (const node of box.children) node.classList.toggle('near', node.dataset.thing === id); }
@@ -591,7 +595,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (event.target !== view || event.detail > 1 && !touch) return;
     if (dragged) { dragged = false; return; }
     if (travelling) return world?.walk();
-    const id = named(event.clientX, event.clientY, touch ? 8 : 0) || world?.pick(event.clientX, event.clientY), next = targets.find(target => target.id === id);
+    const id = named(event.clientX, event.clientY, touch ? 8 : 0) || world?.pick(event.clientX, event.clientY) || beneath(event.clientX, event.clientY), next = targets.find(target => target.id === id);
     // A finger cannot point first: the first touch says what a thing is, the second goes to it.
     if (touch && !walking() && next && !next.id.startsWith('spot:') && box?.dataset.quiet && pointed !== id) { ring(null); tell('walk.again', { name:next.person ? next.person.name : next.name }); return point(id); }
     if (touch) point(null);

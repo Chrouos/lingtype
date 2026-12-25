@@ -47,7 +47,7 @@ try {
   // Back closes the window and nothing else, and the game stays.
   await turn(second, 'h8', 1); await second.page.eval(() => history.back()); await second.wait(() => !document.getElementById('tables-dialog').open, 'closed by Back'); assert.equal(await second.page.eval(() => document.getElementById('main-content').inert), false);
   await second.page.eval(() => { window.confirm = () => true; }); await first.page.eval(() => { window.confirm = () => true; }); await click(first, '[data-resign]'); await first.wait(() => /對方贏了/.test(document.querySelector('.tables-state').innerText), 'given up');
-  await click(first, '[data-close]'); await first.wait(() => !document.getElementById('tables-dialog').open, 'closed'); await browsers[first === ann ? 1 : 0].close();
+  await click(first, '#tables-dialog [data-close]'); await first.wait(() => !document.getElementById('tables-dialog').open, 'closed'); await browsers[first === ann ? 1 : 0].close();
 
   // On a phone: a finger shows first where it would go, and a second press puts the stone.
   const phone = first; await phone.page.setViewport({ width:375, height:667, mobile:true }); await phone.page.send('Emulation.setTouchEmulationEnabled', { enabled:true }); await pause(500);

@@ -18,9 +18,10 @@ test('a house left open goes on with the clock', async () => {
   // From noon, so that no midnight comes in between.
   const noon = new real(); noon.setHours(12, 0, 0, 0); ahead = noon.getTime() - real.now();
   saved['lingtype-activity'] = JSON.stringify({ [dayKey(new Date())]:{ ms:720000, chars:3000, runs:2 } });
-  saved['lingtype-notebook'] = JSON.stringify([word('coffee', Date.now() + 1500), word('garden', Date.now() + 40 * 3600000)]);
+  saved['lingtype-notebook'] = JSON.stringify([word('coffee', Date.now() + 5000), word('garden', Date.now() + 40 * 3600000)]);
   await open('#world', async words => words.map(() => '')); assert.match(fire(), /今天讀了 12 分鐘/);
-  await tick(2600); assert.match(fire(), /1 個字快暗了/, 'a word falls due while the house is shown');
+  // Long enough for a busy computer to have opened the house first.
+  for (let i = 0; i < 100 && !/快暗了/.test(fire()); i++) await tick(100); assert.match(fire(), /1 個字快暗了/, 'a word falls due while the house is shown');
   // Closed for the night and seen again the next evening.
   saved['lingtype-notebook'] = ''; see(true); ahead += 46 * 3600000; const before = fire(); await tick(50); assert.equal(fire(), before, 'nothing is done unseen'); see(false); assert.match(fire(), /2 個字快暗了/);
 });

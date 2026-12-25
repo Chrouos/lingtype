@@ -8,6 +8,7 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 
 import relay
+from margin import STORIES
 from public_library import CODE, EMOTES, LOOK, ROOM, VISITOR, printable, reader_name
 
 
@@ -31,6 +32,8 @@ EDGE = 600
 HOME_INVITE = re.compile(r'home:[a-z0-9]{8}')
 # The short stories are on every reader's shelf, so one can be read along by its name alone.
 STORY_INVITE = re.compile(r'story-(?:coffee|library|meeting|morning|garden|journey|inner-voice):all:0')
+# Which sentence of how many somebody is at, in which section of the book they show.
+LINE = re.compile(r'(?:all|[0-9]{1,4}):[0-9]{1,6}:[0-9]{1,6}')
 SIGHT = 280
 HEARING = 130
 MAX_AROUND = 40
@@ -85,6 +88,7 @@ class Sitter:
     turn: float = 0
     pet: str = ''
     invite: str = ''
+    line: str = ''
     near: str = ''  # the place a walker is standing in
     reports: set = field(default_factory=set)
 
@@ -132,7 +136,7 @@ class Places:
             afoot = [self.sitters[who].near for who in self.rooms[TOWN, ''].seats.values()]
             return {'places':{place:len(self.rooms[place, ''].seats) + afoot.count(place) for place in PUBLIC}}
 
-    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to='', address='', x=None, z=None, turn=0, pet='', invite='', near=''):
+    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to='', address='', x=None, z=None, turn=0, pet='', invite='', near='', line=''):
         """Heartbeat and poll in one: sit, walk or go away, and see who is about."""
         _check_visitor(visitor)
         if seat is not None and (type(seat) is not int or not 0 <= seat < SEATS): raise ValueError('座位無效。')
@@ -149,12 +153,14 @@ class Places:
         if not isinstance(pet, str) or pet and not ROOM['pet'].fullmatch(pet): raise ValueError('寵物無效。')
         # Where in which book someone is asked to come and read along.
         if not isinstance(invite, str) or invite and not (VISITOR.fullmatch(invite[:32]) and invite[32:33] == ':' and relay.SPOT.fullmatch(invite[33:])) and not HOME_INVITE.fullmatch(invite) and not STORY_INVITE.fullmatch(invite): raise ValueError('邀請無效。')
+        if not isinstance(line, str) or line and not LINE.fullmatch(line): raise ValueError('閱讀進度無效。')
         self._check_room(place, room, after)
         walking = place == TOWN
         if walking and (seat is not None or x is None): raise ValueError('位置無效。')
         # Reads the database, so it must not hold up everyone else's sync.
-        title = self.titles(book_id) if book_id and VISITOR.fullmatch(book_id) else None
-        if title is None: book_id, title = None, ''
+        title = STORIES[book_id][0] if book_id in STORIES else self.titles(book_id) if book_id and VISITOR.fullmatch(book_id) else None
+        # Of a book nobody else can open, nothing is told.
+        if title is None: book_id, title, line = None, '', ''
         with self.lock:
             now = self._expire()
             if seat is None and not walking:
@@ -184,7 +190,7 @@ class Places:
                 here.seats[key] = visitor
             if sitter:
                 sitter.name, sitter.look, sitter.book, sitter.title, sitter.typing, sitter.at, sitter.of, sitter.status, sitter.note, sitter.to, sitter.seen = name, look, book_id, title, typing, at, of, status, note, to, now
-                sitter.x, sitter.z, sitter.turn, sitter.pet, sitter.invite, sitter.near = x, z, turn, pet, invite, near if near in PUBLIC else ''
+                sitter.x, sitter.z, sitter.turn, sitter.pet, sitter.invite, sitter.line, sitter.near = x, z, turn, pet, invite, line, near if near in PUBLIC else ''
                 self.sitters.move_to_end(visitor)
             return self._state(place, room, visitor, after, taken)
 
@@ -385,7 +391,7 @@ class Places:
         last = self._last(room)
         # A number above the last one is from before a restart.
         if after > last: after = 0
-        def shown(p): return {'id':p.id, 'seat':p.seat, 'name':p.name, 'look':p.look, 'bookId':p.book, 'title':p.title, 'typing':p.typing, 'at':p.at, 'of':p.of, 'status':p.status, 'note':p.note, 'to':p.to, 'invite':p.invite if you and (p is you or p.to == you.id) else ''}
+        def shown(p): return {'id':p.id, 'seat':p.seat, 'name':p.name, 'look':p.look, 'bookId':p.book, 'title':p.title, 'typing':p.typing, 'at':p.at, 'of':p.of, 'line':p.line, 'status':p.status, 'note':p.note, 'to':p.to, 'invite':p.invite if you and (p is you or p.to == you.id) else ''}
         state = {'you':you.id if you else None, 'seat':you.seat if you else None, 'taken':taken,
                  'people':[] if place == TOWN else [shown(self.sitters[who]) for _, who in sorted(room.seats.items())],
                  'messages':sorted(self._heard(room, you, after), key=lambda message: message['n']), 'last':last}

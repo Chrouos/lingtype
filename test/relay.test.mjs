@@ -75,3 +75,7 @@ test('typing goes on at the end wherever the caret was put', context => {
   field.setSelectionRange(2, 2); fire('compositionstart'); fire('beforeinput', { isComposing:true }); fire('keydown', { key:'a', isComposing:true }); assert.equal(field.selectionStart, 2, 'not in the middle of one'); fire('compositionend');
   field.setSelectionRange(0, 5); for (const event of [{ key:'ArrowLeft' }, { key:'c', metaKey:true }]) fire('keydown', event); assert.equal(field.selectionStart, 0, 'what is selected can be copied');
 });
+test('whoever left a game and came back to it is told again when it breaks off or goes on without them', context => {
+  const { relay, heard } = table(context), out = game('play', { me:null }), back = () => { relay.paint(game('play'), true); get('relay').on({ target:{ closest:() => ({ dataset:{ relayAct:'quit' } }) } }); relay.paint(out, true); relay.paint(game('play'), true); };
+  back(); assert.deepEqual(heard, []); relay.paint(null, true); assert.deepEqual(heard, ['lapsed']); back(); relay.paint(out, true); assert.deepEqual(heard, ['lapsed', 'away']);
+});
