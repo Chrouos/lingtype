@@ -811,7 +811,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 @media(max-width:900px){
   .talk-log,:root[data-place="reading"] .talk-log{left:12px;right:12px;bottom:calc(128px + var(--keys,0px));width:auto;font-size:13px}
   .talk-log:not(.whole) li:not(.past,.asks,:nth-last-child(-n+3)){display:none}
-  .lead{top:146px;max-width:calc(100vw - 24px)}
+  .lead{top:146px;width:max-content;max-width:calc(100vw - 24px)}
   /* On a phone talk has a strip of its own under the text, once there is some, and never lies over the book. */
   :root[data-place="reading"]:has(#talk-log:not([hidden])){--strip:114px}
   :root[data-place="reading"]:has(#talk-log:not([hidden])) body::after{content:"";position:fixed;left:0;right:0;bottom:var(--keys,0px);z-index:3;height:var(--strip);background:#14102a;border-top:3px solid #3a3164}

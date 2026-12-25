@@ -142,12 +142,13 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     ring({ thing:'sight', title:sight.title, html:`<p class="ring-name">${escapeHtml(sight.name[i])}</p><p class="ring-line" lang="en">“${escapeHtml(sight.line)}”</p><details><summary>${say('person.meaning')}</summary><p>${escapeHtml(sight.means[i])}</p></details><p class="ring-from">${say('sight.from', { title:sight.title })}</p><div class="ring-row"><button type="button" class="main" data-open-title>${say('person.openBook')}</button></div>` });
   }
   // The signs of the market, the board at the station and the tables under the pavilion. Whatever is read stands there in English; what it means is asked for.
-  const inOwn = lines => lines.map(line => line[1 + Math.max(0, LANGUAGES.indexOf(language()))]), seen = new Set(); let shownSign = null;
-  function readSign(id, lines, foot) { shownSign = { id, lines }; if (atmosphere.aloud()) atmosphere.hear(lines.map(([line]) => line).join(' ')); ring({ thing:'sign', html:`${signHtml(lines, escapeHtml)}<details><summary>${say('person.meaning')}</summary>${inOwn(lines).map(line => `<p>${escapeHtml(line)}</p>`).join('')}</details><div class="ring-row"><button type="button" class="needs-voice" data-hear-sign>${say('sign.hear')}</button>${foot}</div>` }); }
+  const inOwn = lines => lines.map(line => line[1 + Math.max(0, LANGUAGES.indexOf(language()))]), seen = new Set(); let shownSign = null, keyed = false;
+  function readSign(id, lines, foot) { shownSign = { id, lines }; const onward = keyed; keyed = false; if (atmosphere.aloud()) atmosphere.hear(lines.map(([line]) => line).join(' ')); ring({ thing:'sign', html:`${signHtml(lines, escapeHtml)}<details><summary>${say('person.meaning')}</summary>${inOwn(lines).map(line => `<p>${escapeHtml(line)}</p>`).join('')}</details><div class="ring-row"><button type="button" class="needs-voice" data-hear-sign>${say('sign.hear')}</button>${foot}</div>` }); if (onward) panel.querySelector('[data-next-sign]')?.focus({ preventScroll:true }); }
   function readNotice(i) {
     const slot = slotOf(); for (const one of seen) if (!one.startsWith(`${slot}:`)) seen.delete(one); seen.add(`${slot}:${i}`); atmosphere.chime('erase');
     readSign(`notice:${i}`, noticeAt(i), `<button type="button" class="main" data-next-sign>${say('sign.next')}</button><p class="ring-from">${say(seen.size === NOTICES.length ? 'sign.all' : 'sign.seen', { n:seen.size, total:NOTICES.length })}</p>`);
   }
+  // Whoever asks for the next one by the keyboard goes on with the same key.
   // On foot the next sign is walked to; from a seat it is read from there. Those not yet read come first.
   function nextSign() {
     const at = Number(shownSign.id.split(':')[1]), order = NOTICES.map((_, k) => (at + 1 + k) % NOTICES.length), i = order.find(k => !seen.has(`${slotOf()}:${k}`)) ?? order[0], id = `notice:${i}`;
@@ -158,7 +159,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   function aboard() {
     clearTimeout(minute); if (here() !== 'train' || page !== 'world' && spot() !== 'train') { ride = null; return; }
     const now = rideOf(), was = ride; ride = now; minute = setTimeout(paint, now.left % 60000 + 60);
-    if (was && was.riding !== now.riding) { atmosphere.chime('whistle'); atmosphere.at('train', true); if (page === 'world') tell(now.riding ? 'train.left' : 'train.arrived'); }
+    if (was && was.riding !== now.riding) { atmosphere.chime('whistle'); atmosphere.at('train', true); if (page === 'world') tell(now.riding ? 'train.left' : 'train.arrived', { n:now.minutes }); }
   }
   const tableAt = i => { const place = 'pavilion', taken = new Set([...present(place), ...guests(place)].map(one => one.seat)), seat = TABLES[i].seats.find(seat => !taken.has(seat)); if (seat === undefined) return tell('pavilion.full'); if (inPlace()) return company.sit(seat).then(() => { const me = everyone().find(person => person.mine); if (me) ring(me); }); return sitAt(place, seat); };
   const standsOf = place => place === 'market' ? NOTICES.map((_, i) => ({ id:`notice:${i}`, name:noticeAt(i)[0][0], english:true, act:() => readNotice(i) }))
@@ -481,16 +482,21 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (walking() && page === 'world') lookAbout();
     if (!world || !targets.length) return;
     // A name that would cover another moves up above it; the lowest keep their places.
-    const placed = []; let at = ''; labels = [];
+    const placed = []; let at = '', above = null; labels = [];
     for (const [node, x, y] of [...box.children].map(node => [node, ...world.top(node.dataset.thing)]).sort((a, b) => b[2] - a[2])) {
       const half = node.offsetWidth / 2, high = node.offsetHeight, left = Math.max(half + 4, Math.min(innerWidth - half - 4, x)); let foot = y;
       if (!node.classList.contains('seat')) { for (const other of placed) if (Math.abs(other.left - left) < other.half + half && foot > other.foot - other.high - 2 && foot - high < other.foot) foot = other.foot - other.high - 2; }
       // Out walking, whoever is out of the picture keeps their name there too.
       node.style.visibility = (walking() || spot() === 'map') && (x < 0 || x > innerWidth || y < 0 || y > innerHeight - 70) ? 'hidden' : '';
       // Nothing is pushed out at the top, or in under the buttons there.
-      if (foot - high < 190 && y > 0 && (walking() || inPlace())) {
-        const roof = ['carried', 'lead', 'nav-world'].map(id => get(id)).filter(one => one && !one.hidden).map(one => one.getBoundingClientRect()).filter(one => one.right > left - half && one.left < left + half).reduce((most, one) => Math.max(most, one.bottom), 62);
-        if (foot - high - 12 < roof) foot = Math.min(innerHeight, high + roof + 24);
+      if (foot - high < 270 && y > 0 && (walking() || inPlace())) {
+        above ||= ['carried', 'lead', 'nav-world'].map(id => get(id)).filter(one => one && !one.hidden).map(one => one.getBoundingClientRect());
+        const roof = above.filter(one => one.right > left - half && one.left < left + half).reduce((most, one) => Math.max(most, one.bottom), 62);
+        if (foot - high - 12 < roof) {
+          foot = Math.min(innerHeight, high + roof + 24);
+          // On a phone there may be others there already. A thing can be pressed without its name; people keep theirs.
+          if (!node.matches('.person, .close, .near, :focus-visible') && placed.some(other => Math.abs(other.left - left) < other.half + half && foot > other.foot - other.high && foot - high < other.foot)) { node.style.visibility = 'hidden'; continue; }
+        }
       }
       // Nor is a name in the house or on the map lost behind the buttons along the top.
       else if (y > 0 && foot - high - 12 < 68 && ['home', 'room', 'map'].includes(spot())) foot = high + 80;
@@ -594,7 +600,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     }
     if (on('mix')) { acts.paint(Object.entries(PAINTED).reduce((paint, [part, { length }]) => paintedWith(paint, part, Math.floor(Math.random() * length)), acts.room().paint), true); return redo('[data-mix]'); }
     if (on('furnish')) { ring(null); return acts.furniture(); }
-    if (on('next-sign')) return nextSign(); if (on('hear-sign')) return void atmosphere.hear(shownSign.lines.map(([line]) => line).join(' '));
+    if (on('next-sign')) { keyed = !event.detail; return nextSign(); } if (on('hear-sign')) return void atmosphere.hear(shownSign.lines.map(([line]) => line).join(' '));
     if (on('invite')) return invite();
     if (on('shut')) return shut();
     if (on('book')) return acts.book(on('book').dataset.book);
