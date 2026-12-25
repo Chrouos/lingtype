@@ -1475,6 +1475,8 @@ span.xp{display:block;height:8px;padding:2px;background:#0c0918}span.xp i{displa
   :root:has(#world-ring:not([hidden],[data-thing="carried"])) .lead,:root:has(#world-ring:not([hidden],[data-thing="carried"])) .talk-log:has(li.asks){top:66px}
   :root:has(#world-ring:not([hidden],[data-thing="carried"])):has(#lead:not([hidden])) .talk-log:has(li.asks){top:116px}
   .world-ring:not([data-thing="carried"]){gap:9px}.world-ring .ring-head{display:none}
+  /* With the rules open the list gives way, so that the button to close it all stays below the head of the page. */
+  .world-ring:has(>details[open]) .ring-people{max-height:max(90px,calc(100dvh - 520px))}
 }
 /* What waits at a board is told beside the sound, and what the world has to say above it. */
 @media(min-width:901px) and (max-width:1400px){:root[data-place="world"]:has(#talk:not([hidden])):has(#tables-call:not([hidden])) #home-message{bottom:80px}}

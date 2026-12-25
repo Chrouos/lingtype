@@ -82,6 +82,11 @@ try {
   await click('[data-away]'); await wait(() => !document.getElementById('talk-tabs').hidden, 'the log, still open from before'); await shot('phone-side-log');
   assert.deepEqual(await page.eval(() => [...document.querySelectorAll('#talk-tabs button')].map(node => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)); })), Array(5).fill(true), 'every tab and the way out');
   await click('.talk-less');
+  // With many at work and the rules open the clock can still be closed on a low phone.
+  const many = [2, 3, 4, 5].map(seat => ({ ...friend, visitor:String(seat).repeat(32), seat, name:`Many ${seat}` })); await Promise.all(many.map(one => place('sync', one)));
+  await page.setViewport({ width:375, height:667, mobile:true }); await click('#focus-clock'); await wait(() => document.querySelectorAll('.ring-people li').length >= 5, 'all at work'); await click('#world-ring summary'); await pause(300); await shot('phone-rules');
+  assert.ok(await page.eval(() => { const node = document.querySelector('.ring-shut'), box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)); }), 'the button to close it');
+  await click('[data-away]'); await Promise.all(many.map(({ visitor }) => place('leave', { visitor, room:'' })));
   await page.setViewport({ width:390, height:844 });
   assert.deepEqual(page.consoleErrors, []);
 
