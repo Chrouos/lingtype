@@ -126,8 +126,9 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
   const readable = state => state && state.kind === 'desk' && state.phase === 'read' && state.me !== null && !state.ready && readingOf(state).at < state.sentences.length;
   function lineDone(state) { reading.at++; keepPlace(state); sound(reading.at < state.sentences.length ? 'sentence' : ''); if (reading.at < state.sentences.length) settleLine(state); word = null; toldAt = Date.now(); act('at', reading.at); draw(); }
   // Some keyboards compose whole words: those are read as they grow, and the field is left alone until they are done.
+  // The space after a sentence, typed as on the page, is no slip in the next one.
   function read(composes) {
-    const state = current(); if (!readable(state) || !typing()) { if (!composes) field.value = ''; return; } const text = lineOf(state, reading.at), value = typeable(field.value), before = reading.typed, at = typedTo(text, value, before);
+    const state = current(); if (!readable(state) || !typing()) { if (!composes) field.value = ''; return; } const text = lineOf(state, reading.at), before = reading.typed, value = before ? typeable(field.value) : typeable(field.value).trimStart(), at = typedTo(text, value, before);
     let right = 0; while (right < value.length && right < text.length && sameChar(value[right], text[right])) right++; const odd = /[^\0-\u024f]/.test(value.slice(right));
     foreign = odd || foreign && at === before; slip = !composes && !odd && value.length > right; reading.typed = at; letters += at - before; if (!composes) field.value = text.slice(0, at); sound(slip ? 'error' : at > before ? 'key' : ''); if (at > before) spend();
     if (at >= text.trimEnd().length) lineDone(state); else draw();

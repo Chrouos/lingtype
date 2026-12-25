@@ -40,6 +40,13 @@ try {
   for (const word of ['together', 'beside', 'gray']) { spot = await at(word); await tap(spot.x, spot.y); await shows(word, words[word]); box = await card(); assert.ok(box.left >= 0 && box.right <= 375 && box.bottom <= 720, `${word}: in the window`); }
   assert.equal(await page.eval(() => window.blurred), 0); assert.ok(await page.eval(() => [...document.querySelectorAll('#word-card button')].filter(node => node.checkVisibility()).every(node => node.getBoundingClientRect().height >= 44))); await shot('b5-phone');
   await tap(...await centre('[data-word-act="keep"]')); await wait(() => JSON.parse(localStorage.getItem('lingtype-notebook')).some(entry => entry.word === 'gray'), 'kept by a tap'); assert.equal(await page.eval(() => window.blurred), 0);
+  // Over the keyboard of a small phone there is little room: the card is neither under the head of the page nor under the keys.
+  await page.setViewport({ width:375, height:340, mobile:true }); await open(); await type('The farmer looked up at the gray prairie before the storm. His ');
+  for (const down of [60, 120]) {
+    await page.eval(down => scrollTo(0, down), down); await pause(150); spot = await at('cellar'); await tap(spot.x, spot.y); await shows('cellar', '地窖'); await pause(200);
+    box = await card(); const head = await page.eval(() => document.querySelector('.workspace-head').getBoundingClientRect().bottom), held = (await at('cellar')).y;
+    assert.ok(box.top >= head && box.bottom <= 340 && held > head, `the card from ${box.top} to ${box.bottom}, its word at ${held}, the head to ${head}`);
+  }
   assert.ok(await page.eval(() => document.documentElement.scrollWidth <= 375)); assert.deepEqual(page.consoleErrors, []);
   console.log('lookup-browser: ok');
 } finally { await browser.close(); }

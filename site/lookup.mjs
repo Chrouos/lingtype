@@ -61,9 +61,11 @@ export function createLookup({ get, t, caret, meaning, find, has, keep, hear, sa
   function place() {
     const range = open && rangeOf(open), stage = get('typing-stage'); if (!range || !stage) return close();
     mark(range); const box = [...range.getClientRects()].at(-1), frame = stage.getBoundingClientRect(), view = globalThis.visualViewport || { offsetTop:0, height:innerHeight }, high = card.offsetHeight;
-    const strip = parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--strip')) || 0, foot = view.offsetTop + view.height - strip - 8, above = box.bottom + 8 + high > foot && [...range.getClientRects()][0].top - 8 - high > 0;
+    const strip = parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--strip')) || 0, foot = view.offsetTop + view.height - strip - 8, head = Math.max(0, stage.closest?.('.workspace')?.querySelector('.workspace-head')?.getBoundingClientRect().bottom || 0), above = box.bottom + 8 + high > foot && [...range.getClientRects()][0].top - 8 - high > head;
     card.style.left = `${Math.max(0, Math.min(box.left - frame.left - 12, frame.width - card.offsetWidth))}px`;
     card.style.top = `${above ? range.getClientRects()[0].top - frame.top - high - 8 : box.bottom - frame.top + 8}px`;
+    // Over a keyboard there may be no room on either side: the text moves up, as far as the word stays in sight.
+    const over = above ? 0 : Math.min(box.bottom + 8 + high - foot, range.getClientRects()[0].top - head - 8); if (over > 0) globalThis.scrollBy?.(0, over);
   }
   function paint() {
     const kept = has(open.word), known = open.meaning;

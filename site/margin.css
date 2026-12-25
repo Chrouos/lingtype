@@ -27,6 +27,8 @@ body:has(#margin-text:focus) .focus-veil{display:none!important}
 #margin-help{margin:6px 0 0;color:var(--muted);font-size:12px}
 .margin-said,.margin-foot{margin:8px 0 0;color:var(--muted);font-size:13px}.margin-said:empty{display:none}
 #exercise[hidden]+.margin{margin:22px 0}#exercise[hidden]+.margin kbd{display:none}
+/* Over a result it is a line to come back to: the questions and the way on come first. */
+#exercise[hidden]+.margin .margin-acts button:not([aria-pressed="true"],.on){background:none;color:var(--muted);font-weight:400}
 /* In the text itself: a dot where others left something, a dotted line under what was hard. */
 .margin-dot{display:inline-grid;place-items:center;width:22px;height:22px;margin:-6px 0 -6px 2px;padding:0;border:0;background:none;vertical-align:middle;cursor:pointer}
 .done-sentence.margin-hard{text-decoration:underline dotted #e0a93b 2px;text-underline-offset:5px}
