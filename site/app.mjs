@@ -53,6 +53,7 @@ import { readCompanion, saveCompanion, feed, presents, goals, strokeOf } from '.
 import { boardHtml } from './board.mjs';
 import { createMarginPage, whereIs } from './margin-page.mjs';
 import { levelNamed, levelOf } from './measure.mjs';
+import { leaveBook, readLeft } from './way.mjs';
 import { createBridge } from './bridge.mjs';
 import { readReading, noteReading, forgetReading, readingSections, partOffsets, readingSpan, bookProgress, nextUnread, readingChapters, chapterPlace, bookUnit } from './reading.mjs';
 
@@ -1684,10 +1685,11 @@ function firstStory() {
 // The shelf holds only what was last searched for, so the book found before is remembered.
 let wholeBook = null;
 function nextBook() {
-  const reading = readReading(storage), open = book => { const own = lessons.find(item => item.publicId === book.id); return !own || nextUnread(own, reading[own.id]); };
+  const reading = readReading(storage), left = readLeft(storage), open = book => { const own = lessons.find(item => item.publicId === book.id); return own ? nextUnread(own, reading[own.id]) : !left[book.id]; };
   // First the short books that lead on to it, as far as this reader has not passed them.
+  // After those, the one with the fewest new words: not the most liked, which may be the hardest of all.
   const step = bridge.next(); if (step) return wholeBook = shelf.books.find(book => book.id === step.id) || step;
-  return wholeBook = shelf.books.find(book => book.title === 'The Wonderful Wizard of Oz' && open(book)) || shelf.books.find(book => !bridge.has(book.id) && open(book)) || (wholeBook && open(wholeBook) ? wholeBook : shelf.books.find(open)) || null;
+  return wholeBook = shelf.books.find(book => book.title === 'The Wonderful Wizard of Oz' && open(book)) || bridge.easiest(shelf.books.filter(book => !bridge.has(book.id) && open(book))) || (wholeBook && open(wholeBook) ? wholeBook : shelf.books.find(open)) || null;
 }
 // Where the chair leads a reader with no book open: a story, then a whole book, and without either the first story again.
 const nextTale = () => firstStory() || nextBook() || lessons.find(item => item.id === STORIES[0]);
@@ -1789,6 +1791,7 @@ async function deleteBook(item, button) {
     updateLessonOptions();
     const selected = lessons.findIndex(entry => entry.id === selectedId);
     lessonSelect.value = String(selected < 0 ? 0 : selected);
+    if (item.publicId) leaveBook(storage, item.publicId, nextUnread(item, readReading(storage)[item.id]) ? 'left' : 'read');
     forgetReading(storage, item.id); margin.forget(item.id);
     clearLessonSnapshots(storage, item.id);
     if (selectedId === item.id) { updateSections(); mode = 'word'; loadPractice(); }

@@ -3,7 +3,7 @@
 import { escapeHtml, passageParts } from './data.mjs';
 import { createReader, familiesIn, levelOf, newWords } from './measure.mjs';
 import { bookProgress, nextUnread, readReading, readingSections } from './reading.mjs';
-import { nextOnWay } from './way.mjs';
+import { nextOnWay, readLeft } from './way.mjs';
 import { createWordCheck, readVocabulary } from './word-check.mjs';
 
 export function createBridge({ get, t, storage, lessons, notebook, knownWords, path, open, read, changed }) {
@@ -32,12 +32,15 @@ export function createBridge({ get, t, storage, lessons, notebook, knownWords, p
     text(item) { if (!item || item.notebook) return ''; const n = newWords(item, who()); return n === null ? '' : n < 1 ? t('new.few') : t('new.about', { n:Math.round(n) }); },
     // The same in the few letters a cover has room for.
     short(item) { const n = newWords(item, who()); return n === null || n < 1 ? '' : t('new.cover', { n:Math.round(n) }); },
+    // Of some books the one with the fewest new words; one that was never measured only if there is no other.
+    easiest:books => books.map(book => [newWords(own(book.id) || book, who()) ?? 100, book]).sort(([a], [b]) => a - b)[0]?.[1],
     // The book of the way a reader is led to now, and null when there is none left.
     next(ahead = false) {
       if (!path().length) return null;
       const reading = readReading(storage), steps = new Set(path().map(book => book.id));
       const far = lessons.some(item => item.custom && !item.notebook && !steps.has(item.publicId) && reading[item.id] && levelOf(item) > 2 && bookProgress(item, reading[item.id]).percent >= 20);
-      return nextOnWay(path(), stepOf(reading), { reach:size && who().reach, far, ahead });
+      const step = stepOf(reading), left = readLeft(storage);
+      return nextOnWay(path(), book => own(book.id) ? step(book) : left[book.id] || 'new', { reach:size && who().reach, far, ahead });
     },
     has:id => path().some(book => book.id === id),
     checked:() => size > 0,

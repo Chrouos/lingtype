@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { cleanMeasure, createReader, estimate, familiesIn, familyOf, levelNamed, levelOf, measure, newWords, rank, START, STEPS } from '../site/measure.mjs';
-import { nextOnWay } from '../site/way.mjs';
+import { createBridge } from '../site/bridge.mjs';
+import { leaveBook, nextOnWay } from '../site/way.mjs';
 import { BANDS, judge, MADE_UP, pickWords, readVocabulary, saveVocabulary, validVocabulary } from '../site/word-check.mjs';
 import { createBackup, readBackup } from '../site/backup.mjs';
 import { cleanShelf } from '../site/community.mjs';
@@ -67,6 +68,17 @@ test('the way goes from the easiest book to Oz and never back', () => {
   assert.equal(next({}, { reach:1000 }), 'first-tales'); assert.equal(next({}, { reach:4500 }), 'wizard-of-oz'); assert.equal(nextOnWay([], () => 'new'), null);
   // Somebody who opened the first book and then turns out to know far more is told of a harder one, and goes on where they were otherwise.
   assert.equal(next({ 'first-tales':'begun' }, { reach:4500 }), 'first-tales'); assert.equal(next({ 'first-tales':'begun' }, { reach:4500, ahead:true }), 'wizard-of-oz'); assert.equal(next({ 'short-fables':'begun' }, { reach:300, ahead:true }), 'short-fables');
+});
+
+test('nobody is led back to a book they have taken off their shelf', () => {
+  const ids = path.map((_, i) => String(i).repeat(32)), books = path.map((book, i) => ({ ...book, id:ids[i] })), data = {}, storage = { getItem:key => data[key] ?? null, setItem(key, value) { data[key] = value; } };
+  const bridge = createBridge({ get:() => null, t:key => key, storage, lessons:[], notebook:() => [], knownWords:new Set(), path:() => books, open() {}, read() {}, changed() {} });
+  assert.equal(bridge.next().id, ids[0]); assert.ok(leaveBook(storage, ids[4], 'left')); assert.equal(bridge.next().id, ids[0], 'Oz was too hard: the easy ones are still there');
+  leaveBook(storage, ids[0], 'left'); assert.equal(bridge.next().id, ids[1]); leaveBook(storage, ids[2], 'read'); assert.equal(bridge.next().id, ids[3], 'after the last one read to its end');
+  leaveBook(storage, ids[3], 'read'); assert.equal(bridge.next(), null); assert.equal(leaveBook(storage, 'x', 'left'), false);
+  const file = createBackup(storage); readBackup(JSON.stringify(file)); file.data['lingtype-left'] = '{"x":"read"}'; assert.throws(() => readBackup(JSON.stringify(file)));
+  const all = ['mistral-7b', 'time-machine', 'alice', 'peter-pan'].map(name => ({ id:name, measure:measure(book(name).text) })); assert.equal(bridge.easiest([{ id:'unmeasured' }, ...all]).id, 'alice', 'not the first, but the easiest'); assert.equal(bridge.easiest([{ id:'unmeasured' }]).id, 'unmeasured'); assert.equal(bridge.easiest([]), undefined);
+  data['lingtype-left'] = '['; assert.equal(bridge.next().id, ids[0]);
 });
 
 test('the word check asks for twenty words and does not believe a guess', () => {
