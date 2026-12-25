@@ -46,6 +46,11 @@ try {
   assert.equal(await first.eval(`new Promise((resolve,reject)=>{const request=indexedDB.open('lingtype-data'); request.onsuccess=()=>{const db=request.result, get=db.transaction('values').objectStore('values').get('pdf:restored'); get.onsuccess=async()=>{const text=await get.result.text(); db.close(); resolve(text)}; get.onerror=()=>reject(get.error)}; request.onerror=()=>reject(request.error)})`), '%PDF-1.7\nrestored\n%%EOF');
   await first.eval(`document.getElementById('nav-history').click()`);
   await first.screenshot({path:'.taste-skill/check-e2e/backup-screen.jpg', fullPage:true});
+  // In Japanese the two buttons are longer than a small phone is wide: they stand one below the other, and the board does not slide sideways.
+  await first.setViewport({ width:375, height:667, mobile:true });
+  await first.eval(`const language = document.getElementById('language'); language.value = 'ja'; language.dispatchEvent(new Event('change', { bubbles:true }))`); await pause(300);
+  assert.equal(await first.eval(`document.querySelector('.backup-import').checkVisibility()`), true);
+  assert.ok(await first.eval(`document.getElementById('view-history').scrollWidth <= document.getElementById('view-history').clientWidth`), 'the history page fits a phone');
   await first.close();
   process.stdout.write('Browser backup restore and tab protection passed\n');
 } finally { await browser.close(); }

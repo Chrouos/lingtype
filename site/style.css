@@ -273,6 +273,7 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .form{display:grid;gap:16px}
 .field{display:grid;gap:6px;font-weight:500;font-size:13px}
 .field input[type=file]{height:auto;padding:8px}
+.panel .actions{flex-wrap:wrap}
 .backup-import:focus-within{outline:3px solid var(--hue);outline-offset:3px}
 .form-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .message{color:var(--muted);font-size:13px}
