@@ -1189,8 +1189,8 @@ function finish(early = false, carryOn = null) {
     // A book read to its end is put down, so the chair goes on to the next one. One taken along to be read again is kept until its last page.
     const atEnd = readingTracked && activeSettings.section === readingSections(lesson()).at(-1).value && articleBase + articleText.length >= (articleOffsets.at(-1)?.end ?? 0);
     if (chosen === lesson().id && (bookUnread || atEnd) && !nextUnread(lesson(), readReading(storage)[chosen])) chosen = null;
-    // One taken along makes way for another once a page of that is read to its end, but not for a page opened aside.
-    else if (takenAlong() && mode === 'article' && !lesson().notebook && chosen !== lesson().id && guestOf?.id !== lesson().id) chosen = null;
+    // One taken along makes way for another once a page of that is read to its end, but not for a page opened aside, nor for a book with nothing left to read.
+    else if (takenAlong() && mode === 'article' && !lesson().notebook && chosen !== lesson().id && guestOf?.id !== lesson().id && nextUnread(lesson(), readReading(storage)[lesson().id])) chosen = null;
   }
   const previous = comparison(readHistory(storage), record);
   const best = Math.max(bestResult(storage, record) ?? 0, record.wpm);

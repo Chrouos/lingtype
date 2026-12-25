@@ -88,6 +88,8 @@ test('a book taken along is kept through a look into another, until a page of th
   elements.get('preview-lesson').value = String(index); elements.get('preview-out').click(); await tick();
   await open(index + 1, 0); type('One'); await tick(); await home(); assert.match(hand(), /Taken Book/, 'a few letters elsewhere');
   await open(index + 1, 0); type(texts[0]); await tick(); await home(); assert.match(hand(), /Other Book/, 'a page read to its end');
+  // With nothing left to read in the other one, there is nothing to make way for.
+  elements.get('preview-lesson').value = String(index); elements.get('preview-out').click(); await tick(); await open(index + 1, 1); type(texts[1]); await tick(); await home(); assert.match(hand(), /Taken Book/, 'the other book read to its end');
   delete elements.get('section-mode').options; lessons.splice(index, 2);
 });
 
