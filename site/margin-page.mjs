@@ -164,7 +164,9 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
   });
 
   return {
-    week, paintList, forget:lesson => { margins.forget(lesson); paintList(); },
+    week, paintList, reported:id => reported.has(id),
+    // What is kept or left from a table, where no page of the book is open.
+    set(one, kind, on) { const done = margins.set(one, kind, on); paintList(); return done; }, leave(one, text) { margins.write(one, tidyNote(text), languageOf(text, language())); flush(); return margins.kept; }, thank(book, id, on) { margins.thank(book, id, on); flush(); }, forget:lesson => { margins.forget(lesson); paintList(); },
     // A text has been opened for typing, or put away (null). `starts` and `base` say where its sentences are in the section.
     open(next) {
       const before = here, going = next && before && next.lesson === before.lesson; if (going && pinned && draft()) pinned.left = there(pinned); else shut(); finished = -1; length = 0;
@@ -193,6 +195,8 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
     dot(index) { const one = index <= finished && here?.sentences[index], text = one && summary(left(at(one))); return text ? `<button type="button" class="margin-dot" data-margin-at="${one.number}" tabindex="-1" aria-label="${escapeHtml(t('margin.others', { text }))}" title="${escapeHtml(text)}"></button>` : ''; },
     // How far the reader is, for whoever sits with them: section, sentence, of how many.
     line() { const one = here?.book && (here.sentences[finished + 1] || here.sentences[finished]); return one ? `${here.section}:${one.number + 1}:${here.whole.length}` : ''; },
+    // A part of the week's reading that was read somewhere else, at a table with others.
+    ended(book, section, offsets, from, to) { return Promise.resolve(week.load()).then(() => { const n = partEnded(week.now, book, section, offsets, from, to); if (n >= 0 && margins.finish(week.now.week, n)) { weekly(); flush(); } }); },
     beside:paintFoot, words() { written = ''; if (box) for (const button of box.querySelectorAll('[data-mark]')) delete button.dataset.label; paint(); paintList(); week.load(); weekly(); },
   };
 }

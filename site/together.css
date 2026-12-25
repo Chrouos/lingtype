@@ -1,0 +1,53 @@
+/* A table: the paragraph everyone reads and the games made from it, in one panel at the foot of the world. */
+.round{position:fixed;left:50%;bottom:86px;z-index:3;display:flex;flex-direction:column;gap:12px;width:min(760px,calc(100vw - 40px));max-height:min(620px,calc(100dvh - 190px));padding:16px 20px;transform:translateX(-50%);background:var(--night);color:#fff1cf;box-shadow:var(--frame)}
+.round[hidden]{display:none}.round:focus{outline:none}.round :where(p,ul,ol,blockquote,h3){margin:0;padding:0;list-style:none}
+.round-head{display:flex;flex-wrap:wrap;gap:4px 12px;color:#c9c0ea;font-size:14px}.round-head b{color:#ffcf5c}.round-head span:nth-child(3){margin-left:auto;font-variant-numeric:tabular-nums}
+.round-players{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}.round-players:empty,.round-talk:empty,.round-state:empty{display:none}
+.round-players li{display:flex;align-items:center;gap:6px;padding:3px 10px 3px 6px;background:#2a2350}.round-players .done{background:#2f4a3e}.round-players .waits{opacity:.65}
+.round .face{display:block;width:20px;height:20px}
+.round-body{display:grid;align-content:start;gap:12px;min-height:0;padding:2px 4px;overflow:auto;overscroll-behavior:contain}
+#together-text{position:absolute;left:20px;bottom:60px;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px;pointer-events:none}
+.round-par{font:clamp(18px,1.5vw,21px)/1.75 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
+.round-s{padding:2px 0;color:#d8cfee}.round-s.now{background:#2f2760;color:#fff1cf;box-shadow:0 0 0 4px #2f2760}.round-s.past{color:#a49bd0}
+.round-typed{color:#a49bd0}.round-caret{box-shadow:inset 0 -3px 0 #ffcf5c;white-space:pre-wrap}.round-caret.slip{background:#a63d3d;color:#fff}
+.round-at{display:inline-block;margin-right:4px;vertical-align:-3px}
+.round [data-word]{cursor:help}.round [data-word]:hover{background:#5b4f92}
+.round-quote{padding:10px 14px;background:#120d29;font:19px/1.65 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
+.round-question{font-size:17px;font-weight:600;line-height:1.5}.round-lead,.round-quiet{color:#c9c0ea;font-size:14px;line-height:1.6}
+.round h3{color:#c9c0ea;font-size:13px;font-weight:500}.round-machine,.round-meaning,.round-own{font-size:16px;line-height:1.65;overflow-wrap:anywhere}.round-meaning{padding:10px 14px;background:#120d29;font-size:18px}.round-own::before{content:"✓ ";color:#9fd8a8}
+.round-state{color:#ffcf5c;font-size:14px;line-height:1.5}
+.round-list,.round-cards,.round-notes{display:grid;gap:8px}
+.round button{min-height:44px;padding:0 16px;border:0;border-radius:0;background:#3a3164;color:#fff1cf;font:inherit;font-size:14px;cursor:pointer;box-shadow:inset 0 3px 0 #5b4f92,inset 0 -5px 0 #241d45}
+.round button:hover:not(:disabled){background:#4d4283}.round button:active:not(:disabled){box-shadow:inset 0 3px 0 #241d45}
+.round button.main{background:#e08a2c;color:#23140c;font-weight:700;box-shadow:inset 0 3px 0 #ffc46b,inset 0 -5px 0 #9c4f16}.round button.main:hover:not(:disabled){background:#f3a044}
+.round button:disabled{opacity:.55;cursor:default}.round :is(button,input,summary):focus-visible{outline:3px solid #fff6e0;outline-offset:2px}.round-body :is(button,input,summary):focus-visible{outline-offset:-3px}
+.round button[aria-pressed="true"]{background:#5a4a1c;box-shadow:inset 0 0 0 3px #ffcf5c;opacity:1}
+.round-list button{display:flex;align-items:baseline;gap:12px;width:100%;padding:9px 14px 11px;font:17px/1.5 Georgia,"Noto Serif TC",serif;text-align:left}
+.round-list span{flex:1;min-width:0;overflow-wrap:anywhere}.round-list small,.round-cards>li>small:first-child{color:#c9c0ea;font:13px/1.5 inherit}.round-list em{flex:none;max-width:35%;font:13px/1.5 system-ui,sans-serif}
+.round .round-list .right{background:#2f5a45;box-shadow:inset 0 0 0 3px #9fd8a8;opacity:1}.round .round-list .wrong{opacity:.6}
+.round-notes li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:4px 12px;padding:8px 12px;background:#2a2350}.round-notes p{font-size:16px;line-height:1.5;overflow-wrap:anywhere}.round-notes small{color:#c9c0ea;font-size:13px}
+.round-by{display:flex;align-items:center;gap:6px;color:#c9c0ea;font-size:13px}.round-notes button,.round-word button{min-height:36px;padding:0 10px;font-size:13px}.round-means{color:#d8cfee;font-size:14px}
+.round-form{display:grid;gap:6px}.round-form label{color:#c9c0ea;font-size:13px}.round-form div{display:flex;gap:8px}
+.round-form input{flex:1;min-width:0;height:44px;padding:0 12px;border:0;border-radius:0;background:#0f0b20;color:#fff1cf;font:inherit;font-size:16px;box-shadow:inset 0 0 0 2px #5b4f92}
+.round-word{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;background:#120d29;font-size:15px}.round-word em{color:#9fd8a8;font-size:13px;font-style:normal}
+.round-chips,.round-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.round-chips [lang=en]{font:17px Georgia,serif}
+.round-kept{display:flex;flex-wrap:wrap;gap:6px 8px;font:16px/1.5 Georgia,"Noto Serif TC",serif}.round-kept li{padding:4px 10px;background:#2a2350;overflow-wrap:anywhere}
+.round .round-gap{display:inline-block;min-width:64px;min-height:30px;margin:0 2px;padding:0 8px;background:#120d29;color:#c9c0ea;font:13px/28px system-ui,sans-serif;text-align:center;box-shadow:inset 0 -3px 0 #8f86c4}.round .round-gap.now{color:#ffcf5c;box-shadow:inset 0 -3px 0 #ffcf5c}.round .round-gap.theirs{box-shadow:inset 0 -3px 0 #4d4283;opacity:.8}
+.round-filled{color:#9fd8a8}.round-filled.given{color:#ffcf5c}.round-mend{display:grid;gap:8px;padding:12px 14px;background:#120d29}.round-mend label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.round-hint{color:#ffcf5c;font:19px Georgia,serif}.round-mend .round-quiet:empty{display:none}
+.round-cards li{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;background:#2a2350}.round-cards .theirs{background:#211a44}.round-cards p{flex:1;min-width:0;font:17px/1.5 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}.round-cards small{flex:none;max-width:30%;color:#c9c0ea;font-size:13px}
+.round-moves{display:flex;flex:none;gap:4px}.round-moves button{width:44px;padding:0}.round mark{background:none;color:#ffcf5c;text-decoration:underline;text-underline-offset:4px}
+.round summary{color:#ffcf5c;font-size:14px;line-height:32px;cursor:pointer}
+.round-talk{display:grid;gap:2px;color:#d8cfee;font-size:13px}
+.round-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+:root:has(#together:not([hidden])) #home-message{display:none}main:has(#together:not([hidden])){position:relative;z-index:3}
+@media(min-width:1181px){.round-talk{display:none}}
+@media(max-width:1180px){:root:has(#together:not([hidden])) .talk-log{display:none}}
+@media(max-width:700px){:root:has(#together:not([hidden])) :is(#carried,#lead){display:none}.round{bottom:calc(76px + var(--keys,0px));gap:8px;width:calc(100vw - 28px);max-height:calc(100dvh - 156px - var(--keys,0px));padding:12px}.round-par{line-height:1.7}.round-list button{padding:8px 10px 10px;gap:8px}.round-list button:has(em){flex-wrap:wrap}.round-notes li{grid-template-columns:minmax(0,1fr) auto}.round-notes p{grid-column:1/-1;grid-row:2}.round-cards li{padding:8px;gap:8px}.round-cards p{font-size:16px}.round-moves{flex-direction:column}.round-cards small{max-width:26%}.round-mend{position:sticky;bottom:0;padding:8px 10px;box-shadow:0 -4px 0 #4d4283}.round-mend .round-row{gap:6px}.round-mend .round-row button{padding:0 10px}.round-head span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+/* The way in, in the panel beside one's own seat. */
+.round-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}.round-menu:has(>:only-child){grid-template-columns:minmax(0,1fr)}.round-menu>:nth-child(1):nth-last-child(odd){grid-column:1/-1}
+.world-ring .round-menu button{display:grid;gap:2px;align-content:center;width:100%;min-height:62px;padding:8px 14px 11px;text-align:left}.round-menu b{font-size:15px}.round-menu span{color:#d8cfee;font-size:13px;line-height:1.4;overflow-wrap:anywhere}.round-menu .main span{color:inherit}.round-menu button:disabled{opacity:.6;cursor:default}
+.round-now{color:#ffcf5c;font-size:13px}.world-ring[data-thing="rounds"]{max-height:calc(100dvh - 130px);overflow:visible}
+@media(max-width:700px){.world-ring .round-menu button{min-height:56px;padding:6px 10px 9px}}
+@media(max-width:420px){.round-menu span{font-size:12px}}
+/* With the keyboard of a phone open, what is being read or written gets the room there is. */
+@media(max-width:700px){.round:has(input:focus){bottom:calc(14px + var(--keys,0px));max-height:calc(100dvh - 90px - var(--keys,0px))}.round:has(input:focus) :is(.round-head,.round-players,.round-talk),.round:has(.round-form input:focus) .round-acts{display:none}:root:has(#together input:focus) :is(.talk,.sound-toggle){opacity:0;pointer-events:none}.round-form{position:sticky;bottom:0;padding-top:6px;background:var(--night)}.round-mend .round-form{position:static;background:none}}

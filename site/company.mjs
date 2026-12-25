@@ -9,13 +9,13 @@ const CLOSED = 'home', HEARD_FOR = 9000, LATELY = 180000;
 const NEARBY = 80;
 
 export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', board = () => '', heard = () => {}, gone = () => {}, changed }) {
-  let place = null, room = '', seat = null, status = 'book', note = '', to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null, shut = '', pending = null, leaving = null, counted = '', counting = 0;
+  let place = null, room = '', seat = null, status = 'book', note = '', to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null, shut = '', pending = null, leaving = null, counted = '', counting = 0, table = null, tables = [], near = [], dropped = '';
   // People whose words the reader would rather not see, for as long as this page is open.
   const quiet = new Set(), words = new Map(), noted = new Map(), log = [];
   // What was said lately, kept to be read after the words over a head are gone.
   function put(line) { log.push({ ...line, key:`${Date.now()}-${log.length ? log.at(-1).order + 1 : 0}`, order:log.length ? log.at(-1).order + 1 : 0, at:Date.now() }); if (log.length > 100) log.shift(); }
   // While somebody near is on the move, or the reader is, news is asked for more often.
-  const pace = () => { const me = where(), walking = place === 'town'; return game ? 1500 : walking && me?.moving ? 1000 : around.some(one => one.seat === null) ? walking ? 1200 : 2000 : walking ? 2500 : seat === null ? 7000 : 4000; };
+  const pace = () => { const me = where(), walking = place === 'town'; return game || table ? 1500 : walking && me?.moving ? 1000 : around.some(one => one.seat === null) ? walking ? 1200 : 2000 : walking ? 2500 : seat === null ? 7000 : 4000; };
   function hear(messages) {
     for (const { n, id, name, kind, text } of messages) {
       // The answer to one's own words and the next news can both bring the same line.
@@ -29,6 +29,8 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
   const invited = list => list.map(person => person.status === 'invite' ? { ...person, status:'wave', asks:person.invite } : person);
   // News of the game comes by two ways, and the older one of them is no news.
   function play(next) { if (next && game?.id === next.id && next.version < game.version) return; game = next || null; }
+  // The same for a table where something is read together.
+  function sits(data) { if (!data) { table = null; tables = near = []; dropped = ''; return; } if (data.round && table?.id === data.round.id && data.round.version < table.version) return; if ('round' in data) { table = data.round; tables = data.rounds || []; near = []; dropped = data.dropped || ''; } else { table = null; tables = []; near = data.rounds || []; } }
   const post = (where, action, body, more) => fetch(`/api/places/${where}/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor, room, ...body }), ...more });
   // Where the server has the reader among those it counts, from the latest answer it gave.
   function stands(n, there) { if (n >= counting) { counting = n; counted = there; } }
@@ -50,7 +52,7 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
       // Whoever stays where they are notices when somebody who sat with them, or spoke to them, has gone.
       const me = where(), stays = stood && me && Math.hypot(me.x - stood.x, me.z - stood.z) < 6 || seat !== null && held === seat; stood = me && { x:me.x, z:me.z };
       if (stays && data.seat === seat) { const still = new Set([...data.people, ...data.around || []].map(one => one.id)); for (const one of [...people, ...around]) if (one.id !== you && one.id !== 'me' && !still.has(one.id) && !quiet.has(one.id) && (seat !== null && people.includes(one) || words.has(one.id) && me && Math.hypot(one.x - me.x, one.z - me.z) < NEARBY) && !(one.id === to && invite.startsWith('home:'))) gone(one); }
-      ({ seat, you } = data); people = invited(data.people); held = seat; around = invited(data.around || []); calls = data.calls || []; if (moves === moved) play(data.relay);
+      ({ seat, you } = data); people = invited(data.people); held = seat; around = invited(data.around || []); calls = data.calls || []; if (moves === moved) { play(data.relay); sits(data); }
       // What was said before the reader came is not theirs to hear.
       // An answer that was overtaken by a later one must not turn the count back; only a new server does.
       const anew = asked !== null && data.last < asked; if (anew) newest = 0;
@@ -64,14 +66,18 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     changed(); timer = setTimeout(sync, pace());
   }
   const spot = () => { const at = place === CLOSED ? null : where(); return at ? { x:at.x, z:at.z, turn:at.turn, near:at.near || '' } : {}; };
-  function leave() { if (!place) return; clearTimeout(timer); const mine = ++run; if (seat !== null || place === 'town') leaving = post(place, 'leave', {}, { keepalive:true }).then(() => stands(mine, ''), () => {}); place = seat = you = last = held = null; note = to = invite = ''; game = null; calls = []; status = 'book'; people = []; around = []; words.clear(); newest = 0; problem = ''; }
+  function leave() { if (!place) return; clearTimeout(timer); const mine = ++run; if (seat !== null || place === 'town') leaving = post(place, 'leave', {}, { keepalive:true }).then(() => stands(mine, ''), () => {}); place = seat = you = last = held = null; note = to = invite = ''; game = null; calls = []; sits(null); status = 'book'; people = []; around = []; words.clear(); newest = 0; problem = ''; }
   globalThis.addEventListener?.('pagehide', () => { if (seat !== null || place === 'town') post(place, 'leave', {}, { keepalive:true }).catch(() => {}); });
   globalThis.addEventListener?.('pageshow', event => { if (event.persisted) sync(); });
+  async function atTable(way, body) {
+    if (!place || place === CLOSED && !room) return false; const at = place; moved++;
+    try { const response = await post(at, way, body); if (at !== place) return false; if (!response.ok) return response.status; sits(await response.json()); changed(); return true; } catch { return false; }
+  }
   return {
     enter(next, code = '') {
       if (next === place && code === room) return; shut = '';
       // From the street to a seat and back nobody goes away.
-      if (place && place !== CLOSED && next !== CLOSED) { place = next; room = code; seat = null; people = []; game = null; to = invite = ''; if (next === 'town') status = 'book'; } else { leave(); place = next; room = code; }
+      if (place && place !== CLOSED && next !== CLOSED) { place = next; room = code; seat = null; people = []; game = null; sits(null); to = invite = ''; if (next === 'town') status = 'book'; } else { leave(); place = next; room = code; }
       return sync();
     }, leave, sync,
     // Sits down in the place the reader is in, or in another one straight from the street.
@@ -85,6 +91,9 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
         play((await response.json()).relay); problem = ''; changed(); return true;
       } catch { return false; }
     },
+    // Opens a table or sits down at one. The answer is true, or the number of the refusal.
+    gather:(action, more) => atTable('gather', { action, ...more }), round:(action, more) => atTable('round', { action, ...more }),
+    get table() { return table; }, get tables() { return tables; }, get nearTables() { return near; }, get dropped() { return dropped; },
     // Said aloud: whoever is near hears it, and it is gone after a moment.
     async speak(text) {
       const said = [...text.trim()].slice(0, SAID).join(''); if (!said || !place) return false;

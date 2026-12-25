@@ -1,5 +1,6 @@
 // Interface text follows the selected translation language.
 import marginWords from './margin-words.mjs';
+import togetherWords from './together-words.mjs';
 import bridgeWords from './bridge-words.mjs';
 export const languages = ['zh', 'ja', 'ko'];
 export const htmlLang = { zh:'zh-Hant', ja:'ja', ko:'ko' };
@@ -377,7 +378,7 @@ export const messages = {
   },
 };
 
-for (const language of languages) Object.assign(messages[language], marginWords[language], bridgeWords[language]);
+for (const language of languages) Object.assign(messages[language], marginWords[language], togetherWords[language], bridgeWords[language]);
 
 export function pickLanguage(stored, browser = '') {
   if (languages.includes(stored)) return stored;

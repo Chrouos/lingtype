@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="tables.css">
 <link rel="stylesheet" href="margin.css">
+<link rel="stylesheet" href="together.css">
 <link rel="stylesheet" href="bridge.css">
 <script type="importmap">{ "imports": { "motion": "./vendor/motion/index.mjs" } }</script>
 </head>
@@ -204,6 +205,11 @@
       <p id="relay-head" class="relay-head"></p><ol id="relay-players" class="relay-players"></ol>
       <div class="relay-text"><div id="relay-line"></div><input id="relay-text" data-i18n-aria="relay.field" aria-label="接力打字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
       <p id="relay-state" class="relay-state" role="status"></p><div id="relay-acts" class="relay-acts"></div>
+    </section>
+    <section id="together" class="round" tabindex="-1" data-i18n-aria="round.group" aria-label="一起玩、一起讀" hidden>
+      <p class="round-head" data-is="head"></p><ul class="round-players" data-is="players"></ul><p class="round-state" data-is="state" role="status"></p>
+      <div class="round-body" data-is="body"></div><input id="together-text" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <p class="sr-only" data-is="said" aria-live="polite" lang="en"></p><ol class="round-talk" data-is="talk"></ol><div class="round-acts" data-is="acts"></div>
     </section>
     <div id="world-ring" class="world-ring" role="group" data-i18n-aria="place.ring" aria-label="你想做什麼" hidden></div>
     <div id="wardrobe" class="dressing" hidden><div id="cast-tabs" class="cast-tabs" role="group" data-i18n-aria="cast.tabs" aria-label="選擇人物"></div><label id="look-own"><span class="sr-only" data-i18n="look.name">名字</span><input id="look-name" maxlength="40" autocomplete="off" data-i18n-placeholder="look.name" placeholder="名字"></label><ul id="wardrobe-parts"></ul><form id="cast-form" class="cast-form" hidden></form></div>

@@ -46,6 +46,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `places.py` | 座位、散步的人、位置和說的話，只存在記憶體 |
 | `margin.py` | 頁邊記號、理解、本週共讀，以及內建短文的副本 |
 | `relay.py` | 打字接力：從書裡取句子、輪到誰、誰離開 |
+| `rounds.py` | 同桌和三個句子遊戲：一輪的步驟、等候時間、誰看得到什麼 |
 | `boards.py` | 五子棋、黑白棋和西洋棋的規則，不讀寫任何東西 |
 | `tables.py` | 棋桌：誰坐下、輪到誰、期限和觀戰，存在 `tables.db` |
 | `importers.py`、`arxiv_import.py` | 把檔案、網頁、字幕和論文轉成文字 |
@@ -58,6 +59,11 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/footing.mjs` | 哪裡可以走，以及繞過東西的路 |
 | `site/company.mjs` | 和伺服器同步附近的人、位置和說的話 |
 | `site/relay.mjs` | 打字接力的面板和輸入 |
+| `site/together.mjs`、`site/together-words.mjs`、`site/together.css` | 同桌和句子遊戲的面板、三種語言的文字、樣式 |
+| `site/rounds.mjs` | 一個人玩的一輪，步驟和 `rounds.py` 相同 |
+| `site/picking.mjs` | 把書分成幾段，並從中選出要問的句子、空格和順序 |
+| `site/queues.mjs` | 「故事排隊」備用的句子，由人從短篇裡挑出，順序只有一種。改動短篇後，`test/rounds.test.mjs` 會數還剩幾組 |
+| `site/together-books.mjs` | 同桌和書架之間：接著讀哪裡、收下什麼、讀到哪裡 |
 | `site/boards.mjs` | 和 `boards.py` 相同的規則，用來標出能下的位置和單人下棋 |
 | `site/tables.mjs`、`site/boardview.mjs`、`site/tables.css` | 棋桌的視窗，以及能用滑鼠、手指和鍵盤操作的棋盤 |
 | `site/rivals.mjs` | 會下棋的鎮民。分成很多小步思考，不讓頁面停住 |
@@ -93,6 +99,11 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 - `measure.py` 和 `site/measure.mjs` 的算法必須相同，`test/measure.test.mjs` 會核對。難度是「只認識最常見 1,000 個字的人，每 100 字遇到幾個不同的生字」加上句長的三分之一；長書只抽樣 12 段。伺服器把結果存在 `books.measure`，字表或算法改變後，下次啟動會重算。
 - 新讀者依序讀的書列在 `public_library.py` 的 `PATH`。分類是 `tales` 的短篇集不會排進本週共讀。
 - `margin.py` 的 `STORIES` 必須和 `site/data.mjs` 的內建短文相同，`test/test_margin.py` 會核對。
+- 同桌和句子遊戲的題目由開桌的頁面選，因為切句子的程式只有 JavaScript 那一份；`rounds.py` 核對每一句都照順序在那本公開的書裡，才開桌。
+- 一桌的狀態有 `step`（第幾步）和 `version`（有沒有變）。動作附上 `step`，晚到的動作不算。輪到大家一起看的步驟，伺服器才會送出別人的選擇、寫的話和答案。
+- 「找出這一句」的意思由各自的頁面翻譯：頁面送出所有選項的譯文，伺服器只還給它要找的那一句，所以伺服器不用翻譯，加入的人在揭曉前也拿不到答案。
+- 「聽了再補」用裝置上的語音，所以按下「聽這一句」後，那一句的文字會送到那一格主人的瀏覽器，用開發者工具看得到。
+- 單獨一人、書不是公開的，或伺服器連不上時，一輪由 `site/rounds.mjs` 在頁面上進行。`test/rounds.test.mjs` 和 `test/test_rounds.py` 各自核對兩邊的步驟。
 - 匯入的 PDF 原檔存在 IndexedDB，顯示到某一頁時才用 pdf.js 繪製。練習冊和公開分享不包含 PDF 頁面。
 - 內容安全政策只允許本站的程式。`index.html` 的 import map 改動後，伺服器會自動更新雜湊值。
 - 新地點要同時加進 `site/grounds.mjs` 的 `PLACES`、`site/home.mjs` 的 `PLACES` 和 `AT`、`places.py` 的 `PUBLIC`。`test/lands.test.mjs` 會核對島和橋沒有互相重疊，也會核對有屋頂的地點沒有超過 `site/cubes.mjs` 的 `DRY`。

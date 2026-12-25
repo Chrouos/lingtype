@@ -375,6 +375,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.server.library.report('place', *self._reported(place, visitor, room, payload.get('person')))
             return {'reported':True}
         if action == 'relay': return self.places().relay(place, visitor, room, payload.get('action'), payload.get('bookId', ''), payload.get('spot', 'all:0'), payload.get('turn', 0), payload.get('typed', 0), payload.get('done', False))
+        if action == 'gather': return self.places().gather(place, visitor, room, payload.get('action'), payload.get('kind', ''), payload.get('passages'), payload.get('items'), payload.get('wait', False), payload.get('round', ''))
+        if action == 'round': return self.places().round(place, visitor, room, payload.get('action'), payload.get('round', ''), payload.get('step', 0), payload.get('do', ''), payload.get('value'))
         if action == 'say': return self.places().say(place, visitor, room, payload.get('kind'), payload.get('text'), after)
         return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after, payload.get('at', 0), payload.get('of', 0), payload.get('status', ''), payload.get('note', ''), payload.get('to', ''), self.client(),
                                   payload.get('x'), payload.get('z'), payload.get('turn', 0), payload.get('pet', ''), payload.get('invite', ''), payload.get('near', ''), payload.get('line', ''), payload.get('board', ''))
@@ -403,7 +405,7 @@ class Handler(SimpleHTTPRequestHandler):
         community = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/community/(like|comments|react|report|attempts|read|start|presence)', path)
         cover = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/cover', path)
         margin = re.fullmatch(rf'/api/margins/({MARGIN_BOOK})/(mark|note|thank|report)', path)
-        place = re.fullmatch(rf'/api/places/({"|".join(PLACES)})/(sync|say|leave|report|relay)', path)
+        place = re.fullmatch(rf'/api/places/({"|".join(PLACES)})/(sync|say|leave|report|relay|round|gather)', path)
         table = re.fullmatch(rf'/api/tables/(list|open|report|{"|".join(ACTIONS)})', path)
         if path not in ('/api/translate', '/api/workbooks', '/api/extract', '/api/homes', '/api/homes/close', '/api/characters', '/api/characters/report', '/api/week') and not community and not cover and not place and not margin and not table:
             self.send_error(404)
@@ -412,7 +414,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(403)
             return
         # Reports are kept, so they are not as frequent as the news of who sits where.
-        if not self.allowed_request(places_limiter if place and place[2] != 'report' or table and table[1] not in ('open', 'report') else translate_limiter if path == '/api/translate' else mark_limiter if path == '/api/week' or margin and margin[2] != 'report' else None): return
+        if not self.allowed_request(places_limiter if place and place[2] not in ('report', 'gather') or table and table[1] not in ('open', 'report') else translate_limiter if path == '/api/translate' else mark_limiter if path == '/api/week' or margin and margin[2] != 'report' else None): return
         if margin and margin[2] != 'report' and not self.allowed_request(mark_day_limiter): return
         try:
             if margin:
@@ -423,7 +425,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json(self.margin().read_week(read.get('visitor'), read.get('week'), read.get('part')))
                 return
             if place:
-                self.send_json(self.post_place(*place.groups(), self.read_json(length, 10_000)))
+                self.send_json(self.post_place(*place.groups(), self.read_json(length, 100_000 if place[2] == 'gather' else 10_000)))
                 return
             if table:
                 self.send_json(self.post_table(table[1], self.read_json(length, 10_000)))

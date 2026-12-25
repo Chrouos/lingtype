@@ -304,4 +304,5 @@ test('a backup carries the companion and the mood, and refuses damaged ones', ()
   assert.ok(readBackup(file({ 'lingtype-companion':companion, 'lingtype-mood':mood })));
   assert.throws(() => readBackup(file({ 'lingtype-companion':JSON.stringify({ chars:1, worn:'crown', goal:20 }) })));
   assert.throws(() => readBackup(file({ 'lingtype-mood':JSON.stringify({ scene:'moon' }) })));
+  assert.ok(readBackup(file({ 'lingtype-together':'read' }))); assert.throws(() => readBackup(file({ 'lingtype-together':'fast' })));
 });

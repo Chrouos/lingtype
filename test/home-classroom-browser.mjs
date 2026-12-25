@@ -1,7 +1,7 @@
 // A library book is taken along to the classroom, where others are met at their seats.
 import assert from 'node:assert/strict';
 import { Browser } from './helpers/browser.mjs';
-import { PLACES } from '../site/home.mjs';
+import { PLACES } from '../site/grounds.mjs';
 import { borrow, guest, guestLook, pause, place, world } from './helpers/world.mjs';
 const browser = await Browser.launch();
 try {
@@ -25,7 +25,7 @@ try {
   const other = { visitor:guest, seat:1, name:'Weena', look:guestLook, bookId:id, at:3, of:52, status:'tea', note:'So good!', x:308, z:-117 }, mineIn = state => state.people.find(person => person.name === 'Mina'), at = seat => `seat:classroom:${seat}`;
   await place('classroom', 'sync', other);
   await go('balloon'); await pause(500); assert.equal(await page.eval(() => document.getElementById('world-things').classList.contains('waiting')), true, 'the view is still on its way out, once and not in a jump'); await wait(() => !document.getElementById('world-things').classList.contains('waiting'), 'and stands still'); await wait(() => /1/.test(document.querySelector('[data-thing="ground:classroom"]')?.textContent), 'the map says who is where');
-  assert.match(await page.eval(() => document.getElementById('home-message').textContent), /The Time Machine/); assert.equal(await page.eval(() => document.querySelectorAll('[data-thing^="ground:"]').length), PLACES.length + 2, 'every place, the house and the parlour'); await pause(4800); assert.equal(await page.eval(() => document.getElementById('world-things').dataset.quiet), undefined, 'the map keeps its names'); await shot('h3-map');
+  assert.match(await page.eval(() => document.getElementById('home-message').textContent), /The Time Machine/); assert.equal(await page.eval(() => document.querySelectorAll('[data-thing^="ground:"]').length), PLACES.length + 1, 'home and every place'); await pause(4800); assert.equal(await page.eval(() => document.getElementById('world-things').dataset.quiet), undefined, 'the map keeps its names'); await shot('h3-map');
   await click('ground:classroom'); await pause(600); assert.equal(await page.eval(() => document.querySelectorAll('.thing').length), 0, 'on the way nothing is asked');
   await wait(() => /Weena/.test(document.querySelector('[data-thing="seat:classroom:1"]')?.textContent), 'the other reader'); await pause(2200);
   assert.match(await name(at(1)), /So good!.*Weena.*The Time Machine.*3.*52/);

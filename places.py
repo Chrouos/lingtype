@@ -8,6 +8,7 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 
 import relay
+import rounds
 from margin import STORIES
 from public_library import CODE, EMOTES, LOOK, ROOM, VISITOR, printable, reader_name
 
@@ -36,6 +37,8 @@ EDGE = 600
 HOME_INVITE = re.compile(r'home:[a-z0-9]{8}')
 # The short stories are on every reader's shelf, so one can be read along by its name alone.
 STORY_INVITE = re.compile(r'story-(?:coffee|library|meeting|morning|garden|journey|inner-voice):all:0')
+# A seat at a table where something is read together.
+ROUND_INVITE = re.compile(r'round:[0-9a-f]{16}')
 # Which sentence of how many somebody is at, in which section of the book they show.
 LINE = re.compile(r'(?:all|[0-9]{1,4}):[0-9]{1,6}:[0-9]{1,6}')
 SIGHT = 280
@@ -67,6 +70,7 @@ class Room:
     messages: deque = field(default_factory=lambda: deque(maxlen=50))
     last: int = 0
     game: relay.Relay | None = None
+    rounds: dict = field(default_factory=dict)  # what is read together at a table, by its ID
 
 
 @dataclass
@@ -113,11 +117,13 @@ def _check_visitor(visitor):
     if not isinstance(visitor, str) or not VISITOR.fullmatch(visitor): raise ValueError('讀者資料無效。')
 
 
-class Places:
+class Places(rounds.Gatherings):
     """Who sits where, and what they said in the last minutes.
 
     Visitor IDs are credentials: whoever has one can move or speak as that
     reader. They stay in here, and others see a random ID made for the sitting."""
+
+    refusal = PlaceError
 
     def __init__(self, titles, clock=time.monotonic, homes=lambda code: False, books=lambda book: None, boards=lambda visitor, code: None):
         self.titles, self.clock, self.homes, self.books, self.boards = titles, clock, homes, books, boards
@@ -157,7 +163,7 @@ class Places:
         if (x is None) != (z is None) or x is not None and not (_number(x, EDGE) and _number(z, EDGE)) or not _number(turn, 1000): raise ValueError('位置無效。')
         if not isinstance(pet, str) or pet and not ROOM['pet'].fullmatch(pet): raise ValueError('寵物無效。')
         # Where in which book someone is asked to come and read along.
-        if not isinstance(invite, str) or invite and not (VISITOR.fullmatch(invite[:32]) and invite[32:33] == ':' and relay.SPOT.fullmatch(invite[33:])) and not HOME_INVITE.fullmatch(invite) and not STORY_INVITE.fullmatch(invite): raise ValueError('邀請無效。')
+        if not isinstance(invite, str) or invite and not (VISITOR.fullmatch(invite[:32]) and invite[32:33] == ':' and relay.SPOT.fullmatch(invite[33:])) and not HOME_INVITE.fullmatch(invite) and not STORY_INVITE.fullmatch(invite) and not ROUND_INVITE.fullmatch(invite): raise ValueError('邀請無效。')
         if not isinstance(line, str) or line and not LINE.fullmatch(line): raise ValueError('閱讀進度無效。')
         if not isinstance(board, str) or board and board != TOWN_GAME and not CODE.fullmatch(board): raise ValueError('桌號無效。')
         self._check_room(place, room, after)
@@ -243,7 +249,9 @@ class Places:
             def heard(one, x, z): return one is by.room and by.seat is not None or reached(one, x, z, HEARING)
             if not by or not any(by.room is one for one in rooms) or not reached(sitter.room, sitter.x, sitter.z): raise PlaceError('你不在這個人附近。', 409)
             said = [message['text'] for one in rooms for _, message, (x, z) in one.messages if message['id'] == person and message['kind'] == 'say' and heard(one, x, z)]
-            words = f'{sitter.name}：' + ' / '.join(text for text in (sitter.note, *said[-5:]) if text)
+            # What they wrote at a table counts only for whoever sits there and has been shown it.
+            written = [text for one in sitter.room.rounds.values() if one.reads(visitor) for text in one.said(who)]
+            words = f'{sitter.name}：' + ' / '.join(text for text in (sitter.note, *said[-5:], *written) if text)
             # What somebody hushed shows is no longer theirs, so it cannot count against them later.
             if who not in self.muted: sitter.reports.add(address or visitor)
             if len(sitter.reports) >= REPORTS_TO_MUTE:
@@ -252,6 +260,7 @@ class Places:
                 sitter.reports.clear()
                 if who in self.known: self.known[who][1].clear()
                 sitter.name, sitter.note = reader_name(''), ''
+                for one in sitter.room.rounds.values(): one.silence(who)
                 for one in rooms:
                     for kept in [kept for kept in one.messages if kept[1]['id'] == person]: one.messages.remove(kept)
             return person, words
@@ -320,6 +329,10 @@ class Places:
             room = self.rooms.pop(('home', code), None)
             for visitor in list(room.seats.values()) if room else (): self._stand(visitor)
 
+    def _check(self, place, visitor, room):
+        _check_visitor(visitor)
+        self._check_room(place, room, 0)
+
     def _check_room(self, place, room, after):
         if not isinstance(room, str) or room and not CODE.fullmatch(room): raise ValueError('房間代碼無效。')
         if type(after) is not int or after < 0: raise ValueError('訊息位置無效。')
@@ -351,6 +364,7 @@ class Places:
         sitter = self.sitters.pop(visitor, None)
         if not sitter: return
         if sitter.room.game: sitter.room.game.quit(visitor, self.clock())
+        for one in sitter.room.rounds.values(): one.quit(visitor, self.clock())
         del sitter.room.seats[visitor if sitter.seat is None else sitter.seat]
         if sitter.room.code: return
         self.known[visitor] = (sitter.id, sitter.reports, self.clock() + MUTE_SECONDS)
@@ -412,7 +426,7 @@ class Places:
         state = {'you':you.id if you else None, 'seat':you.seat if you else None, 'taken':taken,
                  'people':[] if place == TOWN else [shown(self.sitters[who]) for _, who in sorted(room.seats.items())],
                  'messages':sorted(self._heard(room, you, after), key=lambda message: message['n']), 'last':last}
-        if place == TOWN: state['calls'] = self._calls(you)
-        else: state['relay'] = self._game(room, visitor, self.clock())
+        if place == TOWN: state['calls'], state['rounds'] = self._calls(you), self._near(you, _apart, HEARING, PUBLIC)
+        else: state.update(relay=self._game(room, visitor, self.clock()), **self._rounds(room, visitor, self.clock()))
         if not code: state['around'] = [{**shown(p), 'place':p.place, 'x':p.x, 'z':p.z, 'turn':p.turn, 'pet':p.pet} for p in self._around(room, you)] if you and you.x is not None else []
         return state
