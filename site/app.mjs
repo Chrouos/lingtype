@@ -210,7 +210,7 @@ const home = createHome({ get:$, t:homeText, language:() => language.value, atmo
   seen:title => atmosphere.meaning(levelNamed(title, lessons, shelf.books, shelf.path)), meaning:async text => (await translationService.translate([text], language.value))[0] || '', // Typing in turns is reading too: the time of the game and one's own letters count for today.
   // A page opened again is shown the same finished game, which has been counted already.
   relayed(id, letters, seconds) { try { if (storage?.getItem('lingtype-relay') === id) return; storage?.setItem('lingtype-relay', id); } catch { /* storage is off */ } const before = readCompanion(storage), ms = seconds * 1000; recordActivity(storage, { ms, chars:letters }); rewardTyping(before, letters, ms); reward('relay', id); },
-  copy:text => copyText(text), tables:() => tables.open(), table:code => tables.open(code), play:game => tables.sit(game), settle:game => tables.settle(game), tablesName:() => tables.label(), turns:() => tables.waits,
+  copy:text => copyText(text), tables:() => tables.open(), table:code => tables.open(code), play:game => tables.sit(game), settle:game => tables.settle(game), owns:code => tables.own(code), tablesName:() => tables.label(), turns:() => tables.waits,
   page:name => $(`nav-${name}`)?.click(), book:id => { const story = id.startsWith('story-') ? lessons.findIndex(item => item.id === id.slice(6)) : -1; if (story < 0) openPublicBook(id); else openBook(story); }, read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
   library() { $('nav-public').click(); }, store() { wantShop = true; $('nav-public').click(); },

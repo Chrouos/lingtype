@@ -241,7 +241,7 @@ class Tables:
 
     def _brief(self, table, visitor, now):
         me = self._me(table, visitor)
-        return {'code':table['code'], 'game':table['game'], 'phase':table['phase'], 'version':table['version'], 'names':[self._name(table, who) for who in (0, 1) if table['ids'][who]], 'me':me,
+        return {'code':table['code'], 'game':table['game'], 'listed':bool(table['listed']), 'phase':table['phase'], 'version':table['version'], 'names':[self._name(table, who) for who in (0, 1) if table['ids'][who]], 'me':me,
                 'turn':table['turn'], 'result':table['result'], 'moves':len(table['moves'].split()), 'here':[self._here(table, who, now) for who in (0, 1)], 'left':self._left(table, now)}
 
     # ---- storage

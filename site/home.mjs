@@ -174,12 +174,12 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     const now = rideOf(), was = ride; ride = now; minute = setTimeout(paint, now.left % 60000 + 60);
     if (was && was.riding !== now.riding) { atmosphere.chime('whistle'); atmosphere.at('train', true); if (page === 'world') tell(now.riding ? 'train.left' : 'train.arrived', { n:now.minutes }); }
   }
-  // At a table of the pavilion one plays: with whoever waits there, or to watch, or to begin. Real readers keep their seats; anyone out of a book moves over.
+  // At a table of the pavilion one plays: with whoever waits there, or to watch, or to begin, or on with one's own game. Real readers keep their seats; anyone out of a book moves over.
   const tableOf = seat => TABLES.findIndex(one => one.seats.includes(seat)), gameAt = (place, seat) => place === 'pavilion' && seat !== null ? TABLES[tableOf(seat)].game : null;
   const boardsOn = i => present('pavilion').filter(one => one.id !== company.you && one.board && TABLES[i].seats.includes(one.seat) && [TABLES[i].game, ''].includes(one.board.game)).map(one => one.board);
   async function tableAt(i) {
     const place = 'pavilion', { game, seats } = TABLES[i], there = present(place).filter(one => seats.includes(one.seat)); if (inPlace() && seats.includes(company.seat)) return acts.play(game);
-    const boards = boardsOn(i), watched = boards.find(one => one.phase === 'play'), free = seats.filter(seat => !there.some(one => one.seat === seat)); if (watched) return acts.table(watched.code);
+    const boards = boardsOn(i), watched = boards.find(one => one.phase === 'play'), free = seats.filter(seat => !there.some(one => one.seat === seat)); if (watched && !(free.length && acts.owns(watched.code))) return acts.table(watched.code);
     if (!free.length) { const waits = boards.find(one => one.phase === 'open'); return waits ? acts.table(waits.code) : tell('pavilion.full'); }
     const held = guests(place).map(one => one.seat);
     // Somebody may have been quicker without this page knowing yet: then the other side of the table.
@@ -191,7 +191,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (page === 'world' && company.place === place && company.seat === seat && across()?.phase === 'open') acts.play(gameAt(place, seat));
   }
   // The game of whoever sits across the reader's table, as far as others may know of it.
-  function across() { const game = inPlace() ? gameAt(spot(), company.seat) : null, one = game && company.people.find(one => one.seat !== company.seat && tableOf(one.seat) === tableOf(company.seat)); return one?.board?.game === game && game ? { name:one.name, ...one.board } : null; }
+  function across() { const game = inPlace() ? gameAt(spot(), company.seat) : null, one = game && company.people.find(one => one.seat !== company.seat && tableOf(one.seat) === tableOf(company.seat)); return one?.board?.game === game && game ? { name:one.name, quiet:company.hushed(one.id), ...one.board } : null; }
   const tableName = (game, i) => { const boards = boardsOn(i), waits = boards.some(one => one.phase === 'open') && !boards.some(one => one.phase === 'play'); return { name:t(`pavilion.${game}`), under:boards.length ? t(waits ? 'pavilion.waiting' : 'pavilion.playing') : '', calls:waits }; };
   const standsOf = place => place === 'market' ? NOTICES.map((_, i) => ({ id:`notice:${i}`, name:noticeAt(i)[0][0], english:true, act:() => readNotice(i) }))
     : place === 'train' ? [{ id:'departures', name:departure(rideOf())[0], under:inOwn([departure(rideOf())])[0], english:true, always:true, act:() => readSign('departures', timetable(rideOf()), '') }]
