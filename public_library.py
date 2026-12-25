@@ -501,8 +501,8 @@ class PublicLibrary:
         """The books that lead a new reader on, easiest first, whatever the shelf shows. One that was taken down is left out."""
         wanted = [seed_id(stem) for stem in PATH]
         with closing(sqlite3.connect(self.path)) as db:
-            found = {row[0]:row for row in db.execute(f"SELECT id, title, measure FROM books WHERE id IN ({', '.join('?' * len(wanted))})", wanted)}
-        return [{'id':found[one][0], 'title':found[one][1], 'measure':told(found[one][2])} for one in wanted if one in found]
+            found = {row[0]:row for row in db.execute(f"SELECT id, title, measure, words, EXISTS (SELECT 1 FROM covers WHERE book_id = books.id) FROM books WHERE id IN ({', '.join('?' * len(wanted))})", wanted)}
+        return [{'id':found[one][0], 'title':found[one][1], 'measure':told(found[one][2]), 'words':found[one][3] or 0, 'hasCover':bool(found[one][4])} for one in wanted if one in found]
 
     def touch_presence(self, identifier, visitor):
         """Note that a reader has this book open; returns how many others do."""
