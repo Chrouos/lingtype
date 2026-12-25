@@ -1458,7 +1458,15 @@ span.xp{display:block;height:8px;padding:2px;background:#0c0918}span.xp i{displa
 }
 @media(max-width:900px){
   .talk-tabs{left:12px;right:12px;bottom:calc(328px + var(--keys,0px));width:auto}
+  /* What is told keeps below the last words, so it takes the width there is before a third line. */
+  :root:has(#talk:not([hidden])) #home-message{bottom:76px;width:max-content}
   .talk-log.whole{left:12px;right:12px;bottom:calc(128px + var(--keys,0px));width:auto;height:200px}
+}
+@media(max-width:900px) and (min-height:500px){
+  /* With a game waiting, its call stands above the line to speak, and what is told and said above the call. */
+  :root[data-place="world"]:has(#talk:not([hidden])):has(#tables-call:not([hidden])) #home-message{bottom:122px}
+  :root[data-place="world"]:has(#talk:not([hidden])):has(#tables-call:not([hidden])):has(#world-ring[hidden]) .talk-log{bottom:calc(174px + var(--keys,0px))}
+  :root:has(#tables-call:not([hidden])) .talk-tabs{bottom:calc(374px + var(--keys,0px))}
 }
 @media(max-width:700px){:root[data-place="world"] .talk{left:14px;right:76px;width:auto;transform:none}.talk .talk-channel{padding:0 8px}.talk button{padding:0 14px}}
 /* A panel on a low phone reaches up to the row under the head of the page, so the book in hand and the clock make way, and what waits for an answer takes their place. */
