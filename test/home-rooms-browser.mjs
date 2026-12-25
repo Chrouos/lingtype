@@ -84,18 +84,9 @@ try {
   const touch = (type, points) => page.send('Input.dispatchTouchEvent', { type, touchPoints:points.map((x, id) => ({ x, y:420, id })) }), wide = at => Math.hypot(at.shelf[0] - at.fire[0], at.shelf[1] - at.fire[1]), before2 = wide(await spots());
   await touch('touchStart', [180]); await touch('touchStart', [180, 220]); for (const by of [5, 10, 15, 20]) await touch('touchMove', [180 - by, 220 + by]); await touch('touchEnd', []); await pause(900);
   const after2 = wide(await spots()); assert.ok(after2 > before2 * 1.3, `two fingers: ${before2} to ${after2}`);
-  // From the balloon every place is in the picture with its name, and is what a finger finds there.
+  // From the balloon to the living room; test/map-names-browser.mjs looks at all the names.
   await page.send('Emulation.setTouchEmulationEnabled', { enabled:true });
-  for (const [width, height] of [[390, 844], [375, 667]]) {
-    await page.setViewport({ width, height }); await page.goto(`${base}?map${width}`, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built, 'built for the map'); await go('balloon'); await wait(() => document.querySelector('[data-thing="ground:parlour"]') && !document.getElementById('world-things').classList.contains('waiting'), 'the map on a phone'); await pause(1200); await shot(`h7-map-${width}`);
-    const places = await page.eval(() => [...document.querySelectorAll('.thing')].map(node => { const box = node.getBoundingClientRect(); return { id:node.dataset.thing, seen:getComputedStyle(node).visibility === 'visible' && getComputedStyle(node).opacity === '1', whole:node.scrollWidth <= node.clientWidth, box:[box.left, box.top, box.right, box.bottom] }; }));
-    assert.equal(places.length, 11);
-    for (const [i, { id, seen, whole, box:a }] of places.entries()) {
-      assert.ok(seen && whole && a[0] >= 0 && a[2] <= width && a[1] >= 0 && a[3] <= height, `${id} says its name at ${width}: ${a}`); for (const { box:b } of places.slice(i + 1)) assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], `${id} is clear of the others at ${width}`);
-      // A finger has the name and the island under it, some 36 pixels high, unless another name lies there (test/map-names-browser.mjs tries every night).
-      for (const y of [a[1] + 1, a[3] + 16]) { await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x:(a[0] + a[2]) / 2, y }); const x = (a[0] + a[2]) / 2, over = places.find(({ box:b }) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]); assert.equal(await page.eval(() => document.querySelector('.thing.near')?.dataset.thing), (over || places[i]).id, `${id} is found at its name at ${width}`); }
-    }
-  }
+  await page.setViewport({ width:375, height:667 }); await page.goto(`${base}?map`, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built, 'built for the map'); await go('balloon'); await wait(() => document.querySelector('[data-thing="ground:parlour"]') && !document.getElementById('world-things').classList.contains('waiting'), 'the map on a phone'); await pause(1200); await shot('h7-map-375'); assert.equal(await page.eval(() => document.querySelectorAll('.thing').length), 14);
   { const [x, y] = await page.eval(() => { const box = document.querySelector('[data-thing="ground:parlour"]').getBoundingClientRect(); return [box.left + box.width / 2, box.bottom + 16]; }); await page.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{ x, y }] }); await page.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] }); await wait(() => document.querySelector('[data-thing="door2"]'), 'one touch goes to the living room at the edge'); }
   for (const view of ['public', 'shelf', 'history', 'notebook', 'cat', 'import']) { await page.goto(`${base}?${view}#${view}`, { settleMs:500 }); assert.equal(await page.eval(() => document.documentElement.scrollWidth <= 390), true, `${view} fits a phone`); }
   assert.deepEqual(page.consoleErrors, []);

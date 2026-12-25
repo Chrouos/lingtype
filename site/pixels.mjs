@@ -1,6 +1,9 @@
 // Small pictures drawn dot by dot, so that what is pressed looks made of the same stuff as the world.
 const INK = { o:'#17122b', w:'#fff6e0', c:'#b9b0d8', r:'#ef5d70', R:'#a8324a', y:'#ffcf5c', b:'#7ea2f5', g:'#7fcf8c', s:'#f3c49c', n:'#9a5f3a', p:'#c39bff' };
 export const PICTURES = {
+  gomoku:['sssnssnssss', 'sooossnssss', 'nooonnnnnnn', 'sooosswwwss', 'sssnsswwwss', 'nnnnnnwwwnn', 'sssnssnssss', 'sssnsooosss', 'nnnnnooonnn', 'sssnsooosss', 'sssnssnssss'],
+  reversi:['ggggggggggg', 'ggoogggwwgg', 'goooogwwwwg', 'goooogwwwwg', 'ggoogggwwgg', 'ggggggggggg', 'ggwwgggoogg', 'gwwwwgoooog', 'gwwwwgoooog', 'ggwwgggoogg', 'ggggggggggg'],
+  chess:['....oo.....', '...owwoo...', '..owwwwwo..', '.owowwwwwo.', 'owwwwwwwwo.', 'owwoowwwwo.', '.oo.owwwwo.', '...owwwwo..', '..owwwwwwo.', '.oyyyyyyyyo', '.oooooooooo'],
   book:['...........', '.oooo.oooo.', 'owwwwowwwwo', 'owccwowccwo', 'owwwwowwwwo', 'owccwowccwo', 'owwwwowwwwo', 'orrrrorrrro', '.ooooooooo.'],
   tea:['...w..w....', '....w..w...', '...w..w....', '.ooooooo...', '.ogggggooo.', '.owwwwwo.o.', '.owwwwwo.o.', '.owwwwwoo..', '..owwwo....', 'ooooooooo..'],
   think:['..ooooooo..', '.owwwwwwwo.', 'owwwwwwwwwo', 'owwowowowwo', 'owwwwwwwwwo', '.owwwwwwwo.', '..ooooooo..', '...owo.....', '...ooo.....', '.oo........'],

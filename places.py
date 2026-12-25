@@ -13,7 +13,7 @@ from margin import STORIES
 from public_library import CODE, EMOTES, LOOK, ROOM, VISITOR, printable, reader_name
 
 
-PUBLIC = ('library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium')
+PUBLIC = ('library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium', 'pavilion', 'train', 'market')
 # The streets and everything between the places. Nobody has a seat there, only a position.
 TOWN = 'town'
 WORLD = (*PUBLIC, TOWN)
@@ -293,6 +293,10 @@ class Places(rounds.Gatherings):
                 if action == 'type': here.game.type(visitor, turn, typed, done, now)
                 if action == 'quit': here.game.quit(visitor, now)
             return {'relay':self._game(here, visitor, now)}
+
+    def hides(self, visitor):
+        """Whether what this reader calls themselves is put away for now; asked by the game tables too."""
+        with self.lock: return self.muted.get(visitor, 0) > self.clock()
 
     def leave(self, place, visitor):
         _check_visitor(visitor)

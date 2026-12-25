@@ -17,12 +17,23 @@ try {
     await wait(() => document.querySelector('[data-thing="ground:parlour"]') && !document.getElementById('world-things').classList.contains('waiting'), 'the map');
     for (const [width, height] of [[390, 844], [375, 667]]) {
     await page.setViewport({ width, height }); await pause(700);
-    const places = await page.eval(() => [...document.querySelectorAll('.thing')].map(node => { const box = node.getBoundingClientRect(); return { id:node.dataset.thing, name:node.textContent, whole:node.scrollWidth <= node.clientWidth, box:[box.left, box.top, box.right, box.bottom] }; }));
-    assert.equal(places.filter(one => /119/.test(one.name)).length, 1, 'one place says it is next');
+    const places = await page.eval(() => [...document.querySelectorAll('.thing')].map(node => { const box = node.getBoundingClientRect(); return { id:node.dataset.thing, name:node.textContent, under:/今晚|今夜|오늘/.test(node.textContent), whole:node.scrollWidth <= node.clientWidth, box:[box.left, box.top, box.right, box.bottom] }; }));
+    assert.equal(places.length, PLACES.length + 2); assert.equal(places.filter(one => one.under).length, 1, 'one place says it is tonight\'s');
+    // A finger on a name finds its place, at the upper and the lower edge. Names make room for each other, so one may stand over
+    // a neighbour's island; swept over in steps of 14 pixels, every place still has some 34 by 34 pixels for a finger.
+    const found = await page.eval(places => {
+      const at = (x, y) => { (document.elementFromPoint(x, y) || document.body).dispatchEvent(new PointerEvent('pointermove', { bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse' })); return document.querySelector('.thing.near')?.dataset.thing; }, found = { room:{} };
+      for (const { id, box:[left, top, right, bottom] } of places) found[id] = [at((left + right) / 2, top + 1), at((left + right) / 2, bottom - 2)];
+      // As a finger, which has a little more than the name itself above and below it.
+      const by = (x, y) => places.find(({ box:[l, t, r, b] }) => x >= l && x <= r && y >= t - 8 && y <= b + 4)?.id;
+      const low = Math.min(...places.map(one => one.box[1])), high = Math.max(...places.map(one => one.box[3])) + 60;
+      for (let y = low; y < high; y += 14) for (let x = 4; x < innerWidth; x += 14) { const id = by(x, y) || at(x, y); if (id) found.room[id] = (found.room[id] || 0) + 1; }
+      return found;
+    }, places);
     for (const [i, { id, name, whole, box:a }] of places.entries()) {
       const say = what => wrong.push(`${lang} ${width} ${name}: ${what}`);
       if (!whole || a[0] < 0 || a[2] > width || a[1] < 0 || a[3] > height) say('is cut off'); if (places.slice(i + 1).some(({ box:b }) => a[2] > b[0] && b[2] > a[0] && a[3] > b[1] && b[3] > a[1])) say('lies over another');
-      for (const y of [a[1] + 1, a[3] + 16]) { await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x:(a[0] + a[2]) / 2, y }); const found = await page.eval(() => document.querySelector('.thing.near')?.dataset.thing); const x = (a[0] + a[2]) / 2, over = places.find(({ box:b }) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]); if (found !== (over?.id || id)) say(`${found} is found at ${Math.round(x)},${Math.round(y)}; ${JSON.stringify(places.map(({ id, box }) => [id.slice(7), ...box.map(Math.round)]).filter(([, l, t, r, b]) => l < x + 60 && r > x - 60 && t < y + 60 && b > y - 60))}`); }
+      if (found[id][0] !== id || found[id][1] !== id) say(`${found[id]} is found at its name`); if (!(found.room[id] >= 6)) say(`has little room for a finger: ${found.room[id] || 0}`);
     }
     }
   }

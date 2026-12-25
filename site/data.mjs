@@ -105,12 +105,15 @@ function fallbackSentences(text, language) {
 // A title ends no sentence, and neither does a mark after which the sentence goes on: “Let them!” he answered.
 // Only so far, or a text without capitals would be a single sentence. sentence_spans() in importers.py cuts in the same places.
 const TITLE = /(?:^|[^\p{L}\p{N}])(?:M(?:rs?|s|essrs|me|lle)|Dr|St|Prof|Capt|Col|Gen|Lt|Sgt|Rev|Hon|vs|cf|e\.g|i\.e)\.[^\S\n]+$/u, GOES_ON = /^["'‘-‟([{]*\p{Ll}/u, FAR = 400;
+// Nor do the initials of a name, or the short word before its number: K. K. K., No. 31.
+const INITIAL = /(?:^|[^\p{L}\p{N}])[A-Z]\.[^\S\n]+$/u, ANOTHER = /^[A-Z]\.(?![\p{L}\p{N}])/u, NUMBER = /(?:^|[^\p{L}\p{N}])(?:No|Eq|Fig|Sec)s?\.[^\S\n]+$/u;
+const together = (last, piece) => TITLE.test(last) || INITIAL.test(last) && ANOTHER.test(piece) || NUMBER.test(last) && /^\d/.test(piece);
 export function splitSentences(text, language = 'en') {
   const pieces = sentencePieces(text, language); if (!/^en/i.test(language)) return pieces;
   const result = [];
   for (const piece of pieces) {
     const last = result.at(-1);
-    if (last && !/[\n\r]\s*$/.test(last) && (TITLE.test(last) || GOES_ON.test(piece) && last.length + piece.length <= FAR)) result[result.length - 1] += piece; else result.push(piece);
+    if (last && !/[\n\r]\s*$/.test(last) && (together(last, piece) || GOES_ON.test(piece) && last.length + piece.length <= FAR)) result[result.length - 1] += piece; else result.push(piece);
   }
   return result;
 }

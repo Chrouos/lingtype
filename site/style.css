@@ -774,6 +774,8 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 
 /* Names in the world: they follow what they name */
 .thing{position:absolute;transform:translate(-50%,calc(-100% - 12px));max-width:min(280px,46vw);padding:2px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:rgb(18 16 40/.8);color:#fff1cf;font:inherit;font-size:13px;line-height:1.5;transition:opacity .25s;pointer-events:none}
+/* On the phone map a name of two letters is still wide enough for a finger. */
+@media(max-width:600px){.thing[data-thing^="ground:"]{min-width:52px;box-sizing:border-box;text-align:center;justify-content:center}}
 .thing.seat,.world-things[data-quiet] .thing:not(.person,.near,:focus-visible){opacity:0}
 .thing.person{display:grid;justify-items:center;max-width:170px;overflow:visible;font-size:12px;line-height:1.4;text-align:center}
 .thing.person>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -788,6 +790,9 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 .thing.self:not(:has(.tag-said,.tag-note)) .tag-name{display:none}
 /* The names of places in sight, like signs on the way. The pet goes without one, or it would seem to be the reader's. */
 .world-things[data-quiet] .thing.sign{opacity:1;background:rgb(43 29 26/.85);color:#ffe6b0}
+.world-things[data-quiet] .thing.always{opacity:1}
+.thing.always{color:#ffcf7a;font-weight:700;line-height:1.3;text-align:center}
+.thing small{display:block;color:#fff1cf;font-size:11px;font-weight:400}
 .world-things:has(.thing.self) .thing[data-thing="cat"]:not(.near,:focus-visible){opacity:0}
 .talk-log{position:fixed;left:20px;bottom:20px;z-index:4;display:grid;gap:4px;width:min(320px,calc(50vw - 260px));min-width:220px;margin:0;padding:0;list-style:none;pointer-events:none;color:#fff1cf;font-size:14px;line-height:1.45}
 .talk-log li{justify-self:start;max-width:100%;padding:4px 10px;background:rgb(18 16 40/.84);overflow-wrap:anywhere;white-space:pre-line}
@@ -908,9 +913,16 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .tag-name .pixels{width:14px;margin-right:5px;vertical-align:-2px}
 .ring-line{font:18px/1.45 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
 .ring-from{color:#c9c4e8;font-size:13px}
+.notice{display:grid;gap:4px;padding:14px 16px;background:#241d38;color:#fff1cf;box-shadow:inset 0 0 0 3px #d8a24e}
+.notice h2{margin:0 0 4px;color:#ffe08a;font:700 21px/1.3 Georgia,serif}
+.notice p{font:18px/1.45 Georgia,serif;overflow-wrap:anywhere}
+.world-ring details p{margin-top:4px;color:#e9e3ff;line-height:1.5}
+.ring-row p{align-self:center;margin-left:auto}
 .world-ring details{font-size:14px}.world-ring summary{cursor:pointer;color:#ffcf5c}
 
-.cat-says{position:fixed;z-index:4;right:24px;bottom:28px;margin:0;padding:5px 12px;background:#fdf7e9;color:#2b2118;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 3px 0 #2b1d1a}
+.cat-says{position:fixed;z-index:4;right:24px;bottom:68px;margin:0;padding:5px 12px;background:#fdf7e9;color:#2b2118;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 3px 0 #2b1d1a}
+/* On a phone the cat sits under the text, and what it says would cover the line or the button there. */
+@media(max-width:720px){:root:has(#view-practice:not([hidden])) .cat-says{display:none}}
 .cat-says[style*="left"]{right:auto;bottom:auto;transform:translate(-50%,calc(-100% - 16px))}
 .cat-says[style*="left"]::after{content:"";position:absolute;left:calc(50% - 6px);top:100%;width:12px;height:9px;background:#fdf7e9;clip-path:polygon(0 0,100% 0,100% 33%,75% 33%,75% 66%,50% 66%,50% 100%,25% 100%,25% 33%,0 33%)}
 .reading-friends{margin:0;color:var(--muted);font-size:12px}
@@ -1321,7 +1333,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .meet kbd{flex:none;min-width:20px;box-sizing:border-box;padding:0 5px;border:1px solid var(--control);font:500 11px/18px var(--sans);text-align:center;opacity:.8}
 .meet-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:40px;margin:0;font-size:14px}.meet-foot .btn-quiet{display:inline-flex;align-items:center;gap:8px}
 .meet-list{display:grid;gap:2px;margin:0;padding:0;list-style:none}.meet-list li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:40px}.meet-list b{font:600 18px/1.4 Georgia,serif}.meet-list small{color:var(--muted)}.meet-list [data-state="wrong"] b{color:#ff8f7a}
-.meet-float{position:fixed;left:50%;bottom:calc(var(--strip,0px) + var(--keys,0px) + 24px);z-index:40;width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 260px);overflow:auto;padding:16px 18px 10px;transform:translateX(-50%);border:1px solid var(--control);background:var(--surface);box-shadow:0 10px 34px rgb(0 0 0/.45)}
+.meet-float{position:fixed;left:50%;bottom:calc(var(--strip,0px) + var(--keys,0px) + 24px);z-index:40;width:min(600px,calc(100vw - 24px));max-height:min(calc(100dvh - 260px),calc(100dvh - var(--strip,0px) - var(--keys,0px) - 40px));overflow:auto;padding:16px 18px 10px;transform:translateX(-50%);border:1px solid var(--control);background:var(--surface);box-shadow:0 10px 34px rgb(0 0 0/.45)}
 .meet-list .btn-quiet{color:var(--hue);text-decoration:underline;text-underline-offset:4px}
 :root:has(:is(#view-practice[hidden],#mood-menu[open],#more-menu[open],#book-menu[open])) .meet-float{display:none}
 .meet-dialog .meet{flex:1;min-width:0;max-width:none;min-height:270px;align-content:start}

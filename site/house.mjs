@@ -3,7 +3,8 @@
 import * as THREE from './vendor/three/three.mjs';
 import { climate, cube, scatter, stack as blocks, weathered } from './cubes.mjs';
 import { buildClouds, buildMist, buildTown } from './town.mjs';
-import { GROUNDS, ROOM, SEATS, arrival, buildDoor, buildGround, onFloor, route, seatAt, seatTurn } from './grounds.mjs';
+import { GROUNDS, SEATS, arrival, buildDoor, buildGround, onFloor, route, seatAt, seatTurn, shelterOf } from './grounds.mjs';
+import { STANDS } from './lands.mjs';
 import { EDGE, HOME, clearOf, createFooting, front, heightAt, placeAt } from './footing.mjs';
 import { FIGURE, bookColor, buildReader } from './people.mjs';
 import { createCat } from './cat.mjs';
@@ -140,12 +141,13 @@ const SIGHTS = { cafe:[-50, 26, 20], classroom:[0, -36, 30], aquarium:[0, 24, 28
 // What can be gone up to, as boxes from corner to corner.
 const WAYS = {
   room:[[88, 0, 52], [96, 10, 60]], shelf:[[0, 0, 3], [7, 43, 34]], slate:[[0, 13, 40], [3, 34, 57]], chair:[[39, 0, 45], [53, 20, 58]], fire:[[31, 0, 0], [57, 31, 9]], board:[[115, -4, 76], [137, 17, 81]],
-  me:[[25, -4, 84], [37, 19, 99]], library:[[-141, -4, -46], [-87, 38, -5]], door:[[-141, -4, -46], [-87, 38, -5]], road:[[70, -4, 88], [88, 22, 94]], stall:[[96, -4, 92], [114, 20, 107]], 'ground:home':[[-20, -8, -14], [120, 44, 90]],
+  me:[[25, -4, 84], [37, 19, 99]], library:[[-141, -4, -46], [-87, 38, -5]], door:[[-141, -4, -46], [-87, 38, -5]], road:[[70, -4, 88], [88, 22, 94]], stall:[[96, -4, 92], [114, 20, 107]], games:[[39, -4, 88], [59, 6, 97]], 'ground:home':[[-20, -8, -14], [120, 44, 90]],
   case:[[GROUNDS.parlour.at[0] - 58, 0, GROUNDS.parlour.at[1] - 40], [GROUNDS.parlour.at[0] - 9, 41, GROUNDS.parlour.at[1] - 35]], door2:[[GROUNDS.parlour.at[0] - 61, 0, GROUNDS.parlour.at[1] + 3], [GROUNDS.parlour.at[0] - 50, 33, GROUNDS.parlour.at[1] + 25]],
   shelves:[[GROUNDS.bookstore.at[0] - 58, 0, GROUNDS.bookstore.at[1] - 40], [GROUNDS.bookstore.at[0] + 58, 43, GROUNDS.bookstore.at[1] - 34]],
 };
 WAYS.well = [[-101, -4, 87], [-83, 12, 105]];
 for (const [name, [x, z, high]] of Object.entries(SIGHTS)) { const [gx, gz] = GROUNDS[name].at; WAYS[`sight:${name}`] = [[gx + x - 7, -4, gz + z - 6], [gx + x + 7, high, gz + z + 6]]; }
+for (const [name, stands] of Object.entries(STANDS)) for (const [id, box] of Object.entries(stands)) { const [gx, gz] = GROUNDS[name].at; WAYS[id] = box.map(([x, y, z]) => [gx + x, y, gz + z]); }
 for (const [name, { at:[x, z] }] of Object.entries(GROUNDS)) WAYS[`ground:${name}`] = [[x - 62, -8, z - 42], [x + 62, 46, z + 48]];
 HOUSE_SPOTS.forEach(([x, z], i) => { WAYS[`spot:${i}`] = [[x - 7, 0, z - 5], [x + 7, 12, z + 5]]; });
 for (const [name, seats] of Object.entries(SEATS)) seats.forEach((_, i) => { const [x, y, z] = seatAt(name, i); WAYS[`seat:${name}:${i}`] = [[x - 6, y - 6, z - 4], [x + 6, y + 15, z + 9]]; });
@@ -193,6 +195,9 @@ function hill() {
   s.fill(98, 112, -4, 3, 97, 101, (x, y) => y === 3 ? '#dba768' : x % 5 === 0 ? WOOD : OAK); for (const x of [98, 112]) for (const z of [94, 102]) s.fill(x, x, -4, 15, z, z, WOOD);
   for (let i = 0; i < 5; i++) s.fill(96, 114, 19 - i, 19 - i, 92 + i * 3, 94 + i * 3, x => Math.floor(x / 3) % 2 ? '#d9604f' : '#fff1dc');
   s.fill(100, 102, 4, 6, 98, 100, '#e9b44f').set(101, 7, 99, '#d9604f').fill(105, 106, 4, 7, 99, 100, '#5b86c4').fill(109, 111, 4, 5, 98, 100, '#7fae6a').fill(108, 108, 9, 11, 103, 103, '#ffd98a', true);
+  // A table with a game on it, and a stool on either side.
+  s.fill(48, 50, -4, 0, 91, 93, OAK).fill(44, 54, 1, 1, 87, 97, (x, y, z) => x === 44 || x === 54 || z === 87 || z === 97 ? WOOD : (x + z) % 2 ? '#f1e8d8' : '#8a5230'); for (const x of [39, 57]) s.fill(x, x + 2, -4, -1, 91, 93, '#dba768');
+  for (const [x, z, color] of [[46, 90, '#fff6e0'], [47, 93, '#fff6e0'], [51, 91, '#2f2540'], [50, 94, '#2f2540'], [52, 95, '#2f2540']]) s.fill(x, x, 2, 3, z, z, color);
   library(far); group.add(s.build(true, AWAY, true)); away.add(far.build(true, AWAY, true)); group.userData.solid = [...s.solid(0, 3), ...far.solid(0, 3)]; group.userData.away = away; return group;
 }
 export const solidHill = () => hill().userData.solid, solidRoom = () => room(roomOf(null)).userData.solid;
@@ -215,7 +220,7 @@ export function createHouse(canvas) {
 
   // Where the camera can go. `size` is how much of the world must fit, across and down.
   const SPOTS = {
-    home:{ at:[56, 20, 40], size:[250, 172], tall:160, near:[50, 12, 44] }, map:{ at:[8, 10, 6], size:[850, 500], tall:850, near:[2, 10, 9] }, road:{ at:[0, 10, 0], size:[300, 190], tall:210 },
+    home:{ at:[56, 20, 40], size:[250, 172], tall:160, near:[50, 12, 44] }, map:{ at:[2, 10, -14], size:[872, 580], tall:915, near:[12, 10, 4] }, road:{ at:[0, 10, 0], size:[300, 190], tall:210 },
     shelf:{ at:[6, 24, 18], size:[96, 60] }, notebook:{ at:[2, 26, 48], size:[80, 50] }, board:{ at:[126, 8, 78], size:[80, 50] }, room:{ at:[56, 22, 30], size:[150, 165], tall:170 }, cat:{ at:[29, -6, 42], size:[78, 48] }, me:{ at:[31, 7, 92], size:[74, 46], tall:62 },
   };
   for (const [name, { at:[x, z] }] of Object.entries(GROUNDS)) SPOTS[name] = { at:[x, 13, z + 3], size:[172, 114], tall:150 };
@@ -320,8 +325,8 @@ export function createHouse(canvas) {
   // The other islands are built when the reader first goes out.
   let hosting = roomOf(null), ajar = false, door = null;
   const built = new Map(), figures = new Map(), placeLamps = [0, 1].map(() => lamp('#ffd9a0', 0, 0, 0, 900, 150)[0]);
-  // Seen from above, with the map open, every island is lit at once.
-  const islandLamps = Object.values(GROUNDS).filter(one => one.build).map(({ at:[x, z], lamps:[one] }) => lamp(one[3], x + 6, 30, z + 14, 2100, 150)); let above = 0;
+  // Seen from above, with the map open, every island is lit at once. Those with lamplight painted in need no lamp of their own.
+  const islandLamps = Object.values(GROUNDS).filter(one => one.build && !one.glow).map(({ at:[x, z], lamps:[one] }) => lamp(one[3], x + 6, 30, z + 14, 2100, 150)); let above = 0;
   // Beside a text only the place read in is drawn, so nothing stands behind the words.
   const layerOf = name => 2 + Object.keys(GROUNDS).indexOf(name), onLayer = (object, layer) => object.traverse(one => { if (one.isMesh) one.layers.set(layer); });
   function looking() {
@@ -385,13 +390,13 @@ export function createHouse(canvas) {
   let petted = true, figure = null, dressed = '', here = 'home', walking = null, seated = false;
   const town = buildTown(AWAY, shore), TOWN = 2 + Object.keys(GROUNDS).length, LAND = TOWN + 1, clouds = buildClouds(), mist = buildMist(); scene.add(town, clouds, mist); hem(town); hem(clouds); hem(land);
   town.homes.forEach(({ box:[x0, x1, z0, z1], high }, i) => { WAYS[`cottage:${i}`] = [[x0, -4, z0], [x1, high + 12, z1]]; });
-  const weather = createWeather(right, up, dir); let sky3 = 'clear'; climate.dry(Object.values(GROUNDS).filter(one => one.dry).map(({ at:[x, z] }) => [x + ROOM[0], x + ROOM[1], z + ROOM[2], z + ROOM[3]]));
+  const weather = createWeather(right, up, dir); let sky3 = 'clear'; climate.dry(Object.keys(GROUNDS).map(shelterOf).filter(Boolean));
   function cloud() {
-    const ground = GROUNDS[spot], [x, z] = ground?.at || [30, 20], [x0, x1, z0, z1] = ROOM;
+    const ground = GROUNDS[spot], [x, z] = ground?.at || [30, 20], under = name => { const box = GROUNDS[name] && shelterOf(name); return box ? [...box, 60] : null; };
     // From far off only the ground tells what the weather is.
     if (spot === 'map') return weather.set(sky3, null);
-    if (spot === 'town') return weather.set(sky3, { x:roam.x, z:roam.z, wide:170, deep:120, inside:lit && GROUNDS[lit].dry ? [GROUNDS[lit].at[0] + x0, GROUNDS[lit].at[0] + x1, GROUNDS[lit].at[1] + z0, GROUNDS[lit].at[1] + z1, 60] : lit === 'library' ? [-142, -86, -48, -8, 40] : [-3, 113, -3, 67, 62] });
-    weather.set(sky3, ground ? { x, z, wide:aside ? 82 : 190, deep:aside ? 66 : 130, inside:ground.dry ? [x + x0, x + x1, z + z0, z + z1, 60] : spot === 'library' ? [-142, -86, -48, -8, 40] : null } : { x:aside ? 56 : x, z:z + 14, wide:aside ? 90 : 230, deep:aside ? 70 : 150, inside:[-3, 113, -3, 67, 62] });
+    if (spot === 'town') return weather.set(sky3, { x:roam.x, z:roam.z, wide:170, deep:120, inside:under(lit) || (lit === 'library' ? [-142, -86, -48, -8, 40] : [-3, 113, -3, 67, 62]) });
+    weather.set(sky3, ground ? { x, z, wide:aside ? 82 : 190, deep:aside ? 66 : 130, inside:under(spot) ? under(spot) : spot === 'library' ? [-142, -86, -48, -8, 40] : null } : { x:aside ? 56 : x, z:z + 14, wide:aside ? 90 : 230, deep:aside ? 70 : 150, inside:[-3, 113, -3, 67, 62] });
   }
   // The reader's figure: on the log by the house, on the road, or just inside a place until it sits down.
   // At home it sits on the log, and goes in to the armchair when a book is opened.
@@ -537,7 +542,7 @@ export function createHouse(canvas) {
   const turnTo = (group, angle, k) => { let off = angle - group.rotation.y; while (off > Math.PI) off -= Math.PI * 2; while (off < -Math.PI) off += Math.PI * 2; group.rotation.y += off * k; };
   function live(one, dt, instant) {
     const [x, y, z] = seatAt(one.place, one.seat), { position } = one.group, dx = x - position.x, dz = z - position.z, far = Math.hypot(dx, dz);
-    if (far > .5 && !still?.matches) { const go = Math.min(far, dt * Math.max(62, far * 1.6)); position.set(position.x + dx / far * go, one.place === 'beach' || one.place === 'camp' || one.place === 'stars' || one.place === 'library' ? -3.5 : 0, position.z + dz / far * go); turnTo(one.group, Math.atan2(dx, dz), Math.min(1, dt * 12)); one.group.animate('walk', time); return; }
+    if (far > .5 && !still?.matches) { const go = Math.min(far, dt * Math.max(62, far * 1.6)); position.set(position.x + dx / far * go, heightAt(position.x, position.z), position.z + dz / far * go); turnTo(one.group, Math.atan2(dx, dz), Math.min(1, dt * 12)); one.group.animate('walk', time); return; }
     position.set(x, y, z);
     // The one spoken to turns as well, so a greeting meets a face.
     const other = figures.get(one.to) || [...figures.values()].find(next => next !== one && figures.get(next.to) === one && next.status !== 'book'), own = seatTurn(one.place, one.seat);
@@ -667,7 +672,7 @@ export function createHouse(canvas) {
       if (still?.matches) draw(0, true);
     },
     // Where the cat sits when the reader has this seat, or has none.
-    beside(seat) { if (here === 'home' || here === 'town') return REST; if (seat === null || !SEATS[here]?.[seat]) { const [x, z] = arrival(here); return [x + 13, -4, z]; } const [x, y, z] = seatAt(here, seat); return [x + 9, y < 2 ? -4 : 0, z + 1]; },
+    beside(seat) { if (here === 'home' || here === 'town') return REST; if (seat === null || !SEATS[here]?.[seat]) { const [x, z] = arrival(here); return [x + 13, -4, z]; } const [x, y, z] = seatAt(here, seat); return [x + 9, y < 3 ? -4 : 0, z + 1]; },
     weather(name) { if (name === sky3) return; sky3 = name; cloud(); if (still?.matches) draw(0, true); },
     momo:{ dress:momo.dress, become(name) { momo.become(name); onLayer(cat, 0); if (still?.matches) draw(0, true); }, feel:momo.feel, show(value) { petted = value; cat.visible = value; } },
     stand(value) { if (aside === value) return; aside = value; look3(1, 0, 0); stand3(); cloud(); settle(); },

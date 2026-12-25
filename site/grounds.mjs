@@ -3,6 +3,7 @@
 import { PARLOUR_SPOTS, colours, furniture } from './decor.mjs';
 import * as THREE from './vendor/three/three.mjs';
 import { cube, scatter, stack as blocks, weathered } from './cubes.mjs';
+import { LANDS, SEATS as FURTHER, lively as moves } from './lands.mjs';
 
 const chance = scatter(23), pick = list => list[Math.floor(chance() * list.length)];
 const WOOD = '#7a4a3a', OAK = '#a8683c', CREAM = '#efe4cf', IRON = '#3c3a52', LIT = '#ffd98a', STONE = '#8d86a5';
@@ -156,7 +157,7 @@ const lively = {
     for (let i = 0; i < 10; i++) { const drop = blocks(chance).set(0, 0, 0, '#cfeef8', true).build(false); add(drop, time => { const k = (time * .9 + i / 10) % 1, a = i * 2.4; drop.position.set(Math.cos(a) * k * 6, 16 + Math.sin(k * Math.PI) * 4 - k * 11, 25 + Math.sin(a) * k * 6); }); }
     for (let i = 0; i < 5; i++) { const c = PETALS[i], wings = [-1, 1].map(side => blocks(chance).fill(0, 1, 0, 2, 0, 0, c, true).build(false)), fly = new THREE.Group(); wings.forEach(wing => fly.add(wing)); add(fly, time => { const a = time * (.3 + i * .05) + i * 1.9; fly.position.set(Math.cos(a) * (18 + i * 6), 18 + Math.sin(a * 2.3) * 6, -4 + Math.sin(a * 1.4) * 22); const flap = Math.abs(Math.sin(time * 9 + i)); wings[0].rotation.y = .3 + flap; wings[1].rotation.y = Math.PI - .3 - flap; }); }
   },
-  cafe:add => steam(add, -34, 27, -24), 
+  cafe:add => steam(add, -34, 27, -24), ...moves,
 };
 function flames(add, x, z, y, big) { for (let i = 0; i < 12; i++) { const one = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color:['#ff8a3c', '#ffb04a', '#ffe08a'][i % 3], fog:false })), a = i * 2.4, r = (i % 4) * 1.1 * big; add(one, time => { const tall = Math.max(1, (10 - r * 2) * big * (.55 + .45 * Math.abs(Math.sin(Math.floor(time * 9 + i * 3) * 1.7 + i)))); one.scale.set(1.6 * big, tall, 1.6 * big); one.position.set(x + Math.cos(a) * r, y + tall / 2, z + Math.sin(a) * r); }); } }
 function steam(add, x, y, z) { for (let i = 0; i < 6; i++) { const one = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color:'#f6f0ea', fog:false, transparent:true, opacity:.5 })); add(one, time => { const k = (time * .3 + i / 6) % 1; one.position.set(x + Math.sin(time + i * 2) * 1.6, y + k * 9, z); one.scale.setScalar(.6 + k); }); } }
@@ -173,11 +174,12 @@ export const SEATS = {
   stars:[[-50, -6], [-28, -10], [30, -10], [52, 20], [-54, 24], [-26, 22], [0, 2], [4, 32], [34, 14], [-18, 44]],
   greenhouse:[[-34, -16], [-16, -16], [2, -16], [22, -16], [44, -14], [-34, 14], [-22, 34], [24, 12], [28, 34], [44, 8]],
   aquarium:[[-40, -14], [-22, -14], [-2, -14], [18, -14], [38, -14], [-40, 12], [-26, 32], [26, 12], [30, 34], [48, 14]],
+  ...FURTHER,
 };
 // How high a seat is above the island, and whether it is only a blanket.
-const LOW = { library:2, beach:5, camp:1, stars:-3 }, HIGH = 6;
+const LOW = { library:2, beach:5, camp:1, stars:-3, market:2 }, HIGH = 6;
 export const onFloor = name => name === 'stars';
-export const PLACES = ['library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium', 'parlour'];
+export const PLACES = ['library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium', 'pavilion', 'train', 'market', 'parlour'];
 
 // The places lie round the house as they are seen: so far to the right, so far back.
 const yaw = .52, across = (right, back) => [Math.round(8 + right * Math.cos(yaw) - back * Math.sin(yaw)), Math.round(6 - right * Math.sin(yaw) - back * Math.cos(yaw))];
@@ -193,26 +195,34 @@ export const GROUNDS = {
   bookstore:{ at:across(-20, -300), build:bookstore, lamps:[[-30, 32, -2, warm, 1700], [28, 32, 0, warm, 1700]], dry:true },
   parlour:{ at:across(-345, 14), build:parlour, lamps:[[16, 12, -24, '#ffa65a', 2200], [-24, 32, 10, warm, 1700]], dry:true },
   beach:{ at:across(-240, -232), build:beach, lamps:[[2, 14, 32, '#ffa65a', 1500], [0, 34, 6, warm, 900]], ground:SAND, sea:true },
+  ...LANDS,
 };
 export const ROOM = [X0, X1, Z0, Z1];
+// The part of a place that is a step above the grass, and the part the weather keeps out of; in a room both are the whole of it.
+const part = key => name => { const { at:[x, z], dry, [key]:own } = GROUNDS[name], one = dry ? ROOM : own; return one ? [x + one[0], x + one[1], z + one[2], z + one[3]] : null; };
+export const floorOf = part('floor'), shelterOf = part('roof');
+// Lamplight as it lies round the lamps of a place, painted on whatever stands there.
+const shine = ({ glow }) => glow && ((color, x, z) => { let k = 0; for (const [a, b, power, far] of glow) k = Math.max(k, power * Math.max(0, 1 - Math.hypot(x - a, z - b) / far) ** 1.3); color.r *= 1 + k * 1.5; color.g *= 1 + k * .95; color.b *= 1 + k * .3; return color; });
 const RX = 84, RZ = 66;
-function island({ ground = GRASS, sea }) {
-  const group = new THREE.Group(), matrix = new THREE.Matrix4(), color = new THREE.Color(), cells = [];
+function island({ ground = GRASS, sea, glow }) {
+  const group = new THREE.Group(), matrix = new THREE.Matrix4(), color = new THREE.Color(), cells = [], lamplit = shine({ glow });
   for (let x = -108; x <= 108; x += 4) for (let z = -88; z <= 92; z += 4) {
     const d = (x / RX) ** 2 + ((z - 2) / RZ) ** 2 + chance() * .05, wet = sea && d > .95; if (d > (sea ? 1.42 : 1)) continue;
     const deep = 6 + Math.max(0, 1 - d * .75) ** .8 * 44 * (.75 + chance() * .4);
     cells.push([x, wet ? -6.5 : -5.5, z, 3, wet ? pick(d < 1.05 ? ['#cfeef0', '#a9dfe4'] : ['#3f8fae', '#4a9cba', '#377f9e']) : pick(ground)], [x, -7 - deep / 2, z, deep, pick(['#4a4468', '#544d75', '#413b5e'])]);
   }
   const mesh = new THREE.InstancedMesh(cube, weathered(new THREE.MeshLambertMaterial()), cells.length);
-  cells.forEach(([x, y, z, h, hex], i) => { matrix.makeScale(4, h, 4).setPosition(x, y, z); mesh.setMatrixAt(i, matrix); mesh.setColorAt(i, color.set(hex).multiplyScalar(.93 + chance() * .14)); });
+  cells.forEach(([x, y, z, h, hex], i) => { matrix.makeScale(4, h, 4).setPosition(x, y, z); mesh.setMatrixAt(i, matrix); color.set(hex).multiplyScalar(.93 + chance() * .14); mesh.setColorAt(i, lamplit ? lamplit(color, x, z) : color); });
   mesh.receiveShadow = true; group.add(mesh); return group;
 }
+// Water is not walked on, though nothing stands there.
+const water = pool => { const list = []; if (pool) for (let [x, z, a, b] = pool, i = -a; i <= a; i += 2) for (let k = -b; k <= b; k += 2) if ((i / a) ** 2 + (k / b) ** 2 <= 1) list.push([x + i, z + k]); return list; };
 export function buildGround(name, away, room) {
   const { at, build } = GROUNDS[name], group = build ? island(GROUNDS[name]) : new THREE.Group(), s = blocks(chance), moving = [];
   if (build) build(s, room); else for (const [x, z] of SEATS.library) bench(s, x, z, -4);
-  if (build && !['camp', 'beach', 'stars'].includes(name)) for (let i = 0; i < 60; i++) { const a = chance() * 6.28, x = Math.round(Math.cos(a) * 76), z = Math.round(Math.sin(a) * 60); if (x > X0 - 2 && x < X1 + 2 && z > Z0 - 2 && z < Z1 + 2) continue; s.fill(x, x, -4, -3, z, z, '#4f9a5f'); if (chance() > .4) s.set(x, -2, z, pick(PETALS)); }
-  group.add(s.build(true, away, true)); lively[name]?.((one, move) => { group.add(one); moving.push(move); });
-  group.position.set(at[0], 0, at[1]); group.userData.solid = s.solid(1, 4).concat(GROUNDS[name].dry ? [] : s.solid(0, 0)).map(([x, z]) => [x + at[0], z + at[1]]); return Object.assign(group, { animate:time => { for (const move of moving) move(time); } });
+  if (GROUNDS[name].dry) for (let i = 0; i < 60; i++) { const a = chance() * 6.28, x = Math.round(Math.cos(a) * 76), z = Math.round(Math.sin(a) * 60); if (x > X0 - 2 && x < X1 + 2 && z > Z0 - 2 && z < Z1 + 2) continue; s.fill(x, x, -4, -3, z, z, '#4f9a5f'); if (chance() > .4) s.set(x, -2, z, pick(PETALS)); }
+  group.add(s.build(true, away, true, shine(GROUNDS[name]))); lively[name]?.((one, move) => { group.add(one); moving.push(move); });
+  group.position.set(at[0], 0, at[1]); group.userData.solid = s.solid(1, 4).concat(GROUNDS[name].dry || GROUNDS[name].floor ? [] : s.solid(0, 0), water(GROUNDS[name].pool)).map(([x, z]) => [x + at[0], z + at[1]]); return Object.assign(group, { animate:time => { for (const move of moving) move(time); } });
 }
 // The door of the living room: ajar with light behind it, or shut. It stands alone, so that nothing else in the room changes with it.
 export function buildDoor(ajar, away) {

@@ -9,8 +9,10 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/geist/wght.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tables.css">
 <link rel="stylesheet" href="margin.css">
 <link rel="stylesheet" href="together.css">
+<link rel="stylesheet" href="bridge.css">
 <script type="importmap">{ "imports": { "motion": "./vendor/motion/index.mjs" } }</script>
 </head>
 <body>
@@ -198,6 +200,7 @@
     <p id="home-message" class="message" role="status"></p>
     <p id="world-waiting" class="world-waiting"><span data-picture="hut" aria-hidden="true"></span><span data-i18n="world.waiting">正在點亮小屋…</span></p>
     <button id="lead" class="lead" type="button" hidden></button>
+    <button id="tables-call" class="tables-call" type="button" hidden></button>
     <section id="relay" class="relay" data-i18n-aria="relay.title" aria-label="打字接力" hidden>
       <p id="relay-head" class="relay-head"></p><ol id="relay-players" class="relay-players"></ol>
       <div class="relay-text"><div id="relay-line"></div><input id="relay-text" data-i18n-aria="relay.field" aria-label="接力打字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
@@ -220,6 +223,7 @@
       <div><h1 id="shelf-heading"><span data-i18n="shelf.title">我的書櫃</span><span class="count" id="shelf-count"></span></h1><p class="muted" data-i18n="shelf.lead">從圖書館加入的書和你自己匯入的文章都放在這裡，隨時拿出來接著讀。</p></div>
     </div>
     <div id="shelf-continue" class="continue-card" hidden></div>
+    <p id="shelf-check" class="check-line" data-check-line></p>
     <ul id="shelf-books" class="books my-books"></ul>
   </section>
 
@@ -278,6 +282,7 @@
           <label class="chip-select"><span class="sr-only" data-i18n="public.sort">排序</span><select id="public-sort"><option value="likes" data-i18n="public.sort.likes">最多人喜歡</option><option value="reads" data-i18n="public.sort.reads">最多人閱讀</option><option value="completion" data-i18n="public.sort.completion">完成率最高</option><option value="new" data-i18n="public.sort.new">最新分享</option></select></label>
         </div>
         <div id="public-filters" class="shelf-filters" role="group" data-i18n-aria="public.category"></div>
+        <section id="public-way" class="way" aria-labelledby="public-way-heading" hidden></section>
         <p id="public-message" class="message" role="status"></p>
         <ul id="public-books" class="books"></ul>
         <nav id="public-pagination" class="form-foot" data-i18n-aria="public.pagination" aria-label="書架分頁" hidden><button id="public-prev" class="btn" type="button" data-i18n="public.prev">上一頁</button><span id="public-page" role="status"></span><button id="public-next" class="btn" type="button" data-i18n="public.next">下一頁</button></nav>
@@ -372,6 +377,13 @@
   <div class="figure-dialog-head"><h2 id="figure-dialog-title"></h2><a id="figure-original" class="btn-quiet" target="_blank" rel="noopener noreferrer" data-i18n="figure.original">開啟原圖</a><button id="figure-close" class="btn" type="button" autofocus data-i18n="figure.close">關閉</button></div>
   <div id="figure-dialog-body" class="figure-dialog-body"></div>
 </dialog>
+<dialog id="word-check" class="recall check" aria-labelledby="check-title" aria-describedby="check-note">
+  <h2 id="check-title"></h2>
+  <p id="check-note" class="muted small"></p>
+  <div id="check-body"></div>
+  <div id="check-foot" class="recall-foot"></div>
+</dialog>
+<dialog id="tables-dialog" class="tables" aria-labelledby="tables-title"><div id="tables-body"></div></dialog>
 <dialog id="ask-dialog" class="ask" role="alertdialog" aria-labelledby="ask-text">
   <p id="ask-text"></p>
   <div class="ask-row"><button id="ask-yes" class="main" type="button" autofocus></button><button id="ask-no" type="button" data-i18n="ask.no">取消</button></div>
