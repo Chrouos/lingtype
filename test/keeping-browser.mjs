@@ -39,5 +39,11 @@ try {
   await page.eval(() => { const select = document.getElementById('passage-mode'); select.value = 'random'; select.dispatchEvent(new Event('change', { bubbles:true })); });
   await page.eval(text => { document.getElementById('import-title').value = 'Fresh'; document.getElementById('import-text').value = text; document.getElementById('import-form').requestSubmit(); }, Array.from({ length:40 }, (_, i) => para(`dog number ${i}`)).join('\n\n'));
   await wait(() => document.getElementById('reader-title').textContent === 'Fresh', 'the new text'); await press('#preview-start'); await pause(200); assert.equal(await page.eval(() => document.querySelector('.current-sentence').textContent.trim()), 'The dog number 0 ran down to the river.');
+  // Opened from the library, a book goes on where the reader is in it, though its first chapter was passed over.
+  const long = await page.eval(async () => { for (const { id } of (await (await fetch('/api/workbooks')).json()).books) { const { lesson } = await (await fetch(`/api/workbooks/${id}`)).json(); if (lesson.sections?.length > 2 && lesson.text.length > 12000) return id; } });
+  const fromLibrary = async () => { await open(`book-${long}`); await wait(() => document.getElementById('add-public-book')?.checkVisibility(), 'the book in the library'); await press('#add-public-book'); await wait(() => document.getElementById('preview-start')?.closest('#lesson-chooser')?.hidden === false, 'its page'); };
+  await fromLibrary(); await page.eval(() => { for (const node of document.querySelectorAll('#lesson-preview details')) node.open = true; }); await wait(() => document.querySelector('#lesson-preview [data-section="2"][data-index="1"]'), 'its third chapter'); await press('#lesson-preview [data-section="2"][data-index="1"]'); await pause(200);
+  const line = await page.eval(() => document.querySelector('.current-sentence').textContent), spot = await page.eval(() => document.getElementById('reader-crumb').textContent); await type(line.slice(0, 5));
+  await at(0); await fromLibrary(); await press('#preview-start'); await pause(200); assert.deepEqual([await page.eval(() => document.getElementById('reader-crumb').textContent), await typed()], [spot, line.slice(0, 5)], 'the place of a book opened from the library');
   assert.deepEqual(page.consoleErrors, []);
 } finally { await browser.close(); }

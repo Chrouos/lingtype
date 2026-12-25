@@ -2621,7 +2621,8 @@ function practicePublicBook(id, item) {
     return;
   }
   if (!saveProgress()) { if ($('public-detail-message')) $('public-detail-message').textContent = t('notice.storageFail'); return; }
-  lessonSelect.value = String(index); updateSections(); pickerPage = 0; mode = 'article'; loadPractice();
+  // The text already open stays as it is; any other goes on where the reader is in it, not at its first chapter.
+  if (activeSettings?.id !== lessons[index].id || mode !== 'article' || finished) { lessonSelect.value = String(index); updateSections(); pickerPage = 0; mode = 'article'; loadPractice(true, null, null, restoreArticleScope(lesson())); }
   // Opened before its page is shown, as from the shelf, so it lies closed and its cover can take the focus.
   lessonPreview?.open(index, false); showView('practice'); currentView = 'practice'; if (adrift()) $('book-open')?.focus({ preventScroll:true });
   trail.to('practice');
