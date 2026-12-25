@@ -21,7 +21,7 @@ try {
   // Typing puts the card away and goes on.
   await type('mer '); assert.equal(await card(), null); assert.equal(await typed(), 'The farmer ');
   // By key: the word at the caret, the next, the one before, Enter to keep, Escape to close and not to stop reading.
-  await press('ArrowRight'); await shows('looked', '查不到意思'); await press('ArrowLeft'); await shows('farmer', '農夫'); await press('Enter'); assert.equal((await notes()).length, 2); assert.match(await text('#reader-said'), /單字本|農夫/);
+  const held = key => press(key, { modifiers:8 }); await held('ArrowDown'); await shows('looked', '查不到意思'); await held('ArrowLeft'); await shows('farmer', '農夫'); await press('ArrowRight'); assert.equal((await card()).word, 'farmer', 'the bare arrows are for something else'); await press('Enter'); assert.equal((await notes()).length, 2); assert.match(await text('#reader-said'), /單字本|農夫/);
   await press('Escape'); assert.equal(await card(), null); assert.equal(await page.eval(() => document.getElementById('result').hidden), true); assert.equal(await typed(), 'The farmer '); assert.equal(await focus(), 'typing');
   // Between the words is no word, and a click elsewhere closes it.
   spot = await at('prairie'); await click(spot.x, spot.y); await shows('prairie', '大草原'); await click(spot.x, spot.y + 260); assert.equal(await card(), null);
@@ -30,8 +30,8 @@ try {
   await shows('looked up', '抬頭看'); await pause(500); assert.equal((await card()).word, 'looked up'); assert.equal(await page.eval(() => getSelection().toString()), 'looked up', 'the selection stays'); await shot('b3-phrase');
   await click(...await centre('[data-word-act="keep"]')); assert.equal((await notes()).at(-1).word, 'looked up'); await press('l'); assert.equal(await focus(), 'typing', 'the next key goes back to the text'); if (await typed() === 'The farmer ') await press('l'); assert.equal(await card(), null);
   assert.match(await typed(), /^The farmer l$/); assert.equal(await wrong(), 0);
-  // While an input method composes, the arrow is its own.
-  await page.send('Input.imeSetComposition', { text:'ㄋ', selectionStart:1, selectionEnd:1 }); await press('ArrowRight'); assert.equal(await card(), null); await page.send('Input.imeSetComposition', { text:'', selectionStart:0, selectionEnd:0 }); 
+  // While an input method composes, the keys are its own.
+  await page.send('Input.imeSetComposition', { text:'ㄋ', selectionStart:1, selectionEnd:1 }); await held('ArrowDown'); assert.equal(await card(), null); await page.send('Input.imeSetComposition', { text:'', selectionStart:0, selectionEnd:0 }); 
   // The notebook shows the phrase, and it is asked for from memory like any word.
   await page.eval(() => { location.hash = '#notebook'; }); await wait(() => document.querySelector('[data-review-word="looked up"]')?.checkVisibility(), 'the notebook'); await shot('b4-notebook');
   // A phone: a tap, large enough buttons, the card inside the window, the keyboard not shut.

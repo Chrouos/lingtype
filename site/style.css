@@ -1308,3 +1308,23 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .word-card-keep{display:flex;align-items:center;gap:8px;min-height:40px;margin:2px -12px -10px;padding:6px 12px;border:0;border-top:1px solid var(--control);background:none;color:var(--hue);font:inherit;font-size:14px;text-align:left;cursor:pointer}
 .word-card-keep[aria-disabled]{color:var(--muted);cursor:default}.word-card-keep kbd{padding:0 5px;border:1px solid var(--control);font:500 11px/18px var(--sans);opacity:.8}
 @media(hover:none){.word-card-keep{min-height:44px}.word-card-keep kbd{display:none}.word-card .hear{min-width:44px;min-height:44px}}
+
+/* A few words met again by their meaning, before speed and accuracy. */
+.meet{display:grid;gap:10px;box-sizing:border-box;max-width:640px;color:var(--text)}.meet[hidden]{display:none}.meet:focus{outline:none}
+.result-first>.meet{min-height:236px;align-content:start;margin:14px 0 4px}
+.meet-head{display:flex;align-items:baseline;gap:10px;font-size:14px;color:var(--hue)}.meet-head small{color:var(--muted);font-variant-numeric:tabular-nums}
+.meet .meet-line{display:flex;align-items:flex-start;gap:6px;margin:0;font:19px/1.65 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}.meet-line b{color:var(--hue);border-bottom:2px solid}.meet-line .hear .pixels{width:18px}
+.meet-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.meet-choices button{display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 12px;border:1px solid var(--control);background:var(--surface);color:var(--text);font:inherit;font-size:16px;line-height:1.4;text-align:left;cursor:pointer}
+.meet-choices button:not([aria-disabled]):is(:hover,:focus-visible){border-color:var(--hue)}.meet-choices button[aria-disabled]{cursor:default;opacity:.55}
+.meet-choices [data-is="right"]{border-color:#7fc98f!important;box-shadow:inset 0 0 0 1px #7fc98f;opacity:1!important}.meet-choices [data-is="right"] span::after{content:" ✓"}.meet-choices [data-is="wrong"]{border-style:dashed;border-color:#ff8f7a;opacity:.85!important}
+.meet kbd{flex:none;min-width:20px;box-sizing:border-box;padding:0 5px;border:1px solid var(--control);font:500 11px/18px var(--sans);text-align:center;opacity:.8}
+.meet-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:40px;margin:0;font-size:14px}.meet-foot .btn-quiet{display:inline-flex;align-items:center;gap:8px}
+.meet-list{display:grid;gap:2px;margin:0;padding:0;list-style:none}.meet-list li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:40px}.meet-list b{font:600 18px/1.4 Georgia,serif}.meet-list small{color:var(--muted)}.meet-list [data-state="wrong"] b{color:#ff8f7a}
+.meet-float{position:fixed;left:50%;bottom:calc(var(--strip,0px) + var(--keys,0px) + 24px);z-index:40;width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 260px);overflow:auto;padding:16px 18px 10px;transform:translateX(-50%);border:1px solid var(--control);background:var(--surface);box-shadow:0 10px 34px rgb(0 0 0/.45)}
+.meet-list .btn-quiet{color:var(--hue);text-decoration:underline;text-underline-offset:4px}
+.meet-dialog .meet{flex:1;min-width:0;max-width:none;min-height:270px;align-content:start}
+.result-first.read .stats{gap:28px;margin:10px 0 2px}.result-first.read .stats :is(strong,strong.headline){font-size:20px}
+.note-known{min-height:28px;padding:2px 0;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.note-review[data-review-state="known"]{opacity:.7}
+@media(max-width:700px){.meet-choices{gap:6px}.meet-choices button{min-height:44px;font-size:15px}.meet .meet-line{font-size:17px}.result-first.read .stats{gap:18px}.result-first.read .stats :is(strong,strong.headline){font-size:18px}}
+@media(hover:none){.meet kbd{display:none}.meet-foot button,.note-known{min-height:44px}.meet-line .hear{min-width:44px;min-height:44px}}

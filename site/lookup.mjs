@@ -90,16 +90,16 @@ export function createLookup({ get, t, caret, meaning, find, has, keep, hear, sa
     const all = lines().flatMap(line => wordsIn(letters(line).text).map(word => ({ word, line }))), at = all.findIndex(({ word, line }) => line.dataset.s === open.s && (by > 0 ? word.end >= open.end : word.start >= open.start)), next = all[at + by];
     if (next) show(placeIn(next.line, next.word), true);
   }
-  const free = event => !event.isComposing && event.keyCode !== 229 && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !doc.querySelector('dialog[open]');
+  const free = event => !event.isComposing && event.keyCode !== 229 && !event.ctrlKey && !event.metaKey && !event.altKey && !doc.querySelector('dialog[open]');
   doc?.addEventListener?.('keydown', event => {
     if (!free(event) || busy()) return;
-    const field = typing(), active = doc.activeElement, there = active === field || active === doc.body || active === get('main-content');
+    const field = typing(), active = doc.activeElement, there = active === field || active === doc.body || active === get('main-content'), shift = event.shiftKey ? event.key : '';
     let used = true;
-    if (open && event.key === 'Escape') close();
-    else if (open && there && event.key === 'Enter' && !has(open.word)) { if (!event.repeat) take(); }
-    else if (open && there && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) step(event.key === 'ArrowRight' ? 1 : -1);
-    // The arrow does nothing else at the end of what has been typed.
-    else if (!open && active === field && event.key === 'ArrowRight' && field.selectionStart === field.value.length && text()?.querySelector?.('[data-s]')) { const word = caretWord(); if (word) show(word, true); }
+    if (open && (event.key === 'Escape' || there && shift === 'ArrowDown')) close();
+    else if (open && there && !shift && event.key === 'Enter' && !has(open.word)) { if (!event.repeat) take(); }
+    else if (open && there && (shift === 'ArrowRight' || shift === 'ArrowLeft')) step(shift === 'ArrowRight' ? 1 : -1);
+    // The arrow down shows what the sentence means; with Shift, what the word does.
+    else if (!open && active === field && shift === 'ArrowDown' && text()?.querySelector?.('[data-s]')) { const word = caretWord(); if (word) show(word, true); }
     else used = false;
     if (used) { event.preventDefault(); event.stopImmediatePropagation(); }
   }, true);
