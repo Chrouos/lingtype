@@ -54,12 +54,13 @@ export function parseSubtitles(source) {
   const seconds = stamp => stamp.replace(',', '.').split(':').reduce((total, part) => total * 60 + Number(part), 0);
   for (const block of blocks) {
     const lines = block.split('\n');
-    const timing = lines.findIndex(line => /^(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3}\s+-->\s+(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3}/.test(line.trim()));
+    const timing = lines.findIndex(line => /^(?:\d+:)?\d{2}:\d{2}[.,]\d{3}\s+-->\s+(?:\d+:)?\d{2}:\d{2}[.,]\d{3}/.test(line.trim()));
     if (timing < 0) continue;
+    // Besides tags, some SRT files carry positions over from other formats, as in "{\an8}".
     const raw = lines.slice(timing + 1).join('\n')
-      .replace(/<\/?(?:i|b|u|s|font|span|c|v|lang|ruby|rt)(?:\s[^<>]*|\.[^<>]*)?\s*>|<\d{2}:\d{2}(?::\d{2})?\.\d{3}>/gi, '');
+      .replace(/<\/?(?:i|b|u|s|font|span|c|v|lang|ruby|rt)(?:\s[^<>]*|\.[^<>]*)?\s*>|<\d{2}:\d{2}(?::\d{2})?\.\d{3}>|\{\\[^{}]*\}/gi, '');
     const shown = decodeEntities(raw), text = shown.replace(/\s+/g, ' ').trim();
-    const times = lines[timing].trim().match(/^((?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+((?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})/);
+    const times = lines[timing].trim().match(/^((?:\d+:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+((?:\d+:)?\d{2}:\d{2}[.,]\d{3})/);
     if (text) {
       const start = seconds(times[1]), end = seconds(times[2]);
       // Different timings may be a real repeated utterance, even when the

@@ -1,5 +1,5 @@
 import { articleWords } from './vocabulary.mjs';
-import { splitSentences, MAX_WORKBOOK_SECTIONS } from './data.mjs';
+import { sentencePieces, splitSentences, MAX_WORKBOOK_SECTIONS } from './data.mjs';
 import { typeable } from './sentences.mjs';
 import { cleanFigures, cleanFormulas } from './paper.mjs';
 import { safeSourceUrl } from './source-url.mjs';
@@ -54,6 +54,12 @@ export function readWorkbook(json) {
         const sentence = typeable(key).trim();
         if (!sentences.has(sentence)) continue;
         (sentenceTranslations[language] ??= {})[sentence] = value;
+      }
+      // From when a sentence with speech in it counted as two.
+      const kept = new Map(Object.entries(entries).map(([key, value]) => [typeable(key).trim(), value]));
+      for (const sentence of sentences) {
+        if (kept.has(sentence)) continue; const parts = sentencePieces(sentence).map(part => part.trim()).filter(Boolean);
+        if (parts.length > 1 && parts.every(part => kept.get(part)?.trim())) (sentenceTranslations[language] ??= {})[sentence] = parts.map(part => kept.get(part)).join(language === 'ko' ? ' ' : '');
       }
     }
   }

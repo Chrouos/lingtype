@@ -14,6 +14,7 @@ try {
   })()` });
   await page.goto(new URL('#practice', process.env.LINGTYPE_URL || 'http://127.0.0.1:8765/').href, { settleMs:1000 });
   await page.eval(`document.getElementById('preview-start').click()`);
+  assert.equal(await page.eval('document.activeElement.id'), 'typing', 'a book that is started can be typed at once');
   await page.eval(`document.getElementById('typing-stage').click()`);
   await page.eval(`visualViewport.height = 400; visualViewport.dispatchEvent(new Event('resize'))`);
   const bounds = await page.eval(`(() => {

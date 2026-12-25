@@ -1,4 +1,4 @@
-import { splitSentences } from './data.mjs';
+import { sentencePieces, splitSentences } from './data.mjs';
 
 export function sentenceAt(sentences, cursor) {
   let start = 0;
@@ -150,7 +150,11 @@ export function separatorPositions(sentences) {
 export function alignedTranslations(sentences, text, language) {
   if (!text?.trim()) return null;
   const translated = splitSentences(text, language).map(part => part.trim()).filter(Boolean);
-  return translated.length === sentences.length ? translated : null;
+  if (translated.length === sentences.length) return translated;
+  // Written when a sentence with speech in it counted as two.
+  const parts = sentences.map(sentence => sentencePieces(sentence).filter(part => part.trim()).length);
+  if (parts.reduce((sum, n) => sum + n, 0) !== translated.length) return null;
+  let at = 0; return parts.map(n => translated.slice(at, at += n).join(language === 'ko' ? ' ' : ''));
 }
 
 export function passageTranslations(full, passage, text, language) {
@@ -164,7 +168,7 @@ export function passageTranslations(full, passage, text, language) {
 }
 
 // Typographic marks that a keyboard cannot type become their keyboard equivalents.
-const KEYBOARD = [[/[\u2018\u2019\u201a\u201b\u2032]/g, "'"], [/[\u201c\u201d\u201e\u201f\u2033]/g, '"'], [/[\u2012\u2013\u2014\u2015\u2212]/g, '-'], [/\u2026/g, '...'], [/[\u00a0\u2007\u202f\u2009\u200a]/g, ' '], [/[\u200b\u200c\u200d\ufeff\u00ad\ufe00-\ufe0f]/g, ''],
+const KEYBOARD = [[/[\u2018\u2019\u201a\u201b\u2032\u00b4\u02bc]/g, "'"], [/[\u201c\u201d\u201e\u201f\u2033]/g, '"'], [/[\u2010-\u2015\u2212]/g, '-'], [/\u2026/g, '...'], [/[\u00a0\u2007\u202f\u2009\u200a]/g, ' '], [/[\u200b\u200c\u200d\ufeff\u00ad\ufe00-\ufe0f]/g, ''],
   // PDFs often carry math-font letters and ligatures; they become the plain letters they look like.
   [/[\u{1d400}-\u{1d7ff}\ufb00-\ufb06]/gu, char => char.normalize('NFKC')], [/\u223c/g, '~'], [/\u2022\s*/g, ''], [/\u00d7/g, 'x'], [/\u2192/g, '->'], [/\u2264/g, '<='], [/\u2265/g, '>=']];
 // Whether a text can hardly be typed here: next to nothing in it is written in Latin letters or figures. Formulas, which are drawn, and marks do not count.

@@ -10,7 +10,7 @@ try {
   const type = (who, text) => who.page.send('Input.insertText', { text }), panel = who => who.page.eval(() => document.getElementById('relay').innerText);
   // People out of books change seats with the hour, so any free one will do.
   const sit = async (who, first) => {
-    await use(who, 'balloon'); await who.wait(() => document.querySelector('[data-thing="ground:cafe"]'), 'the map'); if (first) assert.equal(await who.page.eval(() => [...document.querySelectorAll('.thing')].filter(node => /分鐘後的讀書處/.test(node.textContent)).length), 1, 'the map says where people meet tomorrow');
+    await use(who, 'balloon'); await who.wait(() => document.querySelector('[data-thing="ground:cafe"]'), 'the map'); if (first) assert.equal(await who.page.eval(() => [...document.querySelectorAll('.thing')].filter(node => /下一處 \d+ 分後/.test(node.textContent)).length), 1, 'the map says where people meet tomorrow');
     await use(who, 'ground:cafe'); await who.wait(() => document.querySelector('.thing.seat[data-thing^="seat:cafe"]'), 'a free seat'); await pause(first ? 0 : 1500); const id = await who.page.eval(() => { const node = document.querySelector('.thing.seat[data-thing^="seat:cafe"]'); node.click(); return node.dataset.thing; }); await who.wait(() => document.querySelector('#world-ring [data-relay]'), 'seated'); return id;
   };
   const hers = await sit(ann, true); await sit(ben);
@@ -30,7 +30,9 @@ try {
   await press(ben, '#nav-world'); await pause(300); await ben.hold('KeyS', 250); await ben.wait(() => document.querySelector('[data-thing="self"]'), 'on foot');
   // One opens it, everyone in the place hears of it, and it starts with two.
   await press(ann, '#world-ring [data-relay]'); await ann.wait(() => !document.getElementById('relay').hidden, 'the panel'); assert.equal(await ann.page.eval(() => document.querySelector('[data-relay-act="start"]').disabled), true, 'not alone');
-  await ben.wait(() => /Ann.*打字接力/.test(document.getElementById('lead').textContent) && !document.getElementById('lead').hidden, 'is told'); await ben.page.eval(() => document.getElementById('lead').click());
+  await ben.wait(() => /Ann.*打字接力/.test(document.getElementById('lead').textContent) && !document.getElementById('lead').hidden, 'is told');
+  // News that comes while the button is held down does not take the press away.
+  const held = await ben.page.eval(() => { const box = document.querySelector('#lead span').getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; }); for (const [type, wait] of [['mouseMoved', 0], ['mousePressed', 2600], ['mouseReleased', 0]]) { await ben.page.send('Input.dispatchMouseEvent', { type, x:held[0], y:held[1], button:type === 'mouseMoved' ? 'none' : 'left', clickCount:type === 'mouseMoved' ? 0 : 1 }); await pause(wait); }
   await ann.wait(() => document.querySelector('[data-relay-act="start"]')?.disabled === false, 'Ben is in'); await ann.shot('r1-lobby'); await press(ann, '[data-relay-act="start"]');
   const at = await ben.page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => /我/.test(node.querySelector('.tag-name')?.textContent) && node.dataset.thing.startsWith('seat:cafe')).dataset.thing);
   const pieces = (await (await fetch(`${base}api/places/cafe/sync`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor:'e'.repeat(32), look:'000000', seat:null }) })).json()).relay.pieces.map(piece => piece.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[‒–—―]/g, '-').replace(/…/g, '...')); assert.ok(pieces.length > 2);

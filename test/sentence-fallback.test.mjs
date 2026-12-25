@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { splitSentences } from '../site/data.mjs';
 import { alignedTranslations } from '../site/sentences.mjs';
+import { createTranslationCache } from '../site/translation-cache.mjs';
+import { readWorkbook } from '../site/workbook.mjs';
 
 test('without Intl.Segmenter the app preserves text and aligns common CJK punctuation', async () => {
   const original = Intl.Segmenter;
@@ -36,4 +38,13 @@ test('without Intl.Segmenter the app preserves text and aligns common CJK punctu
     assert.ok(elements.get('typing'), 'the article practice input is rendered');
     assert.match(elements.get('article-text').innerHTML, /城市仍然安靜時/);
   } finally { Intl.Segmenter = original; }
+});
+
+test('translations from when a sentence with speech in it counted as two are kept', () => {
+  const text = '“Let them!” he answered. Then he left.', [first] = splitSentences(text).map(part => part.trim());
+  assert.deepEqual(alignedTranslations(splitSentences(text), '「讓他們來！」他回答。然後他走了。', 'zh'), ['「讓他們來！」他回答。', '然後他走了。']);
+  const old = { 'zh\0“Let them!”':'「讓他們來！」', 'zh\0he answered.':'他回答。' }, get = cache => createTranslationCache({ getItem:() => null, setItem() {} }, async () => [], cache).get(first, 'zh');
+  assert.equal(get({ ...old, 'manual\0zh\0he answered.':'1' }), '「讓他們來！」他回答。', 'written by hand'); assert.equal(get(old), '', 'a machine does better with the whole'); assert.equal(get({ 'manual\0zh\0he answered.':'1', 'zh\0he answered.':'他回答。' }), '', 'half of it is not enough');
+  const shared = readWorkbook(JSON.stringify({ format:'lingtype-workbook', version:1, lesson:{ title:'x', text, words:[], sentenceTranslations:{ zh:{ '"Let them!"':'「讓他們來！」', 'he answered.':'他回答。' } } } }));
+  assert.deepEqual(Object.values(shared.sentenceTranslations.zh), ['「讓他們來！」他回答。']);
 });

@@ -17,7 +17,7 @@ try {
   await page.goto(new URL('style.css', base).href, {settleMs:300});
   await page.eval(`(() => {
     localStorage.setItem('lingtype-custom-lessons', JSON.stringify([{id:'sample',custom:true,title:'Example',text:'A quiet harbour.',translations:{},words:[['harbour','港口','','']]}]));
-    localStorage.setItem('lingtype-notebook', JSON.stringify([{word:'harbour',translations:{zh:'港口'},sentences:[{text:'A quiet harbour.',source:'Example'}],added:1,practiced:0,missed:0}]));
+    localStorage.setItem('lingtype-notebook', JSON.stringify([{word:'harbour',translations:{zh:'港口'},sentences:[{text:'A quiet harbour.',source:'Example'}],added:1,practiced:0,missed:0,recognised:1}]));
     localStorage.setItem('lingtype-last-practice', JSON.stringify({id:'sample',mode:'article',section:'all',passage:'full'}));
   })()`);
   await page.goto(base, {settleMs:1200});
@@ -52,6 +52,7 @@ try {
   await page.eval(`document.getElementById('recall-skip').click()`);
   await pause(300);
   assert.equal(await page.eval(`JSON.parse(localStorage.getItem('lingtype-notebook'))[0].reviewIntervalDays`), 1);
+  assert.equal(await page.eval(`document.activeElement.id`), 'notebook-words', 'with nothing left to remember, the keyboard is at what can be done next');
   await page.eval(`document.getElementById('nav-notebook').click()`);
   assert.equal(await page.eval(`document.getElementById('notebook-due').disabled`), true);
   assert.match(await page.eval(`document.getElementById('notebook-review-note').textContent`), /下次複習/);

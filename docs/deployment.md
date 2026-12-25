@@ -28,6 +28,7 @@
 ## 限制
 
 - 每個位址每分鐘最多 120 次 API 請求。翻譯另計，每分鐘也是最多 120 次。座位和散步的請求另計，每分鐘最多 4,000 次，檢舉除外。
+- 頁邊記號另計：每個位址每分鐘最多讀 600 次、寫 60 次，一天最多寫 3,000 次。
 - 同一個 IPv6 `/64` 網段算同一個位址，檢舉也是。
 - 每個位址最多佔 24 個座位，連同走路的人最多 60 人。
 - 公開內容最多 100 MB。SQLite 的索引不計入，所以 `public.db` 可能更大。
@@ -60,9 +61,10 @@ python3 moderate.py show-comment 留言ID
 python3 moderate.py remove-comment 留言ID
 ```
 
-`show-book`、`remove-book`、`show-home`、`remove-home`、`show-character` 和 `remove-character` 用法相同。移除前會先顯示內容，並要求你輸入完整 ID。資料目錄不在預設位置時，在動作前加上 `--data-dir /資料目錄`。
+`show-book`、`remove-book`、`show-home`、`remove-home`、`show-note`、`remove-note`、`show-character` 和 `remove-character` 用法相同。移除前會先顯示內容，並要求你輸入完整 ID。資料目錄不在預設位置時，在動作前加上 `--data-dir /資料目錄`。
 
-- 移除文章會一併刪除它的封面、留言和互動紀錄。
+- 移除文章會一併刪除它的封面、留言、頁邊記號和互動紀錄。
+- 頁邊的理解（`note`）被兩個不同位址檢舉後，會隱藏一天，只有寫的人看得到。要永久移除，請用 `remove-note`。
 - 移除的隨附書在重新啟動後不會再出現。
 - 書被檢舉後不會自動隱藏，請用 `list-reports` 查看。
 - 同一個人被兩個不同位址檢舉後，名字和話會隱藏一小時。只有在他附近的人才能檢舉。

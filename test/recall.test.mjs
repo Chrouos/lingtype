@@ -1,12 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEchoes, gap, hint, judge, targetWords, thingFor } from '../site/recall.mjs';
+import { usefulness } from '../site/useful.mjs';
 
 test('a sentence offers words worth remembering, those the house can show first, and no names', () => {
   const words = targetWords('Filby and the others watched the fire with recondite expressions.');
-  assert.deepEqual(words.slice(0, 2).sort(), ['fire', 'recondite']);
+  assert.deepEqual(words.slice(0, 2).sort(), ['fire', 'recondite']); assert.equal(words[2], 'expressions');
   assert.ok(!words.includes('filby') && !words.includes('with'));
   assert.ok(!targetWords('The recondite fire.', { skip:new Set(['fire']) }).includes('fire'));
+});
+
+test('useful words are neither the commonest nor the rarest', () => {
+  for (const word of ['running', 'country', 'said', 'children', 'goes', 'looked']) assert.equal(usefulness(word), -1, word);
+  for (const word of ['cyclone', 'cellar', 'shining', 'injured', 'gowns', 'eagerly']) assert.ok(usefulness(word) > 0, word);
+  for (const word of ['recondite', 'dorothy', 'sherlock', 'constructor']) assert.equal(usefulness(word), 0, word);
+  const oz = 'Dorothy ran running through the country when the cyclone whirled over the cottage and the farthingale.';
+  assert.deepEqual(targetWords(oz, { title:'The Wonderful Wizard of Oz' }).filter(word => ['running', 'country', 'dorothy', 'farthingale'].includes(word)), []);
+  assert.equal(targetWords('A farthingale is worn beneath the gown.')[0], 'gown', 'what is met again comes before what is rare');
+  assert.ok(targetWords(oz).includes('farthingale'), 'in a book of one\'s own what is not counted may still be the subject of it');
 });
 
 test('people belong to The Time Machine only', () => {

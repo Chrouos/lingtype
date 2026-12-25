@@ -90,8 +90,9 @@ test('practice blocks paste and drop while allowing typing and deletion', async 
   let translateCalls = 0;
   globalThis.fetch = async (url, options) => {
     if (url === '/api/translate') {
-      translateCalls++;
       const data = JSON.parse(options.body);
+      // The words met again at the end of a text are asked for on their own; the text itself must be asked for once.
+      if (data.sentences.some(one => /\s/.test(one))) translateCalls++;
       return { ok: true, json: async () => ({ translations: data.sentences.map(s => `翻譯 ${s}`) }) };
     }
     return { ok: true, json: async () => ({ title: 'Paper', authors: ['Author'], sourceUrl: 'https://arxiv.org/html/2610.32770v1', license: 'CC BY 4.0', sections: [{ title: 'Abstract', text: 'A research abstract.' }, { title: 'Introduction', text: 'An introduction.' }] }) };

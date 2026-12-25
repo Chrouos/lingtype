@@ -52,6 +52,7 @@ try {
 
   // Called back, it is gone for everyone but kept here.
   await page.goto(`${base}?cast=2`, { settleMs:1500 }); await wait(() => document.querySelector('[data-thing="me"]'), 'the house again'); await go('me'); await wait(() => document.querySelector('[data-cast="0"]'), 'the character is kept');
+  await wait(() => /現在在/.test(document.getElementById('cast-status').textContent), 'where it is is told after a visit begins anew as well');
   await press('[data-cast="0"]'); await press('[data-cast-back]'); await wait(() => !document.querySelector('[data-cast-back]'), 'called back');
   assert.deepEqual(await out(), []); assert.equal(await page.eval(() => document.querySelector('#cast-form [name="name"]').value), one.name);
   // The numbers are those of whoever is shown, also before anything is pressed.

@@ -610,7 +610,8 @@ def pdf_to_text(data):
             **({'sections': sections} if len(sections) > 1 else {}), **({'pages': [s['page'] for s in sections]} if sections else {})}
 
 
-SUBTITLE_MARKUP = re.compile(r'</?(?:i|b|u|s|font|span|c|v|lang|ruby|rt)(?:[\s.][^<>]*)?>|<\d{2}:\d{2}(?::\d{2})?\.\d{3}>', re.IGNORECASE)
+# The tags of captions, and the positions some SRT files carry over from other formats, as in "{\an8}".
+SUBTITLE_MARKUP = re.compile(r'</?(?:i|b|u|s|font|span|c|v|lang|ruby|rt)(?:[\s.][^<>]*)?>|<\d{2}:\d{2}(?::\d{2})?\.\d{3}>|\{\\[^{}]*\}', re.IGNORECASE)
 
 # Lines of a caption that hold only sounds in brackets, as in "[door opens]" or "- (applause)", or music signs. A note may run over
 # two lines; its longest length keeps brackets never closed from being searched to the end each time.
@@ -635,7 +636,7 @@ def subtitle_to_text(data):
         shown = unescape(SUBTITLE_MARKUP.sub('', '\n'.join(rows[timing + 1:])))
         text = re.sub(r'\s+', ' ', shown).strip()
         if text:
-            times = re.match(r'^((?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+((?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})', rows[timing].strip())
+            times = re.match(r'^((?:\d+:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+((?:\d+:)?\d{2}:\d{2}[.,]\d{3})', rows[timing].strip())
             start, end = (seconds(times.group(1)), seconds(times.group(2))) if times else (None, None)
             cue = (text, start, end)
             if not times or cue != last_cue:
@@ -872,7 +873,7 @@ def youtube_id(url):
 SENTENCE_END = re.compile('(?<![.!?\u2026])([.!?\u2026]+)(["\'\u2018-\u201f()\\[\\]{}]*)\\s*')
 SENTENCE_GOES_ON = tuple('.!?\u2026,:;-\u2012\u2013\u2014\u2015\u2212')
 # The same keyboard equivalents as typeable() in site/sentences.mjs, so sentence keys match the browser's.
-KEYBOARD = [('[\u2018\u2019\u201a\u201b\u2032]', "'"), ('[\u201c\u201d\u201e\u201f\u2033]', '"'), ('[\u2012\u2013\u2014\u2015\u2212]', '-'), ('\u2026', '...'), ('[\u00a0\u2007\u202f\u2009\u200a]', ' '), ('[\u200b\u200c\u200d\ufeff\u00ad\ufe00-\ufe0f]', ''),
+KEYBOARD = [('[\u2018\u2019\u201a\u201b\u2032\u00b4\u02bc]', "'"), ('[\u201c\u201d\u201e\u201f\u2033]', '"'), ('[\u2010-\u2015\u2212]', '-'), ('\u2026', '...'), ('[\u00a0\u2007\u202f\u2009\u200a]', ' '), ('[\u200b\u200c\u200d\ufeff\u00ad\ufe00-\ufe0f]', ''),
             ('[\U0001d400-\U0001d7ff\ufb00-\ufb06]', lambda match: unicodedata.normalize('NFKC', match.group())), ('\u223c', '~'), (r'\u2022\s*', ''), ('\u00d7', 'x'), ('\u2192', '->'), ('\u2264', '<='), ('\u2265', '>=')]
 # Human subtitles in the reader's languages, used as sentence translations when a video has them.
 TRANSLATION_CAPTIONS = {'zh': ['zh-TW', 'zh-Hant', 'zh-HK'], 'ja': ['ja'], 'ko': ['ko']}
@@ -884,8 +885,28 @@ def typeable(text):
     return text
 
 
+# As TITLE, GOES_ON and FAR in site/data.mjs.
+TITLE_END = re.compile(r'(?:^|[\W_])(?:M(?:rs?|s|essrs|me|lle)|Dr|St|Prof|Capt|Col|Gen|Lt|Sgt|Rev|Hon|vs|cf|e\.g|i\.e)\.[^\S\n]+$')
+SENTENCE_FAR = 400
+
+
 def sentence_spans(text):
     """Where each sentence starts and ends, as splitSentences() in site/data.mjs finds them; together they are the whole text."""
+    last = None
+    for start, end in _sentence_pieces(text):
+        if last is not None and not re.search(r'[\n\r]\s*$', text[last:start]):
+            following = text[start:end].lstrip('"\'([{' + ''.join(map(chr, range(0x2018, 0x2020))))
+            if TITLE_END.search(text[max(last, start - 40):start]) or following[:1].islower() and end - last <= SENTENCE_FAR:
+                continue
+        if last is not None:
+            yield last, start
+        last = start
+    if last is not None:
+        yield last, len(text)
+
+
+def _sentence_pieces(text):
+    """Where the browser itself would cut."""
     start = 0
     for match in SENTENCE_END.finditer(text):
         end = match.end()

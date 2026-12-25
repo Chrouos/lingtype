@@ -44,6 +44,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `server.py` | HTTP 路由、連線限制和安全標頭 |
 | `public_library.py` | 公開的書、留言、排行和客廳的 SQLite 儲存 |
 | `places.py` | 座位、散步的人、位置和說的話，只存在記憶體 |
+| `margin.py` | 頁邊記號、理解、本週共讀，以及內建短文的副本 |
 | `relay.py` | 打字接力：從書裡取句子、輪到誰、誰離開 |
 | `importers.py`、`arxiv_import.py` | 把檔案、網頁、字幕和論文轉成文字 |
 | `translate.py` | 免費翻譯服務的備援順序 |
@@ -55,6 +56,8 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/footing.mjs` | 哪裡可以走，以及繞過東西的路 |
 | `site/company.mjs` | 和伺服器同步附近的人、位置和說的話 |
 | `site/relay.mjs` | 打字接力的面板和輸入 |
+| `site/margin.mjs`、`site/margin-page.mjs`、`site/margin-words.mjs`、`site/margin.css` | 頁邊記號：儲存和補送、畫面、三種語言的文字、樣式 |
+| `site/week.mjs` | 本週共讀的那一行，以及讀完了哪一份 |
 | `site/purse.mjs`、`site/shop.mjs` | 錢幣、商品價格和商城 |
 | `site/pixels.mjs` | 選單和名牌上的像素圖示 |
 | `site/village.mjs` | 鎮民說的話、書中人物的簽名，以及和書中人物的單人接力 |
@@ -65,6 +68,10 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/weather.mjs`、`site/cubes.mjs` | 空中的天氣，以及地面的積雪、積水和落花 |
 | `site/decor.mjs` | 油漆、家具配色、掛畫，以及每個位置的擺設 |
 | `site/night.mjs`、`site/recall.mjs` | 夜讀和靠記憶複習 |
+| `site/veil.mjs` | 譯文什麼時候出現 |
+| `site/lookup.mjs` | 閱讀時查單字和片語的小卡 |
+| `site/meet.mjs` | 看英文選字義的卡片，以及怎麼挑錯的選項 |
+| `site/useful.mjs`、`site/frequency.mjs` | 哪些單字值得學；字表由 `build_library.py --words` 產生 |
 | `site/sentences.mjs`、`site/typing.mjs` | 打字判定和成績 |
 | `site/storage.mjs`、`site/backup.mjs` | IndexedDB、localStorage 和備份 |
 
@@ -72,11 +79,15 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 
 - 不能打的公式在文字中是一個私用區字元 `U+E000+n`，對應 `lesson.formulas[n]`。游標會跳過它，不計分。
 - 一般鍵盤打不出的字元（例如 `£`、`æ`）也會跳過，不計分；有重音的字母打原本的字母就算對。文字本身不改，因為進度、翻譯和排行都靠原文對應。規則在 `site/sentences.mjs` 的 `keyFor`。
+- 頁邊記號以整節的第幾句，加上句子的 FNV-1a 雜湊認出句子。`margin.py` 和 `site/margin.mjs` 的算法必須相同，`test/margin.test.mjs` 會核對。伺服器只收在書裡找得到的句子。書改過而找不到句子時，記號就不顯示。
+- `margin.py` 的 `STORIES` 必須和 `site/data.mjs` 的內建短文相同，`test/test_margin.py` 會核對。
 - 匯入的 PDF 原檔存在 IndexedDB，顯示到某一頁時才用 pdf.js 繪製。練習冊和公開分享不包含 PDF 頁面。
 - 內容安全政策只允許本站的程式。`index.html` 的 import map 改動後，伺服器會自動更新雜湊值。
 - 新地點要同時加進 `site/grounds.mjs` 的 `PLACES`、`site/home.mjs` 的 `PLACES` 和 `AT`、`places.py` 的 `PUBLIC`。`test/lands.test.mjs` 會核對島和橋沒有互相重疊。地點數是 13 的倍數時，`tonight` 的輪替要重新檢查。
 - 夜市的招牌每行是英文、中文、日文、韓文。改英文時，三種意思要一起改。
 - 列車的班次由 `rideOf()` 算出，同一班的人 `number` 相同。棋桌的編號是 `table:0` 到 `table:4`，座位在 `TABLES`。
+- 認得字義和拼得出來分開記錄。`lingtype-notebook` 的 `recognised`、`metAt`、`metDue`、`metIntervalDays` 是認得，`recalled`、`reviewDue`、`reviewIntervalDays` 是拼出來。同一天答對兩次只算一次。
+- 按「早就知道了」的字，在單字本裡的記在該筆的 `known`，其他的存在 `lingtype-known`。
 - `site/moment.mjs` 中書中人物說的話必須是隨附書的原句，`test/moment.test.mjs` 會核對。
 
 ## 重建圖書館
@@ -87,6 +98,6 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 PYTHONPATH=.deps python3 build_library.py
 ```
 
-後面加上書名代號，就只重建那幾本。小說來自 Project Gutenberg。論文只收 CC BY 或 CC0，腳本會先檢查 arXiv 頁面上的授權。
+後面加上書名代號，就只重建那幾本。小說有增減時，再執行 `python3 build_library.py --words` 重算常用字；`test/test_words.py` 會核對字表是不是最新的。小說來自 Project Gutenberg。論文只收 CC BY 或 CC0，腳本會先檢查 arXiv 頁面上的授權。
 
 伺服器下次啟動時會用新檔案取代舊文字，並保留按讚、留言和排行。

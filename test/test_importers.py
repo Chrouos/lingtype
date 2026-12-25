@@ -500,6 +500,12 @@ class FileImportTests(unittest.TestCase):
         with patch.object(importers, 'MAX_UNZIPPED', 0):
             with self.assertRaises(ValueError): extract_file('big.docx', bomb)
 
+    def test_subtitles_leave_out_positions_and_take_long_recordings(self):
+        placed = '1\n0:00:01,000 --> 0:00:02,000\n{\\an8}Up here.\n\n2\n0:00:03,000 --> 0:00:04,000\n{\\pos(1,2)\\b1}Down {here}.\n'
+        self.assertEqual(extract_file('clip.srt', placed.encode())['text'], 'Up here. Down {here}.')
+        again = 'WEBVTT\n\n100:00:01.000 --> 100:00:02.000\nHello.\n\n100:00:01.000 --> 100:00:02.000\nHello.\n'
+        self.assertEqual(extract_file('clip.vtt', again.encode())['text'], 'Hello.')
+
     def test_subtitles_leave_out_lines_that_are_only_sounds(self):
         def read(*cues, kind='srt'):
             return extract_file('a.' + kind, ''.join(f'{i}\n00:00:{i:02},000 --> 00:00:{i:02},900\n{cue}\n\n'.replace(',', ',' if kind == 'srt' else '.') for i, cue in enumerate(cues)).encode())['text']
@@ -643,11 +649,11 @@ class WebAndYoutubeTests(unittest.TestCase):
 
     def test_sentences_are_those_of_the_browser(self):
         # As Intl.Segmenter, and so splitSentences() in site/data.mjs, cuts them.
-        for sentences in (['It grew 3.5 percent in the U.S. last year. ', 'Visit example.com at 5 p.m. today. ', 'Ok.'], ['Wait! ', 'what? ', 'no. "and then" he. ', '"And" so'],
-                          ['See No. 5 is. ', '5 Men. (and) x. ', '(And) y'], ['He said "go." and left. ', 'He said "go." ', 'And left.'], ['Dr. ', 'Smith met Mr. ', 'Jones. e.g. this'],
-                          ['Yes?! ', 'no. ... ', 'And. ...and'], ['Hi. ; And. - C. , D'], ['“Go.” ', '“And” he. ', '[T]he. [t]he'],
+        for sentences in (['It grew 3.5 percent in the U.S. last year. ', 'Visit example.com at 5 p.m. today. ', 'Ok.'], ['Wait! what? no. "and then" he. ', '"And" so'],
+                          ['See No. 5 is. ', '5 Men. (and) x. ', '(And) y'], ['He said "go." and left. ', 'He said "go." ', 'And left.'], ['Dr. Smith met Mr. Jones. e.g. this. ', '“Oh, Mr. Darling!” said she. ', '"No." ', 'He left.'],
+                          ['Yes?! no. ... ', 'And. ...and'], ['Hi. ; And. - C. , D'], ['“Go.” ', '“And” he. ', '[T]he. [t]he'],
                           ['Well...', 'I am not sure. ', 'Really?', 'You said yes. ', 'So...', 'Tom left early.'], ['U.S.A and 3.5 example.com p.m. ', 'Node.js a.B End.Next'],
-                          ['No...5 So..5 a?', '5 5.', 'Foo 5...', 'Foo x.)', 'Foo x."', 'Foo x.)5 x.)foo x.-Foo x.,Foo'], ['What?', 'you ok?-B ok?,B ok?"', 'B x.', '中 A.B...', 'C']):
+                          ['No...5 So..5 a?', '5 5.', 'Foo 5...', 'Foo x.)', 'Foo x."', 'Foo x.)5 x.)foo x.-Foo x.,Foo'], ['What?you ok?-B ok?,B ok?"', 'B x.', '中 A.B...', 'C']):
             text = ''.join(sentences)
             self.assertEqual([text[start:end] for start, end in importers.sentence_spans(text)], sentences)
         cues = [{'text': 'Wait… what? A 2×3 of 1.5 ﬁlms.', 'start': 0, 'duration': 2}]
@@ -655,6 +661,7 @@ class WebAndYoutubeTests(unittest.TestCase):
         cues, spoken = [{'text': text, 'start': i, 'duration': 1} for i, text in enumerate(('Well...I am not sure.', 'Really?You said yes.'))], [{'text': text, 'start': i / 2, 'duration': .5} for i, text in enumerate(('嗯。', '不確定。', '真的？', '你說好。'))]
         self.assertEqual(list(importers.align_translations(cues, spoken)), ['Well...', 'Really?'])
         self.assertEqual(importers.typeable('A 2×3 of ﬁlms'), 'A 2x3 of films')
+        self.assertEqual(importers.typeable('a well\u2010known, non\u2011breaking one; it\u00b4s and it\u02bcs'), "a well-known, non-breaking one; it's and it's")
 
     def test_other_scripts_in_a_host_name_and_bad_addresses(self):
         self.assertEqual(importers.request_url('https://Bücher.example:8080/ä?ö'), 'https://xn--bcher-kva.example:8080/%C3%A4?%C3%B6')

@@ -5,9 +5,9 @@ import { typeable } from './sentences.mjs';
 
 const EVERY = 700, HURRY = 15, LOST = 8;
 
-export function createRelay({ get, t, send, hushed = () => false, meaning = async () => '', sound = () => {}, reward = () => {}, again = () => {}, away = () => {}, lapsed = () => {}, done = () => {}, partner = () => null, solo = () => {} }) {
+export function createRelay({ get, t, send, hushed = () => false, meaning = async () => '', seen = () => 'always', sound = () => {}, reward = () => {}, again = () => {}, away = () => {}, lapsed = () => {}, done = () => {}, partner = () => null, solo = () => {} }) {
   const panel = get('relay'), field = get('relay-text'), means = new Map();
-  let game = null, typed = 0, turn = '', timer = null, asking = false, left = null, closed = null, paid = null, cheered = null, silent = 0, slip = false, foreign = false, composing = false, drawn = {};
+  let game = null, typed = 0, turn = '', timer = null, asking = false, left = null, closed = null, paid = null, cheered = null, silent = 0, slip = false, foreign = false, composing = false, drawn = {}, peeked = null;
   const mine = () => game?.phase === 'play' && game.me !== null && game.who === game.me, target = () => typeable(game.pieces[game.turn] || '');
   const name = one => one ? hushed(one.id) ? '—' : one.name : '';
   function put(id, html) { const node = get(id); if (node && drawn[id] !== html) node.innerHTML = drawn[id] = html; }
@@ -35,8 +35,10 @@ export function createRelay({ get, t, send, hushed = () => false, meaning = asyn
     put('relay-players', players.map((one, i) => `<li${phase === 'play' && i === who ? ' aria-current="true"' : ''}>${escapeHtml(i === game.me ? t('world.me') : name(one))}${phase === 'lobby' ? '' : ` <small>${one.letters}</small>`}</li>`).join('') + (phase === 'done' ? (game.gone || []).map(one => `<li class="gone">${escapeHtml(name(one))} <small>${one.letters}</small></li>`).join('') : ''));
     panel.dataset.turn = String(mine()); panel.dataset.phase = phase;
     if (phase === 'play') {
-      const text = target(), at = Math.min(text.length, mine() ? typed : game.typed), piece = pieces[game.turn], next = pieces[game.turn + 1], last = pieces[game.turn - 1], translated = learn(piece);
-      put('relay-line', `${last ? `<p class="relay-near" lang="en">${escapeHtml(typeable(last))}</p>` : ''}<p class="relay-now" lang="en"><span class="relay-typed">${escapeHtml(text.slice(0, at))}</span><span class="relay-caret${slip ? ' slip' : ''}">${escapeHtml(text[at] || ' ')}</span>${escapeHtml(text.slice(at + 1))}</p>${translated ? `<p class="relay-means">${escapeHtml(translated)}</p>` : ''}${next ? `<p class="relay-near" lang="en">${escapeHtml(typeable(next))}</p>` : ''}`);
+      const text = target(), at = Math.min(text.length, mine() ? typed : game.typed), piece = pieces[game.turn], next = pieces[game.turn + 1], last = pieces[game.turn - 1], translated = learn(piece), when = seen(game.title), behind = when === 'after' && last && means.get(last);
+      // The meaning keeps the reader's own rule: the English is read first, and what a sentence meant is seen once it is done.
+      const shown = when === 'always' || peeked === `${game.id}:${game.turn}`;
+      put('relay-line', `${last ? `<p class="relay-near" lang="en">${escapeHtml(typeable(last))}</p>` : ''}${behind ? `<p class="relay-means past"><span class="sr-only">${escapeHtml(t('meaning.past'))}</span>${escapeHtml(behind)}</p>` : ''}<p class="relay-now" lang="en"><span class="relay-typed">${escapeHtml(text.slice(0, at))}</span><span class="relay-caret${slip ? ' slip' : ''}">${escapeHtml(text[at] || ' ')}</span>${escapeHtml(text.slice(at + 1))}</p>${!translated ? '' : shown ? `<p class="relay-means">${escapeHtml(translated)}</p>` : `<button type="button" class="relay-means peek" data-relay-act="peek" aria-label="${escapeHtml(t('meaning.peek'))}">${escapeHtml(t('meaning.asked'))}<kbd>↓</kbd></button>`}${next ? `<p class="relay-near" lang="en">${escapeHtml(typeable(next))}</p>` : ''}`);
       put('relay-state', cut || escapeHtml(mine() ? t(asleep ? 'relay.tap' : foreign ? 'hint.ime' : 'relay.yours') : t('relay.theirs', { name:name(now) })) + (game.left <= HURRY ? ` · ${escapeHtml(t('relay.left', { n:game.left }))}` : ''));
       put('relay-acts', `<button type="button" data-relay-act="quit">${escapeHtml(t('relay.quit'))}</button>`);
     } else if (phase === 'lobby') {
@@ -54,7 +56,10 @@ export function createRelay({ get, t, send, hushed = () => false, meaning = asyn
   function paint(next, visible) {
     // Out of a game that still goes on without having left it: that is said, not just shown by an empty place.
     // What is told paints again, so by then this has to be the game as it is.
-    const before = game; game = next; if (before?.id !== next?.id) silent = 0; if (next && next.me === null && closed === next.id && next.phase !== 'done') closed = null; if (game?.phase === 'done') pay(game);
+    const before = game; game = next; if (before?.id !== next?.id) silent = 0; if (next && next.me === null && closed === next.id && next.phase !== 'done') closed = null;
+    // Whoever has come back to a game is in it like anyone else.
+    if (next && left === next.id && before?.id === next.id && before.me === null && next.me !== null) left = null;
+    if (game?.phase === 'done') pay(game);
     if (next && before?.id === next.id && before.me !== null && next.me === null && left !== next.id) away();
     // One that waited too long to begin is put away by the server. One in the middle ends when the server starts afresh, or when nobody types any more.
     if (!next && before && before.phase !== 'done' && before.me !== null && left !== before.id) lapsed(before);
@@ -84,6 +89,7 @@ export function createRelay({ get, t, send, hushed = () => false, meaning = asyn
     typed = Math.max(typed, at); const odd = /[^\0-\u024f]/.test(value.slice(at)); foreign = odd || foreign && typed === before; slip = !composing && !odd && value.length > at; if (!composing) field.value = text.slice(0, typed); sound(slip ? 'error' : typed > before ? 'key' : ''); draw();
     if (typed >= text.length) tell();
   }
+  function peek() { if (game?.phase !== 'play' || seen(game.title) === 'always') return false; const now = `${game.id}:${game.turn}`; peeked = peeked === now ? null : now; draw(); return true; }
   field?.addEventListener('input', event => read(event.isComposing));
   field?.addEventListener('compositionstart', () => { composing = true; });
   field?.addEventListener('compositionend', () => { composing = false; read(false); });
@@ -95,17 +101,20 @@ export function createRelay({ get, t, send, hushed = () => false, meaning = asyn
     if (!event.ctrlKey && !event.metaKey && (event.key?.length === 1 || ['Backspace', 'Delete', 'Process', 'Dead', 'Unidentified'].includes(event.key))) caretToEnd(event);
     // The keys of an input method are its own. Safari tells the last of them only by the code 229.
     if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'ArrowDown') { event.preventDefault(); if (!event.repeat) peek(); }
     // Enter is for a word to the others, on turn or not.
     if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); get('talk-text')?.focus(); }
     else if (event.key === 'Escape') { event.stopPropagation(); field.blur(); }
   });
   for (const change of ['focus', 'blur']) field?.addEventListener(change, () => draw());
+  panel?.addEventListener('mousedown', event => { if (event.target.closest('[data-relay-act="peek"]')) event.preventDefault(); });
   panel?.addEventListener('click', event => {
     const act = event.target.closest('[data-relay-act]')?.dataset.relayAct;
+    if (act === 'peek') { peek(); if (mine()) field.focus({ preventScroll:true }); return; }
     if (act === 'quit') left = game?.id;
     if (act === 'close') { closed = game?.id; panel.hidden = true; send('quit'); } else if (act === 'solo') { left = game?.id; solo(); } else if (act === 'again') { closed = game?.id; again(); } else if (act === 'quit') { const id = game?.id; Promise.resolve(send(act)).then(taken => { if (taken !== false || game?.id !== id) return; closed = id; paint(game, false); }); } else if (act) send(act); else if (mine()) field.focus({ preventScroll:true });
   });
   // Keys pressed while a game runs belong to it: typing on after one's turn must not walk anyone away from the table.
-  function key(event) { if (panel?.hidden !== false || game?.phase !== 'play' || event.key === 'Enter' || event.key === 'Escape') return false; if (mine() && event.key.length === 1) field.focus({ preventScroll:true }); return true; }
+  function key(event) { if (panel?.hidden !== false || game?.phase !== 'play' || event.key === 'Enter' || event.key === 'Escape') return false; if (event.key === 'ArrowDown' && !event.repeat) peek(); if (mine() && event.key.length === 1) field.focus({ preventScroll:true }); return true; }
   return { paint, key, resume() { if (panel?.hidden === false && game?.phase === 'play' && game.me !== null) field.focus({ preventScroll:true }); }, get shown() { return Boolean(panel && !panel.hidden); }, reset() { turn = ''; drawn = {}; } };
 }

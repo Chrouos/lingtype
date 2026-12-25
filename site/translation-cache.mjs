@@ -1,3 +1,5 @@
+import { sentencePieces } from './data.mjs';
+
 export function readTranslationCache(storage) {
   try {
     const value = JSON.parse(storage?.getItem('lingtype-translations') || '{}');
@@ -22,8 +24,14 @@ export function createTranslationCache(storage, request, existing, { now = () =>
   const same = sentence => typeof sentence === 'string' && !/\p{L}/u.test(sentence);
   const get = (sentence, language) => {
     const value = cache[key(sentence, language)];
-    return typeof value === 'string' && value.trim() && (value.trim() !== sentence || cache[`manual\u0000${key(sentence, language)}`]) ? value : same(sentence) ? sentence : '';
+    return typeof value === 'string' && value.trim() && (value.trim() !== sentence || cache[`manual\u0000${key(sentence, language)}`]) ? value : same(sentence) ? sentence : ofPieces(sentence, language);
   };
+  // What a reader wrote for the parts of a sentence, from when each counted as one, is not lost.
+  function ofPieces(sentence, language) {
+    if (typeof sentence !== 'string' || !/[.!?…]["'’”)\]]*\s+\S/.test(sentence)) return '';
+    const parts = sentencePieces(sentence).map(part => part.trim()).filter(Boolean); if (parts.length < 2 || !parts.some(part => cache[`manual\u0000${key(part, language)}`])) return '';
+    const values = parts.map(part => cache[key(part, language)]); return values.every(value => typeof value === 'string' && value.trim()) ? values.join(language === 'ko' ? ' ' : '') : '';
+  }
   function set(sentence, language, value) {
     if (!sentence || !['zh', 'ja', 'ko'].includes(language) || typeof value !== 'string' || !value.trim()) return false;
     const id = key(sentence, language);

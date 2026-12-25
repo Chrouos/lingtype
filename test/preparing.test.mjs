@@ -10,8 +10,8 @@ Object.defineProperty(Element.prototype, 'firstChild', { get() { return this.fir
 Object.defineProperty(Element.prototype, 'children', { get:() => [] }); Object.defineProperty(Element.prototype, 'options', { get:() => [] });
 elements.get = function (id) { if (!this.has(id)) this.set(id, Object.assign(new Element(), { id })); return Map.prototype.get.call(this, id); };
 elements.get('translation-progress').hidden = true;
-const asked = [], held = []; let let_go = false;
-const translator = sentences => { asked.push(...sentences); const answer = sentences.map(one => `譯${one}`); return let_go ? answer : new Promise(resolve => held.push(() => resolve(answer))); };
+const asked = [], held = []; let let_go = false, failing = false;
+const translator = sentences => { if (failing) throw new Error('down'); asked.push(...sentences); const answer = sentences.map(one => `譯${one}`); return let_go ? answer : new Promise(resolve => held.push(() => resolve(answer))); };
 const answer = async () => { for (const one of held.splice(0)) one(); await tick(30); }, panel = () => elements.get('translation-progress'), told = () => elements.get('translation-progress-text').textContent;
 const text = name => Array.from({ length:60 }, (_, i) => `The ${name} number ${'abcdefghijklmnopqrstuvwxyz'[i % 26]}${'xyz'[Math.floor(i / 26)]} was here.`).join(' ');
 async function bring(name) { elements.get('import-title').value = name; elements.get('import-text').value = text(name); elements.get('import-form').dispatchEvent(new Event('submit', { cancelable:true })); await tick(30); return lessons.findIndex(one => one.title === name); }
@@ -27,6 +27,14 @@ test('leaving a text ends its preparation without a word of failure, and opening
 test('another language ends it too', async () => {
   let_go = false; await bring('lantern'); await answer(); elements.get('language').value = 'ja'; elements.get('language').dispatchEvent(new Event('change')); await answer(); assert.equal(panel().hidden, true); assert.notEqual(elements.get('translation-retry').hidden, false);
   let_go = true; await answer(); await tick(300); elements.get('language').value = 'zh'; elements.get('language').dispatchEvent(new Event('change')); await tick(300);
+});
+
+test('news of a failure is not left standing in another language, and going back goes on', async () => {
+  const speak = async code => { elements.get('language').value = code; elements.get('language').dispatchEvent(new Event('change')); await tick(30); };
+  failing = true; await speak('ja'); await bring('meadow'); for (let i = 0; i < 100 && elements.get('translation-retry').hidden !== false; i++) await tick(100);
+  assert.equal(panel().hidden, false); assert.equal(elements.get('translation-retry').hidden, false, 'it failed');
+  let_go = true; failing = false; await speak('zh'); assert.equal(panel().hidden, true, 'nothing is said of the other language');
+  const before = of('meadow'); await speak('ja'); for (let i = 0; i < 200 && of('meadow') - before < 60; i++) await tick(100); assert.ok(of('meadow') - before >= 60, 'the rest is asked for again'); await tick(300); assert.equal(panel().hidden, true); await speak('zh');
 });
 
 test('going on from a result goes on with what was not translated yet', async () => {
