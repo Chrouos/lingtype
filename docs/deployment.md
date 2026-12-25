@@ -12,7 +12,7 @@
 |---|---|---|
 | `LINGTYPE_HOST` | `127.0.0.1` | 監聽位址 |
 | `LINGTYPE_PORT` | `8765` | 監聽的連接埠 |
-| `LINGTYPE_DATA_DIR` | `.lingtype` | 存放 `public.db` 的目錄 |
+| `LINGTYPE_DATA_DIR` | `.lingtype` | 存放 `public.db` 和 `tables.db` 的目錄 |
 | `LINGTYPE_LIBRARY_DIR` | `library` | 隨附書的資料夾，設為空字串就不放隨附書 |
 | `LINGTYPE_TRUST_PROXY` | 未設定 | 設為 `1` 時，從 `X-Forwarded-For` 的最後一個位址認出讀者 |
 | `LINGTYPE_MAX_CONNECTIONS` | `64` | 同時處理的連線數，超過時回傳 503 |
@@ -31,6 +31,7 @@
 - 頁邊記號另計：每個位址每分鐘最多讀 600 次、寫 60 次，一天最多寫 3,000 次。
 - 同一個 IPv6 `/64` 網段算同一個位址，檢舉也是。
 - 每個位址最多佔 24 個座位，連同走路的人最多 60 人。
+- 每個讀者最多同時有 2 張等人的棋桌和 6 盤棋，每個位址最多 12 張等人的棋桌，全站最多 500 張。下完的棋留 3 天。
 - 公開內容最多 100 MB。SQLite 的索引不計入，所以 `public.db` 可能更大。
 - 匯入網址時，伺服器直接連線，不使用系統的 HTTP proxy，也不讀取內部網路的網址。
 
@@ -42,7 +43,7 @@
 
 ## 備份
 
-請定期備份資料目錄中的 `public.db`：
+請定期備份資料目錄中的 `public.db`。`tables.db` 只有進行中和剛下完的棋，遺失時只會少了那些棋局：
 
 ```sh
 sqlite3 public.db ".backup copy.db"

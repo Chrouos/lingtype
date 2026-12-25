@@ -25,6 +25,7 @@ try {
   };
   await ben.page.setViewport({ width:375, height:667, mobile:true }); await pause(500); assert.equal(await ben.page.eval(() => document.getElementById('world-ring').hidden), false, 'his own panel is open');
   await press(ann, '#world-ring [data-relay]'); await ben.wait(() => /Ann.*打字接力/.test(document.getElementById('lead').textContent) && !document.getElementById('lead').hidden, 'is told of the relay with the panel open'); await apart('#lead,#world-ring [data-relay]', 'the relay'); await ben.shot('r0-told-375');
+  assert.ok(await ben.page.eval(() => document.querySelector('#world-ring [data-tables]')?.checkVisibility()), 'the game tables are beside it');
   await press(ann, '[data-relay-act="quit"]'); await ben.wait(() => document.getElementById('lead').hidden && document.querySelector('#world-ring [data-relay]').checkVisibility(), 'the relay is over'); await ben.page.setViewport({ width:1440, height:900 }); await use(ann, hers);
   // Ben gets up again: on foot beside the table he is told of the game too, and one press finds him a seat and a turn.
   await press(ben, '#nav-world'); await pause(300); await ben.hold('KeyS', 250); await ben.wait(() => document.querySelector('[data-thing="self"]'), 'on foot');
