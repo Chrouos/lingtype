@@ -45,7 +45,7 @@ try {
   // Her tab was behind the other one; it looks again as soon as it is seen.
   await eve.send('Page.bringToFront'); await looker.wait(() => !document.querySelector('.cell>.pixels'), 'for whoever looks on as well'); await eve.eval(() => location.replace('about:blank')).catch(() => {}); await eve.close(); await ben.page.send('Page.bringToFront');
   // Back closes the window and nothing else, and the game stays.
-  await turn(second, 'h8', 1); await second.page.eval(() => history.back()); await second.wait(() => !document.getElementById('tables-dialog').open, 'closed by Back'); assert.equal(await second.page.eval(() => document.getElementById('main-content').inert), false);
+  await turn(second, 'h8', 1); await second.page.eval(() => history.back()); await second.wait(() => !document.getElementById('tables-dialog').open, 'closed by Back'); await second.wait(() => !document.getElementById('main-content').inert, 'the world is back in use, a moment after the closing');
   await second.page.eval(() => { window.confirm = () => true; }); await first.page.eval(() => { window.confirm = () => true; }); await click(first, '[data-resign]'); await first.wait(() => /對方贏了/.test(document.querySelector('.tables-state').innerText), 'given up');
   await click(first, '#tables-dialog [data-close]'); await first.wait(() => !document.getElementById('tables-dialog').open, 'closed'); await browsers[first === ann ? 1 : 0].close();
 
