@@ -11,7 +11,7 @@ import { QUEUE_BOOKS, queuesFrom } from './queues.mjs';
 export const PARTS = 5;
 const STORY = /^story-/;
 
-export function createTableBooks({ storage, stories, lessons, inHand, shared, find, translate, meaning, words, rewarded, margins, visitor, language, library = async () => null, online = () => false }) {
+export function createTableBooks({ storage, stories, lessons, inHand, shared, find, translate, meaning, words, rewarded, margins, visitor, language, library = async () => null, online = () => false, moved = () => {} }) {
   const short = new Map();
   // Where the portions read here in one go began, so that a paragraph cut in two still counts as read when its end is reached.
   const runs = new Map();
@@ -70,7 +70,8 @@ export function createTableBooks({ storage, stories, lessons, inHand, shared, fi
       const key = `${item.id}:${section.value}`, run = runs.get(key), from = run && run.from <= first.start && !/[A-Za-z]/.test(section.source.slice(run.end, Math.max(run.end, first.start))) ? run.from : first.start; runs.set(key, { from, end:run?.from === from ? Math.max(run.end, last.end) : last.end }); margins().ended?.(passage.bookId, section.value, partOffsets(section.source), from, last.end);
       const offsets = partOffsets(section.source), read = offsets.flatMap((part, i) => part.start >= from && part.end <= last.end ? [i] : []), entry = readReading(storage)[item.id], begins = offsets.findLastIndex(part => part.start <= first.start), ends = offsets.findIndex(part => part.end > last.end), next = ends < 0 ? offsets.length - 1 : ends;
       const goes = !entry || entry.section === section.value && entry.at <= next && !offsets.slice(entry.at, begins).some(part => /[A-Za-z]/.test(section.source.slice(part.start, part.end)));
-      return noteReading(storage, item.id, goes ? { section:section.value, at:next, read } : { section:entry.section, at:entry.at, scope:entry.scope || null, read:[] }) && (goes || noteAside(item.id, section.value, read, entry));
+      const kept = noteReading(storage, item.id, goes ? { section:section.value, at:next, read } : { section:entry.section, at:entry.at, scope:entry.scope || null, read:[] }) && (goes || noteAside(item.id, section.value, read, entry));
+      moved(item, goes); return kept;
     },
     // Typing and reading at a table is worth what it is worth on the page, and no more.
     spent(chars, ms) { if (chars || ms > 5000) rewarded(chars, ms, () => recordActivity(storage, { ms, chars })); },

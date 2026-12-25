@@ -402,7 +402,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (told) return told;
     if (company.problem) return t(company.problem);
     if (spot() === 'map') return t(state.title ? 'world.where' : 'world.noBook', { title:state.title });
-    if (spot() === 'home') return state.first ? t(touch || globalThis.matchMedia?.('(hover:none)').matches ? 'world.welcomeTap' : 'world.welcome') : walked || !world ? '' : t(touch ? 'walk.outTap' : 'walk.out');
+    if (spot() === 'home') return state.first ? t(touch || globalThis.matchMedia?.('(hover:none)').matches ? 'world.welcomeTap' : 'world.welcome') : world && state.due ? t('home.dueNow', { n:state.due }) : walked || !world ? '' : t(touch ? 'walk.outTap' : 'walk.out');
     if (greeted) return greeted;
     if (walking()) { const it = close && targets.find(target => target.id === close); return it ? t(touch ? 'walk.tap' : 'walk.near', { name:it.person ? it.person.name : it.name }) : t(touch ? 'walk.touch' : 'walk.keys'); }
     return inPlace() && company.seat === null ? t('place.pick', { place:spot() !== 'parlour' ? t(`place.${spot()}`) : parlour.host ? t('parlour.of', { name:parlour.host.name }) : t('parlour.mine') }) : '';

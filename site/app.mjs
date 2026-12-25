@@ -185,6 +185,8 @@ const tableBooks = createTableBooks({ storage, visitor, language:() => language.
     const own = lessons.find(item => item.publicId && item.title === title); if (own) return { id:own.publicId, item:own };
     const ask = async address => { const response = await fetch(address); return response.ok ? response.json() : null; }, id = [...shelf.path, ...(await ask(`/api/workbooks?${new URLSearchParams({ query:title })}`))?.books || []].find(book => book.title === title)?.id, data = id && await ask(`/api/workbooks/${id}`); return data ? { id, item:readWorkbook(JSON.stringify(data)) } : null;
   },
+  // Those who sit there see how far the book has come.
+  moved(item, goes) { if (goes) turnPageTo(item); if (item.id === (chosen || recentBook)) carried = carriedFrom(item); },
   rewarded(chars, ms, record) { const before = readCompanion(storage); record(); rewardTyping(before, chars, ms); } });
 async function readOnFrom(passage) {
   if (!tableBooks.place(passage).item && await onShelf(passage.bookId) < 0) return;
@@ -3153,14 +3155,21 @@ function startReading(index, section, part, restore = true, passage = part > 0 ?
   if (paused) resumePractice(); else $('typing')?.focus();
   return true;
 }
+// The book lies open here at an earlier page than it has been read to at a table: it is turned to the page that comes next,
+// or the page left behind would be saved as the reader's place again.
+function turnPageTo(item) {
+  if (activeSettings?.id !== item.id || mode !== 'article') return;
+  const next = nextUnread(item, readReading(storage)[item.id]); if (!next || readingTracked && activeSettings.section === next.section && readerPart() === next.index) return;
+  clearSnapshot(storage, activeKey); activeKey = ''; guestOf = null; $('section-mode').value = next.section; $('passage-mode').value = next.index ? 'from' : 'full'; loadPractice(true, null, null, next.index || null);
+}
 // A book's main button: the reading already open carries on; otherwise the
 // passage left unfinished, then the next unread paragraph.
 function continueReading(index) {
   const item = lessons[index]; if (!item) return false;
   // A book only loaded as one whole text, with nothing typed yet, keeps no bookmark: it starts at its next paragraph instead.
-  const untouchedWhole = mode === 'article' && !readingTracked && !input;
-  if (activeSettings?.id === item.id && !finished && !untouchedWhole) { lessonPreview?.close(); return true; }
-  const entry = readReading(storage)[item.id], scope = entry?.scope;
+  // So does one opened again at a page that has been read to its end.
+  const entry = readReading(storage)[item.id], scope = entry?.scope, untouched = mode === 'article' && !input && (!readingTracked || entry?.read[activeSettings?.section]?.includes(readerPart()) && nextUnread(item, entry));
+  if (activeSettings?.id === item.id && !finished && !untouched) { lessonPreview?.close(); return true; }
   if (scope && readingSections(item).some(section => section.value === scope.section)) {
     if (scope.passage === 'random' && Number.isInteger(scope.start) && item.custom) return startReading(index, scope.section, scope.start, true, 'random');
     const key = snapshotKey(item.id, 'article', scope.section, scope.passage, scope.passage === 'from' ? `from:${scope.start}` : null);
