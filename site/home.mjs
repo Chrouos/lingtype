@@ -512,8 +512,10 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
         const roof = above.filter(one => one.right > left - half && one.left < left + half).reduce((most, one) => Math.max(most, one.bottom), 62);
         if (foot - high - 12 < roof) {
           foot = Math.min(innerHeight, high + roof + 24);
-          // On a phone there may be others there already. A thing can be pressed without its name; people keep theirs.
-          if (!node.matches('.person, .close, .near, :focus-visible') && placed.some(other => Math.abs(other.left - left) < other.half + half && foot > other.foot - other.high && foot - high < other.foot)) { node.style.visibility = 'hidden'; continue; }
+          // On a phone there may be others there already: then below them, if that is still by its own thing. A thing can be pressed without its name; people keep theirs.
+          const inWay = () => placed.find(other => Math.abs(other.left - left) < other.half + half && foot > other.foot - other.high && foot - high < other.foot);
+          if (!node.matches('.person, .close, .near, :focus-visible')) for (let other = inWay(); other && foot - y <= 60; other = inWay()) foot = other.foot + high + 2;
+          if (!node.matches('.person, .close, .near, :focus-visible') && inWay()) { node.style.visibility = 'hidden'; continue; }
         }
       }
       // Nor is a name in the house or on the map lost behind the buttons along the top.

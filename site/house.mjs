@@ -5,7 +5,7 @@ import { climate, cube, scatter, stack as blocks, weathered } from './cubes.mjs'
 import { buildClouds, buildMist, buildTown } from './town.mjs';
 import { GROUNDS, SEATS, arrival, buildDoor, buildGround, onFloor, route, seatAt, seatTurn, shelterOf } from './grounds.mjs';
 import { STANDS } from './lands.mjs';
-import { EDGE, HOME, clearOf, createFooting, front, heightAt, placeAt } from './footing.mjs';
+import { EDGE, HOME, clearOf, createFooting, front, heightAt, placeAt, roomFor } from './footing.mjs';
 import { FIGURE, bookColor, buildReader } from './people.mjs';
 import { createCat } from './cat.mjs';
 import { createWeather } from './weather.mjs';
@@ -447,15 +447,7 @@ export function createHouse(canvas) {
     if (far > .01) { position.x += dx / far * go; position.z += dz / far * go; } position.y = heightAt(position.x, position.z);
     turnTo(one.group, moving && far > .5 ? Math.atan2(dx, dz) : one.turn, Math.min(1, dt * 10)); one.group.animate(moving && far > .5 ? 'walk' : one.status === 'book' ? 'stand' : one.status, time); if (one.pet) { heel(one.pet.group, byside(position), dt); one.pet.animate(time); }
   }
-  // People led to the same place spread out in front of it, each on ground of their own.
-  function gather(name) {
-    const [x, z] = front(name); if (name === 'home') return [x, z]; let best = [x, z], room = -1;
-    for (let i = 0; i < 12 && room < 18; i++) {
-      const at = ways().near(x + (Math.random() - .5) * 52, z - Math.random() * 26); if (Math.hypot(at[0] - x, at[1] - z) > 40) continue;
-      const clear = Math.min(99, ...[...others.values()].map(one => Math.hypot(one.x - at[0], one.z - at[1]))); if (clear > room) { room = clear; best = at; }
-    }
-    return best;
-  }
+  const gather = name => roomFor(name, (x, z) => ways().near(x, z), [...others.values()]);
   function forget(id) { const one = others.get(id); others.delete(id); clean(one.group); if (one.pet) clean(one.pet.group); }
   function stand3() {
     if (!figure) return; if (spot === 'town' && roam && !walking) return stay(); figure.visible = !(seated && here === spot) || Boolean(walking); if (walking) return;

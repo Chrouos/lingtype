@@ -70,3 +70,15 @@ export function createFooting(solids, shore) {
 export function clearOf(footing, one) { [one.x, one.z] = footing.beside(one.x, one.z); if (one.way.length) one.way = footing.path([one.x, one.z], one.way.at(-1)); }
 export const HOME = [31, 100];
 export const front = name => name === 'home' ? HOME : arrival(name);
+// How far somebody is from the block of ground a place has in the world.
+const outside = (name, [x, z], [a, b] = GROUNDS[name].at) => Math.hypot(Math.max(a - 62 - x, 0, x - a - 62), Math.max(b - 42 - z, 0, z - b - 48));
+// Whoever comes to a place stands in front of it, where most of it is in the picture. If somebody is there already they spread out, each on ground
+// of their own, but never so far aside that they are no longer counted as being there.
+export function roomFor(name, near, others = [], random = Math.random) {
+  const [x, z] = front(name), clear = at => Math.min(99, ...others.map(one => Math.hypot(one.x - at[0], one.z - at[1]))); let best = [x, z], room = clear(best); if (name === 'home') return best;
+  for (let i = 0; i < 12 && room < 18; i++) {
+    const at = near(x + (random() - .5) * 52, z - random() * 26); if (Math.hypot(at[0] - x, at[1] - z) > 40 || outside(name, at) > 10) continue;
+    const far = clear(at); if (far > room) { room = far; best = at; }
+  }
+  return best;
+}

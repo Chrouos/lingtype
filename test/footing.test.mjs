@@ -5,7 +5,7 @@ import { buildTown } from '../site/town.mjs';
 import { shore, solidHill, solidRoom } from '../site/house.mjs';
 import { HOUSE_SPOTS, furniture, roomOf } from '../site/decor.mjs';
 import { scatter, stack } from '../site/cubes.mjs';
-import { HOME, clearOf, createFooting, front, heightAt, placeAt } from '../site/footing.mjs';
+import { HOME, clearOf, createFooting, front, heightAt, placeAt, roomFor } from '../site/footing.mjs';
 
 const AWAY = [1, 1, 1], solids = [...solidHill(), ...solidRoom(), ...buildTown(AWAY, shore).userData.solid, ...PLACES.flatMap(name => buildGround(name, AWAY, roomOf(null)).userData.solid), ...buildDoor(false, AWAY).userData.solid], footing = createFooting(solids, shore);
 
@@ -14,6 +14,17 @@ test('every place can be walked to from the house, and every seat from near it',
     const [x, z] = front(name), way = footing.path(HOME, [x, z]), end = way.at(-1);
     assert.ok(way.length && Math.hypot(end[0] - x, end[1] - z) < 14, `${name}: ${way.at(-1)} is by ${[x, z]}`); assert.equal(placeAt(...end), name);
     SEATS[name].forEach((_, i) => { const [sx, , sz] = seatAt(name, i), [nx, nz] = footing.near(sx, sz); assert.ok(Math.hypot(nx - sx, nz - sz) < 18, `${name} seat ${i} is ${Math.hypot(nx - sx, nz - sz).toFixed(1)} away`); });
+  }
+});
+test('whoever comes to a place alone stands in front of it, and others beside them, still within it', () => {
+  for (const name of PLACES) {
+    assert.deepEqual(roomFor(name, footing.near), front(name));
+    const [x, z] = front(name), [cx, cz] = GROUNDS[name].at, first = { x, z };
+    for (const a of [0, .2, .5, .8, .999]) for (const b of [0, .3, .6, .999]) {
+      let turn = 0; const at = roomFor(name, footing.near, [first], () => turn++ % 2 ? b : a), out = Math.hypot(Math.max(cx - 62 - at[0], 0, at[0] - cx - 62), Math.max(cz - 42 - at[1], 0, at[1] - cz - 48));
+      assert.ok(out < 12, `${name}: ${at} is ${out} outside`);
+    }
+    let seed = 7; const people = [first]; for (let i = 0; i < 4; i++) { const at = roomFor(name, footing.near, people, () => (seed = seed * 16807 % 2147483647) / 2147483647); assert.ok(people.every(one => Math.hypot(one.x - at[0], one.z - at[1]) > 3), `${name}: two on one spot`); people.push({ x:at[0], z:at[1] }); }
   }
 });
 test('a way never leads through anything', () => {
