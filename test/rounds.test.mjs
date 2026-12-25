@@ -125,6 +125,9 @@ test('what is read at a table counts on the shelf, and the bookmark goes along o
   // A paragraph cut in two is read when its second half is.
   const long = { ...item, id:'long', text:Array.from({ length:14 }, (_, i) => `This is the long sentence number ${i} of the same old paragraph here.`).join(' ') + '\n\nThe end.' }, cut = portions(long, 'x', 'all'), read = () => JSON.parse(map.get('lingtype-reading')).long.read.all; assert.equal(cut.length, 2); assert.equal(sentencesOf(long.text).length, 15);
   const other = createTableBooks({ storage, lessons:() => [long], find:() => long, shared:() => 'x', stories:() => [], margins:() => ({}) }); other.read(cut[0]); assert.equal(read(), undefined); other.read(cut[1]); assert.deepEqual(read(), [0, 1]);
+  // Until then the page left in the middle of that paragraph is still the one to go on with.
+  const scope = { section:'all', passage:'full', start:null }, seen = [], half = createTableBooks({ storage, lessons:() => [long], find:() => long, shared:() => 'x', stories:() => [], margins:() => ({}), moved:(one, goes, before) => seen.push([goes, before?.scope]) }), kept = () => JSON.parse(map.get('lingtype-reading')).long.scope;
+  map.set('lingtype-reading', JSON.stringify({ long:{ section:'all', at:0, time:'', read:{}, scope } })); half.read(cut[0]); assert.deepEqual(kept(), scope); half.read(cut[1]); assert.equal(kept(), undefined); assert.deepEqual(seen, [[true, scope], [true, scope]]);
   books.hard(parts[0], parts[0].sentences[1]); assert.deepEqual([marks[0][0].lesson, marks[0][0].book, marks[0][0].number], ['mine', null, 1], 'told to nobody'); books.keep('Tick', 'It began to tick.', 'T', true); assert.equal(notebook[0].word, 'tick');
 });
 test('a paragraph left in the middle keeps what was read of it, and a week\'s part read at a table is told', async () => {

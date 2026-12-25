@@ -187,8 +187,8 @@ const tableBooks = createTableBooks({ storage, visitor, language:() => language.
   },
   // Those who sit there see how far the book has come.
   // A book read to its end there is put down as on the page, and the next one is in hand.
-  moved(item, goes) {
-    if (goes) turnPageTo(item); const inHand = item.id === (chosen || recentBook), ended = !nextUnread(item, readReading(storage)[item.id]); if (ended && chosen === item.id) chosen = null;
+  moved(item, goes, before) {
+    if (goes) turnPageTo(item, before); const inHand = item.id === (chosen || recentBook), ended = !nextUnread(item, readReading(storage)[item.id]); if (ended && chosen === item.id) chosen = null;
     if (ended && currentView === 'world') renderMyShelf(); if (ended || inHand) carried = { bookId:null, at:0, of:0 };
   },
   rewarded(chars, ms, record) { const before = readCompanion(storage); record(); rewardTyping(before, chars, ms); } });
@@ -3160,11 +3160,15 @@ function startReading(index, section, part, restore = true, passage = part > 0 ?
   return true;
 }
 // The book lies open here at an earlier page than it has been read to at a table: it is turned to the page that comes next,
-// or the page left behind would be saved as the reader's place again.
-function turnPageTo(item) {
+// or the page left behind would be saved as the reader's place again. What was typed of a page now read is put away, for any
+// other page (a part of the week, the whole text) it is kept. `before` is where the reader was until then.
+function turnPageTo(item, before) {
+  const { section, passage, start } = before?.scope || {}, scope = { from:`from:${start}`, random:`part:${start}` }[passage] || null;
+  if (passage && readReading(storage)[item.id]?.read[before.section]?.includes(before.at)) clearSnapshot(storage, snapshotKey(item.id, 'article', section, passage, scope));
   if (activeSettings?.id !== item.id || mode !== 'article') return;
   const next = nextUnread(item, readReading(storage)[item.id]); if (!next || readingTracked && activeSettings.section === next.section && readerPart() === next.index) return;
-  clearSnapshot(storage, activeKey); activeKey = ''; guestOf = null; $('section-mode').value = next.section; $('passage-mode').value = next.index ? 'from' : 'full'; loadPractice(true, null, null, next.index || null);
+  activeKey = ''; guestOf = null; $('section-mode').value = next.section; $('passage-mode').value = next.index ? 'from' : 'full'; loadPractice(true, null, null, next.index || null);
+  try { storage?.setItem('lingtype-last-practice', JSON.stringify(activeSettings)); } catch { /* storage is off; the page holds until the browser is closed */ }
 }
 // A book's main button: the reading already open carries on; otherwise the
 // passage left unfinished, then the next unread paragraph.
