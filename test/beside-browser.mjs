@@ -17,5 +17,12 @@ try {
   await ann.wait(total => document.querySelector('[data-part="beside"]').textContent === `Weena 讀到第 2／${total} 句`, 'how far Weena is', total); await ann.shot('beside');
   await friend({ bookId:seen.bookId, line:'' }); await ann.wait(() => document.querySelector('[data-part="beside"]').textContent === 'Weena 也在讀這本書', 'the book only');
   await friend({ bookId:null, line:'all:2:3' }); await ann.wait(() => document.querySelector('[data-part="beside"]').hidden, 'nothing of another book');
+  // Back on the road from a look into another text, others are told of the book taken along, as the corner shows it.
+  await ann.page.eval(() => { const ask = fetch; window.told = []; window.fetch = (url, options) => { if (/\/sync$/.test(url)) told.push(JSON.parse(options.body)); return ask(url, options); }; });
+  const press = id => ann.page.eval(id => document.getElementById(id).click(), id), told = book => ann.wait(book => told.at(-1)?.bookId === book, `others are told of ${book}`, book);
+  const pick = book => ann.page.eval(async book => { const { lessons } = await import('/data.mjs'), select = document.getElementById('lesson'); select.value = String(lessons.findIndex(one => one.id === book)); select.dispatchEvent(new Event('change', { bubbles:true })); }, book);
+  await press('nav-shelf'); await pause(300); await ann.page.eval(async () => { const { lessons } = await import('/data.mjs'), node = document.getElementById('preview-lesson'); node.value = String(lessons.findIndex(one => one.id === 'journey')); node.dispatchEvent(new Event('change', { bubbles:true })); }); await press('preview-out'); await told('story-journey');
+  await pick('garden'); await ann.page.eval(() => { location.hash = 'practice'; }); await pause(300); await ann.page.eval(() => document.getElementById('typing').focus()); await ann.page.send('Input.insertText', { text:'E' }); await told('story-garden');
+  await press('nav-world'); await pause(300); await ann.page.eval(() => { told.length = 0; }); await ann.wait(() => told.length, 'news from the road'); await told('story-journey');
   assert.deepEqual(ann.page.consoleErrors, []); console.log('Two read side by side.');
 } finally { await browser.close(); }

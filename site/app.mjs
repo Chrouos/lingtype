@@ -159,6 +159,7 @@ function carrying() {
   const reading = atmosphere.reading(), place = reading && mode === 'article' ? readerPlaceOf(readerPart()) : null;
   if (place) carried = { bookId:sharedIdOf(lesson()), at:place.n, of:place.total };
   // Read at home and then taken outside: the book shown in the corner is the one others see.
+  if (!reading && takenAlong()) carried = { bookId:null, at:0, of:0 };
   if (!carried.of) { const item = [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(Boolean), first = !item && firstStory(); if (item) carried = carriedFrom(item); else if (first) return { ...carriedFrom(first), typing:false }; }
   return { ...carried, line:place ? margin.line() : '', typing:Boolean(reading && started !== null && !paused && !finished) };
 }
