@@ -34,6 +34,10 @@ test('the chair goes on to the first story not read, and then to a whole book', 
   // Read to its end it is put down, though it was the one taken along.
   await sit(); type(lessons.find(item => item.id === 'meeting').text); await tick(); await home(); assert.equal(chair(), `繼續讀 ${title('library')}`);
 
+  // The one offered next gives way to another text that is typed in instead.
+  elements.get('next-action').click(); await tick(); elements.get('nav-practice').click(); elements.get('lesson').value = String(lessons.findIndex(item => item.id === 'garden')); elements.get('lesson').dispatchEvent(new Event('change')); await tick();
+  type('Every weekend'); await tick(); await home(); assert.equal(chair(), `繼續讀 ${title('garden')}`); assert.match(hand(), new RegExp(title('garden')));
+
   // Stories read out of their order are passed over.
   finish('library'); finish('garden'); await home(); assert.equal(chair(), `繼續讀 ${title('morning')}`);
 

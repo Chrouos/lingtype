@@ -823,6 +823,8 @@ function startTimer() {
   lastKeyAt = now;
   if (started !== null) return;
   started = lastKeyAt;
+  // Whoever types in another book has put down the one taken along or offered next, so the chair and the corner go on with this one.
+  if (chosen && mode === 'article' && !lesson().notebook && chosen !== lesson().id) chosen = null;
   notePublicStart(); notePresence();
   timer = setInterval(() => { if (performance.now() - lastKeyAt > IDLE_MS) holdClock(lastKeyAt); else { updateMetrics(); notePresence(); } }, 1000);
 }
