@@ -11,7 +11,7 @@ import relay
 from public_library import CODE, EMOTES, LOOK, ROOM, VISITOR, printable, reader_name
 
 
-PUBLIC = ('library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium')
+PUBLIC = ('library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium', 'pavilion', 'train', 'market')
 # The streets and everything between the places. Nobody has a seat there, only a position.
 TOWN = 'town'
 WORLD = (*PUBLIC, TOWN)

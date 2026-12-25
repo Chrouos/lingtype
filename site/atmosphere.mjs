@@ -3,7 +3,7 @@
 import { readMood, saveMood } from './mood.mjs';
 import { createSound } from './sound.mjs';
 import { runAfter, isRunMilestone } from './companion.mjs';
-import { slotOf, weatherOf } from './moment.mjs';
+import { rideOf, slotOf, weatherOf } from './moment.mjs';
 import { createVoice } from './voice.mjs';
 
 export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onScene = () => {} }) {
@@ -34,7 +34,7 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     house(world => { world.weather(sky()); world.momo.show(mood.companion); world.momo.dress(worn); if (kept) { world.momo.become(kept.pet); world.furnish(kept.room); } });
     sound.setVolumes({ keys:mood.keyVolume / 100, scene:mood.sceneVolume / 100 });
     // Every place has a sound of its own, and rain is heard wherever it falls.
-    const heard = shown === 'house' ? [!place || place === 'parlour' ? 'house' : place, ...(sky() === 'rain' ? ['rain'] : [])] : shown === 'train' ? ['train'] : [];
+    const heard = shown === 'house' ? [!place || place === 'parlour' ? 'house' : place === 'train' && !rideOf().riding ? 'station' : place, ...(sky() === 'rain' ? ['rain'] : [])] : shown === 'train' ? ['train'] : [];
     sound.setScene(mood.sound && mood.sceneVolume && !globalThis.document?.hidden ? heard : []);
     paintMenu();
   }
@@ -92,7 +92,7 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     asks:() => reading && chosen('scene') === 'house' && chosen('recall'),
     reading:() => reading, sky, around:() => mood.around,
     // The place of the world the reader is in, if not the house.
-    at(name) { if (place !== name) { place = name; apply(); } },
+    at(name, again = false) { if (place !== name || again) { place = name; apply(); } },
     world:() => worlds.house || null,
     // One book is read by night: in the house, with its sentences coming back. It is over when that book is left.
     night() { tonight = { scene:'house', recall:true }; apply(); onScene(); }, dawn() { if (tonight) { tonight = null; apply(); } },

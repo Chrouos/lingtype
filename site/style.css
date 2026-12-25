@@ -788,6 +788,9 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 .thing.self:not(:has(.tag-said,.tag-note)) .tag-name{display:none}
 /* The names of places in sight, like signs on the way. The pet goes without one, or it would seem to be the reader's. */
 .world-things[data-quiet] .thing.sign{opacity:1;background:rgb(43 29 26/.85);color:#ffe6b0}
+.world-things[data-quiet] .thing.always{opacity:1}
+.thing.always{color:#ffcf7a;font-weight:700;line-height:1.3;text-align:center}
+.thing small{display:block;color:#fff1cf;font-size:11px;font-weight:400}
 .world-things:has(.thing.self) .thing[data-thing="cat"]:not(.near,:focus-visible){opacity:0}
 .talk-log{position:fixed;left:20px;bottom:20px;z-index:4;display:grid;gap:4px;width:min(320px,calc(50vw - 260px));min-width:220px;margin:0;padding:0;list-style:none;pointer-events:none;color:#fff1cf;font-size:14px;line-height:1.45}
 .talk-log li{justify-self:start;max-width:100%;padding:4px 10px;background:rgb(18 16 40/.84);overflow-wrap:anywhere;white-space:pre-line}
@@ -908,6 +911,11 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .tag-name .pixels{width:14px;margin-right:5px;vertical-align:-2px}
 .ring-line{font:18px/1.45 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
 .ring-from{color:#c9c4e8;font-size:13px}
+.notice{display:grid;gap:4px;padding:14px 16px;background:#241d38;color:#fff1cf;box-shadow:inset 0 0 0 3px #d8a24e}
+.notice h2{margin:0 0 4px;color:#ffe08a;font:700 21px/1.3 Georgia,serif}
+.notice p{font:18px/1.45 Georgia,serif;overflow-wrap:anywhere}
+.world-ring details p{margin-top:4px;color:#e9e3ff;line-height:1.5}
+.ring-row p{align-self:center;margin-left:auto}
 .world-ring details{font-size:14px}.world-ring summary{cursor:pointer;color:#ffcf5c}
 
 .cat-says{position:fixed;z-index:4;right:24px;bottom:28px;margin:0;padding:5px 12px;background:#fdf7e9;color:#2b2118;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 3px 0 #2b1d1a}

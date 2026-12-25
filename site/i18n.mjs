@@ -5,6 +5,7 @@ export const dateLocale = { zh:'zh-TW', ja:'ja-JP', ko:'ko-KR' };
 
 export const messages = {
   zh: {
+    'place.pavilion':'棋盤涼亭', 'place.train':'夜行列車', 'place.market':'夜市', 'table.gomoku':'五子棋桌', 'table.reversi':'黑白棋桌', 'table.chess':'西洋棋桌', 'table.full':'這張桌子坐滿了，換一張吧。', 'sign.hear':'聽一遍', 'sign.next':'看下一塊', 'sign.seen':'今晚看過 {n}／{total} 塊', 'sign.all':'{total} 塊都看完了。每 20 分鐘會換一批。', 'train.left':'列車出發了。隨時都可以上下車。', 'train.arrived':'到站了，四分鐘後再出發。',
     'relay.solo':'先和{name}一起打', 'duel.stood':'接力先到這裡，想玩再找{name}。',
     'notice.notKept':'瀏覽器存不下，這次的更動沒有留住，已經換回原樣。', 'shop.notBought':'瀏覽器存不下，所以沒有買成，錢幣還在。', 'public.commentReported':'已送出檢舉，這則留言不再顯示。', 'public.bookReport':'檢舉這本書', 'public.bookReported':'已送出檢舉，管理者會看這本書。', 'import.hardlyEnglish':'這篇幾乎沒有英文字母。這裡要照著原文打字，其他文字打不出來，會一直算錯。還是要存下來嗎？', 'import.keepAnyway':'還是要存',
     'world.welcomePlain':'歡迎。坐進扶手椅讀第一篇，或從清單選一個地方去看看。',
@@ -113,6 +114,7 @@ export const messages = {
     'result.pickStorage':'無法儲存，單字只保留到本次。', 'figure.page':'第 {n} 頁', 'figure.pageLoading':'正在載入頁面…', 'figure.pageMissing':'這個瀏覽器裡沒有原始 PDF，無法顯示頁面。', 'figure.pageFail':'無法顯示這一頁，PDF 可能已經損壞。', 'figure.strip':'本章圖表', 'figure.enlarge':'點圖放大', 'figure.original':'開啟原圖', 'figure.close':'關閉', 'figure.panel':'論文圖表', 'figure.figure':'圖', 'figure.table':'表', 'source.link':'原文', 'source.original':'原創教材', 'source.innerVoice':'依 Ethan Kross 的 TED 演講主題改寫，非影片逐字稿', 'source.license':'請參考原文授權',
   },
   ja: {
+    'place.pavilion':'盤あそびの東屋', 'place.train':'夜汽車', 'place.market':'夜市', 'table.gomoku':'五目並べの机', 'table.reversi':'リバーシの机', 'table.chess':'チェスの机', 'table.full':'この机は満席です。別の机へどうぞ。', 'sign.hear':'聞いてみる', 'sign.next':'次の看板へ', 'sign.seen':'今夜読んだ看板 {n}／{total}', 'sign.all':'{total} 枚すべて読みました。20分ごとに入れ替わります。', 'train.left':'列車が出発しました。いつでも乗り降りできます。', 'train.arrived':'駅に着きました。四分後にまた出発します。',
     'relay.solo':'先に{name}と打つ', 'duel.stood':'リレーはここまで。また{name}に声をかけてください。',
     'notice.notKept':'ブラウザに保存できなかったので、変更を元に戻しました。', 'shop.notBought':'ブラウザに保存できず、買えませんでした。コインは減っていません。', 'public.commentReported':'通報しました。このコメントはもう表示されません。', 'public.bookReport':'この本を通報', 'public.bookReported':'通報しました。管理者がこの本を確認します。', 'import.hardlyEnglish':'この文章には英字がほとんどありません。ここでは原文をそのまま打つので、ほかの文字は入力できず、間違いになります。それでも保存しますか。', 'import.keepAnyway':'保存する',
     'world.welcomePlain':'ようこそ。椅子に座って最初の文章を読むか、一覧から行き先を選んでみましょう。',
@@ -221,6 +223,7 @@ export const messages = {
     'result.pickStorage':'保存できないため、単語は今回のみ有効です。', 'figure.page':'{n} ページ', 'figure.pageLoading':'ページを読み込み中…', 'figure.pageMissing':'このブラウザに元の PDF がないため、ページを表示できません。', 'figure.pageFail':'このページを表示できません。PDF が壊れている可能性があります。', 'figure.strip':'この章の図表', 'figure.enlarge':'クリックで拡大', 'figure.original':'元の画像を開く', 'figure.close':'閉じる', 'figure.panel':'論文の図表', 'figure.figure':'図', 'figure.table':'表', 'source.link':'原文', 'source.original':'オリジナル教材', 'source.innerVoice':'Ethan Kross の TED トークのテーマをもとに書いた文章です。動画の書き起こしではありません', 'source.license':'原文のライセンスを参照',
   },
   ko: {
+    'place.pavilion':'보드게임 정자', 'place.train':'밤 기차', 'place.market':'야시장', 'table.gomoku':'오목 탁자', 'table.reversi':'리버시 탁자', 'table.chess':'체스 탁자', 'table.full':'이 탁자는 자리가 다 찼어요. 다른 탁자로 가 보세요.', 'sign.hear':'들어 보기', 'sign.next':'다음 간판 보기', 'sign.seen':'오늘 밤 읽은 간판 {n}/{total}', 'sign.all':'{total}개를 모두 읽었어요. 20분마다 바뀌어요.', 'train.left':'기차가 출발했어요. 언제든지 타고 내릴 수 있어요.', 'train.arrived':'역에 도착했어요. 4분 뒤에 다시 출발해요.',
     'relay.solo':'먼저 {name}와(과) 치기', 'duel.stood':'이어달리기는 여기까지예요. 또 하고 싶으면 {name}을(를) 찾아 주세요.',
     'notice.notKept':'브라우저에 저장하지 못해 변경한 내용을 되돌렸습니다.', 'shop.notBought':'브라우저에 저장하지 못해 사지 못했습니다. 코인은 그대로입니다.', 'public.commentReported':'신고했습니다. 이 댓글은 더 이상 보이지 않습니다.', 'public.bookReport':'이 책 신고', 'public.bookReported':'신고했습니다. 관리자가 이 책을 확인합니다.', 'import.hardlyEnglish':'이 글에는 영어 글자가 거의 없습니다. 여기서는 원문을 그대로 입력하므로 다른 글자는 입력할 수 없고 계속 틀리게 됩니다. 그래도 저장할까요?', 'import.keepAnyway':'그래도 저장',
     'world.welcomePlain':'어서 오세요. 의자에 앉아 첫 글을 읽거나, 목록에서 가 볼 곳을 골라 보세요.',

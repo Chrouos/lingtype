@@ -19,7 +19,7 @@ function knock(samples, rate, random, at, pitch, loud) { const start = Math.floo
 function stroke(samples, rate, random, at, long, pitch, loud) { const start = Math.floor(at * rate), high = lowpass(rate, pitch), low = lowpass(rate, pitch / 3); for (let n = 0; n < rate * long && start + n < samples.length; n++) { const x = high(random() * 2 - 1); samples[start + n] += (x - low(x)) * loud * Math.sin(Math.PI * n / (rate * long)); } }
 function pages(samples, rate, random, every, loud) { for (let time = 1; time < samples.length / rate - 1; time += every * (.6 + random() * .8)) { stroke(samples, rate, random, time, .28, 3600, loud); stroke(samples, rate, random, time + .24, .12, 2200, loud * 1.2); } }
 function clinks(samples, rate, random, perSecond, pitches, loud) { scatter(samples, rate, random, perSecond, () => { const pitch = pitches[Math.floor(random() * pitches.length)] * (.97 + random() * .06), high = loud * (.4 + random() * .6); return grain(rate * .5, n => (Math.sin(2 * Math.PI * pitch * n / rate) + .4 * Math.sin(2 * Math.PI * pitch * 2.7 * n / rate)) * high * Math.exp(-n / rate * 14)); }); }
-export const places = ['house', 'map', 'library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium'];
+export const places = ['house', 'map', 'library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium', 'pavilion', 'train', 'station', 'market'];
 const ambience = {
   // The inside of a night train: a low rumble, and wheels over a joint in the rails twice every one and a half seconds.
   train(samples, rate, random) {
@@ -73,6 +73,26 @@ const ambience = {
   aquarium(samples, rate, random) {
     const deep = lowpass(rate, 150), soft = lowpass(rate, 420); for (let i = 0; i < samples.length; i++) { const x = random() * 2 - 1; samples[i] = deep(x) * (.6 + .2 * Math.sin(2 * Math.PI * i / rate / 6)) + soft(x) * .08; }
     for (let time = .5; time < samples.length / rate - 1; time += .5 + random() * 1.3) for (let k = 0; k < 2 + random() * 5; k++) { const start = Math.floor((time + k * .07) * rate), pitch = 260 + random() * 420; for (let n = 0; n < rate * .06; n++) samples[start + n] += Math.sin(2 * Math.PI * pitch * (1 + n / rate * 9) * n / rate) * Math.exp(-n / rate * 60) * .06; }
+  },
+  // A park at night: crickets, stones set down on a board, and a bamboo pipe that fills and tips over.
+  pavilion(samples, rate, random) {
+    const wood = new Float32Array(samples.length), water = lowpass(rate, 1900), low = lowpass(rate, 500); ambience.forest(wood, rate, random);
+    for (let i = 0; i < samples.length; i++) { const x = random() * 2 - 1, w = water(x); samples[i] = wood[i] * .42 + (w - low(w)) * .035; }
+    for (let time = .5; time < samples.length / rate - .4; time += .7 + random() * 1.9) { knock(samples, rate, random, time, 1250 + random() * 500, .2); knock(samples, rate, random, time + .004, 420, .16); }
+    for (const time of [3, 9]) { const start = Math.floor(time * rate); for (let n = 0; n < rate * .35; n++) samples[start + n] += (Math.sin(2 * Math.PI * 330 * n / rate) + .5 * Math.sin(2 * Math.PI * 845 * n / rate)) * .15 * Math.exp(-n / rate * 24); }
+  },
+  // The train at rest: steam let go in long breaths, an engine that ticks over, steps on the stones.
+  station(samples, rate, random) {
+    const deep = lowpass(rate, 130), steam = lowpass(rate, 5200), low = lowpass(rate, 1500);
+    for (let i = 0; i < samples.length; i++) { const at = i / rate % 4 / 4, x = random() * 2 - 1, s = steam(x), beat = Math.max(0, Math.sin(2 * Math.PI * i / rate)) ** 6; samples[i] = deep(x) * (.28 + .4 * beat) + (s - low(s)) * (at < .4 ? Math.sin(Math.PI * at / .4) ** 2 * .1 : .006); }
+    for (let time = 1.4; time < samples.length / rate - 1.6; time += 3.1 + random()) for (let k = 0; k < 3; k++) knock(samples, rate, random, time + k * .46, 240 + k % 2 * 40, .13);
+  },
+  // Voices, something frying, dishes, and a tune from a far stall.
+  market(samples, rate, random) {
+    ambience.cafe(samples, rate, random); const fat = lowpass(rate, 6500), low = lowpass(rate, 2600);
+    for (let i = 0; i < samples.length; i++) { const x = random() * 2 - 1, f = fat(x); samples[i] = samples[i] * .85 + (f - low(f)) * (.045 + .03 * Math.sin(2 * Math.PI * i / rate / 4)); }
+    scatter(samples, rate, random, 14, () => { const loud = .02 + random() ** 2 * .06, tone = lowpass(rate, 4200); return grain(rate * .012, n => tone(random() * 2 - 1) * loud * 3 * Math.exp(-n / rate * 320)); });
+    [0, 7, 4, 9, 12, 9, 7, 4, 2, 4, 7, 0, 2, 9, 7, 4].forEach((step, i) => { const start = Math.floor((.3 + i * .72) * rate), pitch = 392 * 2 ** (step / 12); for (let n = 0; n < rate * .6 && start + n < samples.length; n++) samples[start + n] += (Math.sin(2 * Math.PI * pitch * n / rate) + .35 * Math.sin(4 * Math.PI * pitch * n / rate)) * .022 * Math.min(1, n / rate * 90) * Math.exp(-n / rate * 7); });
   },
   // The road runs through the open sky.
   map(samples, rate, random) { ambience.stars(samples, rate, random); },
@@ -166,6 +186,8 @@ export function createSound(AudioContextClass = globalThis.AudioContext || globa
     tune() { PHRASE.slice(0, 12).forEach((step, i) => { const pitch = semitones(392, step), delay = i * .19; tone({ from:pitch, loud:.15, length:.7, delay, attack:.004 }); tone({ from:pitch * 2, loud:.04, length:.3, delay }); }); },
     splash() { for (let i = 0; i < 7; i++) { click({ pitch:vary(1900, .5), loud:.2, length:.05, delay:i * .06 }); tone({ from:vary(700, .4), to:1500, loud:.05, length:.07, delay:i * .07 }); } },
     crackle() { for (let i = 0; i < 12; i++) click({ pitch:vary(2400, .6), loud:.32, length:.012, width:3, delay:i * .11 * (.6 + Math.random() * .8) }); click({ pitch:260, loud:.5, length:.9, type:'lowpass' }); },
+    clack() { for (const [delay, pitch] of [[0, 1500], [.16, 1250], [.5, 1700]]) { click({ pitch, loud:.5, length:.03, width:5, delay }); tone({ from:pitch / 3, loud:.14, length:.05, delay }); } },
+    whistle() { for (const [delay, length] of [[0, .28], [.42, .8]]) for (const pitch of [587, 740, 880]) tone({ from:pitch * .97, to:pitch, loud:.05, length, delay, attack:.05, type:'triangle' }); click({ pitch:5200, loud:.12, length:.9, width:.5 }); },
     purr() { for (let i = 0; i < 14; i++) click({ pitch:120, loud:.5, length:.03, delay:i * .042, type:'lowpass' }); },
   };
   const voices = {
