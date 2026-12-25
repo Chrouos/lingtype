@@ -49,6 +49,9 @@ try {
   await place('say', { visitor:friend.visitor, room:'', kind:'say', text:'Done soon!', after:0 }); await pause(5500);
   assert.doesNotMatch(await text('#world-things'), /Done soon/); assert.doesNotMatch(await text('#talk-log'), /Done soon/);
   assert.match(await page.eval(() => document.getElementById('talk-text').placeholder), /專注中/);
+  // An invitation is for the reader alone and would be over by the break, so it is told at once, in every tab, and nobody else's words with it.
+  await place('sync', { ...friend, status:'invite', to:seen.id, invite:'home:abcd2345' }); await wait(() => /Bea/.test(document.querySelector('#talk-log .asks')?.textContent) && document.querySelector('#talk-log [data-join]')?.checkVisibility(), 'the invitation in the round'); assert.doesNotMatch(await text('#talk-log'), /Done soon/);
+  if (await page.eval(() => document.querySelector('[data-tab="world"]')?.checkVisibility())) { await click('[data-tab="world"]'); assert.ok(await page.eval(() => document.querySelector('#talk-log [data-join]')?.checkVisibility()), 'in the tab of the world as well'); await click('[data-tab="all"]'); }
   await place('sync', friend); await page.eval(() => roundTo(24.96)); await wait(() => /休息/.test(document.getElementById('focus-clock').textContent), 'the break');
   await wait(() => /收到 1 個鼓勵.*休息 5 分鐘/.test(document.getElementById('home-message').textContent), 'said once, with what was given'); assert.match(await text('#talk-log'), /Done soon/, 'now it is heard'); await pause(900); await shot('rest');
   assert.equal(await text('#purse b'), '10', 'the round is paid for');
