@@ -10,8 +10,9 @@ export function outline(root) {
   for (const shell of shells) shell.position.copy(shell.userData.away).applyQuaternion(shell.parent.getWorldQuaternion(turn).invert());
 }
 // The weather as it lies on whatever stands in the open: snow that settles, rain that wets and gathers in puddles, fallen petals.
-// `dry` boxes, seen from above, are rooms.
-const DRY = 8, sky = { lying:{ value:new THREE.Vector3() }, beat:{ value:0 }, dry:{ value:new Float32Array(DRY * 4) } };
+// `dry` boxes, seen from above, are rooms. The shader has room for this many.
+export const DRY = 8;
+const sky = { lying:{ value:new THREE.Vector3() }, beat:{ value:0 }, dry:{ value:new Float32Array(DRY * 4) } };
 export const climate = {
   dry(boxes) { sky.dry.value.set(boxes.slice(0, DRY).flat()); },
   lie(snow, wet, petals, time) { sky.lying.value.set(snow, wet, petals); sky.beat.value = time % 1000; },
@@ -58,8 +59,10 @@ export function stack(chance) {
       }
       // A slightly larger dark copy, moved straight away from the camera, shows as an edge around every form.
       if (away) {
-        const shell = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ color:'#17122b' }), seen.length);
-        seen.forEach(([x, y, z], i) => shell.setMatrixAt(i, matrix.makeScale(1.8, 1.8, 1.8).setPosition(x, y, z)));
+        // In the middle of a flat side the cubes round it cover it whole, seen from where the camera of a fixed thing always is.
+        const flat = ([x, y, z]) => { const at = key(x, y, z); return [[1048576, 1024], [1024, 1], [1048576, 1]].some(([a, b]) => cells.has(at + a) && cells.has(at - a) && cells.has(at + b) && cells.has(at - b) && cells.has(at + a + b) && cells.has(at + a - b) && cells.has(at - a + b) && cells.has(at - a - b)); };
+        const edge = fixed ? seen.filter(cell => !flat(cell)) : seen, shell = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ color:'#17122b' }), edge.length);
+        edge.forEach(([x, y, z], i) => shell.setMatrixAt(i, matrix.makeScale(1.8, 1.8, 1.8).setPosition(x, y, z)));
         shell.position.set(...away); shell.userData.away = new THREE.Vector3(...away); group.add(shell);
       }
       return group;

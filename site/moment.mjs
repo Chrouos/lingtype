@@ -78,7 +78,8 @@ export function rideOf(now = Date.now()) { const into = now % SLOT, riding = int
 // Where everyone is told to go when nobody is anywhere yet: one place a night, the same for all.
 // It is always night in the world, and one lasts two hours, so whoever comes at the same time each day still sees all the places.
 export const NIGHT = 2 * 3600000;
-const night = (places, turn) => places[(turn + Math.floor(turn / 12)) % places.length];
+// A day is twelve nights and moves on by one more; by two where thirteen would come round to the same place.
+const night = (places, turn) => places[(turn + Math.floor(turn / 12) * (places.length % 13 ? 1 : 2)) % places.length];
 export const tonight = (places, now = Date.now()) => night(places, Math.floor(now / NIGHT));
 // The place after that, and in how many minutes.
 export const tomorrow = (places, now = Date.now()) => ({ name:night(places, Math.floor(now / NIGHT) + 1), minutes:Math.ceil((NIGHT - now % NIGHT) / 60000) });

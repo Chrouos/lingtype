@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GROUNDS, PLACES, SEATS, STREETS } from '../site/grounds.mjs';
+import { DRY, stack } from '../site/cubes.mjs';
+import { GROUNDS, PLACES, SEATS, STREETS, buildGround, shelterOf } from '../site/grounds.mjs';
 import { STANDS, travelled } from '../site/lands.mjs';
 import { LANGUAGES, RIDE, rideOf, slotOf } from '../site/moment.mjs';
 import { NOTICES, TABLES, departure, noticeAt, signHtml, timetable } from '../site/signs.mjs';
@@ -10,6 +11,12 @@ const apart = ([x, z], [a, b]) => Math.hypot((x - a) / 84, (z - b) / 66), along 
 
 test('no island lies over another', () => {
   for (const [name, one] of islands) for (const [other, two] of islands) if (name < other) assert.ok(apart(one.at, two.at) >= 2, `${name} and ${other}`);
+});
+test('the shader has room for every roof', () => { assert.ok(PLACES.map(shelterOf).filter(Boolean).length <= DRY, 'it snows in through the last roof'); });
+test('the dark edge is drawn only where one can be seen', () => {
+  const counts = group => { const list = []; group.traverse(one => { if (one.isInstancedMesh) list.push([Boolean(one.userData.away), one.count]); }); return list; }, slab = fixed => counts(stack(() => .5).fill(0, 9, 0, 0, 0, 9, '#fff').build(false, [-1, -1, -1], fixed));
+  assert.deepEqual(slab(true), [[false, 100], [true, 36]]); assert.deepEqual(slab(false), [[false, 100], [true, 100]], 'what turns keeps all of it');
+  const all = PLACES.filter(name => name !== 'parlour').flatMap(name => counts(buildGround(name, [-1, -1, -1]))), total = list => list.reduce((sum, [, n]) => sum + n, 0); assert.ok(total(all.filter(([edge]) => edge)) < total(all.filter(([edge]) => !edge)) / 2);
 });
 test('a bridge leads to its own island and past all others', () => {
   const [, ...roads] = ways, names = PLACES.filter(one => one !== 'library');

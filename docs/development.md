@@ -95,7 +95,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 - `margin.py` 的 `STORIES` 必須和 `site/data.mjs` 的內建短文相同，`test/test_margin.py` 會核對。
 - 匯入的 PDF 原檔存在 IndexedDB，顯示到某一頁時才用 pdf.js 繪製。練習冊和公開分享不包含 PDF 頁面。
 - 內容安全政策只允許本站的程式。`index.html` 的 import map 改動後，伺服器會自動更新雜湊值。
-- 新地點要同時加進 `site/grounds.mjs` 的 `PLACES`、`site/home.mjs` 的 `PLACES` 和 `AT`、`places.py` 的 `PUBLIC`。`test/lands.test.mjs` 會核對島和橋沒有互相重疊。地點數是 13 的倍數時，`tonight` 的輪替要重新檢查。
+- 新地點要同時加進 `site/grounds.mjs` 的 `PLACES`、`site/home.mjs` 的 `PLACES` 和 `AT`、`places.py` 的 `PUBLIC`。`test/lands.test.mjs` 會核對島和橋沒有互相重疊，也會核對有屋頂的地點沒有超過 `site/cubes.mjs` 的 `DRY`。
 - 夜市的招牌每行是英文、中文、日文、韓文。改英文時，三種意思要一起改。
 - 列車的班次由 `rideOf()` 算出，同一班的人 `number` 相同。棋桌的編號是 `table:0` 到 `table:4`，座位在 `TABLES`。
 - 認得字義和拼得出來分開記錄。`lingtype-notebook` 的 `recognised`、`metAt`、`metDue`、`metIntervalDays` 是認得，`recalled`、`reviewDue`、`reviewIntervalDays` 是拼出來。同一天答對兩次只算一次。

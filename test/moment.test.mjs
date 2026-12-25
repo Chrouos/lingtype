@@ -59,4 +59,5 @@ test('the place of the night changes every two hours, and the next one is known 
   assert.equal(tomorrow(places, 0).minutes, 120);
   for (let hour = 0; hour < 12; hour++) assert.equal(new Set(Array.from({ length:9 }, (_, day) => tonight(places, (day * 12 + hour) * two))).size, 9, 'the same hour each day leads everywhere in time');
   for (let hour = 0; hour < 12; hour++) assert.deepEqual(new Set(Array.from({ length:PLACES.length }, (_, day) => tonight(PLACES, (day * 12 + hour) * two))), new Set(PLACES), 'and so it does with the places there are');
+  for (const n of [11, 12, 13, 14, 15]) for (let hour = 0; hour < 12; hour++) { const some = Array.from({ length:n }, (_, i) => `p${i}`), days = Array.from({ length:n }, (_, day) => tonight(some, (day * 12 + hour) * two)); assert.equal(new Set(days).size, n, `with ${n} places too`); }
 });
