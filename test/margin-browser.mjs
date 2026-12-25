@@ -18,7 +18,7 @@ async function reader(name, host, language = 'zh') {
     async open(id = book.id) { await page.goto(`${home}?${Math.random()}#book-${id}`, { settleMs:300 }); await wait(() => document.getElementById('add-public-book'), 'the book is shown'); await page.eval(() => document.getElementById('add-public-book').click()); await wait(() => !document.getElementById('lesson-chooser').hidden && document.getElementById('preview-start'), 'the book is on the shelf'); await this.begin(); },
     async begin() { await page.eval(() => document.getElementById('preview-start').click()); await wait(() => document.getElementById('typing')?.offsetParent, 'the text is open'); await page.eval(() => document.getElementById('typing').focus()); },
     type:async letters => { for (const word of letters.match(/\S+\s*|\s+/g)) await page.send('Input.insertText', { text:word }); },
-    async key(key, code = key, more = {}) { const number = { ArrowDown:40, ArrowRight:39, Escape:27, Enter:13, Tab:9 }[key]; for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode:number, ...(key === 'Enter' && type === 'keyDown' ? { text:'\r' } : {}), ...more }); },
+    async key(key, code = key, more = {}) { const number = { ArrowLeft:37, ArrowRight:39, Escape:27, Enter:13, Tab:9 }[key]; for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode:number, ...(key === 'Enter' && type === 'keyDown' ? { text:'\r' } : {}), ...more }); },
     async click(part) { const at = await page.eval(part => { const node = document.querySelector(part); node.scrollIntoView({ block:'center' }); const box = node.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; }, part); for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x:at[0], y:at[1], button:'left', clickCount:1 }); await pause(60); },
     typing:() => page.eval(() => document.activeElement?.id === 'typing' && document.getElementById('typing').value), kept:() => page.eval(() => JSON.parse(localStorage.getItem('lingtype-margin') || '{"marks":[],"outbox":[]}')),
     here:() => page.send('Page.bringToFront'), fresh:() => page.eval(() => { const real = Date.now; Date.now = () => real() + 40000; document.dispatchEvent(new Event('visibilitychange')); Date.now = real; }),
@@ -29,10 +29,10 @@ const until = async (check, what) => { for (let i = 0; i < 80; i++) { if (await 
 try {
   const ann = await reader('小安', '127.0.0.1'); await ann.open();
   assert.equal(await ann.text('.margin-bar'), '', 'before a sentence is finished there is nothing to mark');
-  await ann.key('ArrowDown'); assert.equal((await ann.kept()).marks.length, 0);
+  await ann.key('ArrowLeft'); assert.equal((await ann.kept()).marks.length, 0);
   // One key marks it, and the typing goes on as if nothing had been.
   await ann.type(S[0]); await ann.wait(text => document.querySelector('.margin-now')?.textContent.includes(text), 'the sentence just finished is named', S[0]); assert.equal(await ann.text('.margin-others'), '', 'with nobody there nothing is said');
-  await ann.key('ArrowDown'); assert.equal(await ann.typing(), S[0]); assert.equal(await ann.page.eval(() => document.querySelector('[data-mark="hard"]').getAttribute('aria-pressed')), 'true'); assert.match(await ann.text('[data-part="said"]'), /記下了/);
+  await ann.key('ArrowLeft'); assert.equal(await ann.typing(), S[0]); assert.equal(await ann.page.eval(() => document.querySelector('[data-mark="hard"]').getAttribute('aria-pressed')), 'true'); assert.match(await ann.text('[data-part="said"]'), /記下了/);
   await ann.type(` ${S[1]}`); await ann.click('[data-mark="like"]'); assert.equal(await ann.typing(), `${S[0]} ${S[1]}`, 'a click leaves the keyboard in the text');
   assert.ok(await ann.page.eval(() => document.querySelector('.done-sentence.margin-hard')), 'the hard one is underlined'); assert.equal(await ann.page.eval(() => document.querySelectorAll('#typing-stage .incorrect').length), 0);
   // The note takes the keyboard and gives it back.
@@ -76,7 +76,7 @@ try {
 
   // A text of the reader's own is marked as well, and nothing of it leaves the browser.
   await ben.page.setViewport({ width:1280, height:900 }); await ben.page.eval(() => { window.asked = []; const real = window.fetch; window.fetch = (url, options) => { window.asked.push(`${url} ${options?.body || ''}`); return real(url, options); }; document.getElementById('import-title').value = 'Mine'; document.getElementById('import-text').value = 'My secret garden is green. Nobody knows it.'; document.getElementById('import-form').requestSubmit(); });
-  await ben.wait(() => !document.getElementById('lesson-chooser').hidden && /Mine/.test(document.getElementById('lesson-chooser').textContent), 'the own text is there'); await ben.begin(); await ben.type('My secret garden is green.'); await ben.key('ArrowDown'); await ben.wait(() => document.querySelector('[data-mark="hard"]').getAttribute('aria-pressed') === 'true', 'marked');
+  await ben.wait(() => !document.getElementById('lesson-chooser').hidden && /Mine/.test(document.getElementById('lesson-chooser').textContent), 'the own text is there'); await ben.begin(); await ben.type('My secret garden is green.'); await ben.key('ArrowLeft'); await ben.wait(() => document.querySelector('[data-mark="hard"]').getAttribute('aria-pressed') === 'true', 'marked');
   await ben.click('[data-write]'); assert.equal(await ben.text('#margin-help'), 'このブラウザーだけに残ります。'); await ben.page.send('Input.insertText', { text:'秘密' }); await ben.key('Enter'); await pause(500);
   assert.equal((await ben.kept()).outbox.length, 0); assert.ok((await ben.kept()).marks.some(one => one.title === 'Mine' && one.note === '秘密')); assert.deepEqual(await ben.page.eval(() => window.asked.filter(one => /secret|秘密/.test(one) && !one.startsWith('/api/translate') || one.includes('/api/margins'))), []);
 

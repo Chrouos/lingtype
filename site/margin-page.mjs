@@ -8,7 +8,7 @@ import { NOTE, cleanMarks, createMargins, inOrder, languageOf, placeMarks, sente
 import { createWeek, partAt, partEnded } from './week.mjs';
 
 const EVERY = 30000, AGAIN = 60000, FIRST = 5;
-const KEYS = { ArrowDown:'hard', ArrowRight:'like' };
+const KEYS = { ArrowLeft:'hard', ArrowRight:'like' };
 
 // Where a marked sentence is in its book now: the section and the paragraph to read on from.
 export function whereIs(item, mark) {
@@ -24,7 +24,7 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
   const week = createWeek({ t, visitor, margins, changed() { paintFoot(); weekly(); } });
   const listen = (node, type, act) => node?.addEventListener?.(type, act), open = () => Boolean(pinned), aim = () => pinned || last;
   const part = id => box?.querySelector?.(`[data-part="${id}"]`);
-  if (box) box.innerHTML = `<div class="margin-bar"><p class="margin-now" data-part="now"></p><div class="margin-acts"><button type="button" data-mark="hard" aria-keyshortcuts="ArrowDown"></button><button type="button" data-mark="like" aria-keyshortcuts="ArrowRight"></button><button type="button" data-write aria-controls="margin-panel"></button><button type="button" class="margin-others" data-others aria-controls="margin-panel"></button></div></div>
+  if (box) box.innerHTML = `<div class="margin-bar"><p class="margin-now" data-part="now"></p><div class="margin-acts"><button type="button" data-mark="hard" aria-keyshortcuts="ArrowLeft"></button><button type="button" data-mark="like" aria-keyshortcuts="ArrowRight"></button><button type="button" data-write aria-controls="margin-panel"></button><button type="button" class="margin-others" data-others aria-controls="margin-panel"></button></div></div>
 <div id="margin-panel" class="margin-panel" data-part="panel" hidden><ul data-part="notes"></ul><form data-part="form"><label for="margin-text" data-part="label"></label><div class="margin-field"><input id="margin-text" maxlength="${NOTE}" autocomplete="off" enterkeyhint="done" aria-describedby="margin-help"><button data-part="save"></button><button type="button" data-erase></button></div><p id="margin-help" data-part="help"></p></form><button type="button" class="margin-close" data-close></button></div>
 <p class="margin-said" data-part="said" role="status"></p><p class="margin-foot" data-part="beside" hidden></p><p class="margin-foot" data-part="week" hidden></p>`;
 
@@ -46,7 +46,7 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
     if (one) {
       const mine = margins.find(one), others = summary(left(one)), now = `${t(pinned && pinned.mark !== last?.mark ? 'margin.this' : 'margin.just')} `;
       const line = `<span>${escapeHtml(now)}</span><q lang="en">${escapeHtml(one.shown)}</q>`; if (part('now').innerHTML !== line) part('now').innerHTML = line;
-      for (const [key, kind] of Object.entries(KEYS)) { const button = box.querySelector(`[data-mark="${kind}"]`), label = `${escapeHtml(t(`margin.${kind}`))}<kbd aria-hidden="true">${key === 'ArrowDown' ? '↓' : '→'}</kbd>`; if (button.dataset.label !== label) button.innerHTML = button.dataset.label = label; button.setAttribute('aria-pressed', String(mine?.[kind] === true)); }
+      for (const [key, kind] of Object.entries(KEYS)) { const button = box.querySelector(`[data-mark="${kind}"]`), label = `${escapeHtml(t(`margin.${kind}`))}<kbd aria-hidden="true">${key === 'ArrowLeft' ? '←' : '→'}</kbd>`; if (button.dataset.label !== label) button.innerHTML = button.dataset.label = label; button.setAttribute('aria-pressed', String(mine?.[kind] === true)); }
       const write = box.querySelector('[data-write]'); put(write, t('margin.note')); write.classList.toggle('on', Boolean(mine?.note)); write.setAttribute('aria-expanded', String(open()));
       const more = box.querySelector('[data-others]'); more.hidden = !others; put(more, others); more.setAttribute('aria-label', t('margin.others', { text:others })); more.setAttribute('aria-expanded', String(open()));
     }
