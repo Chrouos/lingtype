@@ -9,6 +9,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/geist/wght.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="margin.css">
 <script type="importmap">{ "imports": { "motion": "./vendor/motion/index.mjs" } }</script>
 </head>
 <body>
@@ -154,7 +155,7 @@
           </div>
         </div>
       </div>
-      <div class="practice" id="practice"><div id="exercise"></div><div id="result" hidden></div>
+      <div class="practice" id="practice"><div id="exercise"></div><section id="margin" class="margin" data-i18n-aria="margin.title" aria-label="頁邊記號" hidden></section><div id="result" hidden></div>
         <p id="reading-friends" class="reading-friends" role="status" hidden></p>
       </div>
     </section>
@@ -251,6 +252,7 @@
     <p id="notebook-message" class="message" role="status"></p>
     <button id="notebook-undo" class="btn-quiet" type="button" hidden data-i18n="notebook.undo">復原移除</button>
     <ul id="notebook-list" class="notebook-list"></ul>
+    <section id="margin-hard" class="margin-hard" hidden></section>
   </section>
 
   <section id="view-public" class="view" hidden aria-labelledby="public-heading">
@@ -259,6 +261,7 @@
       <button id="public-share" class="btn share-open" type="button"><span class="icon" data-icon="upload" aria-hidden="true"></span><span data-i18n="public.share">上傳書本</span></button>
     </div>
     <div id="public-detail" class="public-detail" hidden></div>
+    <p id="week-line" class="week-line" hidden></p>
     <div id="public-shelf" class="shelf">
       <div class="shelf-main">
         <div class="shelf-tools">
