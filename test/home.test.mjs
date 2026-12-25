@@ -21,7 +21,7 @@ async function world(context, answer = () => ({})) {
   const parlour = { host:null, code:'', get room() { return this.host ? this.host.code : this.code; }, goHome() { this.host = null; }, async open() { this.code = 'abcd1234'; }, async close() { this.code = ''; }, link:'', visit:async code => { visits++; parlour.host = { code, name:'Filby', books:[], stats:{} }; return true; } };
   let home; const company = createCompany({ visitor:'a'.repeat(32), name:() => 'A', look:() => '000000', carrying:() => ({}), where:() => home.where(), changed:() => home.changed() });
   home = createHome({ get:node, t:key => key, language:() => 'zh', company, parlour, atmosphere:anything({ world:async () => drawn, reading:() => false, aloud:() => false }), cast:anything({ here:() => [], look:() => '000000' }),
-    acts:anything({ signed:() => [], hand:() => null, story:() => null, firstBook:() => null, owned:() => [], handCover:() => null, room:() => ({}), petName:() => 'cat', trying:() => null, meaning:async () => null, announce:key => told.push(key), page() {} }) });
+    acts:anything({ signed:() => [], hand:() => null, story:() => null, firstBook:() => null, owned:() => [], handCover:() => null, room:() => ({}), petName:() => 'cat', hero:() => ({ name:'', look:'000000', level:1, have:0, need:100, rank:4, coins:0, days:0, minutes:0 }), trying:() => null, meaning:async () => null, announce:key => told.push(key), page() {} }) });
   const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); };
   await settle(); home.visit('world'); home.paint({ entries:[], share:0, active:false, minutes:0, due:0, books:0, title:'' });
   return { home, company, asked, told, steered, doors, settle, page, node,

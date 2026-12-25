@@ -51,6 +51,8 @@ try {
     progress[JSON.stringify(['morning','word','all','full'])] = {input:'ge', wordIndex:0, errors:0, elapsed:1000, articleText:'The city was still quiet when Mia opened her window.', wrongWords:[]};
     localStorage.setItem('lingtype-progress', JSON.stringify(progress));
   });
+  // Chrome's tab can crash when a slow computer leaves the page in the same moment as the result comes up. Nobody is that quick.
+  await sleep(1500);
   await open();
   await page.eval(() => { window.confirm = () => true; document.getElementById('preview-start').click(); document.getElementById('typing-stage').click(); });
   await page.send('Input.insertText', {text:'X'});

@@ -11,7 +11,7 @@ import { setupViews } from './views.mjs';
 import { sentenceAt, createSentenceInput, hardlyEnglish, passageTranslations, separatorPositions, typeable } from './sentences.mjs';
 import { createWorkbook, readWorkbook, selectedArticleWords } from './workbook.mjs';
 import { decodeSubtitleFile, parseSubtitles } from './subtitles.mjs';
-import { translate, applyStatic, pickLanguage, dateLocale, languages } from './i18n.mjs';
+import { translate, applyStatic, pickLanguage, dateLocale } from './i18n.mjs';
 import { setupLessonPreview } from './lesson-preview.mjs';
 import { richText, plainText, formulaHtml, isFormula, figureEvents, figureAt, figureHtml, figuresInText, safeImage, cleanFormulas, cleanFigures } from './paper.mjs';
 import { createPageRenderer, pageFigures, pdfKey } from './pdf-pages.mjs';
@@ -21,11 +21,9 @@ import { createTrail } from './trail.mjs';
 import { availableLocalStorage, openLargeDatabase, createLargeStorage } from './storage.mjs';
 import { acquireEditorLock } from './editor-lock.mjs';
 import { createBackup, createBackupWithPdfs, readBackup, verifyBackup, verifyLegacyPdfCompatibility, hasUnverifiedPdfs, stageBackupRestore, applyStagedBackup, MAX_BACKUP_BYTES } from './backup.mjs';
-import { cleanShelf, typingMinutes, coverColors, coverPicture, readVisitor, readCommentKey, createPublicationIdentity } from './community.mjs';
-import { recordPublicPart, pendingPublicAttempts, drainPublicAttempts, queuePublicStart, pendingPublicStarts, drainPublicStarts, queuePublicRead, pendingPublicReads, drainPublicReads, withPublicAttemptTimeout } from './community-progress.mjs';
+import { readVisitor, readCommentKey, createPublicationIdentity } from './community.mjs';
+import { recordPublicPart, queuePublicStart, withPublicAttemptTimeout } from './community-progress.mjs';
 import { caretScrollOffset } from './caret-viewport.mjs';
-import { createCommentTracker } from './comment-pending.mjs';
-import { createCoverUploadQueue } from './cover-upload.mjs';
 import { mountIcons } from './icons.mjs';
 import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
@@ -37,9 +35,11 @@ import { createTables, tableOf } from './tables.mjs';
 import { createLeaves } from './leaves.mjs';
 import { arrive, place } from './turning.mjs';
 import { createAsk } from './ask.mjs';
+import { createPublicShelf } from './public-shelf.mjs';
 import { createParlour } from './parlour.mjs';
 import { createCast } from './cast.mjs';
 import { createPurse, LOOK, ROOM, WARES } from './purse.mjs';
+import { levelOf as levelFor } from './level.mjs';
 import { firstPaint, firstPlace } from './decor.mjs';
 import { createShop } from './shop.mjs';
 import { picture } from './pixels.mjs';
@@ -138,7 +138,16 @@ const kept = done => { if (!done) notKept(); };
 const purse = createPurse({ storage:local, chars:readCompanion(storage).chars, today:dayKey, paint:firstPaint(visitor), place:firstPlace(visitor) });
 let earned = 0, sitting = { ms:0, chars:0 };
 const petName = () => t(`ware.${purse.pet}`);
-function paintPurse() { const box = $('purse'); if (box) box.innerHTML = `${picture('coin')}<b>${purse.coins.toLocaleString(dateLocale[language.value])}</b>`; }
+// Whoever read a great deal before there were coins keeps the level that reading gave them.
+const standing = () => levelFor(Math.max(purse.xp, readCompanion(storage).chars));
+let reached = standing().level;
+// Who the reader is and how far they have come.
+function hero() { const days = Object.values(readActivity(storage)).filter(day => day.ms > 0); return { name:readerName(), look:look.read(), ...standing(), coins:purse.coins, days:days.length, minutes:Math.floor(days.reduce((sum, day) => sum + day.ms, 0) / 60000) }; }
+function paintPurse() { grown(); const box = $('purse'); if (box) box.innerHTML = `${picture('coin')}<b>${purse.coins.toLocaleString(dateLocale[language.value])}</b>`; }
+function grown() {
+  const { level } = standing(); if (level > reached) { reached = level; waitingNews.push(t('level.up', { n:level })); globalThis.setTimeout(() => { tellNews(); home.grown(); }, 0); }
+  globalThis.setTimeout(() => home.plate(), 0);
+}
 function reward(kind, id) {
   const coins = purse.reward(kind, id); if (!coins) return;
   paintPurse(); waitingNews.push(t(`coins.${kind}`, { n:coins })); tellNews();
@@ -167,7 +176,7 @@ function carrying() {
 const publicIdOf = item => item && !item.gone && BOOK_ID.test(item.publicId || '') ? item.publicId : null;
 // A story of the house is on every reader's shelf, so it can be named to others as well. Of any other book here nothing is told.
 const sharedIdOf = item => publicIdOf(item) || (item && !item.custom && !item.notebook && STORIES.includes(item.id) ? `story-${item.id}` : null);
-const company = createCompany({ visitor, name:readerName, look:look.read, carrying, where:() => home.where(), pet:() => purse.pet, board:() => tables.laid, heard:words => home.heard(words), gone:one => home.gone(one), changed:() => { home.changed(); tables.news(); margin.beside(); } });
+const company = createCompany({ visitor, name:readerName, look:look.read, carrying, where:() => home.where(), pet:() => purse.pet, level:() => standing().level, board:() => tables.laid, heard:words => home.heard(words), gone:one => home.gone(one), given:gift => home.given(gift), changed:() => { home.changed(); tables.news(); margin.beside(); } });
 // What friends find in the reader's living room.
 const parlour = createParlour({ storage:local, describe() {
   const days = Object.values(readActivity(storage)).filter(day => day.ms > 0), companion = readCompanion(storage), owners = readOwnerKeys();
@@ -175,7 +184,7 @@ const parlour = createParlour({ storage:local, describe() {
 } });
 // A character recommends a book from the library: one the reader shared, or one on their shelf.
 const cast = createCast({ get:$, t, ask, storage:local, look, visitor, changed:() => home.changed(), books() {
-  const owners = readOwnerKeys(), titles = new Map([...shelf.books.map(book => [book.id, book.title]), ...lessons.filter(publicIdOf).map(item => [item.publicId, item.title])]);
+  const owners = readOwnerKeys(), titles = new Map([...publicShelf.shelf.books.map(book => [book.id, book.title]), ...lessons.filter(publicIdOf).map(item => [item.publicId, item.title])]);
   return [...Object.keys(owners).filter(id => BOOK_ID.test(id)).map(id => ({ id, title:titles.get(id) || id.slice(0, 8), own:true })), ...[...titles].filter(([id]) => !owners[id]).map(([id, title]) => ({ id, title, own:false }))];
 } });
 // Where the world cannot be drawn there are no roads to walk, only a list of places.
@@ -187,7 +196,7 @@ const tableBooks = createTableBooks({ storage, visitor, language:() => language.
   // A short book of the library by its name: the one on the shelf, or a copy to look into that is not put there.
   online:() => globalThis.navigator?.onLine !== false, async library(title) {
     const own = lessons.find(item => item.publicId && item.title === title); if (own) return { id:own.publicId, item:own };
-    const ask = async address => { const response = await fetch(address); return response.ok ? response.json() : null; }, id = [...shelf.path, ...(await ask(`/api/workbooks?${new URLSearchParams({ query:title })}`))?.books || []].find(book => book.title === title)?.id, data = id && await ask(`/api/workbooks/${id}`); return data ? { id, item:readWorkbook(JSON.stringify(data)) } : null;
+    const ask = async address => { const response = await fetch(address); return response.ok ? response.json() : null; }, id = [...publicShelf.shelf.path, ...(await ask(`/api/workbooks?${new URLSearchParams({ query:title })}`))?.books || []].find(book => book.title === title)?.id, data = id && await ask(`/api/workbooks/${id}`); return data ? { id, item:readWorkbook(JSON.stringify(data)) } : null;
   },
   // Those who sit there see how far the book has come.
   // A book read to its end there is put down as on the page, and the next one is in hand.
@@ -206,29 +215,29 @@ const tables = createTables({ get:$, t, language:() => language.value, visitor, 
   notice(text) { if (currentView !== 'world' || globalThis.document?.hidden) return false; announce(text, 6000); return true; } });
 const home = createHome({ get:$, t:homeText, language:() => language.value, atmosphere, company, cast, parlour, acts:{
   storage, books:tableBooks, goOn:readOnFrom, hear:(text, rate) => atmosphere.hear(text, rate), voice:() => document.documentElement.hasAttribute('data-voice'),
-  petName, choices:purse.choices, trying:() => shopkeeper.look(), shopSpot:() => shopkeeper.spot(),
-  room:() => purse.room, owned:() => WARES.filter(({ id, kind }) => [...ROOM, 'piece'].includes(kind) && purse.owns(id)), arrange(place) { kept(purse.arrange(place)); redecorated(); },
+  petName, hero, choices:purse.choices, trying:() => shopkeeper.look(), shopSpot:() => shopkeeper.spot(),
+  room:() => purse.room, owned:() => WARES.filter(({ id, kind }) => [...ROOM, 'piece'].includes(kind) && purse.owns(id)), arrange(place) { kept(purse.arrange(place)); redecorated(); }, fit(set) { kept(purse.fit(set)); redecorated(); },
   paint(value, wall) { kept(purse.paint(value, wall)); redecorated(); }, use(id) { kept(purse.use(id)); redecorated(); },
   furniture() { $('nav-shop')?.click(); shopkeeper.open('furniture'); },
-  announce:text => announce(text, 4200), hand:handBook, handCover, story() { const item = bookInHand() || firstStory(); return item && STORIES.includes(item.id) ? { id:`story-${item.id}`, spot:'all:0' } : null; }, signed:() => readSigned(local), sign(id) { const first = sign(local, id); if (first) reward('sign', id); else kept(readSigned(local).includes(id)); return first; }, wished() { reward('well', dayKey()); },
+  announce:text => announce(text, 4200), hand:handBook, handCover, story() { const item = bookInHand() || firstStory(); return item && STORIES.includes(item.id) ? { id:`story-${item.id}`, spot:'all:0' } : null; }, signed:() => readSigned(local), sign(id) { const first = sign(local, id); if (first) reward('sign', id); else kept(readSigned(local).includes(id)); return first; }, wished() { reward('well', dayKey()); }, focused(round) { reward('focus', String(round)); },
   // Some sentences to take turns at, from the page the reader is at; short stories fill up what is missing.
   passage(round) { const fit = text => splitSentences(text).map(piece => plainText(piece).replace(/\s+/g, ' ').trim()).filter(piece => piece.length >= 8 && piece.length <= 160 && !/[^ -~‘-‟…–—]/.test(piece)), item = bookInHand() || firstStory() || lessons.find(one => one.id === STORIES[0]) || lesson(), own = fit(item.id === lesson().id ? articleText : item.text || '');
     // The stories of the house follow one another, so another game goes on where the last one stopped.
     const from = STORIES.indexOf(item.id), tales = STORIES.map((_, i) => lessons.find(one => one.id === STORIES[(Math.max(0, from) + i) % STORIES.length])).filter(Boolean).flatMap(one => fit(one.text || '').map(piece => ({ piece, title:one.title }))), line = from < 0 && own.length >= 6 ? own.map(piece => ({ piece, title:item.title })) : from < 0 ? [...own.map(piece => ({ piece, title:item.title })), ...tales] : tales;
     const at = line.length > 6 ? round * 6 % line.length : 0, part = [...line.slice(at), ...line.slice(0, at)].slice(0, 6); return { title:part[0]?.title || item.title, pieces:part.map(one => one.piece) }; }, firstBook() { const book = firstNight(); return book ? { id:book.id, spot:'all:0' } : null; }, together:readTogether,
   // A game knows its book by the title alone; how hard that is stands in the text.
-  seen:title => atmosphere.meaning(levelNamed(title, lessons, shelf.books, shelf.path)), meaning:async text => (await translationService.translate([text], language.value))[0] || '', // Typing in turns is reading too: the time of the game and one's own letters count for today.
+  seen:title => atmosphere.meaning(levelNamed(title, lessons, publicShelf.shelf.books, publicShelf.shelf.path)), meaning:async text => (await translationService.translate([text], language.value))[0] || '', // Typing in turns is reading too: the time of the game and one's own letters count for today.
   // A page opened again is shown the same finished game, which has been counted already.
   relayed(id, letters, seconds) { try { if (storage?.getItem('lingtype-relay') === id) return; storage?.setItem('lingtype-relay', id); } catch { /* storage is off */ } const before = readCompanion(storage), ms = seconds * 1000; recordActivity(storage, { ms, chars:letters }); rewardTyping(before, letters, ms); reward('relay', id); },
   copy:text => copyText(text), tables:() => tables.open(), table:code => tables.open(code), play:game => tables.sit(game), settle:game => tables.settle(game), owns:code => tables.own(code), tablesName:() => tables.label(), turns:() => tables.waits,
   page:name => $(`nav-${name}`)?.click(), book:id => { const story = id.startsWith('story-') ? lessons.findIndex(item => item.id === id.slice(6)) : -1; if (story < 0) openPublicBook(id); else openBook(story); }, read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
   library() { $('nav-public').click(); }, store() { wantShop = true; $('nav-public').click(); },
-  title(name) { const book = shelf.books.find(book => book.title === name); if (book) openPublicBook(book.id); else { $('nav-public').click(); $('public-search').value = name; $('public-search').dispatchEvent(new Event('input', { bubbles:true })); } },
+  title(name) { const book = publicShelf.shelf.books.find(book => book.title === name); if (book) openPublicBook(book.id); else { $('nav-public').click(); $('public-search').value = name; $('public-search').dispatchEvent(new Event('input', { bubbles:true })); } },
 } });
 // Marks at the margin and the week's reading. What is asked for here is set up further down.
 const margin = createMarginPage({ get:$, t, language:() => language.value, storage, visitor, commentKey, name:readerName, company:() => company, stopped:() => restoringBackup, weekly:() => paintWeek(), hard:book => bridge.text(book),
-  reported:{ has:id => reportedComments.has(id), add:id => reportedComments.add(id), delete:id => reportedComments.delete(id), keep:() => keepReported() },
+  reported:{ has:id => publicShelf.reportedComments.has(id), add:id => publicShelf.reportedComments.add(id), delete:id => publicShelf.reportedComments.delete(id), keep:() => publicShelf.keepReported() },
   hear:text => atmosphere.hear(text), goTo:rereadHard, gone:book => BOOK_ID.test(book) && askBook(book), refocus() { if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); } });
 // Whether the translation of the sentence being typed is seen yet.
 const veil = createVeil({ t, mode:() => atmosphere.meaning(levelOf(lesson())), rich:text => richText(text, articleFormulas) });
@@ -253,7 +262,7 @@ function storeNotebook() { const saved = saveNotebook(storage, notebook); if (!s
 // ---- words met once more by their meaning: after a chapter, at the end of a text, and first of all in a review
 const knownWords = readKnown(storage), metNow = new Set(); let readSince = '', prepared = '';
 // How many words of a book are new to this reader, and the books between the first stories and a whole one.
-const bridge = createBridge({ get:$, t, storage, lessons, notebook:() => notebook, knownWords, path:() => shelf.path, open:id => openPublicBook(id), read:id => readFirst(id), changed() { if (finished) paintResult?.(); renderShelf(); renderMyShelf(); } });
+const bridge = createBridge({ get:$, t, storage, lessons, notebook:() => notebook, knownWords, path:() => publicShelf.shelf.path, open:id => openPublicBook(id), read:id => readFirst(id), changed() { if (finished) paintResult?.(); renderShelf(); renderMyShelf(); } });
 const putAway = () => new Set([...knownWords, ...(lesson()?.knownWords || []), ...notebook.filter(entry => entry.known).map(entry => entry.word)]);
 const meet = createMeet({
   t, hear:word => atmosphere.hear(word, .8), say:text => sayQuietly(text), has:word => notebook.some(entry => entry.word === word),
@@ -314,7 +323,7 @@ const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), noteboo
 atmosphere.dress(readCompanion(storage).worn); atmosphere.keep({ pet:purse.pet, room:purse.room }); tidied();
 // A visit opens in the world; pages open over it. A book being read opens from the shelf.
 const initialHash = globalThis.location?.hash.slice(1) || 'world';
-const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : /^home-[a-z0-9]{8}$/.test(initialHash) || tableOf(initialHash) ? 'world' : initialHash;
+const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : /^(home-[a-z0-9]{8}|meet-[a-z]+)$/.test(initialHash) || tableOf(initialHash) ? 'world' : initialHash;
 let currentView = initialView;
 function keepShop() {
   if ($('view-public')?.dataset) $('view-public').dataset.shop = String(shop);
@@ -968,7 +977,10 @@ function paintArticle() {
   const translated = sentenceTranslations?.[piece.index], done = sentenceDone(piece); atmosphere.level(levelOf(lesson()));
   // The sentences on either side are there to be read, so the text is a page of a book and not one line at a time.
   const near = (from, to) => { const list = []; for (let i = Math.max(0, from); i <= Math.min(to, articleSentences.length - 1); i++) list.push(sentenceHtml(i, piece.index)); return list.join(''); }, whole = atmosphere.around(), parting = !piece.index && veil.parting(), before = !whole ? '' : parting ? `<span class="s done-sentence">${richText(parting.text, articleFormulas)}</span>` : near(piece.index - 2, piece.index - 1), past = veil.past(parting ? parting.translation : sentenceTranslations?.[piece.index - 1], piece.index - 1, !whole), after = whole ? near(piece.index + 1, piece.index + 3) : '';
+  // The meaning of the word being typed stands under its sentence, above the text still to come.
+  const meaning = $('article-word-translation');
   $('article-text').innerHTML = `${before && `<p class="beside before" lang="en">${before}</p>`}${past}<section class="para current"><p class="en">${sentenceHtml(piece.index, piece.index)}</p>${veil.now(translated, piece.index, done)}<button type="button" class="hear needs-voice" data-hear tabindex="-1" title="${escapeHtml(t('hear.key'))}" aria-label="${escapeHtml(t('hear.line'))}">${picture('hear')}</button></section>${after && `<p class="beside after" lang="en">${after}</p>`}`;
+  if (meaning) $('article-text').querySelector('.current .hear')?.before?.(meaning);
   if (atmosphere.aloud() && !finished && !paused && currentView === 'practice' && heardLine !== piece.text) hearLine(piece);
   paintFigure(piece.start + piece.text.length);
   const all = $('article-translation'), none = Boolean(sentenceTranslations?.some(Boolean)) || !all.textContent, veiled = !none && Boolean(lesson().translations?.[language.value]) && !veil.whole();
@@ -1582,7 +1594,7 @@ function renderHistory() {
   const board = $('board'); if (!board) return;
   const locale = dateLocale[language.value], record = readActivity(storage), items = readHistory(storage), companion = readCompanion(storage);
   const history = items.map(item => `<li><i aria-hidden="true"></i><div><b>${escapeHtml(item.title)}</b><small>${escapeHtml([new Date(item.date).toLocaleDateString(locale), t(item.mode === 'word' ? 'mode.word' : 'mode.article'), formatTime(Number(item.elapsed) || 0)].join(' · '))}</small></div><span class="log-score">${Number(item.wpm) || 0}<small> WPM</small></span><span class="log-score">${item.mode === 'article' ? `${Number(item.accuracy) || 0}%` : escapeHtml(t('history.errors', { n:Number(item.errors) || 0 }))}</span></li>`).join('');
-  board.innerHTML = boardHtml({ t, number:value => value.toLocaleString(locale), name:readerName(), chars:companion.chars, bestStreak:longestStreak(record), summary:activitySummary(record), goal:companion.goal,
+  board.innerHTML = boardHtml({ t, number:value => value.toLocaleString(locale), name:readerName(), xp:Math.max(purse.xp, companion.chars), chars:companion.chars, bestStreak:longestStreak(record), summary:activitySummary(record), goal:companion.goal,
     known:notebook.filter(entry => entry.recalled).length, words:notebook.length, quests:questsHtml(), signatures:signaturesHtml({ signed:readSigned(storage), face:faceHtml, t, index:Math.max(0, ['zh', 'ja', 'ko'].indexOf(language.value)) }), history, day:activityTip, minutes:activityMinutes });
 }
 const activityMinutes = ms => ms > 0 && ms < 60000 ? '<1' : String(Math.round(ms / 60000));
@@ -1741,8 +1753,8 @@ function nextBook() {
   const reading = readReading(storage), left = readLeft(storage), open = book => { const own = lessons.find(item => item.publicId === book.id); return own ? nextUnread(own, reading[own.id]) : !left[book.id]; };
   // First the short books that lead on to it, as far as this reader has not passed them.
   // After those, the one with the fewest new words: not the most liked, which may be the hardest of all.
-  const step = bridge.next(); if (step) return wholeBook = shelf.books.find(book => book.id === step.id) || step;
-  return wholeBook = shelf.books.find(book => book.title === 'The Wonderful Wizard of Oz' && open(book)) || bridge.easiest(shelf.books.filter(book => !bridge.has(book.id) && open(book))) || (wholeBook && open(wholeBook) ? wholeBook : shelf.books.find(open)) || null;
+  const step = bridge.next(); if (step) return wholeBook = publicShelf.shelf.books.find(book => book.id === step.id) || step;
+  return wholeBook = publicShelf.shelf.books.find(book => book.title === 'The Wonderful Wizard of Oz' && open(book)) || bridge.easiest(publicShelf.shelf.books.filter(book => !bridge.has(book.id) && open(book))) || (wholeBook && open(wholeBook) ? wholeBook : publicShelf.shelf.books.find(open)) || null;
 }
 // Where the chair leads a reader with no book open: a story, then a whole book, and without either the first story again.
 const nextTale = () => firstStory() || nextBook() || lessons.find(item => item.id === STORIES[0]);
@@ -1761,7 +1773,7 @@ function readOn() {
 // The first book is put on the shelf and opened at its first line at once.
 async function onShelf(id) {
   const there = () => lessons.findIndex(item => item.publicId === id);
-  if (there() < 0) { await openPublicBook(id); if (openBookId !== id || currentView !== 'public') return -1; $('add-public-book')?.click(); }
+  if (there() < 0) { await openPublicBook(id); if (publicShelf.openBookId !== id || currentView !== 'public') return -1; $('add-public-book')?.click(); }
   return there();
 }
 async function readFirst(id) {
@@ -2335,20 +2347,21 @@ $('arxiv-form').addEventListener('submit', async event => {
   } catch (error) { message.textContent = error instanceof SyntaxError ? t('import.needServer') : t('import.arxivFail', { error:localError(error.message, 'import.urlBad') }); }
   finally { button.disabled = false; }
 });
-// The community bookshelf: shared books with covers, likes, readers, completion rates, rankings and comments.
-const commentTracker = createCommentTracker(storage);
-let shelf = cleanShelf(), shelfCategory = '', shelfPage = 1, shelfTotal = 0, shelfCategories = [], openBookId = null, shelfSearchTimer;
-let detailVersion = 0, communityRun = 0, likePending = false;
-const detailIsCurrent = (id, version) => currentView === 'public' && openBookId === id && detailVersion === version;
-const coverVersions = {};
+// The library's shelf, its books and what is said of them are in public-shelf.mjs. What is being typed stays here.
+const live = {
+  get currentView() { return currentView; }, set currentView(value) { currentView = value; },
+  get restoringBackup() { return restoringBackup; },
+  get publicRun() { return publicRun; }, set publicRun(value) { publicRun = value; }, set bookRun(value) { bookRun = value; },
+  get started() { return started; },
+  get paused() { return paused; },
+  get finished() { return finished; },
+  get postingCommentCount() { return postingCommentCount; }, set postingCommentCount(value) { postingCommentCount = value; },
+};
+const publicShelf = createPublicShelf({ $, t, storage, visitor, commentKey, language, BOOK_ID, app:live, ask, sure, localError, localText, announce, showView, trail, bridge, adrift, readerName, saveReaderName, readOwnerKeys, forgetOwnerKey, deletePublicBook, reportStorageError:() => reportStorageError(), renderMyShelf, reward, practicePublicBook, linkShared, bookGone, askBook, noteCovers });
+const { openPublicBook, showShelf, loadPublicBooks, renderShelf, coverHtml, flushPublicAttempts, uploadCover, categoryName, levelName, postCommunity, shareLink, openQuote } = publicShelf;
 const startedPublic = new Set();
 function readerName() { try { return (storage?.getItem('lingtype-reader-name') || '').slice(0, 40); } catch { return ''; } }
 function saveReaderName(name) { try { storage?.setItem('lingtype-reader-name', name.slice(0, 40)); } catch { /* the name is used for this visit only */ } }
-// Imports file their lessons under short codes; shelves show them by name.
-function categoryName(category) { const key = `public.cat.${category}`, name = t(key); return name === key ? localText(category) : name; }
-function postCommunity(id, action, body, signal) {
-  return Promise.resolve().then(() => fetch(`/api/workbooks/${id}/community/${action}`, {method:'POST', headers:{'Content-Type':'application/json', ...(action === 'comments' ? {'X-Comment-Key':commentKey} : {})}, body:JSON.stringify(body), ...(signal ? {signal} : {})}));
-}
 function notePublicStart() {
   const id = publicIdOf(lesson());
   if (!id || startedPublic.has(id)) return;
@@ -2371,42 +2384,6 @@ function notePublicStart() {
   startedPublic.add(id);
   flushPublicAttempts();
 }
-function publicQueueFlusher(pending, drain, action, onSuccess = () => {}) {
-  let sending = false, retryTimer;
-  return async function flush() {
-    if (sending || restoringBackup) return;
-    clearTimeout(retryTimer); sending = true;
-    let failed = false;
-    try {
-      const result = await drain(storage, async (bookId, payload) => {
-        const version = detailVersion;
-        const response = await withPublicAttemptTimeout(signal => postCommunity(bookId, action, payload, signal));
-        if (response.ok && !restoringBackup) onSuccess(bookId, version);
-        if ([400, 404, 410].includes(response.status)) void askBook(bookId);
-        return response;
-      }, () => restoringBackup);
-      failed = result.retry;
-      if (result.discarded || result.capacity) {
-        const notice = $('workspace-notice');
-        if (notice) { notice.textContent = t(result.discarded ? 'notice.publicAttemptRejected' : 'notice.publicAttemptCapacity'); notice.hidden = false; }
-      }
-    } finally {
-      sending = false;
-      if (pending(storage).length && !restoringBackup) {
-        if (failed) { retryTimer = setTimeout(flush, 60000); retryTimer?.unref?.(); }
-        else queueMicrotask(flush);
-      }
-    }
-  };
-}
-// A stalled start must not delay a completion, and vice versa.
-const flushPublicStarts = publicQueueFlusher(pendingPublicStarts, drainPublicStarts, 'start');
-const flushPublicResults = publicQueueFlusher(pendingPublicAttempts, drainPublicAttempts, 'attempts');
-const flushPublicReads = publicQueueFlusher(pendingPublicReads, drainPublicReads, 'read', (id, version) => { if (detailIsCurrent(id, version)) loadCommunity(id); });
-function flushPublicAttempts() { flushPublicStarts(); flushPublicResults(); flushPublicReads(); }
-globalThis.addEventListener?.('online', flushPublicAttempts);
-queueMicrotask(flushPublicAttempts);
-
 // A whole book is complete only after every full section has been typed.
 function notePublicFinish(record) {
   const item = lesson(), id = publicIdOf(item);
@@ -2423,185 +2400,6 @@ function notePublicFinish(record) {
     return;
   }
   flushPublicAttempts();
-}
-function showShelf(on) {
-  if ($('public-detail')) $('public-detail').hidden = on;
-  if ($('public-shelf')) $('public-shelf').hidden = !on; else if ($('public-books')) $('public-books').hidden = !on;
-  if (on) { openBookId = null; detailBook = null; detailVersion++; communityRun++; likePending = false; }
-}
-const levelName = book => levelOf(book) ? t(`level.${levelOf(book)}`) : '';
-function coverHtml(book, size = '') {
-  const [ink, paper] = coverColors(book.id), version = coverVersions[book.id] ? `?v=${coverVersions[book.id]}` : '';
-  return `<div class="cover${size}" style="--ink:${ink};--paper:${paper};--fit:${Math.min(1, 11 / Math.max(...book.title.split(/[\s-]+/).map(word => word.length))).toFixed(2)}"><span class="cover-tag">${escapeHtml(categoryName(book.category) || t('book.languageShort'))}</span>${levelOf(book.of || book) ? `<span class="cover-level">${escapeHtml([t(`level.${levelOf(book.of || book)}`), bridge.short(book.of || book)].filter(Boolean).join(' · '))}</span>` : ''}${book.title.length > 45 ? '' : coverPicture(book.id, book.title)}<span class="cover-title" lang="en">${escapeHtml(book.title)}</span>${book.hasCover ? `<img src="/api/workbooks/${book.id}/cover${version}" alt="" loading="lazy">` : ''}</div>`;
-}
-const rateText = book => book.completionRate === null ? t('public.rateNone') : t('public.rate', { n:book.completionRate });
-function renderShelf() {
-  const list = $('public-books'), message = $('public-message'); if (!list || !message) return;
-  const books = shelf.books;
-  const ownerKeys = readOwnerKeys();
-  message.textContent = books.length ? '' : ($('public-search')?.value.trim() || shelfCategory ? t('public.noMatch') : t('public.empty'));
-  list.innerHTML = books.map(book => `<li class="shelf-book"><button class="cover-button" type="button" data-book-id="${book.id}" tabindex="-1" aria-hidden="true">${coverHtml(book)}</button><h3><button class="book" type="button" data-book-id="${book.id}">${escapeHtml(book.title)}</button></h3><p class="book-meta">${escapeHtml([levelName(book), bridge.text(book), categoryName(book.category), book.authors.slice(0, 3).join(', ') + (book.authors.length > 3 ? ', …' : ''), book.words ? t('public.minutes', { n:typingMinutes(book.words) }) : ''].filter(Boolean).join(' · '))}</p><p class="book-stats"><span aria-label="${escapeHtml(t('public.likesAria', { n:book.likes }))}">♥ ${book.likes}</span><span>${escapeHtml(t('public.reads', { n:book.reads }))}</span><span>${escapeHtml(rateText(book))}</span>${book.readingNow ? `<span class="now-reading">${escapeHtml(t('public.readingNow', { n:book.readingNow }))}</span>` : ''}</p>${ownerKeys[book.id] ? `<button class="btn-quiet" type="button" data-remove-book="${book.id}">${escapeHtml(t('public.remove'))}</button>` : ''}</li>`).join('');
-  bridge.paint(shelfPage === 1 && !shelfCategory && !$('public-search')?.value.trim());
-  const pages = Math.max(1, Math.ceil(shelfTotal / 24));
-  if ($('public-pagination')) $('public-pagination').hidden = pages <= 1;
-  if ($('public-page')) $('public-page').textContent = t('public.page', { page:shelfPage, pages });
-  if ($('public-prev')) $('public-prev').disabled = shelfPage <= 1;
-  if ($('public-next')) $('public-next').disabled = shelfPage >= pages;
-  if (['world', 'shelf'].includes(currentView)) renderMyShelf();
-}
-function renderFilters() {
-  const box = $('public-filters'); if (!box) return;
-  const all = shelfCategories;
-  if (!all.includes(shelfCategory)) shelfCategory = '';
-  // Even a single named category can be useful when other books are uncategorized.
-  box.hidden = all.length === 0;
-  box.innerHTML = ['', ...all].map(category => `<button type="button" class="filter" data-category="${escapeHtml(category)}" aria-pressed="${category === shelfCategory}">${escapeHtml(category ? categoryName(category) : t('public.all'))}</button>`).join('');
-}
-function rankingHtml(rows, withTitle) {
-  return rows.map((row, index) => `<li><strong>${String(index + 1).padStart(2, '0')}</strong><div><b>${escapeHtml(localText(row.author))}</b>${withTitle ? `<button class="link" type="button" data-book-id="${row.bookId}">${escapeHtml(row.title)}</button>` : `<span>${escapeHtml(t('public.accuracy', { n:Math.round(row.accuracy) }))}</span>`}</div><span class="wpm">${Math.round(row.wpm)} WPM</span></li>`).join('');
-}
-const when = date => { const value = new Date(date); return Number.isNaN(value.getTime()) ? '' : value.toLocaleDateString(dateLocale[language.value]); };
-const quoted = comment => comment.quote ? `<blockquote class="quoted" lang="en">${escapeHtml(comment.quote)}</blockquote>` : '';
-const said = comment => comment.text ? `<p class="quote">${escapeHtml(comment.text)}</p>` : '';
-function renderRail() {
-  const { week, activity } = shelf;
-  if ($('public-week-text')) $('public-week-text').textContent = week.readers || week.finished || week.comments ? t('week.text', week) : t('week.empty');
-  if ($('public-activity')) $('public-activity').innerHTML = activity.length ? activity.map(event => `<li><p>${event.kind === 'finished' ? '' : ''}<b>${escapeHtml(event.kind === 'finished' ? t('feed.finished', { author:localText(event.author) }) : t('feed.shared'))}</b> <button class="link" type="button" data-book-id="${event.bookId}">${escapeHtml(event.title)}</button></p><small>${escapeHtml(when(event.createdAt))}</small></li>`).join('') : `<li class="rail-empty">${escapeHtml(t('feed.empty'))}</li>`;
-  if ($('public-ranking')) $('public-ranking').innerHTML = shelf.ranking.length ? rankingHtml(shelf.ranking, true) : `<li class="rail-empty">${escapeHtml(t('public.rankingEmpty'))}</li>`;
-  if ($('public-comments')) $('public-comments').innerHTML = shelf.comments.length ? shelf.comments.map(comment => `<li><p><b>${escapeHtml(localText(comment.author))}</b> · <button class="link" type="button" data-book-id="${comment.bookId}">${escapeHtml(comment.title)}</button></p>${quoted(comment)}${said(comment)}<small>${escapeHtml(when(comment.createdAt))}</small></li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.recentEmpty'))}</li>`;
-}
-// A notice, such as a link to a book that is gone, stays over the books.
-async function loadPublicBooks(notice = '') {
-  const list = $('public-books'), message = $('public-message'); if (!list || !message) return;
-  clearTimeout(shelfSearchTimer);
-  const run = ++publicRun;
-  message.textContent = notice || t('public.loading'); list.innerHTML = '';
-  try {
-    const params = new URLSearchParams({ query:$('public-search')?.value || '', category:shelfCategory, sort:$('public-sort')?.value || 'likes', page:String(shelfPage), visitor });
-    const {response, data} = await withPublicAttemptTimeout(async signal => {
-      const response = await fetch(`/api/workbooks?${params}`, {signal});
-      return {response, data:await response.json()};
-    });
-    if (run !== publicRun) return;
-    if (!response.ok || !Array.isArray(data.books)) throw new Error(data.error || '');
-    shelfTotal = Number.isSafeInteger(data.total) && data.total >= 0 ? data.total : data.books.length;
-    const last = Math.max(1, Math.ceil(shelfTotal / 24));
-    if (shelfPage > last) { shelfPage = last; return loadPublicBooks(notice); }
-    shelfCategories = Array.isArray(data.categories) ? data.categories.filter(value => typeof value === 'string' && value.length <= 40) : [];
-    // A selected category can disappear while another reader removes its last
-    // book. Re-query the unfiltered shelf instead of presenting its old empty
-    // results as though they belonged to the reset filter.
-    if (shelfCategory && !shelfCategories.includes(shelfCategory)) {
-      shelfCategory = ''; shelfPage = 1; return loadPublicBooks(notice);
-    }
-    shelf = cleanShelf(data);
-    noteCovers(shelf.books);
-    renderFilters(); renderShelf(); renderRail(); if (notice) message.textContent = notice;
-  } catch (error) { if (run === publicRun) message.textContent = notice || (error.message === 'Community request timed out' ? t('public.loadFail') : localError(error.message, 'public.loadFail')); }
-}
-function statsText(book) {
-  return [`♥ ${book.likes}`, t('public.reads', { n:book.reads }), ...(book.practiceCount ? [t('public.practices', { n:book.practiceCount })] : []), ...(book.readingNow ? [t('public.readingNow', { n:book.readingNow })] : [])].join(' · ');
-}
-async function openPublicBook(id) {
-  const detail = $('public-detail'), message = $('public-message');
-  if (!detail || !message || !BOOK_ID.test(id)) return;
-  const opener = document.activeElement?.matches?.('[data-book-id]') ? document.activeElement : null;
-  clearTimeout(shelfSearchTimer);
-  if (started !== null && !paused && !finished) $('pause')?.click();
-  const run = bookRun = ++publicRun;
-  showView('public'); currentView = 'public'; trail.to(`book-${id}`); showShelf(true); message.textContent = t('public.loading');
-  try {
-    const {response, data} = await withPublicAttemptTimeout(async signal => {
-      const response = await fetch(`/api/workbooks/${id}`, {signal});
-      return {response, data:await response.json()};
-    });
-    if (run !== publicRun) return;
-    if (!response.ok) throw Object.assign(new Error(data.error || t('public.notFound')), { gone:response.status === 404 });
-    const item = readWorkbook(JSON.stringify(data));
-    const book = shelf.books.find(entry => entry.id === id) || cleanShelf({ books:[{ id, title:item.title, category:typeof data.lesson?.category === 'string' ? data.lesson.category : '', authors:item.authors || [] }] }).books[0];
-    const owner = readOwnerKeys()[id];
-    // Shared before the two were kept as one, or without hearing back from the library.
-    if (owner && !lessons.some(entry => entry.publicId === id)) linkShared(lessons.find(entry => entry.custom && !entry.publicId && entry.text === item.text), id);
-    const excerpt = item.text.length > 3000 ? `${item.text.slice(0, 3000)}…` : item.text;
-    detail.innerHTML = `<button id="public-back" class="btn-quiet back" type="button">${escapeHtml(t('public.back'))}</button><div class="detail-top"><div id="public-cover-box" class="detail-cover">${coverHtml(book, ' large')}</div><div class="detail-info"><p class="eyebrow">${escapeHtml([t('book.language'), categoryName(book.category), levelName(item), bridge.text(item), item.edited ? t('lessonEdit.edited') : ''].filter(Boolean).join(' · '))}</p><h2>${escapeHtml(item.title)}</h2>${(item.source || item.authors?.length || item.license || item.sourceUrl) ? `<p class="book-meta">${escapeHtml([localText(item.source), item.authors?.join(', '), localText(item.license)].filter(Boolean).join(' · '))}${item.sourceUrl ? `${item.source || item.authors?.length || item.license ? ' · ' : ''}<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('source.link'))}</a>` : ''}</p>` : ''}<p id="public-stats" class="detail-stats">${escapeHtml(statsText(book))}</p><p class="public-detail-text">${escapeHtml(excerpt)}</p><div class="public-detail-actions"><button id="add-public-book" class="btn primary" type="button">${escapeHtml(t(lessons.some(entry => entry.publicId === id) ? 'public.open' : 'public.add'))}</button><button id="public-like" class="btn like" type="button" aria-pressed="false" disabled>♡ ${book.likes}</button><button id="public-link" class="btn" type="button">${escapeHtml(t('share.friend'))}</button>${owner ? `<button class="btn" id="public-cover-button" type="button">${escapeHtml(t('public.cover'))}</button><input id="public-cover-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="btn-quiet" id="public-remove" type="button">${escapeHtml(t('public.remove'))}</button>` : `<button class="btn-quiet" id="public-report" type="button"${reportedBooks.has(id) ? ' disabled' : ''}>${escapeHtml(t('public.bookReport'))}</button>`}<span id="public-detail-message" class="message" role="status"></span></div></div></div><div class="detail-columns"><section><h3>${escapeHtml(t('public.bookRanking'))}</h3><ol id="public-book-ranking" class="rank-list"></ol></section><section><h3>${escapeHtml(t('public.comments'))}</h3><form id="public-comment-form" class="comment-form"><input id="public-name" maxlength="40" autocomplete="nickname" aria-label="${escapeHtml(t('public.name'))}" placeholder="${escapeHtml(t('public.namePlaceholder'))}"><textarea id="public-comment" maxlength="1000" rows="3" required aria-label="${escapeHtml(t('public.comment'))}" placeholder="${escapeHtml(t('public.comment'))}"></textarea><div class="form-foot"><button class="btn" type="submit">${escapeHtml(t('public.post'))}</button></div></form><div id="public-pending-comments"></div><ul id="public-comment-list" class="comment-list"></ul></section></div>`;
-    showShelf(false); bookRun = -1; openBookId = id; detailBook = book; communityInfo = null; message.textContent = '';
-    if (opener && (document.activeElement === opener || document.activeElement === document.body)) $('public-back')?.focus();
-    if ($('public-name')) $('public-name').value = readerName();
-    $('add-public-book').addEventListener('click', () => practicePublicBook(id, item));
-    $('public-back').addEventListener('click', () => {
-      const back = $('public-back');
-      showShelf(true); trail.to('public');
-      loadPublicBooks().then(() => {
-        if (document.activeElement === back || document.activeElement === document.body) {
-          (document.querySelector?.(`#public-books .book[data-book-id="${id}"]`) || $('public-search'))?.focus();
-        }
-      });
-    });
-    $('public-like')?.addEventListener('click', () => communityInfo ? toggleLike(id) : loadCommunity(id));
-    $('public-link')?.addEventListener('click', () => shareLink(id, item.title, $('public-detail-message')));
-    $('public-report')?.addEventListener('click', () => reportBook(id));
-    $('public-remove')?.addEventListener('click', async event => {
-      const button = event.target; button.disabled = true;
-      const version = detailVersion, gone = await takeDown(id, $('public-detail-message')); button.disabled = false; if (!gone && adrift()) button.focus();
-      if (!gone || !detailIsCurrent(id, version)) return;
-      showShelf(true); trail.to('public'); await loadPublicBooks(); $('public-message').textContent = t('public.removed'); $('public-search')?.focus();
-    });
-    $('public-cover-button')?.addEventListener('click', () => $('public-cover-file')?.click());
-    $('public-cover-file')?.addEventListener('change', event => changeCover(id, event.target.files?.[0]));
-    $('public-comment-form')?.addEventListener('submit', event => { event.preventDefault(); postComment(id); });
-    $('public-pending-comments')?.addEventListener('click', function act(event) {
-      const forgetId = event.target.dataset?.forgetComment;
-      if (forgetId) {
-        if (!commentTracker.pending(id).some(entry => entry.id === forgetId) || !sure(t('public.forgetCommentConfirm'), () => act(event))) return;
-        commentTracker.confirm(id, forgetId);
-        renderPendingComments(id);
-        if ($('public-detail-message')) $('public-detail-message').textContent = commentTracker.isPersistent() ? t('public.commentForgotten') : t('public.commentConfirmStorageFail');
-        return;
-      }
-      const pendingId = event.target.dataset?.pendingComment;
-      const draft = commentTracker.pending(id).find(entry => entry.id === pendingId);
-      const field = $('public-comment'), name = $('public-name');
-      if (draft?.quote) { openQuote(id, draft); return; }
-      if (!draft || !field || !name) return;
-      if (field.value.trim() && (field.value.trim() !== draft.text || name.value.trim() !== draft.author) && !sure(t('public.restoreDraftConfirm'), () => act(event))) return;
-      field.value = draft.text; name.value = draft.author; field.focus();
-      if ($('public-detail-message')) $('public-detail-message').textContent = t('public.pendingReady');
-    });
-    $('public-comment-list')?.addEventListener('click', event => { const comment = event.target.dataset?.removeComment; if (comment) removeComment(id, comment); const reported = event.target.dataset?.reportComment; if (reported) reportComment(id, reported); });
-    renderPendingComments(id);
-    // Load the detail independently: a stalled read counter must not prevent
-    // likes and comments from becoming usable. Refresh only the same view
-    // after the counter succeeds; an old response must not supersede a newer
-    // book's community request (including reopening the same book).
-    loadCommunity(id);
-    if (queuePublicRead(storage, id, visitor)) flushPublicReads();
-    else {
-      reportStorageError();
-      const version = detailVersion;
-      withPublicAttemptTimeout(signal => postCommunity(id, 'read', { visitor }, signal)).then(response => {
-        if (response.ok && detailIsCurrent(id, version)) loadCommunity(id);
-      }).catch(() => {});
-    }
-  } catch (error) {
-    if (run !== publicRun) return;
-    bookRun = -1; trail.soon();
-    message.textContent = error.message === 'Community request timed out' ? t('public.loadFail') : localError(error.message, 'public.notFound');
-    if (error.gone) { bookGone(id); trail.to('public'); }
-    // Books already shown stay when the library cannot be reached; a book that is gone leaves them.
-    if (error.gone || !shelf.books.length) await loadPublicBooks(message.textContent);
-  }
-}
-// The address of a shared book. The server answers it with the book's name, which chat apps show, and opens the book.
-async function shareLink(id, title, message) {
-  const { origin, hostname } = globalThis.location, url = `${origin}/book/${id}`;
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
-  // Phones have their own share sheet; elsewhere a copied link is quicker.
-  if (!local && globalThis.navigator?.share && globalThis.matchMedia?.('(pointer: coarse)').matches) {
-    try { await globalThis.navigator.share({ title, url }); return; } catch (error) { if (error.name === 'AbortError') return; }
-  }
-  let key = 'share.copied';
-  try { await globalThis.navigator.clipboard.writeText(url); } catch { key = 'share.copyFail'; }
-  if (message) message.textContent = [t(key, { url }), local ? t('share.local') : ''].filter(Boolean).join(' ');
 }
 $('book-link')?.addEventListener('click', () => { const item = bookOnPage(); shareLink(item.publicId, item.title, $('book-link-message')); });
 // While a shared book is being typed, its other readers are told, and counted.
@@ -2625,7 +2423,7 @@ function practicePublicBook(id, item) {
   const index = lessons.findIndex(entry => entry.publicId === id);
   if (index < 0) {
     item.id = newId(); item.publicId = id;
-    const known = shelf.books.find(book => book.id === id) || (communityInfo && detailBook); if (known) item.hasCover = known.hasCover;
+    const known = publicShelf.shelf.books.find(book => book.id === id) || publicShelf.opened; if (known) item.hasCover = known.hasCover;
     if (!saveCustom(item, 'public-detail-message') && $('public-detail-message') && !$('public-detail-message').textContent) $('public-detail-message').textContent = t('public.cancelled');
     return;
   }
@@ -2636,280 +2434,10 @@ function practicePublicBook(id, item) {
   lessonPreview?.open(index, false); showView('practice'); currentView = 'practice'; if (adrift()) $('book-open')?.focus({ preventScroll:true });
   trail.to('practice');
 }
-let communityInfo = null, detailBook = null;
-function renderPendingComments(id) {
-  const list = $('public-pending-comments'); if (!list) return;
-  const drafts = commentTracker.pending(id);
-  list.innerHTML = drafts.length ? `<p>${escapeHtml(t('public.pendingComments'))}</p><ul>${drafts.map(draft => `<li><button type="button" class="btn-quiet" data-pending-comment="${draft.id}">${escapeHtml(draft.text || draft.quote)}</button> <button type="button" class="btn-quiet" data-forget-comment="${draft.id}" aria-label="${escapeHtml(t('public.forgetCommentAria', { text:(draft.text || draft.quote).slice(0, 80) }))}">${escapeHtml(t('public.forgetComment'))}</button></li>`).join('')}</ul>` : '';
-}
-async function loadCommunity(id) {
-  const version = detailVersion;
-  if (!detailIsCurrent(id, version)) return;
-  const run = ++communityRun;
-  if (!communityInfo && $('public-like')) $('public-like').disabled = true;
-  try {
-    const { response, data } = await withPublicAttemptTimeout(async signal => {
-      const response = await fetch(`/api/workbooks/${id}/community?visitor=${visitor}`, {headers:{'X-Comment-Key':commentKey}, signal});
-      return {response, data:await response.json()};
-    });
-    if (response.status === 404) bookGone(id);
-    if (!detailIsCurrent(id, version) || run !== communityRun) return;
-    if (!response.ok) throw new Error(data.error || '');
-    communityInfo = data; paintCommunity(id);
-    if ($('public-detail-message')?.textContent === t('public.statsFail')) $('public-detail-message').textContent = '';
-  } catch {
-    if (detailIsCurrent(id, version) && run === communityRun) {
-      if ($('public-detail-message')) $('public-detail-message').textContent = t('public.statsFail');
-      const like = $('public-like');
-      if (!communityInfo && like) { like.disabled = false; like.textContent = t('public.retryStats'); like.setAttribute('aria-label', t('public.retryStats')); }
-    }
-  }
-}
-// Reported: out of sight here at once and from then on, and with the operator to judge. The latest are remembered in this browser;
-// they are no part of a backup, which holds what the reader has made.
-const REPORTED = 'lingtype-reported', reportedComments = new Set((() => { try { const ids = JSON.parse(storage?.getItem(REPORTED)); return Array.isArray(ids) ? ids.filter(id => BOOK_ID.test(id)).slice(-300) : []; } catch { return []; } })());
-function keepReported() { try { storage?.setItem(REPORTED, JSON.stringify([...reportedComments].slice(-300))); } catch { /* it stays away as long as the page */ } }
-async function reportComment(id, commentId) {
-  reportedComments.add(commentId); paintCommunity(id);
-  try { const response = await postCommunity(id, 'report', { visitor, commentId }); if (!response.ok) throw new Error(); keepReported(); $('public-detail-message').textContent = t('public.commentReported'); }
-  catch { reportedComments.delete(commentId); paintCommunity(id); $('public-detail-message').textContent = t('person.reportFail'); }
-}
-function paintCommunity(id) {
-  const info = communityInfo; if (!info) return;
-  const book = cleanShelf({ books:[{ id, title:'', ...info, comments:Array.isArray(info.comments) ? info.comments.length : 0 }] }).books[0];
-  const revealCover = book.hasCover && detailBook && !detailBook.hasCover;
-  const known = shelf.books.find(entry => entry.id === id); if (known) Object.assign(known, { ...book, title:known.title, category:known.category, summary:known.summary, words:known.words, authors:known.authors, hasCover:known.hasCover || book.hasCover });
-  noteCovers([book]);
-  // A direct share link may not be represented in the current shelf page.
-  // Its cover is discovered by the community response after detail renders.
-  if (revealCover) {
-    detailBook.hasCover = true;
-    if ($('public-cover-box')) $('public-cover-box').innerHTML = coverHtml(detailBook, ' large');
-  }
-  if ($('public-stats')) $('public-stats').textContent = statsText(book);
-  const like = $('public-like');
-  if (like) { like.disabled = likePending; like.setAttribute('aria-pressed', String(info.liked === true)); like.textContent = `${info.liked ? '♥' : '♡'} ${book.likes}`; like.setAttribute('aria-label', t('public.likesAria', { n:book.likes })); }
-  const ranking = (Array.isArray(info.ranking) ? info.ranking : []).filter(row => row && typeof row.author === 'string' && Number.isFinite(row.wpm) && Number.isFinite(row.accuracy));
-  if ($('public-book-ranking')) $('public-book-ranking').innerHTML = ranking.length ? rankingHtml(ranking, false) : `<li class="rail-empty">${escapeHtml(t('public.rankingEmpty'))}</li>`;
-  const owner = readOwnerKeys()[id];
-  const comments = (Array.isArray(info.comments) ? info.comments : []).filter(comment => comment && !reportedComments.has(comment.id) && BOOK_ID.test(comment.id) && typeof comment.author === 'string' && typeof comment.text === 'string');
-  if ($('public-comment-list')) $('public-comment-list').innerHTML = comments.length ? comments.map(comment => `<li><p><b>${escapeHtml(localText(comment.author))}</b> <small>${escapeHtml(when(comment.createdAt))}</small>${owner || comment.own === true ? ` <button class="btn-quiet" type="button" data-remove-comment="${comment.id}">${escapeHtml(t('public.deleteComment'))}</button>` : ` <button class="btn-quiet" type="button" data-report-comment="${comment.id}">${escapeHtml(t('person.report'))}</button>`}</p>${quoted(comment)}${said(comment)}</li>`).join('') : `<li class="rail-empty">${escapeHtml(t('public.commentsEmpty'))}</li>`;
-}
-async function toggleLike(id) {
-  const button = $('public-like'), version = detailVersion; if (!button || !communityInfo || likePending) return;
-  ++communityRun;
-  likePending = true;
-  button.disabled = true;
-  try {
-    const liked = !(communityInfo?.liked);
-    const { response, data } = await withPublicAttemptTimeout(async signal => {
-      const response = await postCommunity(id, 'like', { visitor, liked }, signal);
-      return { response, data:await response.json() };
-    });
-    if (!response.ok) throw new Error(data.error || '');
-    if (!detailIsCurrent(id, version)) return;
-    ++communityRun;
-    communityInfo = { ...communityInfo, liked, likes:data.likes }; paintCommunity(id);
-  } catch (error) { if (detailIsCurrent(id, version) && $('public-detail-message')) $('public-detail-message').textContent = localError(error.message, 'public.likeFail'); }
-  finally { if (detailIsCurrent(id, version)) { likePending = false; button.disabled = false; } }
-}
-async function postComment(id) {
-  const field = $('public-comment'), form = $('public-comment-form'), version = detailVersion, message = $('public-detail-message'), previousMessage = message?.textContent;
-  if (restoringBackup) { if ($('public-detail-message')) $('public-detail-message').textContent = t('backup.restoring'); return; }
-  const raw = field?.value || '', text = raw.trim(), name = $('public-name')?.value.trim() || '';
-  const button = form?.querySelector('[type=submit]');
-  if (!text || button?.disabled) return;
-  if (button) button.disabled = true;
-  try {
-    const sent = sendComment(id, { author:name, text });
-    renderPendingComments(id);
-    if (!commentTracker.isPersistent() && $('public-detail-message')) $('public-detail-message').textContent = t('public.commentStorageFail');
-    const outcome = await sent;
-    if (currentView === 'public' && openBookId === id) renderPendingComments(id);
-    if (!detailIsCurrent(id, version)) return;
-    if (outcome === 'removed') {
-      if ($('public-detail-message')) $('public-detail-message').textContent = [t('public.commentRemoved'), !commentTracker.isPersistent() ? t('public.commentConfirmStorageFail') : ''].filter(Boolean).join(' ');
-      return;
-    }
-    if (field.value === raw && ($('public-name')?.value.trim() || '') === name) field.value = '';
-    if (message) {
-      if (!commentTracker.isPersistent()) message.textContent = t('public.commentConfirmStorageFail');
-      else if (message.textContent === previousMessage) message.textContent = '';
-    }
-    loadCommunity(id);
-  } catch (error) {
-    if (detailIsCurrent(id, version) && $('public-detail-message')) $('public-detail-message').textContent = commentError(error);
-  }
-  finally { if (button) button.disabled = false; }
-}
-// Sends a comment, or a quoted sentence with or without one. Until the server
-// confirms it, the tracker keeps it so that sending again cannot post it twice.
-async function sendComment(id, { author, text, quote = '' }) {
-  postingCommentCount++;
-  try {
-    saveReaderName(author);
-    const commentId = commentTracker.begin(id, author, text, quote);
-    const { response, data } = await withPublicAttemptTimeout(async signal => {
-      const response = await postCommunity(id, 'comments', { author, text, commentId, ...(quote ? { quote } : {}) }, signal);
-      return { response, data:await response.json() };
-    });
-    if (response.status === 410) { commentTracker.confirm(id, commentId); return 'removed'; }
-    if (!response.ok) throw Object.assign(new Error(data.error || ''), {definitive:(response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)) || response.status === 507});
-    if (data.id !== commentId) throw new Error('Comment response was not confirmed');
-    commentTracker.confirm(id, commentId);
-    // A few words of one's own, once for each book.
-    if ([...text].length >= 10) reward('note', id);
-    return 'sent';
-  } finally { postingCommentCount--; }
-}
-const commentError = error => [error.definitive ? localError(error.message, 'public.postFail') : t('public.commentUnknown'), !commentTracker.isPersistent() ? t('public.commentStorageFail') : ''].filter(Boolean).join(' ');
-// The sentence being typed can be shared from the text; a quote not yet confirmed can be sent again from the book's page.
-let quoting = null, quoteSending = false;
-function openQuote(id, draft) {
-  const dialog = $('quote-dialog'); if (!dialog?.showModal) return;
-  // Closed by the browser's Back while it was being sent, it comes back as it was.
-  if (quoteSending || quoting?.unsent && quoting.id === id && quoting.quote === draft.quote) { quoting.unsent = false; dialog.showModal(); return; }
-  quoting = { id, quote:draft.quote };
-  $('quote-text').textContent = draft.quote; $('quote-thought').value = draft.text || ''; $('quote-name').value = draft.author ?? readerName(); $('quote-error').textContent = '';
-  dialog.showModal();
-}
 function shareQuote() {
   const item = lesson(), sentence = sentenceAt(articleSentences, input.length).text.trim();
   if (sentence && publicIdOf(item)) openQuote(item.publicId, { quote:plainText(sentence, item.formulas).slice(0, 500) });
 }
-// It stays open until the answer comes, so a late answer cannot touch another quote.
-$('quote-cancel')?.addEventListener('click', () => { if (!quoteSending) $('quote-dialog').close(); });
-$('quote-dialog')?.addEventListener('cancel', event => { if (quoteSending) event.preventDefault(); });
-$('quote-dialog')?.addEventListener('close', () => { if (currentView === 'practice' && !finished && !paused) $('typing')?.focus({ preventScroll:true }); });
-$('quote-form')?.addEventListener('submit', async event => {
-  event.preventDefault();
-  const buttons = [...event.target.querySelectorAll('button')], { id, quote } = quoting;
-  if (quoteSending) return;
-  if (restoringBackup) { $('quote-error').textContent = t('backup.restoring'); return; }
-  quoteSending = true; for (const button of buttons) button.disabled = true;
-  $('quote-error').textContent = t('quote.sending');
-  try {
-    const outcome = await sendComment(id, { author:$('quote-name').value.trim(), text:$('quote-thought').value.trim(), quote });
-    $('quote-dialog').close();
-    announce(t(outcome === 'removed' ? 'public.commentRemoved' : 'quote.sent'));
-    if (openBookId === id) { renderPendingComments(id); loadCommunity(id); }
-  } catch (error) { $('quote-error').textContent = commentError(error); if (!$('quote-dialog').open) { quoting.unsent = true; announce(commentError(error), 8000); } }
-  finally { quoteSending = false; for (const button of buttons) button.disabled = false; }
-});
-const deletingComments = new Set();
-async function removeComment(id, comment) {
-  const version = detailVersion;
-  if (!BOOK_ID.test(comment) || deletingComments.has(comment) || !await ask(t('public.deleteConfirm'), t('ask.delete')) || deletingComments.has(comment)) return;
-  deletingComments.add(comment);
-  try {
-    const {response, data} = await withPublicAttemptTimeout(async signal => {
-      const response = await fetch(`/api/workbooks/${id}/community/comments/${comment}`, { method:'DELETE', headers:{'X-Owner-Key':readOwnerKeys()[id] || '', 'X-Comment-Key':commentKey}, signal });
-      return {response, data:await response.json()};
-    });
-    if (!response.ok) throw Object.assign(new Error(data.error || ''), {definitive:response.status >= 400 && response.status < 500 && response.status !== 408});
-    if (detailIsCurrent(id, version)) loadCommunity(id);
-  } catch (error) {
-    if (detailIsCurrent(id, version)) {
-      if ($('public-detail-message')) $('public-detail-message').textContent = error.definitive ? localError(error.message, 'public.postFail') : t('public.commentDeleteUnknown');
-      if (!error.definitive) loadCommunity(id);
-    }
-  } finally { deletingComments.delete(comment); }
-}
-async function sendCover(id, file) {
-  if (!file) return;
-  if (file.size > 2_000_000) throw new Error(t('public.coverBig'));
-  let sent = false;
-  try {
-    await withPublicAttemptTimeout(async (signal, expired) => {
-      for (let retry = 0; retry < 3; retry++) {
-        if (expired()) throw new Error('Cover upload timed out');
-        const revisionResponse = await fetch(`/api/workbooks/${id}/cover-revision`, { signal });
-        const revision = await revisionResponse.json();
-        if (expired()) throw new Error('Cover upload timed out');
-        if (!revisionResponse.ok || !Number.isSafeInteger(revision.revision) || revision.revision < 0) throw Object.assign(new Error(revision.error || ''), { definitive:true });
-        sent = true;
-        const response = await fetch(`/api/workbooks/${id}/cover`, { method:'POST', headers:{'Content-Type':file.type || 'application/octet-stream', 'X-Owner-Key':readOwnerKeys()[id] || '', 'X-Cover-Revision':String(revision.revision)}, body:file, signal });
-        const data = await response.json();
-        if (expired()) throw new Error('Cover upload timed out');
-        if (response.status === 409) { sent = false; continue; }
-        if (!response.ok) throw Object.assign(new Error(data.error || ''), { definitive:response.status >= 400 && response.status < 500 && response.status !== 408 });
-        return;
-      }
-      throw Object.assign(new Error(t('public.coverFail')), { definitive:true });
-    });
-  } catch (error) {
-    if (sent && !error.definitive) error.coverUnknown = true;
-    throw error;
-  }
-  coverVersions[id] = Math.max(Date.now(), (coverVersions[id] || 0) + 1);
-  noteCovers([{ id, hasCover:true }]);
-}
-const uploadCover = createCoverUploadQueue(sendCover);
-async function changeCover(id, file) {
-  if (!file) return;
-  const message = $('public-detail-message'), version = detailVersion;
-  try {
-    await uploadCover(id, file);
-    const book = shelf.books.find(entry => entry.id === id); if (book) book.hasCover = true;
-    if (!detailIsCurrent(id, version)) return;
-    const current = detailBook || book;
-    if (current) current.hasCover = true;
-    if ($('public-cover-box') && current) $('public-cover-box').innerHTML = coverHtml(current, ' large');
-    if (message) message.textContent = t('public.coverSaved');
-  } catch (error) { if (detailIsCurrent(id, version) && message) message.textContent = error.coverUnknown ? t('public.coverUnknown') : localError(error.message, 'public.coverFail'); }
-}
-// The answer is whether the book is gone; a no, or a failure told in `message`, leaves it as it is.
-async function takeDown(id, message) {
-  if (!await ask(t('public.removeConfirm'), t('ask.remove'))) return false;
-  const key = readOwnerKeys()[id] || '';
-  try {
-    const { response, data } = await deletePublicBook(id, key); if (response.status === 404) void askBook(id);
-    if (!response.ok) throw new Error(data.error || '');
-    bookGone(id, true); forgetOwnerKey(id, key);
-    if (!openBookId) loadPublicBooks();
-    return true;
-  } catch (error) { if (message) message.textContent = error.uncertain ? t('public.removeUnknown') : localError(error.message, 'public.removeFail'); return false; }
-}
-const reportedBooks = new Set();
-async function reportBook(id) {
-  const button = $('public-report'), version = detailVersion; button.disabled = true;
-  let taken = false;
-  try { taken = (await withPublicAttemptTimeout(signal => postCommunity(id, 'report', { visitor }, signal))).ok; } catch { /* told below */ }
-  if (taken) reportedBooks.add(id);
-  if (!detailIsCurrent(id, version)) return;
-  // A button that rests lets go of the keyboard, which goes to its neighbour.
-  button.disabled = taken; if (adrift() || document.activeElement === button) (taken ? $('public-link') : button)?.focus({ preventScroll:true });
-  $('public-detail-message').textContent = t(taken ? 'public.bookReported' : 'person.reportFail');
-}
-function openShelfBook(event) {
-  const target = event.target.closest?.('[data-book-id]') || event.target;
-  const id = target.dataset?.bookId;
-  if (!id || !BOOK_ID.test(id)) return;
-  openPublicBook(id);
-}
-$('public-books')?.addEventListener('click', async event => {
-  const removeId = event.target.dataset?.removeBook;
-  if (removeId && BOOK_ID.test(removeId)) return void takeDown(removeId, $('public-message'));
-  openShelfBook(event);
-});
-// A cover that cannot be shown leaves the drawn one underneath.
-document.addEventListener?.('error', event => {
-  if (event.target?.tagName !== 'IMG' || !event.target.closest('.cover')) return;
-  // The picture may be gone for good, so the library is asked again.
-  const id = /workbooks\/([0-9a-f]{32})\/cover/.exec(event.target.src)?.[1]; for (const item of lessons) if (id && item.publicId === id) delete item.hasCover;
-  event.target.remove();
-}, true);
-$('public-ranking')?.addEventListener('click', openShelfBook);
-$('public-comments')?.addEventListener('click', openShelfBook);
-$('public-activity')?.addEventListener('click', openShelfBook);
-$('public-search')?.addEventListener('input', () => { clearTimeout(shelfSearchTimer); ++publicRun; shelfPage = 1; shelfSearchTimer = setTimeout(loadPublicBooks, 200); });
-$('public-sort')?.addEventListener('change', () => { clearTimeout(shelfSearchTimer); shelfPage = 1; loadPublicBooks(); });
-$('public-prev')?.addEventListener('click', () => { if (shelfPage > 1) { shelfPage--; loadPublicBooks(); } });
-$('public-next')?.addEventListener('click', () => { if (shelfPage * 24 < shelfTotal) { shelfPage++; loadPublicBooks(); } });
-$('public-filters')?.addEventListener('click', event => {
-  const button = event.target.closest?.('[data-category]'); if (!button) return;
-  clearTimeout(shelfSearchTimer); shelfCategory = button.dataset.category; shelfPage = 1; renderFilters(); loadPublicBooks();
-});
 // Sharing a book with the library: a file uploaded here, or a book already on the shelf.
 let sharing = false;
 const shareSource = () => $('public-share-form')?.querySelector('[name="share-source"]:checked')?.value || 'file';
@@ -3020,7 +2548,7 @@ function linkShared(item, id, category = '') {
 // and nothing leads to it or asks for its cover any more.
 function bookGone(id, own = Boolean(readOwnerKeys()[id])) {
   if (wholeBook?.id === id) wholeBook = null;
-  shelf.books = shelf.books.filter(book => book.id !== id); shelf.path = shelf.path.filter(book => book.id !== id);
+  publicShelf.shelf.books = publicShelf.shelf.books.filter(book => book.id !== id); publicShelf.shelf.path = publicShelf.shelf.path.filter(book => book.id !== id);
   const items = lessons.filter(item => item.custom && item.publicId === id && (own || !item.gone));
   for (const item of items) { delete item.hasCover; delete item.gone; if (own) delete item.publicId; else item.gone = true; }
   if (items.length) { keepShared(); paintCovers(items); }
@@ -3250,7 +2778,7 @@ function todayShare() {
 }
 // Where a first night begins, for a reader with no book open yet.
 // For a relay without a public book in hand: one that is not too hard, or else the one of the house.
-const firstNight = () => shelf.books.find(book => book.title === 'The Wonderful Wizard of Oz') || shelf.books.find(book => hasPeople(book.title));
+const firstNight = () => publicShelf.shelf.books.find(book => book.title === 'The Wonderful Wizard of Oz') || publicShelf.shelf.books.find(book => hasPeople(book.title));
 let shownBook = [0, null], shownDay = '', freshTimer;
 function renderHome(count, recent) {
   if (!$('view-world')) return;
@@ -3317,6 +2845,7 @@ function openAddress(hash) {
   if (match) openPublicBook(match[1]);
   else if (friend) { goWorld(); home.call(friend[1]); }
   else if (tableOf(hash)) { goWorld(); trail.to('world'); tables.visit(tableOf(hash)); }
+  else if (/^meet-[a-z]+$/.test(hash)) { goWorld(); home.meet(hash.slice(5)); }
   else if (['world', 'cat', 'shop', 'public', 'shelf', 'notebook', 'history', 'practice', 'import'].includes(hash) && hash !== currentView) { showView(hash); enterView(hash); }
 }
 // To jump to the page is no step away from the house.
@@ -3449,6 +2978,7 @@ if (initialView === 'shop') { shopkeeper.open(); loadPublicBooks(); }
 paintPurse(); $('purse')?.addEventListener('click', () => $('nav-shop').click());
 if (initialView === 'world') loadPublicBooks();
 if (initialHash.startsWith('home-') && initialView === 'world') home.call(initialHash.slice(5));
+if (initialHash.startsWith('meet-') && initialView === 'world') home.meet(initialHash.slice(5));
 renderHistory();
 if (['public', 'history'].includes(initialView)) margin.week.load();
 if (initialView === 'public') {

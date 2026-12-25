@@ -17,6 +17,11 @@ try {
   await Promise.all([ann.hold('KeyS', 700), ben.hold('KeyS', 700)]); await Promise.all([ann, ben].map(who => who.wait(() => document.querySelector('[data-thing^="ground:"]'), 'the road and the places round it'))); await pause(1300);
   const start = await find('Ann'); assert.ok(start, 'Ann is out'); assert.deepEqual([start.place, start.seat, start.pet], ['town', null, 'shiba']);
   await ann.hold('KeyD', 900); await pause(1300); const moved = await find('Ann'); assert.ok(Math.hypot(moved.x - start.x, moved.z - start.z) > 25, `she walked: ${JSON.stringify([start.x, start.z, moved.x, moved.z])}`);
+  // On a busy computer a key is held for longer and they drift apart, so Ben goes after her until he is near.
+  for (let i = 0; i < 20; i++) {
+    const a = await find('Ann'), b = await find('Ben'), dx = a.x - b.x, dz = a.z - b.z; if (Math.hypot(dx, dz) < 45) break;
+    const across = dx * Math.cos(.52) - dz * Math.sin(.52), down = dx * Math.sin(.52) + dz * Math.cos(.52); await ben.hold(Math.abs(across) > Math.abs(down) ? across > 0 ? 'KeyD' : 'KeyA' : down > 0 ? 'KeyS' : 'KeyW', 250); await pause(1200);
+  }
   await ann.wait(() => [...document.querySelectorAll('[data-thing^="walker:"]')].some(node => /Ben/.test(node.innerText)), 'sees Ben'); await ben.wait(() => [...document.querySelectorAll('[data-thing^="walker:"]')].some(node => /Ann/.test(node.innerText)), 'sees Ann');
   await ann.shot('1-street');
   // The ground can be clicked, and the way there is walked.
@@ -27,7 +32,13 @@ try {
   await ann.press('KeyD'); await pause(9500); assert.equal(await ben.page.eval(() => document.querySelectorAll('.tag-said').length), 0, 'words fade');
   // The last of them stays over the head, small, and all of them are kept in the corner.
   assert.equal(await ben.page.eval(() => document.querySelector('[data-thing^="walker:"] .tag-note')?.textContent), 'Hello Ben');
-  await ben.page.eval(() => document.querySelector('[data-past]').click()); assert.deepEqual(await ben.page.eval(() => [...document.querySelectorAll('#talk-log li:not(.past) span')].map(node => node.textContent)), ['Hello Ben', '<b>Hi!</b>']); await ben.shot('2b-history'); await ben.page.eval(() => document.querySelector('[data-past]').click());
+  const lines = tab => ben.page.eval(tab => { document.querySelector(`[data-tab="${tab}"]`).click(); return [...document.querySelectorAll('#talk-log li:not(.past,.empty) span')].map(node => node.textContent); }, tab);
+  assert.deepEqual(await lines('all'), ['Hello Ben', '<b>Hi!</b>']); await ben.shot('2b-history'); assert.deepEqual(await lines('world'), []); assert.ok(await ben.page.eval(() => document.querySelector('#talk-log .empty')), 'an empty channel says so');
+  // To the whole world: the tab chose the channel. It stands in the log, and over no head.
+  await ben.say('Hello <i>world</i>'); await ann.wait(() => /Hello <i>world/.test(document.querySelector('#talk-log .to-world')?.textContent), 'the world hears'); assert.equal(await ann.page.eval(() => document.querySelectorAll('.tag-said').length), 0);
+  assert.deepEqual(await lines('near'), ['Hello Ben', '<b>Hi!</b>']); assert.equal(await ben.page.eval(() => document.getElementById('talk-channel').dataset.channel), 'near'); await lines('all');
+  // Put away and opened again.
+  await ben.page.eval(() => document.querySelector('#talk-tabs [data-past]').click()); assert.equal(await ben.page.eval(() => document.getElementById('talk-tabs').hidden), true); await ben.page.eval(() => document.querySelector('#talk-log [data-past]').click()); assert.equal(await ben.page.eval(() => document.getElementById('talk-tabs').hidden), false);
   // A greeting on the street reaches the other one.
   await ben.page.eval(() => document.querySelector('[data-thing^="walker:"]').click()); await pause(100); await ben.page.eval(() => document.querySelector('.world-ring [data-status="wave"]').click()); await ann.wait(() => /Ben/.test(document.getElementById('home-message').textContent), 'is greeted');
   // To the library on foot, onto a bench with E, and up again as the same person.

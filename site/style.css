@@ -273,10 +273,6 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .form{display:grid;gap:16px}
 .field{display:grid;gap:6px;font-weight:500;font-size:13px}
 .field input[type=file]{height:auto;padding:8px}
-.file-link{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text);cursor:pointer;width:fit-content}
-.file-link input{position:absolute;opacity:0;width:1px;height:1px}
-.file-link span:first-child{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--control)}
-.file-link:focus-within{outline:2px solid var(--hue);outline-offset:2px;border-radius:4px}
 .backup-import:focus-within{outline:3px solid var(--hue);outline-offset:3px}
 .form-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .message{color:var(--muted);font-size:13px}
@@ -426,21 +422,14 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
   .cover.large{padding:12px}.cover.large .cover-title{font-size:15px}
   .public-detail h2{font-size:20px}
 }
-.table-card{overflow-x:auto}
 .history{width:100%;border-collapse:collapse;font-size:14px}
-.history:has(.history-empty) thead{display:none}
 /* Daily practice on the history page */
-.section-title{margin:28px 0 10px;font-size:15px;font-weight:600}
 /* The day's band under the marks takes the pointer, so hovering a bar or dot still shows its day. */
 .history th{text-align:left;font-weight:500;font-size:var(--fs-small);color:var(--muted);padding:10px 16px 10px 0;border-bottom:1px solid var(--border);white-space:nowrap}
 .history td{padding:14px 16px 14px 0;border-top:1px solid var(--rule);vertical-align:top}
 .history tr:first-child td{border-top:0}
-.history .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .history td:first-child{font-weight:500;overflow-wrap:anywhere}
 .history td.meta{color:var(--muted);white-space:nowrap}
-.history-empty td{padding:48px 16px;text-align:center}
-.history-empty strong{display:block;font-size:16px;font-weight:600}
-.history-empty span{display:block;color:var(--muted);margin:4px 0 16px}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -490,7 +479,6 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .book-progress{display:flex;align-items:center;gap:12px;margin:0 0 6px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .book-progress progress,.shelf-book progress,.continue-card progress{flex:1;max-width:280px;height:6px;accent-color:var(--hue)}
 #book-where{margin:0 0 18px}
-.preview-actions{display:flex;gap:8px;flex-wrap:wrap}
 .book-manage{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 0 -8px}
 .btn-quiet.danger{color:var(--negative)}
 .btn-quiet.danger:hover{background:var(--negative-soft);color:var(--negative)}
@@ -750,7 +738,6 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 :root[data-place="world"] main>#view-cat{top:auto;bottom:48px;transform:translateX(-50%);width:min(620px,calc(100% - 32px));padding:6px}
 :root[data-place="world"] main>#view-shop{top:auto;bottom:24px;transform:translateX(-50%);width:min(760px,calc(100% - 32px));max-height:46dvh;padding:14px 18px}
 :root[data-place="world"] main>#view-history{border:16px solid #7a4a3a;padding:0;background:#b98a5a}
-#view-history .history-empty{--text:#f6e8c8;--muted:#f1dcb8;color:#f6e8c8}
 #view-history>h1{position:absolute;opacity:0;pointer-events:none}
 #view-history>.board{border:0;border-radius:0;box-shadow:none}
 #view-history>.panel{--muted:#2b2118;--hue:#2b2118;margin:0;padding:18px 24px;border:0;border-radius:0}
@@ -767,8 +754,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 /* The records are notices pinned to a wooden board */
 .board{--ring:#fff6e0;--surface:#fbf3de;--text:#2b2118;--muted:#6a5846;--faint:#76634f;--border:#dcc9a0;--rule:#e8dbbc;--control:#b79f77;--hue:#a3461f;--positive:#2e6b32;--negative:#a8261f;--accent:#2b2118;--on-accent:#fff;--raised:#f1e4c4;
   color:var(--text);padding:22px;border:8px solid #5a3a2b;border-radius:6px;background:repeating-linear-gradient(#00000000 0 58px,#3b231a66 58px 60px),linear-gradient(90deg,#845639,#8a5a3e 40%,#7f5237);box-shadow:inset 0 0 0 3px #3b231a}
-.board :is(.board-title,.section-title){display:inline-block;margin:0 0 14px;padding:4px 14px;background:#3b231a;color:#f6e8c8;font-size:15px;font-weight:600;border-radius:3px}
-.board .section-title{margin-top:24px}
+.board .board-title{display:inline-block;margin:0 0 14px;padding:4px 14px;background:#3b231a;color:#f6e8c8;font-size:15px;font-weight:600;border-radius:3px}
 .stamp{padding:2px 12px;border:2px solid var(--positive);border-radius:3px;color:var(--positive);font-weight:700;transform:rotate(-4deg)}
 .board .message{color:#f6e8c8}
 
@@ -786,8 +772,8 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 .thing.person:has(.tag-said){width:max-content;max-width:min(240px,62vw)}
 .tag-said{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;width:max-content;max-width:min(220px,58vw)!important;margin:-4px 0 6px;padding:5px 10px;background:#fffdf5;color:#2b2118;font-size:14px;font-weight:600;line-height:1.35;white-space:pre-line;overflow-wrap:anywhere;box-shadow:0 3px 0 #2b1d1a,0 0 0 2px #2b1d1a}
 .tag-done{color:#ffd66e;font-weight:600}.tag-done .pixels{width:13px;margin-right:4px;vertical-align:-2px}
-.thing.self:not(.near,:focus-visible,:has(.tag-said,.tag-note)){opacity:0}
-.thing.self:not(:has(.tag-said,.tag-note)) .tag-name{display:none}
+.thing.self:not(.near,:focus-visible,:has(.tag-said,.tag-note,.tag-task)){opacity:0}
+.thing.self:not(:has(.tag-said,.tag-note,.tag-task)) .tag-name{display:none}
 /* The names of places in sight, like signs on the way. The pet goes without one, or it would seem to be the reader's. */
 .world-things[data-quiet] .thing.sign{opacity:1;background:rgb(43 29 26/.85);color:#ffe6b0}
 .world-things[data-quiet] .thing.always{opacity:1}
@@ -825,20 +811,20 @@ body:has(.recall[open]) .focus-veil{display:none!important}
   /* The strip holds two lines: what was said last, and before it the last invitation still waiting for an answer. */
   :root[data-place="reading"] .talk-log li:not(.asks,:nth-last-child(-n+2)),:root[data-place="reading"] .talk-log li.asks:has(~ li.asks):not(:nth-last-child(-n+2)),:root[data-place="reading"] .talk-log:has(li.asks:nth-last-child(n+3)) li:nth-last-child(2):not(.asks),:root[data-place="reading"] .talk-log[hidden]+.talk{display:none}
 }
-/* Beside an open panel there is only room for what waits for an answer: over the place, clear of the panel, the line to speak and a keyboard. */
-@media(max-width:1180px){
-  :root:has(#world-ring:not([hidden])) .talk-log{top:80px;bottom:auto;max-height:none;padding:0;overflow:visible;pointer-events:none;background:none;box-shadow:none}
+/* Where the panel lies over the foot of the window, and not at its side, there is only room for what waits for an answer: over the place,
+   clear of the panel, the line to speak and a keyboard. */
+@media(max-width:900px),(max-aspect-ratio:999/1000){
+  :root:has(#world-ring:not([hidden])) .talk-tabs{display:none}
+  :root:has(#world-ring:not([hidden])) .talk-log{top:138px;bottom:auto;height:auto;max-height:none;padding:0;overflow:visible;pointer-events:none;background:none;box-shadow:none}
   :root:has(#world-ring:not([hidden])) .talk-log li:not(.asks){display:none}
   :root:has(#world-ring:not([hidden])) .talk-log li.asks{display:block;padding:4px 10px;background:rgb(18 16 40/.95);box-shadow:0 0 0 2px #3a3164}
 }
 @media(max-width:900px){
-  :root:has(#world-ring:not([hidden])) .talk-log{top:138px}
   :root:has(#world-ring:not([hidden])):has(#lead:not([hidden])) .talk-log{top:222px}
   /* The book in hand opens at the top, so there they stay at the foot. */
   :root:has(#world-ring[data-thing="carried"]:not([hidden])) .talk-log{top:auto;bottom:calc(84px + var(--keys,0px))}
   :root:has(#world-ring[data-thing="carried"]:not([hidden])) .lead{top:auto;bottom:calc(176px + var(--keys,0px))}
 }
-@media(min-width:1181px){:root:has(#world-ring:not([hidden])) .talk-log{width:min(320px,calc(50vw - 346px))}}
 .world-things .thing.close{opacity:1;color:#ffd98a}
 .talk{position:fixed;left:50%;bottom:calc(20px + var(--keys,0px));z-index:4;display:flex;gap:8px;width:min(440px,calc(100vw - 140px));transform:translateX(-50%)}
 .talk[hidden],.talk-log[hidden],.lead[hidden]{display:none}
@@ -896,7 +882,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 :is(.world-ring,.cast-form) button.main:is(:hover,:focus-visible){background:#f3a044}
 :is(.world-ring,.cast-form,.cast-tabs,.dressing) :is(button,input,select,summary):focus-visible{outline:3px solid #fff6e0;outline-offset:2px}
 .ring-row{display:flex;flex-wrap:wrap;gap:8px}
-.ring-row button{flex:1 1 auto;min-width:0;padding:0 14px 0 26px;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap}.ring-row button:not(.main){flex:0 0 auto}
+.ring-row button{flex:1 1 auto;min-width:0;padding:0 14px 0 26px;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap}.ring-row button:not(.main){flex:0 0 auto;padding:0 22px;text-align:center}.ring-row button:not(.main)::before{left:7px}
 /* The hand of a menu: a small arrow beside what would be chosen */
 .ring-row button::before{content:"";position:absolute;left:11px;top:calc(50% - 7px);width:8px;height:12px;background:currentColor;clip-path:polygon(0 0,33% 0,33% 17%,67% 17%,67% 33%,100% 33%,100% 67%,67% 67%,67% 83%,33% 83%,33% 100%,0 100%);opacity:0}
 .ring-row button.main::before,.ring-row button:is(:hover,:focus-visible)::before{opacity:1}
@@ -1009,7 +995,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 :root[data-place="world"] :is(#shelf-books,#public-books) .cover,:root[data-place="world"] .cover.large{border-radius:0;box-shadow:0 0 0 2px #1d110c,inset 6px 0 0 rgb(0 0 0/.22),inset 0 3px 0 rgb(255 255 255/.16)}
 :root[data-place="world"] :is(#shelf-books,#public-books) .cover-button:hover .cover{transition-timing-function:steps(3)}
 :root[data-place="world"] .shelf-space{border-radius:0}
-:root[data-place="world"] :is(.shelf-group h2,.count,.board-title,.section-title){border-radius:0}
+:root[data-place="world"] :is(.shelf-group h2,.count,.board-title){border-radius:0}
 :root[data-place] dialog:not(.recall){color-scheme:light;--ground:#f4ead6;--surface:#fdf7e9;--raised:#eadfc6;--border:#dccfb2;--rule:#e6dbc2;--control:#b8a684;--text:#2b2118;--muted:#6a5846;--faint:#76634f;--accent:#2b2118;--on-accent:#fff;--hue:#a3461f;--negative:#a8261f;border:0;border-radius:0;background:#f4ead6;color:#2b2118;box-shadow:0 -4px 0 #2b1d1a,0 4px 0 #2b1d1a,-4px 0 0 #2b1d1a,4px 0 0 #2b1d1a}
 /* The bar beside a long page, in blocks */
 :root:not([data-scene="paper"]) ::-webkit-scrollbar{width:14px;height:14px}
@@ -1342,3 +1328,141 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 @media(max-width:700px){.meet-choices{gap:6px}.meet-choices button{min-height:44px;font-size:15px}.meet .meet-line{font-size:17px}.result-first.read .stats{gap:18px}.result-first.read .stats :is(strong,strong.headline){font-size:18px}}
 @media(hover:none){.meet kbd{display:none}.meet-foot button,.note-known{min-height:44px}.meet-line .hear{min-width:44px;min-height:44px}}
 @media(max-width:700px){#session-toast{width:max-content;max-width:calc(100vw - 32px)}}
+
+/* A book of the library: the cover beside its name, and the text and buttons across the whole page. */
+:root[data-place="world"] .public-detail>.detail-top{display:block}
+:root[data-place="world"] .public-detail .detail-cover{float:left;width:112px;margin:0 20px 16px 0}
+:root[data-place="world"] .public-detail .cover.large{padding:8px 8px 22px 12px}
+:root[data-place="world"] .public-detail .cover.large .cover-title{font-size:11px;line-height:1.22;zoom:var(--fit,1);-webkit-line-clamp:4}
+:root[data-place="world"] .public-detail .cover.large .cover-picture{top:16%;height:37%}
+:root[data-place="world"] .public-detail h2{font-size:22px}
+.public-detail-text{clear:both;display:-webkit-box;max-height:none;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:7}
+.public-detail-text.whole{display:block}
+#public-more{margin:-12px 0 16px}
+.comment-form textarea{field-sizing:content;min-height:60px;max-height:200px}
+.comment-form .form-foot{flex-wrap:nowrap;gap:8px}
+.comment-form .form-foot input{flex:1;width:auto;min-width:0}
+.comment-form .form-foot .btn{flex:none}
+
+/* Everybody at their own things, by one clock. */
+.focus-clock{position:fixed;left:50%;top:24px;z-index:2;display:flex;align-items:baseline;gap:12px;max-width:calc(100vw - 28px);margin:0;padding:8px 16px;transform:translateX(-50%);background:var(--night);color:#fff1cf;border:0;font:inherit;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;box-shadow:var(--frame)}
+.focus-clock:hover{background:#3a3164}.focus-clock:focus-visible{outline:3px solid #fff6e0;outline-offset:2px}.focus-clock small{color:#c9bfe0;font-size:13px}.focus-clock small:empty{display:none}
+.focus-clock[hidden],:root:has(#lead:not([hidden])) .focus-clock{display:none}
+.focus-clock b{color:#ffcf5c;font-size:16px}
+.focus-clock[data-focus="false"] b{color:#7fcf8c}
+.tag-task{color:#ffd66e;font-size:11px;font-variant-numeric:tabular-nums}
+.tag-note .pixels{width:18px;margin-right:5px;vertical-align:-4px}
+.ring-moods{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.world-ring .ring-moods button{display:grid;place-items:center;min-width:0;height:44px;padding:0 0 3px;background:#1a1433;box-shadow:inset 3px 3px 0 #0c0918,inset -3px -3px 0 #3a3164}
+.world-ring .ring-moods button[aria-pressed="true"]{background:#5a4a1c;box-shadow:inset 0 0 0 3px #ffcf5c}
+.ring-moods .pixels{width:32px}
+@media(max-width:700px){.focus-clock{top:74px;left:auto;right:14px;display:grid;gap:0;align-content:center;height:40px;padding:2px 12px;line-height:1.25;text-align:left;transform:none}.focus-clock b{font-size:13px}.focus-clock span{font-size:12px}.focus-clock small{display:none}:root[data-place="world"]:has(#focus-clock:not([hidden])) .carried:not([hidden]){max-width:calc(100vw - 180px)}.world-ring .ring-tasks{display:flex}.ring-tasks button{padding:0 8px}}
+
+/* Many people at once: short names, and one or two in turn with all they have to tell. */
+.tag-mood{display:none}
+.thing.person.brief:not(.near,:focus-visible){padding:1px 6px}
+.thing.person.brief:not(.near,:focus-visible) :is(.tag-note,.tag-task,.tag-book,.tag-page){display:none!important}
+.thing.person.brief:not(.near,:focus-visible) .tag-name{max-width:104px}
+.brief:not(.near,:focus-visible) .tag-mood{display:inline}.brief:not(.near,:focus-visible) .tag-mood+.pixels{display:none}
+.world-things .thing.out:not(.near,:focus-visible){opacity:0}
+.thing:is(.near,.turn,:focus-visible){z-index:1}
+/* Everybody who is at something here, and the places on a narrow map. */
+.ring-people{display:grid;gap:4px;max-height:min(300px,38dvh);margin:0;padding:0;overflow:auto;list-style:none;overscroll-behavior:contain}
+.ring-people li{display:flex;align-items:center;gap:10px;padding:6px 8px;background:#1a1433}
+.ring-people li>svg{flex:none;width:34px;height:34px}.ring-people div{flex:1;min-width:0}
+.ring-people b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.ring-people b .pixels{width:16px;margin-right:6px;vertical-align:-3px}
+.ring-people small{color:#ffd66e;font-size:12px;font-variant-numeric:tabular-nums}.ring-people p{color:#c9c4e8;font-size:13px;overflow-wrap:anywhere}
+.ring-people button{flex:none;padding:0 12px 3px;font-size:13px}.ring-people em{flex:none;color:#8fe3c8;font-size:13px;font-style:normal}
+.ring-gifts{color:#8fe3c8}.world-ring details p{margin-top:8px}
+.map-list{display:none}
+.lead{text-align:center}.lead span{white-space:nowrap}
+@media(max-width:700px){
+  .map-list:not([hidden]){position:fixed;left:14px;right:14px;bottom:76px;z-index:3;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px;background:var(--night);box-shadow:var(--frame)}
+  .map-list button{display:grid;align-content:center;justify-items:center;min-width:0;min-height:44px;padding:2px 4px 4px;border:0;background:#3a3164;color:#fff1cf;font:inherit;font-size:13px;line-height:1.3;cursor:pointer;box-shadow:inset 0 3px 0 #5b4f92,inset 0 -5px 0 #241d45}
+  .map-list button.main{background:#e08a2c;color:#23140c;font-weight:700;box-shadow:inset 0 3px 0 #ffc46b,inset 0 -5px 0 #9c4f16}
+  .map-list span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.map-list small{font-size:11px}
+  .map-list button:focus-visible{outline:3px solid #fff6e0;outline-offset:2px}
+  :root:has(#map-list:not([hidden])) #home-message{display:none}:root:has(#map-list:not([hidden])) .tables-call{right:76px;bottom:20px}
+  .ring-people li{flex-wrap:wrap}.ring-people div{flex:1 1 calc(100% - 60px)}.ring-people button{flex:1}
+}
+
+/* What there is to choose stands at the side of a wide window, so that people and places stay in view. */
+.ring-head{color:#c9c4e8;font-size:12px;line-height:1.3;margin-bottom:-6px!important}
+.world-ring .ring-shut{position:absolute;right:12px;bottom:calc(100% - 8px);width:36px;height:32px;min-height:0;background:#3a3164;box-shadow:0 0 0 4px #0c0918}
+.ring-shut::before{content:"";position:absolute;inset:0;margin:auto;width:14px;height:14px;background:currentColor;clip-path:polygon(0 14%,14% 0,50% 36%,86% 0,100% 14%,64% 50%,100% 86%,86% 100%,50% 64%,14% 100%,0 86%,36% 50%)}
+.ring-shut::after{content:"";position:absolute;inset:-6px}
+.world-ring summary{padding:6px 0}
+/* The one thing most come for has a row to itself, and the rest share the next. */
+.world-ring:not([data-thing="carried"]) .ring-row button{flex:1 1 auto}.world-ring .ring-row[data-note] button{flex:none}.world-ring:not([data-thing="carried"]) .ring-row:has(button:nth-child(3)) :is(button.main,[data-read]){flex-basis:100%}
+.ring-name{max-width:calc(100% - 84px)}
+@media(min-width:901px) and (min-aspect-ratio:1/1){
+  .world-ring:not([data-thing="carried"]){left:auto;right:24px;top:96px;bottom:86px!important;width:348px;height:fit-content;margin-block:auto;transform:none;animation-name:beside}
+  .world-ring:not([data-thing="carried"]) .ring-acts{grid-template-columns:repeat(6,1fr)}
+  .world-ring:not([data-thing="carried"]) .ring-moods{grid-template-columns:repeat(4,1fr)}
+  .world-ring .ring-acts button{aspect-ratio:auto;height:44px}.world-ring .ring-acts .pixels{width:28px}
+  .ring-tasks{display:grid;grid-template-columns:repeat(6,1fr)}.ring-tasks button{grid-column:span 2}.ring-tasks button:nth-child(n+4){grid-column:span 3}
+  .ring-tabs:not(.ring-tasks){display:grid;grid-template-columns:repeat(3,1fr)}
+  .ring-people{max-height:calc(100dvh - 360px)}.ring-people li{flex-wrap:wrap}.ring-people div{flex:1 1 calc(100% - 60px)}.ring-people button{flex:1}
+  .ring-choices{max-height:max(112px,calc(100dvh - 480px))}
+}
+@keyframes beside{from{translate:12px 0;opacity:0}}
+
+/* Outside a text the sky follows the world's own day. */
+:root[data-place="world"] body{background:linear-gradient(color-mix(in srgb,#4f97dc var(--day,0%),#0d0f26),color-mix(in srgb,color-mix(in srgb,#ff9a66 var(--gold,0%),#8fc6f0) var(--day,0%),#1b1c44) 45%,color-mix(in srgb,color-mix(in srgb,#ffb27a var(--gold,0%),#cfe8f8) var(--day,0%),#3a3168) 78%,color-mix(in srgb,#eef6fb var(--day,0%),#5a4378)) fixed}
+@media(min-width:901px) and (min-aspect-ratio:1/1) and (max-height:760px){
+  .world-ring .ring-head{display:none}.world-ring:not([data-thing="carried"]) .ring-moods{grid-template-columns:repeat(8,1fr);gap:4px}.world-ring .ring-moods .pixels{width:26px}
+  .world-ring:not([data-thing="carried"]){top:88px;gap:10px}.world-ring .ring-moods button,.world-ring .ring-acts button{height:40px}
+}
+
+/* The reader's own plate, and what it opens. */
+.plate{display:none}
+:root[data-place="world"] .plate:not([hidden]){display:flex;flex:none;align-items:center;gap:10px;height:40px;padding:2px 12px 2px 4px;border:0;border-radius:0;background:var(--night);color:#fff1cf;font:inherit;text-align:left;cursor:pointer;box-shadow:var(--frame)}
+:root[data-place="world"] .plate:hover{background:#3a3164}.plate:focus-visible{outline:3px solid #fff6e0;outline-offset:2px}
+:root:has(#wardrobe:not([hidden])) .plate{display:none!important}
+.plate .face{width:34px;height:34px;background:#3a3164}
+.plate-who{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:3px;width:116px;line-height:1.2}
+.plate-who b{overflow:hidden;font-size:13px;text-overflow:ellipsis;white-space:nowrap}.plate-who small{color:#ffcf5c;font-size:12px;font-weight:700}
+span.xp{display:block;height:8px;padding:2px;background:#0c0918}span.xp i{display:block;height:100%;background:#7fcf8c;box-shadow:inset 0 -1px 0 #3f8d5a}.plate .xp{grid-column:1/-1}
+.tag-level{margin-left:5px;color:#ffcf5c;font-size:10px;font-weight:700}.ring-name .tag-level{color:#8a3d12;font-size:12px}
+.hero-who{display:flex;align-items:center;gap:14px}.hero-who .face{flex:none;width:64px;height:64px;background:#3a3164}.hero-who>div{display:grid;gap:2px;min-width:0}.hero-who b{overflow:hidden;font-size:17px;text-overflow:ellipsis;white-space:nowrap}.hero-who strong{color:#ffcf5c}
+.hero-xp{display:grid;gap:4px}.hero-xp .xp{height:14px;padding:3px}.hero-xp small{color:#c9c4e8;font-size:12px;font-variant-numeric:tabular-nums}
+.hero-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0}.hero-facts div{display:grid;gap:2px;padding:8px;background:#1a1433;text-align:center}.hero-facts dt{color:#c9c4e8;font-size:12px}.hero-facts dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+/* What is in the reader's hands hangs under their plate, so the middle of the top is free for the clock. */
+.who{position:relative;flex:none}
+@media(min-width:701px){:root[data-place="world"] .carried:not([hidden]){position:absolute;top:calc(100% + 16px);left:0;max-width:240px}}
+@media(min-width:701px) and (max-width:1000px){.focus-clock{top:78px;left:auto;right:34px;transform:none}}
+@media(max-width:700px){.plate-who{width:40px;grid-template-columns:1fr}.plate-who b{display:none}:root[data-place="world"] .plate:not([hidden]){gap:6px;height:34px;padding:0 6px 0 2px}.plate .face{width:28px;height:28px}#nav-world:not([hidden])+.who,.nav:has(#nav-world:not([hidden]))+.who{margin-left:10px}}
+@media(max-width:380px){.plate .face{display:none}:root[data-place="world"] .plate:not([hidden]){padding:0 8px}}
+@media(max-width:700px){:root[data-place="world"] #nav-world span:not(.icon){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}:root[data-place="world"] #nav-world{min-width:44px;justify-content:center}}
+
+/* The chat window: a tab for each channel, what was said, and the line to say something, one above the other. */
+.talk .talk-channel{flex:none;padding:0 12px;background:#3a3164;color:#fff1cf;font-size:14px;box-shadow:inset 0 3px 0 #5b4f92,inset 0 -5px 0 #241d45}.talk .talk-channel[data-channel="world"]{color:#ffb27a}
+.talk-channel[hidden],.talk-tabs[hidden]{display:none}
+.talk-tabs{position:fixed;left:20px;bottom:238px;z-index:4;display:flex;width:380px;height:32px;background:rgb(18 16 40/.88)}
+.talk-tabs button{flex:1;min-width:0;padding:0 6px;border:0;background:rgb(36 29 69/.95);color:#c9c4e8;font:inherit;font-size:13px;cursor:pointer}
+.talk-tabs button:hover{color:#fff1cf}.talk-tabs button[aria-pressed="true"]{background:rgb(18 16 40/.88);color:#ffcf5c;font-weight:700;box-shadow:inset 0 3px 0 #ffcf5c}
+.talk-tabs button:focus-visible,.talk-log button:focus-visible{outline:3px solid #fff6e0;outline-offset:-3px}
+.talk-tabs .talk-less{position:relative;flex:0 0 36px}.talk-less::before{content:"";position:absolute;left:12px;top:15px;width:12px;height:3px;background:currentColor}
+.talk-log.whole{left:20px;bottom:84px;width:380px;height:154px;max-height:none;padding:8px 10px;gap:2px;background:rgb(18 16 40/.88);box-shadow:none;scrollbar-width:thin;scrollbar-color:#5b4f92 transparent}
+.talk-log i{margin-right:5px;color:#ffb27a;font-size:12px;font-style:normal}.talk-log .to-world span{color:#ffd9bd}.talk-log .to-system :is(b,span,.talk-who){color:#8fe3c8}
+.talk-log .empty{color:#a79fcb;font-size:13px}
+/* An invitation stays at the foot of the window while others go on talking. */
+.talk-log.whole li.asks{position:sticky;bottom:-8px;z-index:1;justify-self:stretch;padding:3px 0;background:#1c1838}
+.talk-log .talk-who{min-height:0;margin:0;padding:0;background:none;color:#ffcf5c;font-weight:700}.talk-log .talk-who:hover{text-decoration:underline}
+@media(min-width:901px){
+  :root[data-place="world"] .talk{left:20px;width:380px;transform:none}
+  :root[data-place="world"]:has(#talk:not([hidden])) #home-message{left:calc(50vw + 210px);bottom:24px;max-width:calc(100vw - 520px)}
+}
+@media(max-width:900px){
+  .talk-tabs{left:12px;right:12px;bottom:calc(328px + var(--keys,0px));width:auto}
+  .talk-log.whole{left:12px;right:12px;bottom:calc(128px + var(--keys,0px));width:auto;height:200px}
+}
+@media(max-width:700px){:root[data-place="world"] .talk{left:14px;right:76px;width:auto;transform:none}.talk .talk-channel{padding:0 8px}.talk button{padding:0 14px}}
+/* A panel on a low phone reaches up to the row under the head of the page, so what stands there makes way, and an invitation takes its place. */
+@media(max-width:700px) and (max-height:760px){
+  :root:has(#world-ring:not([hidden],[data-thing="carried"])) :is(#carried,#focus-clock,#lead){display:none}
+  :root:has(#world-ring:not([hidden],[data-thing="carried"])) .talk-log:has(li.asks){top:66px}
+  .world-ring:not([data-thing="carried"]){gap:9px}.world-ring .ring-head{display:none}
+}
+/* What waits at a board is told beside the sound, and what the world has to say above it. */
+@media(min-width:901px) and (max-width:1400px){:root[data-place="world"]:has(#talk:not([hidden])):has(#tables-call:not([hidden])) #home-message{bottom:80px}}

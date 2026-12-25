@@ -130,7 +130,9 @@ class DeskTests(RoundCase):
         # The one who waited reads this paragraph when the only reader goes.
         table = self.open(who=B); self.do(B, 'at', 5); self.assertTrue(self.join(C, table['id'])['late'])
         self.places.round('cafe', B, '', 'quit', table['id']); state = self.look(C); self.assertEqual((state['phase'], state['me'], state['n']), ('read', 0, 1))
-        self.now += 80; self.sit(A, 0, 'A'); self.assertEqual(self.sit(A, 0, 'A')['rounds'], [], 'gone from the page, gone from the table')
+        # A page in the background may speak only once a minute, so a seat is kept for 200 seconds.
+        self.now += 199; self.sit(A, 0, 'A'); self.assertEqual(len(self.sit(A, 0, 'A')['rounds']), 1)
+        self.now += 2; self.sit(A, 0, 'A'); self.assertEqual(self.sit(A, 0, 'A')['rounds'], [], 'gone from the page, gone from the table')
 
     def test_words_objected_to_are_put_away(self):
         table = self.open(); self.join(B, table['id']); self.all(A, B, deed='at', value=5); self.all(A, B, deed='pick', value=0)

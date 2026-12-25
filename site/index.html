@@ -32,7 +32,8 @@
       <button id="nav-notebook" type="button"><span class="icon" data-icon="notebook-pen" aria-hidden="true"></span><span data-i18n="nav.notebook">單字本</span></button>
       <button id="nav-history" type="button"><span class="icon" data-icon="chart-line" aria-hidden="true"></span><span data-i18n="nav.history">紀錄</span></button>
     </nav>
-    <button id="carried" class="carried" type="button" hidden></button>
+    <div class="who"><button id="plate" class="plate" type="button" hidden></button>
+    <button id="carried" class="carried" type="button" hidden></button></div>
     <button id="purse" class="purse" type="button" data-i18n-aria="coins.label" aria-label="錢幣，前往商城"></button>
     <label class="lang"><span class="sr-only" data-i18n="language">語言</span><select id="language"><option value="zh">繁體中文</option><option value="ja">日本語</option><option value="ko">한국어</option></select></label>
   </div>
@@ -41,8 +42,9 @@
 <p id="cat-says" class="cat-says" aria-hidden="true" hidden></p>
 <button id="sound-toggle" class="sound-toggle" type="button" aria-pressed="true" data-i18n-aria="world.sound" aria-label="環境音"></button>
 <div id="world-things" class="world-things" data-i18n-aria="world.title" role="group" aria-label="我的小屋"></div>
+<div id="talk-tabs" class="talk-tabs" role="group" data-i18n-aria="talk.channels" aria-label="頻道" hidden></div>
 <ol id="talk-log" class="talk-log" aria-live="polite" data-i18n-aria="talk.log" aria-label="附近的對話" hidden></ol>
-<form id="talk" class="talk" hidden><input id="talk-text" maxlength="120" autocomplete="off" enterkeyhint="send" data-i18n-placeholder="talk.hint" placeholder="對附近的人說話" data-i18n-aria="talk.hint" aria-label="說話"><button data-i18n="talk.send">說</button></form>
+<form id="talk" class="talk" hidden><button id="talk-channel" class="talk-channel" type="button"></button><input id="talk-text" maxlength="120" autocomplete="off" enterkeyhint="send" data-i18n-placeholder="talk.hint" placeholder="對附近的人說話" data-i18n-aria="talk.hint" aria-label="說話"><button data-i18n="talk.send">說</button></form>
 <main id="main-content" tabindex="-1">
   <p id="lock-warning" class="notice" role="status" hidden></p>
   <div id="view-practice" class="view" hidden>
@@ -201,6 +203,8 @@
     <p id="world-waiting" class="world-waiting"><span data-picture="hut" aria-hidden="true"></span><span data-i18n="world.waiting">正在點亮小屋…</span></p>
     <button id="lead" class="lead" type="button" hidden></button>
     <button id="tables-call" class="tables-call" type="button" hidden></button>
+    <div id="map-list" class="map-list" role="group" data-i18n-aria="map.list" aria-label="去哪裡" hidden></div>
+    <button id="focus-clock" class="focus-clock" type="button" hidden><b></b><span></span><small></small></button>
     <section id="relay" class="relay" data-i18n-aria="relay.title" aria-label="打字接力" hidden>
       <p id="relay-head" class="relay-head"></p><ol id="relay-players" class="relay-players"></ol>
       <div class="relay-text"><div id="relay-line"></div><input id="relay-text" data-i18n-aria="relay.field" aria-label="接力打字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>

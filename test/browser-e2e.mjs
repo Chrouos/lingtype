@@ -14,7 +14,11 @@ try {
   const page = await browser.newPage();
   const shot = name => page.screenshot({ path:`${out}/${name}.jpg`, fullPage:true });
   const text = id => page.eval(`document.getElementById(${JSON.stringify(id)})?.textContent ?? null`);
+  // A slow machine may still be moving the text about; a click between two places lands on neither.
+  const settled = selector => page.eval(`(async () => { const node = document.querySelector(${JSON.stringify(selector)}); let was = '', still = 0;
+    for (let i = 0; i < 50 && still < 3; i++) { const { left, top } = node.getBoundingClientRect(), at = left + ',' + top, there = node.contains(document.elementFromPoint(left + 10, top + 10)); still = there && at === was ? still + 1 : 0; was = at; await new Promise(resolve => setTimeout(resolve, 60)); } })()`);
   const click = async selector => {
+    await settled(selector);
     const point = await page.eval(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return {x:r.left + 10, y:r.top + 10}; })()`);
     for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, ...point, button:'left', clickCount:1 });
   };

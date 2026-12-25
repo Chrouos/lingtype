@@ -19,7 +19,10 @@ try {
   await page.eval(() => document.querySelector('[data-doing="floor"]').click()); await page.eval(() => document.querySelector('[data-paint="3"]').click()); assert.match((await room()).paint, /^8.3.$/); await pause(800); await shot('h5b-room');
   // Things are put in a place chosen in the room itself, or from the panel.
   const press = selector => page.eval(selector => document.querySelector(selector).click(), selector); await press('[data-doing="place"]'); await wait(() => document.querySelector('[data-thing="spot:4"]'), 'the places'); await go('spot:4'); await press('[data-piece="1"]'); assert.equal((await room()).place[4], '1'); await press('[data-spot="1"]'); await press('[data-piece="3"]'); assert.equal((await room()).place.slice(4), '13'); await pause(800); await shot('h5b-place');
-  await press('[data-mix]'); assert.match((await room()).place, /^[0-5]{6}$/); await press('[data-doing="floor"]'); assert.ok(await name('shelf'), 'the room is as it was');
+  await press('[data-mix]'); assert.match((await room()).place, /^[0-5]{6}$/); await press('[data-clear]'); assert.equal((await room()).place, '000000');
+  // The furniture of the house can be put away and coloured, piece by piece or all at once.
+  await press('[data-doing="furniture"]'); await press('[data-fit="4"]'); assert.equal((await room()).set[0], '4'); await press('[data-fitting="1"]'); await press('[data-fit="0"]'); assert.equal((await room()).set.slice(0, 2), '40'); await pause(800); await shot('h5b-fit');
+  await press('[data-clear]'); assert.equal((await room()).set, '00100001'); await pause(800); await shot('h5b-clear'); await press('[data-doing="floor"]'); assert.ok(await name('shelf'), 'the room is as it was');
   await page.eval(() => document.querySelector('[data-furnish]').click()); await wait(() => document.querySelector('[data-counter="furniture"][aria-pressed="true"]'), 'furniture for sale'); await escape(); await pause(300);
   assert.ok(await page.eval(() => document.querySelector('[data-thing="room"]') !== null && !document.querySelector('[data-thing="me"]')), 'back inside'); await escape(); await pause(300); assert.ok(await name('me'), 'outside again');
 

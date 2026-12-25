@@ -47,6 +47,8 @@
 .round-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}.round-menu:has(>:only-child){grid-template-columns:minmax(0,1fr)}.round-menu>:nth-child(1):nth-last-child(odd){grid-column:1/-1}
 .world-ring .round-menu button{display:grid;gap:2px;align-content:center;width:100%;min-height:62px;padding:8px 14px 11px;text-align:left}.round-menu b{font-size:15px}.round-menu span{color:#d8cfee;font-size:13px;line-height:1.4;overflow-wrap:anywhere}.round-menu .main span{color:inherit}.round-menu button:disabled{opacity:.6;cursor:default}
 .round-now{color:#ffcf5c;font-size:13px}.world-ring[data-thing="rounds"]{max-height:calc(100dvh - 130px);overflow:visible}
+/* A panel at the side is only wide enough for one of them in a row. */
+@media(min-width:901px) and (min-aspect-ratio:1/1){.round-menu{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.world-ring .round-menu button{min-height:56px;padding:6px 10px 9px}}
 @media(max-width:420px){.round-menu span{font-size:12px}}
 /* With the keyboard of a phone open, what is being read or written gets the room there is. */

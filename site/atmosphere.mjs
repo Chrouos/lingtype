@@ -4,6 +4,7 @@ import { readMood, saveMood } from './mood.mjs';
 import { createSound } from './sound.mjs';
 import { runAfter, isRunMilestone } from './companion.mjs';
 import { rideOf, slotOf, weatherOf } from './moment.mjs';
+import { daylight, under } from './daylight.mjs';
 import { createVoice } from './voice.mjs';
 import { meaningFor } from './veil.mjs';
 
@@ -15,7 +16,7 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
   };
   const voice = createVoice(undefined, undefined, ready => root?.toggleAttribute?.('data-voice', ready));
   let mood = readMood(storage), tonight = null, reading = false, place = null, run = 0, friends = 0, friendsTimer, bubbleTimer, worn = '', kept = null, level = 0;
-  const house = change => worlds.house?.then(world => world && change(world)), sky = () => Date.now() < starry ? 'shower' : weatherOf(slotOf()); let starry = 0;
+  const house = change => worlds.house?.then(world => world && change(world)), light = () => Date.now() < starry ? { day:0, gold:0, name:'night' } : daylight(), sky = () => Date.now() < starry ? 'shower' : under(weatherOf(slotOf()), light().day); let starry = 0;
 
   // What a night of reading asks for goes before what is kept, as long as that night lasts. It is never saved.
   const chosen = field => field === 'meaning' ? meaningFor(mood.meaning, level) : tonight?.[field] ?? mood[field];
@@ -32,13 +33,16 @@ export function setupAtmosphere({ get, storage, t, returnToText = () => {}, onSc
     // The scenes have canvases of their own, and are loaded by the first reader who sees them.
     if (shown in stacked) worlds[shown] ||= stacked[shown]().catch(() => null);
     for (const [name, world] of Object.entries(worlds)) world.then(made => { made?.stand?.(reading); made?.show(shown === name); });
-    house(world => { world.weather(sky()); world.momo.show(mood.companion); world.momo.dress(worn); if (kept) { world.momo.become(kept.pet); world.furnish(kept.room); } });
+    shine(); house(world => { world.weather(sky()); world.momo.show(mood.companion); world.momo.dress(worn); if (kept) { world.momo.become(kept.pet); world.furnish(kept.room); } });
     sound.setVolumes({ keys:mood.keyVolume / 100, scene:mood.sceneVolume / 100 });
     // Every place has a sound of its own, and rain is heard wherever it falls.
     const heard = shown === 'house' ? [!place || place === 'parlour' ? 'house' : place === 'train' && !rideOf().riding ? 'station' : place, ...(sky() === 'rain' ? ['rain'] : [])] : shown === 'train' ? ['train'] : [];
     sound.setScene(mood.sound && mood.sceneVolume && !globalThis.document?.hidden ? heard : []);
     paintMenu();
   }
+  // The light moves on while nothing else happens.
+  function shine() { const { day, gold, name } = light(); if (root?.style?.setProperty) { root.style.setProperty('--day', `${Math.round(day * 100)}%`); root.style.setProperty('--gold', `${Math.round(gold * 100)}%`); root.dataset.time = name; } house(world => world.sun?.({ day, gold })); }
+  if (root) { const timer = setInterval(shine, 5000); timer.unref?.(); }
   function change(next) {
     mood = { ...mood, ...next, ...(next.meaning ? { told:true } : {}) }; saveMood(storage, mood);
     // What the reader sets in the menu holds at once, tonight too.

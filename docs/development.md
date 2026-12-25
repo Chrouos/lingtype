@@ -57,6 +57,10 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/lands.mjs` | 棋盤涼亭、夜行列車和夜市的外觀、座位、燈光，以及可以點的東西在哪裡 |
 | `site/signs.mjs` | 夜市的招牌、站牌的字和棋桌的座位，不需要 3D |
 | `site/footing.mjs` | 哪裡可以走，以及繞過東西的路 |
+| `site/studying.mjs` | 自習時可以做的事、心情，以及大家共用的專注時鐘。事情和心情的清單要和 `places.py` 一致，`test/studying.test.mjs` 會核對 |
+| `site/level.mjs` | 等級，由賺過的所有錢幣算出 |
+| `site/daylight.mjs` | 世界的日夜：一小時一天，只看時鐘，所以大家一樣 |
+| `site/tags.mjs` | 頭上名牌的排列、人多時輪流顯示，以及路上的人不要站在同一點 |
 | `site/company.mjs` | 和伺服器同步附近的人、位置和說的話 |
 | `site/relay.mjs` | 打字接力的面板和輸入 |
 | `site/together.mjs`、`site/together-words.mjs`、`site/together.css` | 同桌和句子遊戲的面板、三種語言的文字、樣式 |
@@ -71,13 +75,14 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/week.mjs` | 本週共讀的那一行，以及讀完了哪一份 |
 | `site/purse.mjs`、`site/shop.mjs` | 錢幣、商品價格和商城 |
 | `site/pixels.mjs` | 選單和名牌上的像素圖示 |
+| `site/public-shelf.mjs` | 圖書館的書架、書頁、按讚和留言 |
 | `site/village.mjs` | 鎮民說的話、書中人物的簽名，以及和書中人物的單人接力 |
 | `site/people.mjs`、`site/faces.mjs` | 人物的外觀，以及不載入 3D 就能畫的小頭像 |
 | `site/covers.mjs` | 沒有封面圖的書所用的像素插畫 |
 | `site/atmosphere.mjs`、`site/sound.mjs`、`site/voice.mjs` | 氛圍面板、音效和英文朗讀 |
 | `site/moment.mjs`、`site/cast.mjs` | 書中人物、讀者的 NPC 和現在的天氣 |
 | `site/weather.mjs`、`site/cubes.mjs` | 空中的天氣，以及地面的積雪、積水和落花 |
-| `site/decor.mjs` | 油漆、家具配色、掛畫，以及每個位置的擺設 |
+| `site/decor.mjs` | 油漆、掛畫、每件家具的收放和配色，以及每個位置的擺設 |
 | `site/night.mjs`、`site/recall.mjs` | 夜讀和靠記憶複習 |
 | `site/veil.mjs` | 譯文什麼時候出現 |
 | `site/lookup.mjs` | 閱讀時查單字和片語的小卡 |

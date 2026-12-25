@@ -83,7 +83,7 @@
   .tables-game>*,.tables-board,.tables-game>:not(.tables-board){grid-column:1;grid-row:auto}.tables-board{justify-self:center;margin:4px 0 8px}
   .tables-player{min-height:44px;padding:5px 10px}.tables-word{flex:0 1 auto;padding:3px 8px}.tables-word span{font-size:13px}.tables-word small{font-size:11px}
   .tables-game[data-kind="gomoku"] .tables-ask{display:flex;min-height:44px}.tables-note:empty{display:none}
-  .tables-call{right:14px;bottom:62px}
+  .tables-call{right:14px;bottom:74px}
 }
 /* A phone held sideways: the board beside the rest again, as high as the window. */
 @media(max-height:480px) and (min-width:560px) and (orientation:landscape){

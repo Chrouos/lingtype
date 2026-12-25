@@ -110,5 +110,6 @@ test('news told together keeps to its own lines', async () => {
   globalThis.fetch = async (url, { headers } = {}) => ({ ok:true, status:200, json:async () => ({ id:headers?.['X-Publication-Id'], ownerKey:headers?.['X-Owner-Key'] }) });
   const index = lessons.findIndex(item => item.id === 'coffee'); elements.get('nav-practice').click(); elements.get('lesson').value = String(index); elements.get('lesson').dispatchEvent(new Event('change'));
   type(lessons[index].text); await tick(); elements.get('share-dialog').showModal = undefined; elements.get('publish-workbook').click(); await tick(); elements.get('ask-yes').click(); await tick(30);
-  const lines = toast.textContent.split('\n'); assert.equal(lines.length, 2, toast.textContent); assert.match(lines[0], /收到禮物：紅圍巾$/); assert.match(lines[1], /^上傳一本書，得到 \d+ 枚錢幣。$/);
+  // Letters and coins count towards the reader's level as well, and that is told among the rest.
+  const said = toast.textContent.split('\n'), lines = said.filter(line => !/^升到 \d+ 級了！$/.test(line)); assert.ok(said.length > lines.length, toast.textContent); assert.equal(lines.length, 2, toast.textContent); assert.match(lines[0], /收到禮物：紅圍巾$/); assert.match(lines[1], /^上傳一本書，得到 \d+ 枚錢幣。$/);
 });

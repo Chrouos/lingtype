@@ -377,9 +377,10 @@ class Handler(SimpleHTTPRequestHandler):
         if action == 'relay': return self.places().relay(place, visitor, room, payload.get('action'), payload.get('bookId', ''), payload.get('spot', 'all:0'), payload.get('turn', 0), payload.get('typed', 0), payload.get('done', False))
         if action == 'gather': return self.places().gather(place, visitor, room, payload.get('action'), payload.get('kind', ''), payload.get('passages'), payload.get('items'), payload.get('wait', False), payload.get('round', ''))
         if action == 'round': return self.places().round(place, visitor, room, payload.get('action'), payload.get('round', ''), payload.get('step', 0), payload.get('do', ''), payload.get('value'))
-        if action == 'say': return self.places().say(place, visitor, room, payload.get('kind'), payload.get('text'), after)
+        if action == 'say': return self.places().say(place, visitor, room, payload.get('kind'), payload.get('text'), after, payload.get('wide', 0))
         return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after, payload.get('at', 0), payload.get('of', 0), payload.get('status', ''), payload.get('note', ''), payload.get('to', ''), self.client(),
-                                  payload.get('x'), payload.get('z'), payload.get('turn', 0), payload.get('pet', ''), payload.get('invite', ''), payload.get('near', ''), payload.get('line', ''), payload.get('board', ''))
+                                  payload.get('x'), payload.get('z'), payload.get('turn', 0), payload.get('pet', ''), payload.get('invite', ''), payload.get('near', ''), payload.get('line', ''), payload.get('board', ''),
+                                  task=payload.get('task', ''), mood=payload.get('mood', ''), got=payload.get('got', 0), level=payload.get('level', 0), wide=payload.get('wide', 0))
 
     def extract(self, length):
         """An uploaded document arrives as raw bytes, its file name in the query string."""

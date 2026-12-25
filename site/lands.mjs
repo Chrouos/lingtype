@@ -78,7 +78,7 @@ function train(s) {
   for (let k = 0; k < 3; k++) { const x = LEFT + 1 + k * BAY; s.fill(x + 15, x + 15, 13, 27, -30, -30, '#e8d3a8').fill(x + 3, x + 5, 13, 27, -29, -29, '#a8484a').fill(x + BAY - 6, x + BAY - 4, 13, 27, -29, -29, '#a8484a'); }
   for (let i = 0; i < 9; i++) s.fill(LEFT - 1, RIGHT + 1, 37 + round(Math.sqrt(i) * 1.6), 38 + round(Math.sqrt(i) * 1.6), -32 + i, -32 + i, x => x % 16 === 0 ? GOLD : '#2f5d66');
   s.fill(LEFT + 2, RIGHT - 2, 30, 30, -29, -25, GOLD); for (const [x, w, h, c] of [[-31, 8, 5, '#8a5f48'], [-20, 6, 4, '#5b86c4'], [4, 10, 5, '#a8484a'], [18, 6, 6, '#5f8f63'], [35, 9, 4, '#c98a4e'], [48, 7, 5, '#7b5ea8']]) s.fill(x, x + w, 31, 30 + h, -29, -26, (a, y) => y === 31 + Math.floor(h / 2) ? '#e8d3a8' : c);
-  // Behind the windows lies the night, in a box as deep as a hand. What passes there is added after.
+  // Behind the windows lies the night, in a box as deep as a hand. What passes there, and the light of day, are added after.
   s.fill(LEFT, RIGHT, 9, 30, -38, -38, (x, y) => (x * 7 + y * 13) % 61 === 0 ? '#fff1c9' : y > 24 ? '#1b2350' : y > 18 ? '#232d63' : '#2d3a78', true).fill(RIGHT, RIGHT, 0, 34, -38, -32, '#5a2f2a').fill(LEFT, RIGHT, 31, 34, -38, -32, '#5a2f2a');
   // Benches face each other over small tables: three pairs by the windows, two by the platform with the way in between them.
   for (const [x, z, turn] of SEATS.train) { const way = Math.sign(turn), at = (a, b, y0, y1, c) => s.fill(x + Math.min(a * way, b * way), x + Math.max(a * way, b * way), y0, y1, z - 5, z + 5, c); at(-3, 4, 0, 3, WOOD); at(-3, 4, 4, 5, '#a8484a'); at(-5, -4, 0, 17, (a, y, b) => y > 15 || Math.abs(b - z) === 5 ? GOLD : '#93393f'); }
@@ -203,9 +203,12 @@ export const lively = {
     // The minutes on the board, as large as it will hold them.
     const digits = many(110, new THREE.MeshBasicMaterial({ color:'#ffb347', fog:false })); let shown = -1;
     add(digits, () => { const { minutes } = rideOf(); if (minutes === shown) return; shown = minutes; let n = 0; const { cells, wide } = word(minutes), unit = word('MIN'); for (const [x, y] of cells) box(digits, n++, -62 - wide + x * 2, 12.5 - y * 2, 25.4, 2, 2, 1); for (const [x, y] of unit.cells) box(digits, n++, -55 + x, 9 - y, 25, 1, 1, 1); digits.count = n; done(digits); });
+    // By day a bright sky comes before the night, and what passes stands in the sun.
+    const skies = many(3, new THREE.MeshBasicMaterial({ fog:false, transparent:true, opacity:0 })); ['#cfe8f8', '#a9d3f2', '#7db6e8'].forEach((hue, i) => { box(skies, i, (VIEW[0] + VIEW[1]) / 2, [13.5, 21.5, 27.5][i], -37.45, VIEW[1] - VIEW[0], [9, 7, 5][i], .1); skies.setColorAt(i, color.set(hue)); }); skies.renderOrder = -1;
+    add(skies, (time, day) => { skies.visible = day > .01; skies.material.opacity = day; });
     const pass = many(150, new THREE.MeshBasicMaterial({ fog:false })); for (let i = 0; i < 150; i++) pass.setColorAt(i, color.set('#fff'));
-    add(pass, () => {
-      const far = travelled(rideOf(seconds())); let n = 0;
+    add(pass, (time, day) => {
+      pass.material.color.setScalar(1 + day * .9); const far = travelled(rideOf(seconds())); let n = 0;
       const put = (x, y, z, w, h, hex) => { const a = Math.max(VIEW[0] + .5, x - w / 2), b = Math.min(VIEW[1] - .5, x + w / 2), top = Math.min(30, y + h); if (b <= a || top <= y || n >= 150) return; box(pass, n, (a + b) / 2, (y + top) / 2, z, b - a, top - y, .8); pass.setColorAt(n++, color.set(hex)); };
       LAYERS.forEach(({ z, pace, every }, layer) => {
         const gone = far * pace, first = Math.floor((gone - LONG) / every);

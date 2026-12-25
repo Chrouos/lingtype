@@ -1,5 +1,6 @@
 // What the world is like for twenty minutes at a time: the weather, and which people out of the books are about.
 // It follows from the clock alone, so everyone who looks sees the same.
+import { nightOf } from './daylight.mjs';
 const SLOT = 20 * 60000;
 export const slotOf = (now = Date.now()) => Math.floor(now / SLOT);
 function dice(seed) { let a = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let x = Math.imul(a ^ (a >>> 15), a | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
@@ -75,14 +76,13 @@ export const sights = {
 // Whoever is aboard at the station waits for the next ride, so that is the number they already share.
 export const RIDE = 16 * 60000;
 export function rideOf(now = Date.now()) { const into = now % SLOT, riding = into < RIDE; return { number:slotOf(now) + (riding ? 0 : 1), riding, minutes:Math.ceil(((riding ? RIDE : SLOT) - into) / 60000), left:(riding ? RIDE : SLOT) - into }; }
-// Where everyone is told to go when nobody is anywhere yet: one place a night, the same for all.
-// It is always night in the world, and one lasts two hours, so whoever comes at the same time each day still sees all the places.
-export const NIGHT = 2 * 3600000;
-// A day is twelve nights and moves on by one more; by two where thirteen would come round to the same place.
-const night = (places, turn) => places[(turn + Math.floor(turn / 12) * (places.length % 13 ? 1 : 2)) % places.length];
-export const tonight = (places, now = Date.now()) => night(places, Math.floor(now / NIGHT));
+// Where everyone is told to go when nobody is anywhere yet: one place for each day of the world, the same for all, from one of its midnights to the next.
+// A real day has twenty-four of them and moves on by five more. That makes 29, which no number of places here divides, so whoever
+// comes at the same time each day still sees all the places, and each has its turn as often as the others.
+const turnOf = (places, turn) => places[(turn + Math.floor(turn / 24) * 5) % places.length];
+export const tonight = (places, now = Date.now()) => turnOf(places, nightOf(now).number);
 // The place after that, and in how many minutes.
-export const tomorrow = (places, now = Date.now()) => ({ name:night(places, Math.floor(now / NIGHT) + 1), minutes:Math.ceil((NIGHT - now % NIGHT) / 60000) });
+export const tomorrow = (places, now = Date.now()) => ({ name:turnOf(places, nightOf(now).number + 1), minutes:Math.ceil(nightOf(now).left / 60000) });
 export const LANGUAGES = ['zh', 'ja', 'ko'];
 // Everyone is in one place at a time; two or three to a place, on seats that differ each time.
 export function residentsIn(place, places, seats, slot) {

@@ -32,6 +32,8 @@ try {
   await page.eval(() => document.getElementById('resume-early').click());
   await type('city');
   assert.equal(await page.eval(() => document.getElementById('typing').value), 'The city');
+  // What the word means is shown between its sentence and the text still to come, where it can be seen.
+  assert.deepEqual(await page.eval(() => { const word = document.getElementById('article-word-translation'), top = node => node.getBoundingClientRect().top; return [top(document.querySelector('.current-sentence')) < top(word), top(word) < top(document.querySelector('.beside.after'))]; }), [true, true]);
   await page.eval(() => document.getElementById('pause').click());
   await open();
   await page.eval(() => { window.confirm = () => true; document.getElementById('preview-start').click(); });

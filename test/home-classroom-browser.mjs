@@ -11,7 +11,7 @@ try {
   await go('me'); await pause(300);
   const before = await page.eval(() => localStorage.getItem('lingtype-look'));
   await page.eval(() => { document.querySelector('[data-part="hat"][data-step="1"]').click(); const name = document.getElementById('look-name'); name.value = 'Mina'; name.dispatchEvent(new Event('change', { bubbles:true })); });
-  const look = await page.eval(() => localStorage.getItem('lingtype-look')); assert.match(look, /^[0-7][0-9a-f]{5}$/); assert.notEqual(look, before); await pause(900); await shot('h2-me');
+  const look = await page.eval(() => localStorage.getItem('lingtype-look')); assert.match(look, /^[0-7][0-9a-k][0-9a-f]{3}[0-9a-i]$/); assert.notEqual(look, before); await pause(900); await shot('h2-me');
   await escape(); await pause(200); assert.equal(await page.eval(() => document.getElementById('wardrobe').hidden), true);
 
   // A library book, begun, is the one the chair goes on with.
@@ -46,7 +46,7 @@ try {
   await go(at(1)); assert.ok((await pressed()).length && (await pressed()).every(value => value === null), 'a greeting is not a switch');
   await page.eval(() => document.querySelector('.world-ring [data-status="wave"]').click()); await pause(400);
   const met = await place('classroom', 'sync', other); assert.deepEqual([mineIn(met).status, mineIn(met).to], ['wave', met.you]);
-  await place('classroom', 'sync', { ...other, status:'cheer', to:mineIn(met).id }); await wait(() => /Weena.*歡呼/.test(document.getElementById('home-message').textContent), 'greeted'); await shot('h4b-greeting');
+  await place('classroom', 'sync', { ...other, status:'cheer', to:mineIn(met).id }); await wait(() => /Weena.*加油/.test(document.getElementById('home-message').textContent), 'greeted'); await shot('h4b-greeting');
   // Words one would rather not see are put away.
   await go(at(1)); await page.eval(() => document.querySelector('[data-hush]').click()); await pause(200); assert.doesNotMatch(await name(at(1)), /So good|Weena/);
   await go(at(1)); await page.eval(() => document.querySelector('[data-hush]').click());

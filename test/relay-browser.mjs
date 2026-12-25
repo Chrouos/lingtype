@@ -10,7 +10,7 @@ try {
   const type = (who, text) => who.page.send('Input.insertText', { text }), panel = who => who.page.eval(() => document.getElementById('relay').innerText);
   // People out of books change seats with the hour, so any free one will do.
   const sit = async (who, first) => {
-    await use(who, 'balloon'); await who.wait(() => document.querySelector('[data-thing="ground:cafe"]'), 'the map'); if (first) assert.equal(await who.page.eval(() => [...document.querySelectorAll('.thing')].filter(node => /下一處 \d+ 分後/.test(node.textContent)).length), 1, 'the map says where people meet tomorrow');
+    await use(who, 'balloon'); await who.wait(() => document.querySelector('[data-thing="ground:cafe"]'), 'the map'); if (first) assert.equal(await who.page.eval(() => [...document.querySelectorAll('.thing')].filter(node => /下一處 \d+ 分後/.test(node.textContent)).length), 1, 'the map says where people meet next');
     await use(who, 'ground:cafe'); await who.wait(() => document.querySelector('.thing.seat[data-thing^="seat:cafe"]'), 'a free seat'); await pause(first ? 0 : 1500); const id = await who.page.eval(() => { const node = document.querySelector('.thing.seat[data-thing^="seat:cafe"]'); node.click(); return node.dataset.thing; }); await who.wait(() => document.querySelector('#world-ring [data-rounds]'), 'seated'); return id;
   };
   const hers = await sit(ann, true); await sit(ben);

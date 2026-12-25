@@ -1,6 +1,6 @@
 // The places to read in besides the house, each on an island of its own.
 // Everything is measured from the middle of its island; most readers face the camera.
-import { PARLOUR_SPOTS, colours, furniture } from './decor.mjs';
+import { PARLOUR_SPOTS, colours, fixed, furniture } from './decor.mjs';
 import * as THREE from './vendor/three/three.mjs';
 import { cube, scatter, stack as blocks, weathered } from './cubes.mjs';
 import { LANDS, SEATS as FURTHER, lively as moves } from './lands.mjs';
@@ -64,7 +64,7 @@ function bookstore(s) {
 }
 // Home, for company: a fire, the shelf guests may look through, and the front door.
 function parlour(s, room) {
-  const { chairs, rug:[edge, line, , woven], wall:[spots, paper], trim, floor:planks, picture } = colours(room);
+  const { chairs, seats, rug:[edge, line, , woven], wall:[spots, paper], trim, floor:planks, picture } = colours(room);
   floor(s, planks); walls(s, 46, (a, y) => a % 8 === 4 && y % 8 === 4 ? spots : paper, trim[0]);
   shelves(s, -57, -34, -39, 40); shelves(s, -33, -10, -39, 40);
   s.fill(2, 30, 0, 26, -39, -33, (x, y) => (y + Math.floor(x / 5) % 2 * 2) % 5 === 0 ? '#8f6a5c' : '#a97e6b').fill(7, 25, 0, 15, -36, -33, null).fill(7, 25, 0, 15, -38, -37, '#3a2630').fill(0, 32, 27, 28, -39, -31, OAK).fill(6, 26, 29, 46, -39, -36, '#a97e6b');
@@ -72,9 +72,9 @@ function parlour(s, room) {
   s.fill(38, 54, 18, 34, -39, -39, OAK).fill(40, 52, 20, 32, -38, -38, (x, y) => picture((x - 39.5) / 13, (y - 19.5) / 13));
   // The way in, with a mat before it. The door in it is a piece of its own.
   s.fill(X0, X0, 0, 32, 4, 24, CREAM).fill(X0, X0, 0, 29, 7, 21, null).fill(X0 + 1, X0 + 12, -1, -1, 6, 22, '#8d6a4a');
-  s.fill(-28, 30, -1, -1, -8, 30, (x, y, z) => { const d = Math.hypot((x - 1) / 29, (z - 11) / 19); return d > 1 ? null : d > .9 ? edge : d > .82 ? line : woven; });
+  s.fill(-28, 30, -1, -1, -8, 30, (x, y, z) => { const d = Math.hypot((x - 1) / 29, (z - 11) / 19); return d > 1 || !fixed(room.set, 'rug') ? null : d > .9 ? edge : d > .82 ? line : woven; });
   s.fill(-9, 11, 5, 6, 5, 17, '#c98a4e').fill(-7, -6, 0, 4, 7, 8, OAK).fill(8, 9, 0, 4, 7, 8, OAK).fill(-7, -6, 0, 4, 14, 15, OAK).fill(8, 9, 0, 4, 14, 15, OAK).fill(-5, 0, 7, 8, 8, 13, '#5b86c4').fill(3, 6, 7, 9, 9, 12, CREAM);
-  SEATS.parlour.forEach(([x, z]) => armchair(s, x, z, ...chairs)); furniture(s, room.place, PARLOUR_SPOTS);
+  SEATS.parlour.forEach(([x, z], i) => armchair(s, x, z, ...(seats[i % 3] || chairs))); furniture(s, room.place, PARLOUR_SPOTS);
 }
 function cafe(s) {
   floor(s, ['#c9b79c', '#bfae94', '#d2c1a6', '#c4b298']); walls(s, 44, '#e7d3b4', '#4f7f78'); pane(s, -8, 16, 36, 30, '#33427c');
@@ -222,7 +222,7 @@ export function buildGround(name, away, room) {
   if (build) build(s, room); else for (const [x, z] of SEATS.library) bench(s, x, z, -4);
   if (GROUNDS[name].dry) for (let i = 0; i < 60; i++) { const a = chance() * 6.28, x = Math.round(Math.cos(a) * 76), z = Math.round(Math.sin(a) * 60); if (x > X0 - 2 && x < X1 + 2 && z > Z0 - 2 && z < Z1 + 2) continue; s.fill(x, x, -4, -3, z, z, '#4f9a5f'); if (chance() > .4) s.set(x, -2, z, pick(PETALS)); }
   group.add(s.build(true, away, true, shine(GROUNDS[name]))); lively[name]?.((one, move) => { group.add(one); moving.push(move); });
-  group.position.set(at[0], 0, at[1]); group.userData.solid = s.solid(1, 4).concat(GROUNDS[name].dry || GROUNDS[name].floor ? [] : s.solid(0, 0), water(GROUNDS[name].pool)).map(([x, z]) => [x + at[0], z + at[1]]); return Object.assign(group, { animate:time => { for (const move of moving) move(time); } });
+  group.position.set(at[0], 0, at[1]); group.userData.solid = s.solid(1, 4).concat(GROUNDS[name].dry || GROUNDS[name].floor ? [] : s.solid(0, 0), water(GROUNDS[name].pool)).map(([x, z]) => [x + at[0], z + at[1]]); return Object.assign(group, { animate:(time, day = 0) => { for (const move of moving) move(time, day); } });
 }
 // The door of the living room: ajar with light behind it, or shut. It stands alone, so that nothing else in the room changes with it.
 export function buildDoor(ajar, away) {

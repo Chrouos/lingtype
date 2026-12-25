@@ -76,8 +76,8 @@ class PlacesTests(unittest.TestCase):
         bob = self.sit(B, 0, name='', book_id='f' * 32)
         self.assertEqual((ann['seat'], ann['taken'], bob['seat']), (2, False, 0))
         self.assertEqual(bob['people'], [
-            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'line':'', 'status':'', 'note':'', 'to':'', 'invite':''},
-            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'line':'', 'status':'tea', 'note':'so funny', 'to':'', 'invite':''}])
+            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'line':'', 'status':'', 'note':'', 'to':'', 'invite':'', 'task':'', 'mood':'', 'level':0, 'minutes':0},
+            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'line':'', 'status':'tea', 'note':'so funny', 'to':'', 'invite':'', 'task':'', 'mood':'', 'level':0, 'minutes':0}])
         self.assertNotEqual(ann['you'], bob['you'])
         for who in (A, B): self.assertNotIn(who, json.dumps(bob))
         self.assertEqual(self.places.counts(), {'places':{**dict.fromkeys(PUBLIC, 0), 'library':2}})
@@ -126,17 +126,98 @@ class PlacesTests(unittest.TestCase):
         people = self.seated() + self.seated('cafe')
         self.assertEqual(len({name for _, name in people}), len(people))
 
-    def test_seat_is_freed_seventy_five_seconds_after_the_last_sync(self):
+    def test_a_seat_waits_longer_than_a_place_on_the_road(self):
+        # A page left in the background is let speak about once a minute.
+        self.places.sync('town', C, '', None, 'C', LOOK, x=0, z=0)
         self.sit(A, 0, name='A')
-        self.now += 40
+        self.now += 74
         self.sit(B, 1, name='B')
-        self.now += 34
+        self.assertIn(C, self.places.sitters)
+        self.now += 1
+        self.assertEqual(self.seated(), [(0, 'A'), (1, 'B')])
+        self.assertNotIn(C, self.places.sitters)
+        self.now += 124
         self.assertEqual(self.seated(), [(0, 'A'), (1, 'B')])
         self.say(A, 'Still here')
         self.now += 1
         self.assertEqual(self.seated(), [(1, 'B')])
         self.assertEqual(self.places.counts()['places']['library'], 1)
         self.assertFalse(self.sit(C, 0)['taken'])
+
+    def test_everybody_hears_what_is_said_to_the_world(self):
+        ann = self.sit(A, 0, name='Ann', address='a')['you']; self.sit(B, 1, 'cafe', name='Bob', address='b')
+        def call(who, text, place='library', **more): return self.places.say(place, who, '', 'world', text, **more)
+        call(A, ' Hello all '); heard = self.sit(B, 1, 'cafe', name='Bob', address='b')
+        self.assertEqual([(m['name'], m['kind'], m['text']) for m in heard['wide']], [('Ann', 'world', 'Hello all')]); self.assertEqual(heard['messages'], [])
+        last = heard['wide'][0]['n']; self.assertEqual(self.sit(B, 1, 'cafe', name='Bob', address='b', wide=last)['wide'], [])
+        # It takes a pause, also under another name at the same address, while speaking to those near does not.
+        self.now += 5
+        with self.assertRaises(PlaceError) as fast: call(A, 'again')
+        self.assertEqual(fast.exception.status, 429); self.say(A, 'near')
+        self.sit(C, 2, name='Cid', address='b'); call(B, 'one', 'cafe')
+        self.now += 1
+        with self.assertRaises(PlaceError): call(C, 'two')
+        self.now += 1; call(C, 'two'); self.now += 10; call(A, 'again')
+        # Whoever only looks on, or is in a private room, neither hears nor speaks.
+        self.assertNotIn('wide', self.sit(visitor(9), None)); self.homes.add(ROOM); self.assertNotIn('wide', self.sit(visitor(8), 0, 'home', ROOM))
+        with self.assertRaises(PlaceError): self.places.say('home', visitor(8), ROOM, 'world', 'hi')
+        with self.assertRaises(ValueError): self.sit(A, 0, wide=-1)
+        with self.assertRaises(ValueError): call(A, '')
+        self.now += 700; self.assertEqual(self.sit(A, 0, name='Ann')['wide'], [])
+
+    def test_whoever_spoke_to_the_world_can_be_objected_to_from_anywhere_and_after_leaving(self):
+        ann = self.sit(A, 0, name='Ann', address='a')['you']; self.sit(B, 1, 'cafe', address='b', x=0, z=0); self.sit(C, 1, 'beach', address='c', x=500, z=500)
+        self.places.say('library', A, '', 'world', 'something bad'); self.places.leave('library', A)
+        self.assertEqual(self.places.report('cafe', B, '', ann, 'b'), (ann, 'Ann：something bad'))
+        self.assertEqual(len(self.sit(C, 1, 'beach', address='c', x=500, z=500)['wide']), 1); self.places.report('beach', C, '', ann, 'c')
+        self.assertEqual(self.sit(C, 1, 'beach', address='c', x=500, z=500)['wide'], []); self.now += 20; self.sit(A, 0, name='Ann')
+        with self.assertRaises(PlaceError) as muted: self.places.say('library', A, '', 'world', 'more')
+        self.assertEqual(muted.exception.status, 403)
+
+    def test_a_new_level_is_told_to_everybody_but_not_again_and_again(self):
+        self.sit(A, 0, name='Ann', level=4); self.assertEqual(self.sit(B, 1, 'cafe')['wide'], [])
+        for level in (5, 4, 5, 6): self.sit(A, 0, name='Ann', level=level)
+        self.assertEqual([(m['name'], m['kind'], m['text']) for m in self.sit(B, 1, 'cafe')['wide']], [('Ann', 'level', '5')])
+        self.now += 60; self.sit(A, 0, name='Ann', level=7); self.assertEqual(len(self.sit(B, 1, 'cafe')['wide']), 2)
+
+    def test_a_level_is_shown_to_others(self):
+        self.sit(A, 0, name='Ann', level=7)
+        self.assertEqual([p['level'] for p in self.sit(B, 1, name='Bob')['people']], [7, 0])
+        for wrong in (-1, 1000, '7', True):
+            with self.assertRaises(ValueError): self.sit(A, 0, level=wrong)
+
+    def test_encouragement_is_kept_until_the_page_has_fetched_it(self):
+        bob = self.sit(B, 1, name='Bob')['you']
+        def ann(**more): return self.sit(A, 0, name='Ann', **more)
+        # Said for some seconds with every request, it is one cheer; the page in the background asks much later.
+        ann(status='cheer', to=bob); self.now += 4; ann(status='cheer', to=bob); ann(status='tea', to=bob); self.now += 3; ann()
+        self.sit(C, 2, name='Cid', status='heart', to=bob); self.now += 60
+        gifts = self.sit(B, 1, name='Bob')['gifts']
+        self.assertEqual([(g['name'], g['kind']) for g in gifts], [('Ann', 'cheer'), ('Ann', 'tea'), ('Cid', 'heart')])
+        self.assertEqual(self.sit(B, 1, name='Bob')['gifts'], gifts)  # an answer that got lost
+        self.assertEqual(self.sit(B, 1, name='Bob', got=gifts[1]['n'])['gifts'], gifts[2:])
+        self.assertEqual(self.sit(B, 1, name='Bob', got=gifts[2]['n'])['gifts'], [])
+        ann(status='cheer', to=bob)
+        again = self.sit(B, 1, name='Bob', got=gifts[2]['n'])['gifts']
+        self.assertEqual(len(again), 1); self.assertGreater(again[0]['n'], gifts[2]['n'])
+        # Others are not told, a wave is no gift, and nobody gives to themselves or into another room.
+        self.assertEqual(ann(status='wave', to=bob)['gifts'], [])
+        self.assertEqual(self.sit(B, 1, name='Bob', got=again[0]['n'], status='tea', to=bob)['gifts'], [])
+        self.homes.add('abcd1234'); self.sit(visitor(9), 0, 'home', 'abcd1234', status='cheer', to=bob)
+        self.assertEqual(self.sit(B, 1, name='Bob', got=again[0]['n'])['gifts'], [])
+        with self.assertRaises(ValueError): self.sit(B, 1, got=-1)
+
+    def test_what_somebody_is_at_is_shown_with_how_long(self):
+        def ann(**more): return next(p for p in self.sit(A, 0, name='Ann', **more)['people'] if p['name'] == 'Ann')
+        self.assertEqual([ann(task='work', mood='tired')[k] for k in ('task', 'mood', 'minutes')], ['work', 'tired', 0])
+        for _ in range(4):
+            self.now += 60
+            ann(task='work', mood='proud')
+        self.assertEqual([ann(task='work')[k] for k in ('mood', 'minutes')], ['', 4])
+        self.assertEqual(ann(task='draw')['minutes'], 0)
+        self.assertEqual(ann()['task'], '')
+        for wrong in ({'task':'sleep'}, {'mood':'<b>'}, {'task':['work']}, {'mood':1}):
+            with self.assertRaises(ValueError): self.sit(A, 0, **wrong)
 
     def test_messages_arrive_after_the_last_one_seen(self):
         you = self.sit(A, 0, name='Ann')['you']
@@ -199,7 +280,7 @@ class PlacesTests(unittest.TestCase):
         self.sit(A, 0)
         sync = dict(place='library', visitor=A, room='', seat=0, name='', look=LOOK, book_id=None, typing=False, after=0)
         for change in ({'visitor':'bad'}, {'visitor':None}, {'room':'ABCD1234'}, {'room':'abc'}, {'room':None}, {'seat':10}, {'seat':-1}, {'seat':True}, {'seat':1.0},
-                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'01234g'}, {'look':None}, {'book_id':5}, {'typing':1}, {'at':-1}, {'at':2, 'of':1}, {'of':True}, {'of':10 ** 9}, {'status':'fly'}, {'note':'x' * 61}, {'note':None}, {'to':'a'}, {'to':None}, {'line':'3'}, {'line':'3:x:9'}, {'line':None}, {'status':None, 'at':'1'}, {'after':-1}, {'after':'0'}, {'after':True}):
+                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'01234z'}, {'look':None}, {'book_id':5}, {'typing':1}, {'at':-1}, {'at':2, 'of':1}, {'of':True}, {'of':10 ** 9}, {'status':'fly'}, {'note':'x' * 61}, {'note':None}, {'to':'a'}, {'to':None}, {'line':'3'}, {'line':'3:x:9'}, {'line':None}, {'status':None, 'at':'1'}, {'after':-1}, {'after':'0'}, {'after':True}):
             with self.subTest(change=change), self.assertRaises(ValueError) as caught: self.places.sync(**{**sync, **change})
             self.assertNotIsInstance(caught.exception, PlaceError)
         for kind, text in (('say', ''), ('say', ' \n '), ('say', 'x' * 121), ('say', None), ('emote', 'fly'), ('emote', []), ('shout', 'Hi'), (None, 'Hi')):
