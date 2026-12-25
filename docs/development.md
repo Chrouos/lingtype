@@ -63,6 +63,10 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/weather.mjs`、`site/cubes.mjs` | 空中的天氣，以及地面的積雪、積水和落花 |
 | `site/decor.mjs` | 油漆、家具配色、掛畫，以及每個位置的擺設 |
 | `site/night.mjs`、`site/recall.mjs` | 夜讀和靠記憶複習 |
+| `site/veil.mjs` | 譯文什麼時候出現 |
+| `site/lookup.mjs` | 閱讀時查單字和片語的小卡 |
+| `site/meet.mjs` | 看英文選字義的卡片，以及怎麼挑錯的選項 |
+| `site/useful.mjs`、`site/frequency.mjs` | 哪些單字值得學；字表由 `build_library.py --words` 產生 |
 | `site/sentences.mjs`、`site/typing.mjs` | 打字判定和成績 |
 | `site/storage.mjs`、`site/backup.mjs` | IndexedDB、localStorage 和備份 |
 
@@ -72,6 +76,8 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 - 一般鍵盤打不出的字元（例如 `£`、`æ`）也會跳過，不計分；有重音的字母打原本的字母就算對。文字本身不改，因為進度、翻譯和排行都靠原文對應。規則在 `site/sentences.mjs` 的 `keyFor`。
 - 匯入的 PDF 原檔存在 IndexedDB，顯示到某一頁時才用 pdf.js 繪製。練習冊和公開分享不包含 PDF 頁面。
 - 內容安全政策只允許本站的程式。`index.html` 的 import map 改動後，伺服器會自動更新雜湊值。
+- 認得字義和拼得出來分開記錄。`lingtype-notebook` 的 `recognised`、`metAt`、`metDue`、`metIntervalDays` 是認得，`recalled`、`reviewDue`、`reviewIntervalDays` 是拼出來。同一天答對兩次只算一次。
+- 按「早就知道了」的字，在單字本裡的記在該筆的 `known`，其他的存在 `lingtype-known`。
 - `site/moment.mjs` 中書中人物說的話必須是隨附書的原句，`test/moment.test.mjs` 會核對。
 
 ## 重建圖書館
@@ -82,6 +88,6 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 PYTHONPATH=.deps python3 build_library.py
 ```
 
-後面加上書名代號，就只重建那幾本。小說來自 Project Gutenberg。論文只收 CC BY 或 CC0，腳本會先檢查 arXiv 頁面上的授權。
+後面加上書名代號，就只重建那幾本。小說有增減時，再執行 `python3 build_library.py --words` 重算常用字；`test/test_words.py` 會核對字表是不是最新的。小說來自 Project Gutenberg。論文只收 CC BY 或 CC0，腳本會先檢查 arXiv 頁面上的授權。
 
 伺服器下次啟動時會用新檔案取代舊文字，並保留按讚、留言和排行。
