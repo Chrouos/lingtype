@@ -7,7 +7,7 @@ import { withPublicAttemptTimeout } from './community-progress.mjs';
 import { NOTE, cleanMarks, createMargins, inOrder, languageOf, placeMarks, sentencesOf, tidyNote } from './margin.mjs';
 import { createWeek, partAt, partEnded } from './week.mjs';
 
-const EVERY = 30000, AGAIN = 60000, FIRST = 5;
+const EVERY = 30000, AGAIN = 2000, LATEST = 60000, FIRST = 5;
 const KEYS = { ArrowLeft:'hard', ArrowRight:'like' };
 
 // Where a marked sentence is in its book now: the section and the paragraph to read on from.
@@ -20,7 +20,7 @@ export function whereIs(item, mark) {
 export function createMarginPage({ get, t, language, storage, visitor, commentKey, name, stopped, reported, company, hear, goTo, refocus, gone, weekly, hard }) {
   const margins = createMargins(storage, { stopped }), box = get('margin'), list = get('margin-hard');
   // `here` is the text being typed, `finished` the last sentence of it that is done, `aim` the sentence the buttons are for.
-  let here = null, finished = -1, last = null, pinned = null, theirs = new Map(), version = '', run = 0, sending = false, timer, retryTimer, quiet, length = 0, whole = false, asked = 0, unsaid = null;
+  let here = null, finished = -1, last = null, pinned = null, theirs = new Map(), version = '', run = 0, sending = false, timer, retryTimer, again = AGAIN, quiet, length = 0, whole = false, asked = 0, unsaid = null;
   const week = createWeek({ t, visitor, margins, hard, changed() { paintFoot(); weekly(); } });
   const listen = (node, type, act) => node?.addEventListener?.(type, act), open = () => Boolean(pinned), aim = () => pinned || last;
   const part = id => box?.querySelector?.(`[data-part="${id}"]`);
@@ -89,7 +89,8 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
   async function flush() {
     if (sending || stopped() || !margins.waiting()) return; sending = true; clearTimeout(retryTimer); let result;
     try { result = await margins.drain(send); } finally { sending = false; }
-    if (result.sent) load(true); if (result.retry && !stopped()) { retryTimer = setTimeout(flush, AGAIN); retryTimer.unref?.(); }
+    // What did not get through once is soon tried again, and then less and less often.
+    if (result.sent || !result.retry) again = AGAIN; if (result.sent) load(true); if (result.retry && !stopped()) { retryTimer = setTimeout(flush, again); retryTimer.unref?.(); again = Math.min(LATEST, again * 5); }
   }
   const active = () => Boolean(here?.book) && !globalThis.document?.hidden && get('view-practice')?.hidden === false && get('lesson-chooser')?.hidden !== false;
   // What has been left in this section since. Nobody waits for it, and when it fails nothing is said.

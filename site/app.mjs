@@ -542,6 +542,7 @@ const currentWords = () => retryWords || lesson().words;
 // A hint remembers its key so it can be shown again in another language.
 function setHint(key, vars) { hintKey = key ? [key, vars] : null; $('hint').textContent = key ? t(key, vars) : ''; }
 const baseHint = () => paused ? 'hint.paused' : mode === 'word' ? 'hint.word' : 'hint.article';
+const saveDraft = () => saveSnapshot(storage, activeKey, { input, wordIndex, errors, elapsed:elapsed(), articleText, articlePassageIndex, wrongWords:[...wrongWords], creditedWords:[...creditedWords], creditedMistakes:[...creditedMistakes], retryWords, activityLogged });
 function saveProgress() {
   clearTimeout(saveTimer); saveTimer = null;
   if (restoringBackup) return false;
@@ -556,7 +557,7 @@ function saveProgress() {
     else unfinishedSavePending = false;
     return ok;
   }
-  let ok = saveSnapshot(storage, activeKey, { input, wordIndex, errors, elapsed:elapsed(), articleText, articlePassageIndex, wrongWords:[...wrongWords], creditedWords:[...creditedWords], creditedMistakes:[...creditedMistakes], retryWords, activityLogged });
+  let ok = saveDraft();
   // A page opened aside is still one when the browser is opened again.
   if (ok) try { storage?.setItem('lingtype-last-practice', JSON.stringify(guestOf?.id === activeSettings.id ? { ...activeSettings, aside:true } : activeSettings)); } catch { ok = false; }
   if (ok && !noteCurrentReading()) ok = false;
@@ -3193,6 +3194,8 @@ function turnPageTo(item, before) {
   if (guestOf?.id === item.id) guestOf = null; if (leftPage?.id === item.id) leftPage = null;
   if (activeSettings?.id !== item.id || mode !== 'article') return;
   const next = nextUnread(item, readReading(storage)[item.id]); if (!next || readingTracked && activeSettings.section === next.section && readerPart() === next.index) return;
+  // With the storage full, what is typed here is only on this page: it stays open, beside the reader's place.
+  const entry = readReading(storage)[item.id]; if (input && !finished && !entry?.read[activeSettings.section]?.includes(readerPart()) && !saveDraft()) { guestOf = { ...entry, id:item.id }; setHint('hint.saveFail'); return; }
   const from = openedFrom(item, next.section, next.index); activeKey = ''; $('section-mode').value = next.section; $('passage-mode').value = from ? 'from' : 'full'; loadPractice(true, null, null, from || null);
   try { storage?.setItem('lingtype-last-practice', JSON.stringify(activeSettings)); } catch { /* storage is off; the page holds until the browser is closed */ }
 }

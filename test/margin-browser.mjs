@@ -53,7 +53,9 @@ try {
   assert.equal(await ben.text('.margin-words'), '家裡沒有人說得出原因'); assert.match(await ben.text('.margin-by'), /小安/); assert.equal(await ben.typing(), `${S[0]} ${S[1]}`);
   await ben.click('[data-thank]'); await ben.shot('3-open'); await until(async () => (await server()).some(one => one.notes[0]?.helpful === 1), 'helpful once'); assert.equal(await ben.page.eval(() => document.querySelector('[data-thank]').getAttribute('aria-pressed')), 'true');
   await ben.type(` ${S[2]}`); assert.equal(await ben.text('.margin-panel'), '', 'typing on puts it away');
-  await ben.click('[data-write]'); await ben.page.send('Input.insertText', { text:'時計がまた動き出した' }); await ben.click('[data-part="save"]'); await until(async () => (await server()).some(one => one.notes.some(note => note.author === 'ベン')), 'the second note');
+  // It does not get through at the first try, and arrives all the same.
+  await ben.page.eval(() => { const real = window.fetch; window.fetch = (url, options) => /\/note$/.test(url) && options?.method === 'POST' && !window.lost ? (window.lost = true, Promise.reject(new TypeError('lost'))) : real(url, options); });
+  await ben.click('[data-write]'); await ben.page.send('Input.insertText', { text:'時計がまた動き出した' }); await ben.click('[data-part="save"]'); await until(async () => (await server()).some(one => one.notes.some(note => note.author === 'ベン')), 'the second note'); assert.ok(await ben.page.eval(() => window.lost), 'the first try was lost');
 
   // The first reader goes on, and finds it.
   await ann.here(); await ann.type(` ${S[2]}`); await ann.fresh(); await ann.wait(() => /1 個理解/.test(document.querySelector('.margin-others').textContent), 'what came later is found'); await ann.click('.margin-others'); assert.equal(await ann.text('.margin-words'), '時計がまた動き出した');
