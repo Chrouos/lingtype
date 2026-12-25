@@ -29,6 +29,10 @@ test('rivals play whole games by the rules, the better one better, and never thi
   assert.ok(longest < 50, `${longest} ms of work`);
 });
 
+test('with a queen more a king left alone is mated', () => {
+  const game = new Chess('4k3/8/8/8/8/8/8/3QK3 w - - 0 1'), roll = dice(5); while (!game.over) game.play(answer('chess', game, game.turn ? 'easy' : 'medium', roll)); assert.equal(game.over.why, 'mate');
+});
+
 test('thinking rests in between and can be called off', async () => {
   let rests = 0; const game = replay('chess', ['e2e4', 'e7e5']), rest = () => { rests++; return Promise.resolve(); };
   assert.ok(game.legal().includes(await ponder(think('chess', game, 'medium'), { slice:0, rest }))); assert.ok(rests > 10);

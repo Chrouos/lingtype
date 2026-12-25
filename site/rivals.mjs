@@ -62,9 +62,15 @@ const HOME = Object.fromEntries([...'pnbrqk'].map(kind => [kind, Array.from({ le
   const x = at % 8, up = 7 - (at >> 3), middle = 3.5 - Math.max(Math.abs(x - 3.5), Math.abs(up - 3.5));
   return PIECE[kind] + Math.round(kind === 'p' ? up * up * 1.6 + (x > 1 && x < 6 ? up * 5 : 0) : kind === 'n' ? middle * 13 - 20 : kind === 'b' ? middle * 7 - (up ? 0 : 12) : kind === 'r' ? (up === 6 ? 18 : 0) + (x === 3 || x === 4 ? 6 : 0) : kind === 'q' ? middle * 2 : -up * 14 + (up ? 0 : x === 6 || x === 2 ? 28 : x === 3 || x === 5 ? -8 : 0));
 })]));
+// A king left alone is driven to the edge, and the other king comes near: else a queen more would never mate.
+function driven(cells, alone, other) {
+  const at = cells.indexOf(alone), by = cells.indexOf(other), x = at % 8, y = at >> 3;
+  return 40 * (Math.abs(x - 3.5) + Math.abs(y - 3.5)) - 30 * (Math.abs(x - by % 8) + Math.abs(y - (by >> 3)));
+}
 function material(game) {
-  const { cells } = game; let sum = 0;
-  for (let at = 0; at < 64; at++) { const mark = cells[at]; if (mark === '.') continue; const kind = mark.toLowerCase(); sum += mark === kind ? -HOME[kind][at ^ 56] : HOME[kind][at]; }
+  const { cells } = game; let sum = 0, white = 0, black = 0;
+  for (let at = 0; at < 64; at++) { const mark = cells[at]; if (mark === '.') continue; const kind = mark.toLowerCase(); if (mark === kind) { sum -= HOME[kind][at ^ 56]; black++; } else { sum += HOME[kind][at]; white++; } }
+  if (black === 1 || white === 1) sum += black === 1 ? driven(cells, 'k', 'K') : -driven(cells, 'K', 'k');
   return game.turn ? -sum : sum;
 }
 const gain = (game, [start, end, promotion]) => (game.cells[end] === '.' ? 0 : 10 * PIECE[game.cells[end].toLowerCase()] - PIECE[game.cells[start].toLowerCase()] / 10) + (promotion ? PIECE[promotion] : 0);
