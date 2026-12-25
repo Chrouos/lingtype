@@ -92,10 +92,11 @@ test('the week: its parts, what is read, and only true numbers', () => {
   const offsets = [{ start:0, end:10 }, { start:12, end:20 }, { start:22, end:30 }];
   assert.equal(partEnded(data, BOOK, '0', offsets, 19, 20), 0); assert.equal(partEnded(data, BOOK, '0', offsets, 20, 21), -1); assert.equal(partEnded(data, BOOK, '1', offsets, 29, 30), 1); assert.equal(partEnded(data, 'c'.repeat(32), '0', offsets, 19, 20), -1);
   assert.deepEqual([partAt(data, BOOK, '0', 1), partAt(data, BOOK, '0', 2), partAt(data, BOOK, '1', 9), partAt(data, BOOK, '2', 0)], [0, 1, 1, -1]);
-  const margins = createMargins(memory()), week = createWeek({ t:(key, values = {}) => `${key}${Object.values(values).join(',')}`, visitor:ID, margins });
+  const margins = createMargins(memory()), week = createWeek({ t:(key, values = {}) => `${key}${Object.values(values).join(',')}`, visitor:ID, margins, hard:book => book.measure ? `hard${book.measure.new}` : '' });
   assert.equal(week.line(), ''); week.take(data); assert.ok(!week.text().includes('week.others')); assert.ok(week.line().includes('&lt;Alice&gt;')); assert.ok(!week.text(true).includes('week.of') && week.text(true).startsWith('<Alice>'));
   assert.equal(margins.finish(3, 0), true); assert.equal(margins.finish(3, 0), false); assert.equal(margins.waiting(), 1); assert.equal(week.next(), 1); assert.ok(week.text().includes('week.others2'));
   margins.finish(3, 1); assert.equal(week.next(), null); assert.ok(!week.text().includes('week.others')); assert.ok(week.line().includes('week.again'));
+  week.take({ ...data, measure:{ sentence:9, new:7 } }); assert.ok(week.text().includes('hard7'), 'says how hard the book is');
   assert.deepEqual(margins.done(4), []);
 });
 

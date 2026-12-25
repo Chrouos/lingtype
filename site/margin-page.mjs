@@ -17,11 +17,11 @@ export function whereIs(item, mark) {
   return { section:section.value, index:readingSpan(partOffsets(section.source), 0, sentences[number].start).at };
 }
 
-export function createMarginPage({ get, t, language, storage, visitor, commentKey, name, stopped, reported, company, hear, goTo, refocus, gone, weekly }) {
+export function createMarginPage({ get, t, language, storage, visitor, commentKey, name, stopped, reported, company, hear, goTo, refocus, gone, weekly, hard }) {
   const margins = createMargins(storage, { stopped }), box = get('margin'), list = get('margin-hard');
   // `here` is the text being typed, `finished` the last sentence of it that is done, `aim` the sentence the buttons are for.
   let here = null, finished = -1, last = null, pinned = null, theirs = new Map(), version = '', run = 0, sending = false, timer, retryTimer, quiet, length = 0, whole = false, asked = 0, unsaid = null;
-  const week = createWeek({ t, visitor, margins, changed() { paintFoot(); weekly(); } });
+  const week = createWeek({ t, visitor, margins, hard, changed() { paintFoot(); weekly(); } });
   const listen = (node, type, act) => node?.addEventListener?.(type, act), open = () => Boolean(pinned), aim = () => pinned || last;
   const part = id => box?.querySelector?.(`[data-part="${id}"]`);
   if (box) box.innerHTML = `<div class="margin-bar"><p class="margin-now" data-part="now"></p><div class="margin-acts"><button type="button" data-mark="hard" aria-keyshortcuts="ArrowLeft"></button><button type="button" data-mark="like" aria-keyshortcuts="ArrowRight"></button><button type="button" data-write aria-controls="margin-panel"></button><button type="button" class="margin-others" data-others aria-controls="margin-panel"></button></div></div>

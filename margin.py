@@ -11,7 +11,7 @@ import time
 from contextlib import closing
 from datetime import datetime, timezone
 
-from public_library import CommentRemovedError, HIDE_SECONDS, REPORTS_TO_HIDE, VISITOR, _bytes, _check_capacity, _comment_owner, _fold, _printed, printable, reader_name
+from public_library import CommentRemovedError, HIDE_SECONDS, REPORTS_TO_HIDE, VISITOR, _bytes, _check_capacity, _comment_owner, _fold, _printed, printable, reader_name, told
 
 
 # The short stories every page has of its own (site/data.mjs). They are no books of the library, but the same for everyone.
@@ -243,12 +243,12 @@ class Margin:
         with self._connect() as db:
             # Looking into every book takes a while, so it is done once a week, or when the chosen one has been taken down.
             if self._chosen and self._chosen['week'] == week and self._exists(db, self._chosen['bookId']): return self._chosen
-            books = db.execute("SELECT id, title FROM books WHERE owner_hash IS NULL AND json_extract(payload, '$.lesson.license') LIKE 'Public domain%' AND COALESCE(category, '') != 'tales' ORDER BY title, id").fetchall()
+            books = db.execute("SELECT id, title, measure FROM books WHERE owner_hash IS NULL AND json_extract(payload, '$.lesson.license') LIKE 'Public domain%' AND COALESCE(category, '') != 'tales' ORDER BY title, id").fetchall()
         if not books: return None
-        book, title = books[week % len(books)]
+        book, title, measured = books[week % len(books)]
         lesson = (self.library.get(book) or {}).get('lesson', {})
         chapter, parts = week_parts(lesson.get('sections') or [], week // len(books))
-        self._chosen = {'week':week, 'bookId':book, 'title':title, 'chapter':chapter, 'parts':parts} if parts else None
+        self._chosen = {'week':week, 'bookId':book, 'title':title, 'measure':told(measured), 'chapter':chapter, 'parts':parts} if parts else None
         return self._chosen
 
     def week(self, visitor=''):

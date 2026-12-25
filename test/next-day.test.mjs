@@ -21,9 +21,9 @@ test('a house left open goes on with the clock', async () => {
   saved['lingtype-notebook'] = JSON.stringify([word('coffee', Date.now() + 5000), word('garden', Date.now() + 40 * 3600000)]);
   await open('#world', async words => words.map(() => '')); assert.match(fire(), /今天讀了 12 分鐘/);
   // Long enough for a busy computer to have opened the house first.
-  for (let i = 0; i < 100 && !/快暗了/.test(fire()); i++) await tick(100); assert.match(fire(), /1 個字快暗了/, 'a word falls due while the house is shown');
+  for (let i = 0; i < 100 && !/該複習了/.test(fire()); i++) await tick(100); assert.match(fire(), /1 個字該複習了/, 'a word falls due while the house is shown');
   // Closed for the night and seen again the next evening.
-  saved['lingtype-notebook'] = ''; see(true); ahead += 46 * 3600000; const before = fire(); await tick(50); assert.equal(fire(), before, 'nothing is done unseen'); see(false); assert.match(fire(), /2 個字快暗了/);
+  saved['lingtype-notebook'] = ''; see(true); ahead += 46 * 3600000; const before = fire(); await tick(50); assert.equal(fire(), before, 'nothing is done unseen'); see(false); assert.match(fire(), /2 個字該複習了/);
 });
 
 test('letters that could not be kept bring no present, and are counted when they can be', async () => {

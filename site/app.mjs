@@ -223,7 +223,7 @@ const home = createHome({ get:$, t:homeText, language:() => language.value, atmo
   title(name) { const book = shelf.books.find(book => book.title === name); if (book) openPublicBook(book.id); else { $('nav-public').click(); $('public-search').value = name; $('public-search').dispatchEvent(new Event('input', { bubbles:true })); } },
 } });
 // Marks at the margin and the week's reading. What is asked for here is set up further down.
-const margin = createMarginPage({ get:$, t, language:() => language.value, storage, visitor, commentKey, name:readerName, company:() => company, stopped:() => restoringBackup, weekly:() => paintWeek(),
+const margin = createMarginPage({ get:$, t, language:() => language.value, storage, visitor, commentKey, name:readerName, company:() => company, stopped:() => restoringBackup, weekly:() => paintWeek(), hard:book => bridge.text(book),
   reported:{ has:id => reportedComments.has(id), add:id => reportedComments.add(id), delete:id => reportedComments.delete(id), keep:() => keepReported() },
   hear:text => atmosphere.hear(text), goTo:rereadHard, gone:book => BOOK_ID.test(book) && askBook(book), refocus() { if (!finished && !paused) $('typing')?.focus({ preventScroll:true }); } });
 // Whether the translation of the sentence being typed is seen yet.
@@ -1188,7 +1188,7 @@ function finish(early = false, carryOn = null) {
   }
   const wordCount = currentWords().length, practicedText = articleText, last = early ? null : lastSentence();
   // Only sentences read to their end are asked about.
-  const meeting = mode === 'article' ? toMeet(readSince + articleSentences.filter((text, i) => sentenceStarts[i] + text.trimEnd().length <= input.length).join('')) : [];
+  const meeting = mode === 'article' ? toMeet(readSince + articleSentences.filter((text, i) => sentenceStarts[i] + text.trimEnd().length <= input.length).join('')).slice(0, early ? 1 : undefined) : [];
   const multi = mode === 'article' && session.pieces > 0;
   const counts = mode === 'article' ? typedCounts(early ? articleText.slice(0, input.length) : articleText, input, autoSeparators) : null;
   const totalTime = multi ? session.time + time : time;

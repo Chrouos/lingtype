@@ -231,6 +231,7 @@ class WeekTests(LibraryTestCase):
             one = self.margin.week(A)
             self.when += WEEK_SECONDS - 1
             self.assertEqual(self.margin.week(A), one)
+            self.assertEqual(set(one['measure']), {'sentence', 'new'})
             found.append((one['week'], one['title'], one['chapter']))
         self.assertEqual(found, [(0, 'Book 0', '1'), (1, 'Book 1', '1'), (2, 'Book 0', '2'), (3, 'Book 1', '2')])
 

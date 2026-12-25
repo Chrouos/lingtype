@@ -64,3 +64,8 @@ test('what cannot be kept is neither bought nor changed, and letters typed meanw
   assert.equal(purse.coins, 500); assert.equal(storage.data['lingtype-purse'], before); full = false;
   assert.equal(purse.typed(10), 3); assert.equal(purse.coins, 503); assert.equal(purse.reward('share', 'x'), 50); assert.equal(purse.buy('shiba'), true); assert.equal(purse.use('shiba'), true); assert.equal(JSON.parse(storage.data['lingtype-purse']).pet, 'shiba');
 });
+
+test('a purse kept by the first published version opens unchanged', () => {
+  const kept = '{"coins":250,"rest":0,"owned":["shiba","corner-globe"],"paid":["share:x@2026-12-01"],"pet":"shiba","room":{"chairs":"chairs","rug":"rug","wall":"wall","paint":"0000","place":"123456"}}';
+  const purse = createPurse({ storage:memory({ 'lingtype-purse':kept }), chars:10000, today:() => '2026-12-02' }); assert.equal(purse.coins, 250); assert.equal(purse.pet, 'shiba'); assert.ok(purse.owns('corner-globe')); assert.equal(purse.room.place, '123456');
+});

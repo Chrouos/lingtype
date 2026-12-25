@@ -9,7 +9,7 @@ try {
   const ann = await guest(browser, 'Ann', { book:tales, read:{ taken:{ section:'0', at:0, read:{} } }, seat:null, store:{ 'lingtype-notebook':JSON.stringify([word]) } }), look = (check, ...more) => ann.page.eval(check, ...more), now = () => look(() => document.querySelector('.current-sentence')?.textContent.trim());
   const seat = async () => { await ann.wait(() => [...document.querySelectorAll('.thing.person')].some(node => node.querySelector('.tag-name')?.textContent.trim() === '我'), 'the reader on the seat'); if (!await look(() => document.querySelector('#world-ring [data-read]'))) await look(() => [...document.querySelectorAll('.thing.person')].find(node => node.querySelector('.tag-name')?.textContent.trim() === '我').click()); await ann.wait(() => document.querySelector('#world-ring [data-read]'), 'what to do there'); };
   // Words that are due are said at home, where one decides what to do.
-  await ann.wait(() => /1 個字快暗了，點壁爐複習/.test(document.getElementById('home-message').textContent), 'what is due');
+  await ann.wait(() => /1 個字該複習了，點壁爐開始/.test(document.getElementById('home-message').textContent), 'what is due');
   await ann.sit();
   // Two sentences on the page, which is then left open.
   await ann.press('#world-ring [data-read]'); await ann.wait(() => document.querySelector('.current-sentence')?.getClientRects().length, 'the text');
