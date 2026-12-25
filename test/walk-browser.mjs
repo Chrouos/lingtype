@@ -55,9 +55,17 @@ try {
   await reads(3); await ann.wait(() => /Weena/.test(document.getElementById('world-things').innerText), 'sees a reader'); await reads(4); await ann.wait(() => document.querySelector('.thing.done .tag-done'), 'sees the page finished'); await ann.shot('6-done');
   await ann.page.eval(() => document.querySelector('.thing.done').click()); await pause(1500); const cheered = await reads(4), by = cheered.around.find(one => one.name === 'Ann'); assert.deepEqual([by.status, by.to], ['cheer', cheered.you]);
   // A seat clicked from afar is walked to and sat on, with nothing more to press. Too far off to see the library, one is led to where the others are.
-  // Where the others are can change between looking and pressing, so both are done at once; whoever still stands there after a while presses again.
-  for (let i = 0, last = null; i < 12 && !await ben.page.eval(() => document.querySelector('.thing.seat[data-thing^="seat:library"]')?.dataset.thing); i++) {
-    const { x, z } = await find('Ben'); if (!last || Math.hypot(x - last.x, z - last.z) < 1) await ben.page.eval(() => { const lead = document.getElementById('lead'); (document.querySelector('[data-thing="ground:library"]') || !lead.hidden && /公共圖書館/.test(lead.innerText) && lead)?.click?.(); }); last = { x, z }; await pause(2000); }
+  // Where the others are can change between looking and pressing, so both are done at once, and he presses only what leads to the library.
+  // A press that is taken must set him walking: one that does nothing is a fault, and is not covered up by pressing again.
+  const there = () => ben.page.eval(() => Boolean(document.querySelector('.thing.seat[data-thing^="seat:library"]')));
+  for (let i = 0; i < 12 && !await there(); i++) {
+    const from = await find('Ben'), taken = await ben.page.eval(() => { const own = document.querySelector('[data-thing="ground:library"]'), lead = document.getElementById('lead'), it = own || (!lead.hidden && /公共圖書館/.test(lead.innerText) ? lead : null); it?.click(); return it && (own ? 'the name of the library' : 'the lead'); });
+    if (!taken) { await pause(1000); continue; }
+    let to = from; for (let n = 0; n < 20 && Math.hypot(to.x - from.x, to.z - from.z) < 1 && !await there(); n++) { await pause(500); to = await find('Ben'); }
+    assert.ok(Math.hypot(to.x - from.x, to.z - from.z) >= 1 || await there(), `Ben: ${taken} sets him walking`);
+    // He is left to walk until he stands still.
+    for (let last = from; Math.hypot(to.x - last.x, to.z - last.z) >= 1 && !await there();) { last = to; await pause(2000); to = await find('Ben'); }
+  }
   await ben.wait(() => document.querySelector('.thing.seat[data-thing^="seat:library"]'), 'comes to the library too'); await pause(2500);
   await ben.page.eval(() => document.querySelector('.thing.seat[data-thing^="seat:library"]').click()); await ben.wait(() => document.querySelector('#world-ring [data-read]'), 'sits');
   // With the book open one is still spoken to, and can answer without closing it.
