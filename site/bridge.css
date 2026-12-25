@@ -4,16 +4,16 @@
 .way ol{margin:0;padding:0;list-style:none;counter-reset:way}
 .way li{counter-increment:way}
 .way li+li{border-top:1px solid var(--border)}
-.way li button{display:grid;grid-template-columns:1.6em 1fr auto auto;align-items:baseline;gap:2px 12px;width:100%;min-height:44px;padding:10px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.way li button{display:grid;grid-template-columns:1.6em 1fr auto 11em;align-items:baseline;gap:2px 12px;width:100%;min-height:44px;padding:10px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .way li button::before{content:counter(way);color:var(--muted);font-size:13px}
 .way li b{font-weight:600}.way li button:hover b{text-decoration:underline}
 .way li small{color:var(--muted);font-size:13px}
-.way li .way-state{font-size:13px;font-weight:600}
-@media(max-width:560px){.way li button{grid-template-columns:1.2em 1fr auto}.way li small{grid-row:2;grid-column:2/4}.way li .way-state{grid-row:1;grid-column:3}}
+.way li small{grid-column:4;text-align:right}.way li .way-state{grid-row:1;grid-column:3;font-size:13px;font-weight:600}
+@media(max-width:560px){.way li button{grid-template-columns:1.2em 1fr auto}.way li small{grid-row:2;grid-column:2/4;text-align:left}.way li .way-state{grid-row:1;grid-column:3}}
 .way li.read b{font-weight:400;color:var(--muted)}
 .check-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0 0;color:var(--muted);font-size:13px}
 .check-line button{min-height:44px;padding:0 2px;border:0;background:none;color:var(--text);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.shelf-head .check-line{margin-top:2px}
+#shelf-check{margin:-6px 0 14px}
 .result-first .check-line{margin:10px 0 0}
 .check{flex-direction:column}
 .check .check-count{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}

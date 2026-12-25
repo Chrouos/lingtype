@@ -7,15 +7,15 @@ fairy|仙子|妖精|요정
 goat|山羊|ヤギ|염소
 ugly|醜的|みにくい|못생긴
 duckling|小鴨|アヒルの子|새끼 오리
-ducklings|小鴨（複數）|アヒルの子たち|새끼 오리들
+ducklings|小鴨|アヒルの子たち|새끼 오리들
 nest|巢|巣|둥지
 turkey|火雞|七面鳥|칠면조
-hens|母雞（複數）|めんどりたち|암탉들
+hens|母雞|めんどりたち|암탉들
 pond|池塘|池|연못
 splash|撲通一聲|ザブンという音|첨벙 소리
 lake|湖|湖|호수
 swan|天鵝|白鳥|백조
-swans|天鵝（複數）|白鳥たち|백조들
+swans|天鵝|白鳥たち|백조들
 bushes|灌木叢|しげみ|덤불
 bumped|撞到|ぶつけた|부딪쳤다
 growl|低吼|うなり声を上げる|으르렁거리다
@@ -41,7 +41,7 @@ wagon|馬車|荷馬車|수레
 thirsty|口渴的|のどが渇いた|목마른
 lap|大腿上|ひざの上|무릎 위
 salmon|鮭魚|サケ|연어
-barrels|大桶（複數）|たる|나무통들
+barrels|大桶|たる|나무통들
 whirled|揮舞著轉|振り回した|휘둘렀다`;
 
 export const manyLands = `
@@ -55,7 +55,6 @@ hook|魚鉤|釣り針|낚싯바늘
 hole|洞|穴|구멍
 frozen|結冰的|凍った|얼어붙은
 castle|城堡|城|성
-length|終於（at length）|ついに（at length）|마침내 (at length)
 fond|喜歡的|大好きな|아주 좋아하는
 rosy|紅潤的|バラ色の|장밋빛의
 counting|數著|数えている|세고 있는
@@ -100,12 +99,12 @@ honest|誠實的|正直な|정직한
 baker|麵包師傅|パン屋|빵 굽는 사람
 bakers|麵包師傅們|パン屋たち|빵 굽는 사람들
 enemy|敵人|敵|적
-enemies|敵人（複數）|敵たち|적들
+enemies|敵人|敵たち|적들
 gatekeeper|守門人|門番|문지기
 guarded|守衛著|守っていた|지켰다
 nap|小睡|昼寝|낮잠
 loaves|整條的麵包|パンのかたまり|빵 덩어리들
-hives|蜂窩（複數）|ミツバチの巣箱|벌통들
+hives|蜂窩|ミツバチの巣箱|벌통들
 beehives|蜂箱|ミツバチの巣箱|벌집들
 honey|蜂蜜|はちみつ|꿀
 crawled|爬|はって進んだ|기어갔다
@@ -131,7 +130,7 @@ beam|橫梁|梁|들보
 hind|後面的（腳）|後ろの（足）|뒤쪽의 (다리)
 signal|信號|合図|신호
 brayed|（驢子）叫|（ロバが）鳴いた|(당나귀가) 울었다
-witches|女巫（複數）|魔女たち|마녀들
+witches|女巫|魔女たち|마녀들
 goblins|小妖怪|小鬼たち|도깨비들
 curled|蜷縮|丸くなった|웅크렸다
 fiery|像火一樣的|火のような|불같은

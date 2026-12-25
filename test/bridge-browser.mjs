@@ -58,7 +58,7 @@ try {
   await page.goto(`${base}?bridge=3#shelf`, { settleMs:500 }); await wait(() => /Tales from Many Lands/.test(document.querySelector('#shelf-continue')?.textContent || ''), 'the next book on the shelf');
   assert.ok(await page.eval(() => document.querySelector('#shelf-continue [data-way]'))); await picture('9-next-375');
   // A check on a narrow page, in Korean.
-  await page.eval(() => { const language = document.getElementById('language'); language.value = 'ko'; language.dispatchEvent(new Event('change')); document.querySelector('.shelf-head [data-word-check]').click(); }); await wait(() => document.getElementById('word-check').open, 'the check on a phone');
+  await page.eval(() => { const language = document.getElementById('language'); language.value = 'ko'; language.dispatchEvent(new Event('change')); document.querySelector('#shelf-check [data-word-check]').click(); }); await wait(() => document.getElementById('word-check').open, 'the check on a phone');
   assert.ok(await page.eval(() => { const box = document.getElementById('word-check').getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth && [...document.querySelectorAll('#check-foot button')].every(node => node.getBoundingClientRect().height >= 43 && node.getBoundingClientRect().right <= innerWidth); })); await picture('10-check-ko-375');
   assert.deepEqual(page.consoleErrors || [], []);
 } finally { await browser.close(); }

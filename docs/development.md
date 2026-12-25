@@ -70,6 +70,9 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/lookup.mjs` | 閱讀時查單字和片語的小卡 |
 | `site/meet.mjs` | 看英文選字義的卡片，以及怎麼挑錯的選項 |
 | `site/useful.mjs`、`site/frequency.mjs` | 哪些單字值得學；字表由 `build_library.py --words` 產生 |
+| `measure.py`、`site/measure.mjs` | 文章有多難，以及每 100 字有幾個生字；`site/ranks.mjs` 是按常見程度排好的 5,000 個字 |
+| `site/bridge.mjs`、`site/way.mjs`、`site/word-check.mjs` | 從短文到整本書的下一本、生字數和字彙檢查；文字在 `site/bridge-words.mjs`，樣式在 `site/bridge.css` |
+| `site/glossary.mjs`、`site/glossary-tales.mjs` | 人工寫的單字解釋 |
 | `site/sentences.mjs`、`site/typing.mjs` | 打字判定和成績 |
 | `site/storage.mjs`、`site/backup.mjs` | IndexedDB、localStorage 和備份 |
 
@@ -78,6 +81,8 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 - 不能打的公式在文字中是一個私用區字元 `U+E000+n`，對應 `lesson.formulas[n]`。游標會跳過它，不計分。
 - 一般鍵盤打不出的字元（例如 `£`、`æ`）也會跳過，不計分；有重音的字母打原本的字母就算對。文字本身不改，因為進度、翻譯和排行都靠原文對應。規則在 `site/sentences.mjs` 的 `keyFor`。
 - 頁邊記號以整節的第幾句，加上句子的 FNV-1a 雜湊認出句子。`margin.py` 和 `site/margin.mjs` 的算法必須相同，`test/margin.test.mjs` 會核對。伺服器只收在書裡找得到的句子。書改過而找不到句子時，記號就不顯示。
+- `measure.py` 和 `site/measure.mjs` 的算法必須相同，`test/measure.test.mjs` 會核對。難度是「只認識最常見 1,000 個字的人，每 100 字遇到幾個不同的生字」加上句長的三分之一；長書只抽樣 12 段。伺服器把結果存在 `books.measure`，字表或算法改變後，下次啟動會重算。
+- 新讀者依序讀的書列在 `public_library.py` 的 `PATH`。分類是 `tales` 的短篇集不會排進本週共讀。
 - `margin.py` 的 `STORIES` 必須和 `site/data.mjs` 的內建短文相同，`test/test_margin.py` 會核對。
 - 匯入的 PDF 原檔存在 IndexedDB，顯示到某一頁時才用 pdf.js 繪製。練習冊和公開分享不包含 PDF 頁面。
 - 內容安全政策只允許本站的程式。`index.html` 的 import map 改動後，伺服器會自動更新雜湊值。
@@ -93,6 +98,8 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 PYTHONPATH=.deps python3 build_library.py
 ```
 
-後面加上書名代號，就只重建那幾本。小說有增減時，再執行 `python3 build_library.py --words` 重算常用字；`test/test_words.py` 會核對字表是不是最新的。小說來自 Project Gutenberg。論文只收 CC BY 或 CC0，腳本會先檢查 arXiv 頁面上的授權。
+後面加上書名代號，就只重建那幾本。小說有增減時，再執行 `python3 build_library.py --words` 重算常用字；`test/test_words.py` 會核對字表是不是最新的。小說來自 Project Gutenberg。短篇集寫在 `COLLECTIONS`，掃描的錯字寫在 `MENDED`；來源改了而找不到要改的字時，腳本會停下來。論文只收 CC BY 或 CC0，腳本會先檢查 arXiv 頁面上的授權。
+
+`python3 build_library.py --ranks` 會重算 `site/ranks.mjs`，要多下載約 20 本書來數字。設定 `GUTENBERG_CACHE` 為一個資料夾，下載過的書就不會再下載。
 
 伺服器下次啟動時會用新檔案取代舊文字，並保留按讚、留言和排行。

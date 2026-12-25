@@ -2363,7 +2363,7 @@ function showShelf(on) {
 const levelName = book => levelOf(book) ? t(`level.${levelOf(book)}`) : '';
 function coverHtml(book, size = '') {
   const [ink, paper] = coverColors(book.id), version = coverVersions[book.id] ? `?v=${coverVersions[book.id]}` : '';
-  return `<div class="cover${size}" style="--ink:${ink};--paper:${paper};--fit:${Math.min(1, 11 / Math.max(...book.title.split(/[\s-]+/).map(word => word.length))).toFixed(2)}"><span class="cover-tag">${escapeHtml(categoryName(book.category) || t('book.languageShort'))}</span>${levelOf(book) ? `<span class="cover-level">${escapeHtml(t(`level.${levelOf(book)}`))}</span>` : ''}${book.title.length > 45 ? '' : coverPicture(book.id, book.title)}<span class="cover-title" lang="en">${escapeHtml(book.title)}</span>${book.hasCover ? `<img src="/api/workbooks/${book.id}/cover${version}" alt="" loading="lazy">` : ''}</div>`;
+  return `<div class="cover${size}" style="--ink:${ink};--paper:${paper};--fit:${Math.min(1, 11 / Math.max(...book.title.split(/[\s-]+/).map(word => word.length))).toFixed(2)}"><span class="cover-tag">${escapeHtml(categoryName(book.category) || t('book.languageShort'))}</span>${levelOf(book.of || book) ? `<span class="cover-level">${escapeHtml([t(`level.${levelOf(book.of || book)}`), bridge.short(book.of || book)].filter(Boolean).join(' · '))}</span>` : ''}${book.title.length > 45 ? '' : coverPicture(book.id, book.title)}<span class="cover-title" lang="en">${escapeHtml(book.title)}</span>${book.hasCover ? `<img src="/api/workbooks/${book.id}/cover${version}" alt="" loading="lazy">` : ''}</div>`;
 }
 const rateText = book => book.completionRate === null ? t('public.rateNone') : t('public.rate', { n:book.completionRate });
 function renderShelf() {
@@ -3002,7 +3002,7 @@ $('unpublish-form')?.addEventListener('submit', async event => {
 });
 // My bookshelf, each book's page, and reading from anywhere in a book.
 function bookCover(item, size = '') {
-  return coverHtml({ id:item.publicId || item.id, title:item.title, category:item.category || '', hasCover:item.hasCover === true && Boolean(publicIdOf(item)) }, size);
+  return coverHtml({ of:item, id:item.publicId || item.id, title:item.title, category:item.category || '', hasCover:item.hasCover === true && Boolean(publicIdOf(item)) }, size);
 }
 // Whether a book has a cover picture is kept with it, as the library last said, so that no missing picture is asked for.
 function noteCovers(books) {

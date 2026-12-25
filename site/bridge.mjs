@@ -30,6 +30,8 @@ export function createBridge({ get, t, storage, lessons, notebook, knownWords, p
   const stepOf = reading => book => { const item = own(book.id), entry = item && reading[item.id]; return !entry ? 'new' : nextUnread(item, entry) ? 'begun' : 'read'; };
   const bridge = {
     text(item) { if (!item || item.notebook) return ''; const n = newWords(item, who()); return n === null ? '' : n < 1 ? t('new.few') : t('new.about', { n:Math.round(n) }); },
+    // The same in the few letters a cover has room for.
+    short(item) { const n = newWords(item, who()); return n === null || n < 1 ? '' : t('new.cover', { n:Math.round(n) }); },
     // The book of the way a reader is led to now, and null when there is none left.
     next() {
       if (!path().length) return null;
