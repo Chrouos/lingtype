@@ -1486,3 +1486,9 @@ span.xp{display:block;height:8px;padding:2px;background:#0c0918}span.xp i{displa
   .world-ring:not([data-thing="carried"]) .ring-name{position:static;justify-self:start;max-width:100%}
   .world-ring:not([data-thing="carried"]) .ring-shut{position:sticky;top:0;right:auto;bottom:auto;order:-1;justify-self:end;margin:0 -48px -41px 0}
 }
+/* The open log fills what there is between the head of the page and what is told, and is closed by its own button. */
+@media(max-width:900px) and (max-height:499px){
+  :root:has(#talk-tabs:not([hidden])) :is(#carried,#focus-clock,#lead){display:none}
+  .talk-tabs{bottom:calc(100dvh - 94px)}:root:has(#tables-call:not([hidden])) .talk-tabs{bottom:calc(100dvh - 94px)}
+  .talk-log.whole{height:calc(100dvh - 222px - var(--keys,0px))}
+}

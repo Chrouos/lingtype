@@ -78,6 +78,10 @@ try {
   // On its side the phone has no height for all of the panel: it scrolls under the head of the page, and closes.
   await page.setViewport({ width:667, height:375, mobile:true }); await pause(500); await shot('phone-side');
   assert.deepEqual(await page.eval(() => ['[data-task="work"]', '[data-status]', '[data-away]'].map(selector => { const node = [...document.querySelectorAll(`#world-ring :is(${selector})`)].at(-1); if (selector !== '[data-away]') node.scrollIntoView({ block:'nearest' }); const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)); })), [true, true, true], 'the first, the last and the way out can be pressed');
+  // The open log keeps under the head of the page as well, with its tabs and the button to close it.
+  await click('[data-away]'); await wait(() => !document.getElementById('talk-tabs').hidden, 'the log, still open from before'); await shot('phone-side-log');
+  assert.deepEqual(await page.eval(() => [...document.querySelectorAll('#talk-tabs button')].map(node => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)); })), Array(5).fill(true), 'every tab and the way out');
+  await click('.talk-less');
   await page.setViewport({ width:390, height:844 });
   assert.deepEqual(page.consoleErrors, []);
 
