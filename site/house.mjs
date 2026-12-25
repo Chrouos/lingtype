@@ -662,6 +662,8 @@ export function createHouse(canvas) {
     },
     // Whether the reader on foot has not left the house and its garden, and whether somebody else is in there too.
     get homely() { return spot === 'town' && hearth; }, homelike,
+    // The same, whatever is looked at meanwhile, such as the chair beside a text.
+    get hearth() { return hearth; },
     at() { return roam && { x:Math.round(roam.x * 10) / 10, z:Math.round(roam.z * 10) / 10, turn:Math.round(roam.turn * 100) / 100, moving:roam.moving }; },
     act(status) { if (roam) roam.doing = status === 'book' ? '' : status; },
     // How far the reader is from the edge of a thing.

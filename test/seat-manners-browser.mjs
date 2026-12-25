@@ -23,6 +23,10 @@ try {
   await wait(() => document.documentElement.dataset.place === 'reading', 'reads standing'); await pause(1500); assert.equal(await page.eval(() => document.querySelectorAll('.thing.person[data-thing^="seat:"]').length), 0, 'on nobody\'s seat'); if (process.env.SEAT_SHOTS) await page.screenshot({ path:`${process.env.SEAT_SHOTS}/full.png` });
   await page.eval(() => { window.full = false; }); await press('#nav-world'); await wait(() => document.querySelector('[data-thing="self"]') && document.querySelectorAll('.thing.person:not(.resident)').length < 3, 'up again, and the others have gone');
 
+  // Written anew in another language, a panel keeps what was typed, what was unfolded and where the keyboard is.
+  const speak = async code => { await page.eval(code => { const choice = document.getElementById('language'); choice.focus(); choice.value = code; choice.dispatchEvent(new Event('change', { bubbles:true })); }, code); await pause(200); return page.eval(() => document.activeElement.id); };
+  await press('#carried'); assert.equal(await speak('ja'), 'language'); assert.match(await page.eval(() => document.getElementById('world-ring').textContent), /席を探して読む/); await speak('zh'); await press('#carried');
+
   // At a table the game comes first; the rest is one press away, one thing at a time.
   await press('[data-thing="table:2"]'); await wait(() => document.querySelector('#tables-dialog[open] [data-rival="easy"]'), 'who to play with'); await page.eval(() => document.getElementById('tables-dialog').close()); await wait(() => document.querySelector('#world-ring [data-tables]'), 'what to do on the seat');
   const seen = () => page.eval(() => [...document.querySelectorAll('#world-ring :is(button,input):not(.ring-shut)')].filter(node => node.checkVisibility()).length);
@@ -32,7 +36,10 @@ try {
   await page.eval(() => { const choice = document.getElementById('language'); choice.value = 'zh'; choice.dispatchEvent(new Event('change', { bubbles:true })); }); await wait(() => /心情/.test(document.querySelector('[data-fold="task"] summary').textContent), 'and back');
   await press('[data-fold="acts"] summary'); await pause(100); assert.deepEqual(await page.eval(() => [...document.querySelectorAll('#world-ring details[open]')].map(node => node.dataset.fold)), ['acts']);
 
-  await press('#world-ring [data-rounds]'); await wait(() => document.querySelector('#world-ring [data-round-open]') && document.querySelector('#world-ring [data-tables]')?.checkVisibility(), 'the board games are among what is played together'); await press('.ring-shut'); await page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => /我/.test(node.textContent)).click());
+  await press('#world-ring [data-rounds]'); await wait(() => document.querySelector('#world-ring [data-round-open]') && document.querySelector('#world-ring [data-tables]')?.checkVisibility(), 'the board games are among what is played together'); assert.equal(await speak('ja'), 'language'); assert.ok(await page.eval(() => Boolean(document.querySelector('#world-ring [data-tables]')))); await speak('zh'); await press('.ring-shut'); await page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => /我/.test(node.textContent)).click());
+
+  await page.eval(() => document.querySelector('.thing.person.resident').click()); await wait(() => document.getElementById('echo-text'), 'somebody out of a book'); await page.eval(() => { document.getElementById('echo-text').value = 'Hel'; document.querySelector('#world-ring .echo details').open = true; });
+  assert.equal(await speak('ja'), 'language'); assert.deepEqual(await page.eval(() => [document.getElementById('echo-text').value, document.querySelector('#world-ring .echo details').open]), ['Hel', true]); await speak('zh'); await press('.ring-shut'); await page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => /我/.test(node.textContent)).click());
 
   // The baker sits down across from the reader, once, and gets up when the game is given up.
   const own = Number((await seats()).find(([, text]) => /我/.test(text))[0].split(':')[2]), facing = `seat:pavilion:${own ^ 1}`, baker = async () => (await seats()).filter(([, text]) => /麵包師傅/.test(text)).map(([id]) => id); assert.deepEqual(await baker(), []);
