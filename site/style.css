@@ -156,7 +156,7 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .typing-stage>:is(.reader,.word-text),.practice :is(.article-translation,.translation){transition:opacity .2s}
 .typing-stage:not(:focus-within)>:is(.reader,.word-text),.practice:not(:focus-within) :is(.article-translation,.translation){opacity:.55}
 
-.toast{position:fixed;left:50%;top:20px;z-index:8;margin:0;padding:10px 18px;max-width:calc(100vw - 32px);transform:translateX(-50%);background:var(--hue);color:var(--on-hue);border-radius:var(--radius-control);box-shadow:0 8px 24px rgb(0 0 0/.18);font-size:14px;font-weight:500;text-align:center;white-space:pre-line;overflow-wrap:anywhere;animation:toast-in .25s cubic-bezier(.2,.7,.2,1) both}
+.toast{position:fixed;left:50%;top:20px;z-index:8;pointer-events:none;margin:0;padding:10px 18px;max-width:calc(100vw - 32px);transform:translateX(-50%);background:var(--hue);color:var(--on-hue);border-radius:var(--radius-control);box-shadow:0 8px 24px rgb(0 0 0/.18);font-size:14px;font-weight:500;text-align:center;white-space:pre-line;overflow-wrap:anywhere;animation:toast-in .25s cubic-bezier(.2,.7,.2,1) both}
 @keyframes toast-in{from{opacity:0;transform:translate(-50%,-10px)}}
 
 /* Buttons */
@@ -583,7 +583,7 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
   :root[data-scene] .practice:not(:has(#result:not([hidden]))){min-height:max(240px,calc(100dvh - 380px))}
   /* A blurred row would hold the menu inside itself instead of the screen. */
   :root:not([data-scene="paper"]) .workspace-head{backdrop-filter:none;background:var(--ground)}
-  .menu-list.mood-list{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto;max-height:calc(100dvh - 32px);overflow:auto;z-index:9}
+  .menu-list.mood-list{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto;max-height:calc(100dvh - 90px);overflow:auto;z-index:9}
 }
 
 /* The reading train runs along the foot of the page; the sky above it is for the text. */
