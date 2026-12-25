@@ -31,7 +31,8 @@ export function createWeek({ t, visitor, margins, changed = () => {}, now = Date
     },
     next() { const read = done(), part = week ? week.parts.findIndex((_, i) => !read.includes(i)) : -1; return part < 0 ? null : part; },
     others,
-    text() { return !week ? '' : [t('week.of', { title:week.title }), week.chapter, done().length ? t(done().length < week.parts.length ? 'week.part' : 'week.all', { n:done().length, total:week.parts.length }) : t('week.about', { n:week.parts.length }), others()].filter(Boolean).join(' · '); },
+    // Under a heading that already says what it is, the book is named alone.
+    text(headed = false) { return !week ? '' : [headed ? week.title : t('week.of', { title:week.title }), week.chapter, done().length ? t(done().length < week.parts.length ? 'week.part' : 'week.all', { n:done().length, total:week.parts.length }) : t('week.about', { n:week.parts.length }), others()].filter(Boolean).join(' · '); },
     line() { return week ? `<span>${escapeHtml(this.text())}</span> <button type="button" class="link" data-week>${escapeHtml(t(this.next() === null ? 'week.again' : 'week.go'))}</button>` : ''; },
   };
 }

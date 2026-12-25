@@ -20,7 +20,7 @@ export function whereIs(item, mark) {
 export function createMarginPage({ get, t, language, storage, visitor, commentKey, name, stopped, reported, company, hear, goTo, refocus, gone, weekly }) {
   const margins = createMargins(storage, { stopped }), box = get('margin'), list = get('margin-hard');
   // `here` is the text being typed, `finished` the last sentence of it that is done, `aim` the sentence the buttons are for.
-  let here = null, finished = -1, last = null, pinned = null, theirs = new Map(), version = '', run = 0, sending = false, timer, retryTimer, quiet, length = 0, whole = false, asked = 0;
+  let here = null, finished = -1, last = null, pinned = null, theirs = new Map(), version = '', run = 0, sending = false, timer, retryTimer, quiet, length = 0, whole = false, asked = 0, unsaid = null;
   const week = createWeek({ t, visitor, margins, changed() { paintFoot(); weekly(); } });
   const listen = (node, type, act) => node?.addEventListener?.(type, act), open = () => Boolean(pinned), aim = () => pinned || last;
   const part = id => box?.querySelector?.(`[data-part="${id}"]`);
@@ -34,7 +34,9 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
   const left = sentence => heard(there(sentence));
   const summary = one => one ? [one.hard && t('margin.nHard', { n:one.hard }), one.like && t('margin.nLike', { n:one.like }), one.count && t('margin.nNotes', { n:one.count })].filter(Boolean).join(' · ') : '';
   const at = sentence => sentence && here ? { lesson:here.lesson, title:here.title, book:here.book, section:here.section, number:sentence.number, mark:sentence.mark, text:sentence.text, shown:plainText(sentence.text, here.formulas) } : null;
-  const shut = () => { pinned = null; if (part('panel')) part('panel').hidden = true; };
+  // Words begun and not written down are there again when the same sentence is opened.
+  const same = (one, other) => ['lesson', 'section', 'number', 'mark'].every(key => one?.[key] === other?.[key]);
+  const shut = () => { if (pinned && draft()) unsaid = { at:pinned, text:get('margin-text').value }; pinned = null; if (part('panel')) part('panel').hidden = true; };
   const draft = () => { const field = get('margin-text'); return Boolean(field?.value.trim()) && tidyNote(field.value) !== (margins.find(aim() || {})?.note || ''); };
   function say(key, values) { const line = part('said'); if (!line) return; line.textContent = key ? t(key, values) : ''; clearTimeout(quiet); if (key) quiet = setTimeout(() => { line.textContent = ''; }, 6000); }
 
@@ -102,13 +104,13 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
     } catch { /* the reader is simply alone */ }
   }
   function openPanel(sentence, write = false) {
-    if (open() && pinned.mark === sentence.mark && pinned.number === sentence.number && !write) { shut(); paint(); return; }
-    const field = get('margin-text'), other = !open() || pinned.mark !== sentence.mark || pinned.number !== sentence.number;
-    pinned = sentence; if (other) field.value = margins.find(sentence)?.note || ''; part('panel').hidden = false; paint(); if (!write) box.scrollIntoView?.({ block:'nearest' });
+    if (open() && same(pinned, sentence) && !write) { shut(); paint(); return; }
+    const field = get('margin-text'), other = !open() || !same(pinned, sentence); if (other) shut();
+    pinned = sentence; if (other && same(unsaid?.at, sentence)) { field.value = unsaid.text; unsaid = null; } else if (other) field.value = margins.find(sentence)?.note || ''; part('panel').hidden = false; paint(); if (!write) box.scrollIntoView?.({ block:'nearest' });
     if (write) { field.focus(); field.setSelectionRange?.(field.value.length, field.value.length); part('panel').scrollIntoView?.({ block:'nearest' }); }
   }
-  function toggle(kind) {
-    const one = aim(); if (!one) return; const on = margins.find(one)?.[kind] !== true, kept = margins.set(one, kind, on);
+  function toggle(kind, one = aim()) {
+    if (!one) return; const on = margins.find(one)?.[kind] !== true, kept = margins.set(one, kind, on);
     say(!kept ? 'margin.lost' : !on ? 'margin.taken' : kind === 'hard' ? 'margin.keptHard' : 'margin.kept'); paint(); here?.repaint(); flush();
   }
   async function write() {
@@ -119,7 +121,7 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
   listen(box, 'mousedown', event => { if (event.target.closest('button')) event.preventDefault(); });
   listen(box, 'submit', event => { event.preventDefault(); write(); });
   listen(box, 'keydown', event => {
-    if (event.key === 'Escape' && open() && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); event.stopPropagation(); shut(); paint(); refocus(); }
+    if (event.key === 'Escape' && open() && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); event.stopPropagation(); get('margin-text').value = ''; shut(); paint(); refocus(); }
   });
   listen(box, 'click', event => {
     const button = event.target.closest('button'); if (!button) return; const { dataset } = button, id = button.closest('[data-note]')?.dataset.note;
@@ -140,7 +142,7 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
   listen(globalThis.document, 'keydown', event => {
     const field = event.target, kind = KEYS[event.key];
     if (!kind || field?.id !== 'typing' || !last || event.repeat || event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || field.selectionStart !== field.value.length || get('exercise')?.hidden || !here) return;
-    event.preventDefault(); if (pinned) shut(); toggle(kind);
+    event.preventDefault(); if (pinned && !draft()) shut(); toggle(kind, last);
   });
   // A dot in the text opens what was left there, and the text keeps the keyboard.
   listen(get('exercise'), 'mousedown', event => { if (event.target.closest?.('[data-margin-at]')) event.preventDefault(); });
@@ -165,7 +167,10 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
     week, paintList, forget:lesson => { margins.forget(lesson); paintList(); },
     // A text has been opened for typing, or put away (null). `starts` and `base` say where its sentences are in the section.
     open(next) {
-      const before = here, going = next && before && next.lesson === before.lesson; shut(); finished = -1; length = 0; if (!going) { last = null; say(''); } else if (last) last.left = there(last);
+      const before = here, going = next && before && next.lesson === before.lesson; if (going && pinned && draft()) pinned.left = there(pinned); else shut(); finished = -1; length = 0;
+      // Only from there onward it has just been read; whoever goes back to read again has not come to it.
+      const onward = going && last && (next.section === last.section ? before.section === last.section && next.base > before.whole[last.number]?.start : Number(next.section) > Number(last.section));
+      if (!onward) { last = null; say(''); } else last.left = there(last);
       if (!next) { here = null; theirs = new Map(); paint(); return; }
       const all = going && before.section === next.section && before.source === next.source ? before.whole : sentencesOf(next.source), by = new Map(all.map(one => [one.start, one]));
       here = { ...next, whole:all, sentences:next.sentences.map((text, i) => { const one = by.get(next.base + next.starts[i]); return one?.mark && one.text === text.trimEnd() ? one : null; }), ends:next.sentences.map((text, i) => next.starts[i] + text.trimEnd().length), fresh:true };

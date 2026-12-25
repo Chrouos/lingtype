@@ -22,6 +22,8 @@
 .margin-panel label{display:block;margin-bottom:6px;color:var(--text);font-size:13px;font-weight:600}
 .margin-field{display:flex;gap:8px}.margin-field input{flex:1;min-width:0;min-height:36px;padding:0 10px;border:0;border-radius:0;background:var(--ground);box-shadow:inset 0 0 0 2px var(--rule);color:var(--text);font:inherit;font-size:16px}
 .margin-field button{flex:none}
+/* The letters typed here are a note, so the text does not ask for any. */
+body:has(#margin-text:focus) .focus-veil{display:none!important}
 #margin-help{margin:6px 0 0;color:var(--muted);font-size:12px}
 .margin-said,.margin-foot{margin:8px 0 0;color:var(--muted);font-size:13px}.margin-said:empty{display:none}
 #exercise[hidden]+.margin{margin:22px 0}#exercise[hidden]+.margin kbd{display:none}

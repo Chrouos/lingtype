@@ -612,7 +612,7 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 /* The house read in at night stands beside the text; on a phone, under it. */
 :root[data-scene="house"]{--ground:#12142b;--surface:#1f2145;--raised:#2a2d59;--muted:#bcbfdf;--faint:#9499c4;--ghost:#7d83b0;--hue:#ffc776;--hue-soft:rgb(255 190 105/.18);--sky:linear-gradient(#0d0f26,#1b1c44 45%,#3a3168 78%,#5a4378)}
 :root[data-scene="house"] body{background:var(--sky) fixed}
-:root[data-scene="house"] .workspace-head{background:linear-gradient(#14163080,#14163000)}
+@media(min-width:721px){:root[data-scene="house"] .workspace-head{background:linear-gradient(#14163080,#14163000)}}
 #house{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
 :root:not([data-scene="house"]) :is(#house,#house-label){display:none}
 .house-label{position:fixed;z-index:3;transform:translate(-50%,-130%);padding:3px 10px;border-radius:var(--radius-control);background:var(--hue);color:#241a10;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none}

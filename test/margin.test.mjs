@@ -59,6 +59,17 @@ test('a wish changed while the last one is under way is sent as well', async () 
   assert.deepEqual(sent, [true, false]);
 });
 
+test('a note taken back is gone from the server, however often it was rewritten offline', async () => {
+  const margins = createMargins(memory()), server = new Set(); let line = true, answered = true;
+  const send = async errand => { if (!line) throw new Error('offline'); const known = errand.do === 'remove' ? server.delete(errand.id) : (server.clear(), server.add(errand.id)); if (!answered) throw new Error('cut off'); return { status:known ? 200 : 404 }; };
+  margins.write(at(), 'One', 'en'); await margins.drain(send); line = false; margins.write(at(), 'Two', 'en'); await margins.drain(send); margins.write(at(), 'Three', 'en'); margins.erase(at());
+  assert.equal(margins.pending(at()), true); line = true; await margins.drain(send); assert.deepEqual([server.size, margins.waiting(), margins.find(at())], [0, 0, undefined]);
+  // It arrived, but the answer did not.
+  answered = false; margins.write(at(), 'Four', 'en'); await margins.drain(send); assert.equal(server.size, 1); line = false; answered = true; margins.write(at(), 'Five', 'en'); margins.erase(at()); line = true; await margins.drain(send); assert.equal(server.size, 0);
+  // Rewritten once more, only the last one is left, and nothing is remembered of those before.
+  margins.write(at(), 'Six', 'en'); margins.erase(at()); margins.write(at(), 'Seven', 'en'); await margins.drain(send); margins.write(at(), 'Eight', 'en'); await margins.drain(send); assert.deepEqual([...server], [margins.find(at()).id]); assert.equal(margins.find(at()).before, undefined);
+});
+
 test('hard sentences wait for tomorrow, and leave the list when understood', () => {
   const storage = memory(); let now = 10 * DAY; const margins = createMargins(storage, { now:() => now });
   margins.set(at({ text:'Old.', mark:fingerprint('Old.') }), 'hard', true); now += DAY; margins.set(at({ text:'Older by day.', mark:fingerprint('Older by day.') }), 'hard', true); now += DAY; margins.set(at(), 'hard', true);
@@ -82,7 +93,7 @@ test('the week: its parts, what is read, and only true numbers', () => {
   assert.equal(partEnded(data, BOOK, '0', offsets, 19, 20), 0); assert.equal(partEnded(data, BOOK, '0', offsets, 20, 21), -1); assert.equal(partEnded(data, BOOK, '1', offsets, 29, 30), 1); assert.equal(partEnded(data, 'c'.repeat(32), '0', offsets, 19, 20), -1);
   assert.deepEqual([partAt(data, BOOK, '0', 1), partAt(data, BOOK, '0', 2), partAt(data, BOOK, '1', 9), partAt(data, BOOK, '2', 0)], [0, 1, 1, -1]);
   const margins = createMargins(memory()), week = createWeek({ t:(key, values = {}) => `${key}${Object.values(values).join(',')}`, visitor:ID, margins });
-  assert.equal(week.line(), ''); week.take(data); assert.ok(!week.text().includes('week.others')); assert.ok(week.line().includes('&lt;Alice&gt;'));
+  assert.equal(week.line(), ''); week.take(data); assert.ok(!week.text().includes('week.others')); assert.ok(week.line().includes('&lt;Alice&gt;')); assert.ok(!week.text(true).includes('week.of') && week.text(true).startsWith('<Alice>'));
   assert.equal(margins.finish(3, 0), true); assert.equal(margins.finish(3, 0), false); assert.equal(margins.waiting(), 1); assert.equal(week.next(), 1); assert.ok(week.text().includes('week.others2'));
   margins.finish(3, 1); assert.equal(week.next(), null); assert.ok(!week.text().includes('week.others')); assert.ok(week.line().includes('week.again'));
   assert.deepEqual(margins.done(4), []);

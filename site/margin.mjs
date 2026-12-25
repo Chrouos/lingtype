@@ -60,7 +60,7 @@ export const tidyNote = text => [...String(text).replace(/\s+/g, ' ').trim()].sl
 
 const blank = () => ({ marks:[], outbox:[], week:{ number:-1, done:[] } });
 const short = (value, most) => typeof value === 'string' && value.length <= most;
-const goodMark = one => one && typeof one === 'object' && short(one.lesson, 200) && SECTION.test(one.section) && Number.isInteger(one.number) && one.number >= 0 && MARK.test(one.mark) && short(one.text, 6000) && short(one.title, 400) && KINDS.every(kind => typeof one[kind] === 'boolean') && short(one.note, 2 * NOTE) && Number.isFinite(one.at);
+const goodMark = one => one && typeof one === 'object' && short(one.lesson, 200) && SECTION.test(one.section) && Number.isInteger(one.number) && one.number >= 0 && MARK.test(one.mark) && short(one.text, 6000) && short(one.title, 400) && KINDS.every(kind => typeof one[kind] === 'boolean') && short(one.note, 2 * NOTE) && Number.isFinite(one.at) && (one.before === undefined || Array.isArray(one.before) && one.before.every(id => ID.test(id)));
 const goodErrand = one => one && typeof one === 'object' && (one.do === 'week' ? Number.isInteger(one.week) && Number.isInteger(one.part) : ['mark', 'note', 'remove', 'thank'].includes(one.do) && BOOK.test(one.book));
 export function validMargin(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray(value.marks) && value.marks.every(goodMark) && Array.isArray(value.outbox) && value.outbox.every(goodErrand)
@@ -69,7 +69,7 @@ export function validMargin(value) {
 
 const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
 // Errands that cancel or repeat each other share a name; only the last one is run.
-const errandName = one => one.do === 'week' ? `week ${one.week} ${one.part}` : one.do === 'thank' ? `thank ${one.id}` : one.do === 'mark' ? `mark ${one.book} ${one.section} ${one.number} ${one.mark} ${one.kind}` : `note ${one.book} ${one.section} ${one.number} ${one.mark}`;
+const errandName = one => one.do === 'week' ? `week ${one.week} ${one.part}` : one.do === 'thank' || one.do === 'remove' ? `${one.do} ${one.id}` : one.do === 'mark' ? `mark ${one.book} ${one.section} ${one.number} ${one.mark} ${one.kind}` : `note ${one.book} ${one.section} ${one.number} ${one.mark}`;
 
 export function createMargins(storage, { now = Date.now, stopped = () => false } = {}) {
   let data = blank(), lost = false;
@@ -79,6 +79,9 @@ export function createMargins(storage, { now = Date.now, stopped = () => false }
   const same = (one, at) => one.lesson === at.lesson && one.section === at.section && one.mark === at.mark && one.number === at.number;
   const find = at => data.marks.find(one => same(one, at));
   function queue(errand) { const name = errandName(errand); data.outbox = [...data.outbox.filter(one => errandName(one) !== name), errand].slice(-WAITING); }
+  const wishes = at => one => (one.do === 'note' || one.do === 'remove') && one.book === at.book && one.section === at.section && one.number === at.number && one.mark === at.mark;
+  // The server has this note now, and none of those before it.
+  function delivered(id) { for (const one of data.marks) if (one.id === id) delete one.before; else if (one.before?.includes(id)) one.before = one.before.slice(one.before.indexOf(id)); }
   const spot = at => ({ book:at.book, section:at.section, number:at.number, mark:at.mark });
   function entry(at) {
     let one = find(at); if (one) return one;
@@ -102,12 +105,13 @@ export function createMargins(storage, { now = Date.now, stopped = () => false }
       const one = entry(at), text = tidyNote(note); if (!text) return false;
       if (one.note === text) return true;
       one.note = text;
-      if (at.book) { one.id = newId(); queue({ do:'note', ...spot(at), text:at.text, id:one.id, note:text, language }); }
+      // Until the new words have arrived the server may still have any of the earlier ones.
+      if (at.book) { if (one.id) one.before = [...one.before || [], one.id]; one.id = newId(); queue({ do:'note', ...spot(at), text:at.text, id:one.id, note:text, language }); }
       save(); return true;
     },
     erase(at, id = find(at)?.id) {
-      const one = find(at); if (one) { one.note = ''; delete one.id; }
-      if (at.book && id) queue({ do:'remove', ...spot(at), id });
+      const one = find(at), ids = [...one?.before || [], id].filter(Boolean); if (one) { one.note = ''; delete one.id; delete one.before; }
+      if (at.book) { data.outbox = data.outbox.filter(errand => errand.do !== 'note' || !wishes(at)(errand)); for (const each of ids) queue({ do:'remove', ...spot(at), id:each }); }
       if (one) tidy(one); return save();
     },
     thank(book, id, on) { queue({ do:'thank', book, id, on }); save(); },
@@ -122,7 +126,7 @@ export function createMargins(storage, { now = Date.now, stopped = () => false }
       const done = data.week.number === week ? data.week.done : []; if (done.includes(part)) return false;
       data.week = { number:week, done:[...done, part].sort((a, b) => a - b) }; queue({ do:'week', week, part }); save(); return true;
     },
-    waiting:() => data.outbox.length, pending:at => data.outbox.some(one => (one.do === 'note' || one.do === 'remove') && one.book === at.book && one.mark === at.mark && one.number === at.number && one.section === at.section),
+    waiting:() => data.outbox.length, pending:at => data.outbox.some(wishes(at)),
     // Sends what is waiting, one after another. What the server will never take is dropped; anything else stops here and is tried again later.
     async drain(send) {
       let sent = 0;
@@ -132,7 +136,7 @@ export function createMargins(storage, { now = Date.now, stopped = () => false }
         if (stopped()) return { retry:true, sent };
         if (!(status >= 200 && status < 300) && ![400, 403, 404, 410, 413, 422].includes(status)) return { retry:true, sent };
         // It may have been replaced by a newer wish while it was under way.
-        data.outbox = data.outbox.filter(one => one !== errand); save(); sent++;
+        if (errand.do === 'note' && status < 300) delivered(errand.id); data.outbox = data.outbox.filter(one => one !== errand); save(); sent++;
       }
       return { retry:data.outbox.length > 0, sent };
     },

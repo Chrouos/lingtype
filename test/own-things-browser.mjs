@@ -17,7 +17,7 @@ try {
   await page.goto(base, { settleMs:300 }); await page.eval((id, key) => localStorage.setItem('lingtype-published-keys', JSON.stringify({ [id]:key })), mine, key);
   await page.goto(`${base}?theirs#book-${theirs}`, { settleMs:300 }); await wait(() => /Written by another/.test(document.getElementById('public-comment-list')?.textContent), 'their page');
   assert.equal(await page.eval(() => Boolean(document.getElementById('public-remove'))), false, 'nobody takes down the book of another');
-  await press('#public-report'); await wait(() => document.getElementById('public-report').disabled && /已送出檢舉/.test(document.getElementById('public-detail-message').textContent), 'the report is taken');
+  await page.eval(() => document.getElementById('public-report').focus()); await press('#public-report'); await wait(() => document.getElementById('public-report').disabled && /已送出檢舉/.test(document.getElementById('public-detail-message').textContent), 'the report is taken'); assert.equal(await page.eval(() => document.activeElement.id), 'public-link', 'the keyboard keeps a place');
 
   await page.eval(() => { document.getElementById('public-name').value = 'Me'; document.getElementById('public-comment').value = 'Written by me.'; }); await press('#public-comment-form [type=submit]');
   await wait(() => /Written by me/.test(document.getElementById('public-comment-list').textContent), 'my comment');
@@ -28,7 +28,7 @@ try {
   await press('[data-remove-comment]'); await answer(true); await wait(() => !/Written by me/.test(document.getElementById('public-comment-list').textContent), 'it is gone'); assert.deepEqual(await rows(), [[false, false, true]]);
 
   await page.goto(`${base}?mine#book-${mine}`, { settleMs:300 }); await wait(() => document.getElementById('public-remove'), 'my page'); assert.equal(await page.eval(() => Boolean(document.getElementById('public-report'))), false);
-  await press('#public-remove'); await answer(false); await pause(300); assert.equal((await fetch(new URL(`api/workbooks/${mine}`, base))).status, 200, 'a no keeps it');
+  await press('#public-remove'); await answer(false); await pause(300); assert.equal((await fetch(new URL(`api/workbooks/${mine}`, base))).status, 200, 'a no keeps it'); assert.equal(await page.eval(() => document.activeElement.id), 'public-remove', 'and the keyboard stays');
   await press('#public-remove'); await answer(true); await wait(() => !document.getElementById('public-shelf').hidden && document.getElementById('public-message').textContent.includes('已下架'), 'back on the shelf');
   assert.equal((await fetch(new URL(`api/workbooks/${mine}`, base))).status, 404); assert.equal(await page.eval(() => /Of my own/.test(document.getElementById('public-books').textContent)), false);
   assert.deepEqual(await page.eval(() => localStorage.getItem('lingtype-published-keys')), '{}');

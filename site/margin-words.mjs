@@ -21,8 +21,8 @@ export default {
     'week.title':'今週の一冊', 'week.of':'今週の一冊『{title}』', 'week.about':'1日5分、{n} 回分', 'week.part':'{n}／{total} 回分まで読みました', 'week.all':'{total} 回分すべて読みました', 'week.go':'読む', 'week.again':'もう一度読む', 'week.others':'今週 {n} 人がここまで読みました', 'week.here':'今週の一冊 · {n}／{total} 回目', 'week.done':'{n} 回目を読み終えました。続きは明日でも大丈夫です。', 'week.end':'今週の {total} 回分を読み終えました。',
   },
   ko:{
-    'margin.title':'여백 표시', 'margin.just':'방금 읽은 문장', 'margin.this':'이 문장', 'margin.hard':'어려워요', 'margin.like':'좋아요', 'margin.note':'내 이해', 'margin.close':'접기',
-    'margin.nHard':'{n}명이 어려워했어요', 'margin.nLike':'{n}명이 좋아해요', 'margin.nNotes':'이해 {n}개', 'margin.others':'다른 사람의 표시: {text}',
+    'margin.title':'여백 표시', 'margin.just':'방금 읽은 문장', 'margin.this':'이 문장', 'margin.hard':'어려워요', 'margin.like':'좋아요', 'margin.note':'내 풀이', 'margin.close':'접기',
+    'margin.nHard':'{n}명이 어려워했어요', 'margin.nLike':'{n}명이 좋아해요', 'margin.nNotes':'풀이 {n}개', 'margin.others':'다른 사람의 표시: {text}',
     'margin.keptHard':'표시했어요. 단어장에서 다시 읽을 수 있어요.', 'margin.kept':'표시했어요.', 'margin.taken':'취소했어요.', 'margin.wrote':'적어 두었어요.', 'margin.erased':'지웠어요.', 'margin.later':'여기에 적어 두고, 연결되면 보낼게요.', 'margin.lost':'브라우저에 저장할 수 없어 페이지를 닫으면 사라져요.',
     'margin.shared':'이 문장까지 읽은 사람에게 보여요.', 'margin.private':'이 브라우저에만 남아요.', 'margin.write':'적기', 'margin.rewrite':'고치기', 'margin.erase':'삭제', 'margin.yours':'나',
     'margin.helpful':'도움이 됐어요', 'margin.helpfulAria':'도움이 됐어요, {n}명', 'margin.report':'신고', 'margin.reported':'신고했어요. 이제 보이지 않아요.',

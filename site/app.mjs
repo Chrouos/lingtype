@@ -2340,7 +2340,7 @@ async function openPublicBook(id) {
     $('public-report')?.addEventListener('click', () => reportBook(id));
     $('public-remove')?.addEventListener('click', async event => {
       const button = event.target; button.disabled = true;
-      const version = detailVersion, gone = await takeDown(id, $('public-detail-message')); button.disabled = false;
+      const version = detailVersion, gone = await takeDown(id, $('public-detail-message')); button.disabled = false; if (!gone && adrift()) button.focus();
       if (!gone || !detailIsCurrent(id, version)) return;
       showShelf(true); trail.to('public'); await loadPublicBooks(); $('public-message').textContent = t('public.removed'); $('public-search')?.focus();
     });
@@ -2674,7 +2674,9 @@ async function reportBook(id) {
   try { taken = (await withPublicAttemptTimeout(signal => postCommunity(id, 'report', { visitor }, signal))).ok; } catch { /* told below */ }
   if (taken) reportedBooks.add(id);
   if (!detailIsCurrent(id, version)) return;
-  button.disabled = taken; $('public-detail-message').textContent = t(taken ? 'public.bookReported' : 'person.reportFail');
+  // A button that rests lets go of the keyboard, which goes to its neighbour.
+  button.disabled = taken; if (adrift() || document.activeElement === button) (taken ? $('public-link') : button)?.focus({ preventScroll:true });
+  $('public-detail-message').textContent = t(taken ? 'public.bookReported' : 'person.reportFail');
 }
 function openShelfBook(event) {
   const target = event.target.closest?.('[data-book-id]') || event.target;
@@ -3061,7 +3063,7 @@ function questsHtml() {
     + (due ? quest(t('board.light', { n:due }), t('notebook.reviewHelp'), false, 'light', t('board.goLight'))
       : notebook.length ? quest(t('board.lit'), next ? t('board.litNote', { date:new Intl.DateTimeFormat(dateLocale[language.value], { dateStyle:'medium' }).format(new Date(next)) }) : '', true)
       : quest(t('board.lit'), t('board.noWords'), false, 'read', t('board.go')))
-    + (margin.week.now ? quest(t('week.title'), margin.week.text(), margin.week.next() === null, 'week', t('week.go')) : '');
+    + (margin.week.now ? quest(t('week.title'), margin.week.text(true), margin.week.next() === null, 'week', t('week.go')) : '');
 }
 function renderMyShelf() {
   if (currentView === 'cat') renderCompanionCard();
