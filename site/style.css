@@ -1192,7 +1192,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 @media(max-width:900px){
   :root:not([data-scene="paper"]) :is(.practice:not(:has(#result:not([hidden]))),#practice-content>.panel){margin-inline:-16px;padding-inline:16px;background:color-mix(in srgb,var(--ground) 82%,transparent)}
   :root[data-scene="house"] :is(.practice:not(:has(#result:not([hidden]))),#practice-content>.panel){background:none}
-  :root[data-scene="house"] #view-practice{isolation:isolate}:root[data-scene="house"] #view-practice::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgb(18 18 44/.86) 48%,transparent 74%);pointer-events:none}
+  :root[data-place="reading"][data-scene="house"] #view-practice{isolation:isolate}:root[data-place="reading"][data-scene="house"] #view-practice::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgb(18 18 44/.86) 48%,transparent 74%);pointer-events:none}
   :root:not([data-scene="paper"]) .result-first>:not(.result-down){width:fit-content;background:color-mix(in srgb,var(--ground) 82%,transparent)}
   :root[data-place="reading"] .thing{display:none}
 }
