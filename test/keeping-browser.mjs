@@ -32,5 +32,12 @@ try {
   await type(` ${para('fox').slice(4)}`); assert.deepEqual((await kept('small')).read, { all:[1, 2] }); await press('#again-article'); await type(para('cat').slice(0, 5)); assert.equal(await draft('small', 'article', 'all', 'full'), 'The dog');
   // The words and back, with nothing typed yet on this page.
   await at(2); await press('#word-mode'); await press('#article-mode'); await pause(200); assert.equal(await page.eval(() => document.querySelector('.current-sentence').textContent.trim()), 'The fox ran down to the river.');
+  // The same page after the words that went wrong were asked once more.
+  await press('#word-mode'); await type('x'); await type('river '); await wait(() => document.getElementById('retry-errors'), 'the round of missed words'); await press('#retry-errors'); await type('river '); await wait(() => !document.getElementById('retry-errors') && document.getElementById('next-action'), 'the end of the round'); await press('#next-action'); await pause(200);
+  assert.equal(await page.eval(() => document.querySelector('.current-sentence').textContent.trim()), 'The fox ran down to the river.', 'the page after the missed words');
+  // A text put on the shelf begins at its beginning, also when single passages were read before.
+  await page.eval(() => { const select = document.getElementById('passage-mode'); select.value = 'random'; select.dispatchEvent(new Event('change', { bubbles:true })); });
+  await page.eval(text => { document.getElementById('import-title').value = 'Fresh'; document.getElementById('import-text').value = text; document.getElementById('import-form').requestSubmit(); }, Array.from({ length:40 }, (_, i) => para(`dog number ${i}`)).join('\n\n'));
+  await wait(() => document.getElementById('reader-title').textContent === 'Fresh', 'the new text'); await press('#preview-start'); await pause(200); assert.equal(await page.eval(() => document.querySelector('.current-sentence').textContent.trim()), 'The dog number 0 ran down to the river.');
   assert.deepEqual(page.consoleErrors, []);
 } finally { await browser.close(); }

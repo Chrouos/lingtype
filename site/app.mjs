@@ -507,7 +507,8 @@ function updateSections() {
   sectionSelect.value = long ? '0' : 'all';
   return current;
 }
-function leaveForWords() { leftPage = mode === 'article' && input.length < articleText.length ? { ...activeSettings } : null; }
+// From one round of words to the next the page left stays the same.
+function leaveForWords() { if (mode === 'article') leftPage = input.length < articleText.length ? { ...activeSettings } : null; }
 // Chooses the page a text is opened at and gives its paragraph: the one it was left at, or else where the reader is in the book.
 // The text typed last is another page when a part was read aside, so it counts only for a book without a place.
 function restoreArticleScope(item) {
@@ -1863,7 +1864,7 @@ function saveCustom(item, message, open = true) {
   const fullSentences = splitSentences(typeable(prefetch));
   const translateAll = () => { if (!passageTranslations(fullSentences, fullSentences, item.translations?.[language.value], language.value)) prepareFullTranslation(fullSentences.map(sentence => sentence.trim()), language.value, item.id); };
   if (!open) { lessonSelect.value = String(Math.max(0, lessons.indexOf(current))); translateAll(); return true; }
-  lessonSelect.value = String(lessons.length - 1); updateSections(); mode = 'article'; loadPractice();
+  lessonSelect.value = String(lessons.length - 1); updateSections(); $('passage-mode').value = 'full'; mode = 'article'; loadPractice();
   translateAll();
   showView('practice'); currentView = 'practice';
   lessonPreview?.open(Number(lessonSelect.value), false);
@@ -1961,7 +1962,7 @@ $('lesson-edit-form')?.addEventListener('submit', async event => {
     lessons.splice(0, lessons.length, ...builtIn, ...savedLessons); updateLessonOptions();
     // The browser's Back may have closed the window meanwhile; then the reader stays where they are, with the text they have.
     if (!dialog.open) { lessonSelect.value = String(Math.max(0, lessons.findIndex(item => item.id === open))); announce(t('import.done', { title:copy.title }), 5000); if (['world', 'shelf'].includes(currentView)) renderMyShelf(); }
-    else { lessonSelect.value = String(builtIn.length + copyIndex); updateSections(); mode = 'article'; pickerPage = 0; loadPractice(); dialog.close(); lessonPreview?.open(Number(lessonSelect.value), false); }
+    else { lessonSelect.value = String(builtIn.length + copyIndex); updateSections(); $('passage-mode').value = 'full'; mode = 'article'; pickerPage = 0; loadPractice(); dialog.close(); lessonPreview?.open(Number(lessonSelect.value), false); }
     lessonEditOriginal = null;
   } catch (failure) {
     lessonEditUncertain = persisted || failure?.code === 'cleanup_failed';
