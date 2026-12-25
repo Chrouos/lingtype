@@ -330,7 +330,7 @@ class Handler(SimpleHTTPRequestHandler):
         # requests at once still share one: setdefault keeps the earlier.
         server = self.server
         return vars(server).get('places') or vars(server).setdefault('places', Places(
-            lambda book: (server.library.heading(book) or (None,))[0], homes=lambda code: server.library.has_home(code), books=server.library.get))
+            lambda book: (server.library.heading(book) or (None,))[0], homes=lambda code: server.library.has_home(code), books=server.library.get, boards=lambda visitor, code: self.tables().laid(visitor, code)))
 
     def tables(self):
         server = self.server
@@ -339,7 +339,8 @@ class Handler(SimpleHTTPRequestHandler):
     def post_table(self, action, payload):
         visitor, code = payload.get('visitor'), payload.get('code')
         if action == 'list': return self.tables().list(visitor)
-        if action == 'open': return self.tables().open(visitor, payload.get('game'), payload.get('name', ''), payload.get('listed', True), self.client())
+        if action == 'open': return self.tables().open(visitor, payload.get('game'), payload.get('name', ''), payload.get('listed', True), self.client(),
+                                                       self.places().across(visitor) if payload.get('seated') is True else '')
         if action == 'report':
             self.server.library.report('table', *self.tables().report(visitor, code, payload.get('person'), self.client()))
             return {'reported':True}
@@ -376,7 +377,7 @@ class Handler(SimpleHTTPRequestHandler):
         if action == 'relay': return self.places().relay(place, visitor, room, payload.get('action'), payload.get('bookId', ''), payload.get('spot', 'all:0'), payload.get('turn', 0), payload.get('typed', 0), payload.get('done', False))
         if action == 'say': return self.places().say(place, visitor, room, payload.get('kind'), payload.get('text'), after)
         return self.places().sync(place, visitor, room, payload.get('seat'), payload.get('name', ''), payload.get('look'), payload.get('bookId'), payload.get('typing', False), after, payload.get('at', 0), payload.get('of', 0), payload.get('status', ''), payload.get('note', ''), payload.get('to', ''), self.client(),
-                                  payload.get('x'), payload.get('z'), payload.get('turn', 0), payload.get('pet', ''), payload.get('invite', ''), payload.get('near', ''), payload.get('line', ''))
+                                  payload.get('x'), payload.get('z'), payload.get('turn', 0), payload.get('pet', ''), payload.get('invite', ''), payload.get('near', ''), payload.get('line', ''), payload.get('board', ''))
 
     def extract(self, length):
         """An uploaded document arrives as raw bytes, its file name in the query string."""

@@ -235,6 +235,28 @@ class TablesTests(unittest.TestCase):
         for action, who, code, version in (('look', 'bad', 'a' * 8, 0), ('look', A, 'A' * 8, 0), ('look', A, None, 0), ('look', A, 'a' * 8, '1'), ('list', A, 'a' * 8, 0)):
             with self.assertRaises(ValueError): self.tables.act(action, who, code, version)
 
+    def test_two_who_wait_across_one_table_play_each_other(self):
+        waits = self.tables.open(A, 'gomoku', 'Ann')
+        met = self.tables.open(B, 'gomoku', 'Ben', across=A)
+        self.assertEqual((met['code'], met['phase'], met['me'], [one['name'] for one in met['players']]), (waits['code'], 'play', 1, ['Ann', 'Ben']))
+        self.assertGreater(met['news'], waits['news'])
+        # Another game, a table for a friend, and nobody across: a table of one's own.
+        self.tables.open(A, 'chess', listed=False)
+        for game in ('reversi', 'chess'): self.assertEqual(self.tables.open(B, game, across=A)['phase'], 'open')
+        self.assertEqual(self.tables.open(C, 'chess', across='')['phase'], 'open')
+        self.assertEqual(self.tables.open(C, 'chess', across=C)['phase'], 'open')
+
+    def test_what_lies_on_a_table_is_told_only_if_anybody_may_know(self):
+        code = self.tables.open(A, 'gomoku')['code']
+        self.assertEqual(self.tables.laid(A, code), {'code':code, 'game':'gomoku', 'phase':'open'})
+        self.assertIsNone(self.tables.laid(B, code))
+        state = self.tables.act('join', B, code)
+        self.assertEqual([self.tables.laid(who, code)['phase'] for who in (A, B)], ['play', 'play'])
+        self.tables.act('resign', A, code, state['version'])
+        self.assertIsNone(self.tables.laid(A, code))
+        friend = self.tables.open(A, 'chess', listed=False)['code']
+        for wrong in (friend, 'zzzzzzzz', '', None, 'no'): self.assertIsNone(self.tables.laid(A, wrong))
+
     def test_addresses_are_not_written_down(self):
         self.pair(address='203.0.113.9')
         self.assertNotIn(b'203.0.113.9', self.path.read_bytes())
@@ -255,6 +277,19 @@ class HttpTablesTests(HttpTestCase):
         person = table['players'][0]['id']
         self.assertEqual(self.post('report', {'visitor':B, 'code':table['code'], 'person':person}), (200, {'reported':True}))
         self.assertEqual(self.library.moderation_reports()[0]['id'], person)
+
+    def test_whoever_sits_down_across_is_shown_the_waiting_game(self):
+        def sit(who, seat, board=''): return json.loads(self.request('POST', '/api/places/pavilion/sync', {'visitor':who, 'seat':seat, 'look':'012345', 'board':board})[1])
+        sit(A, 0)
+        code = self.post('open', {'visitor':A, 'game':'gomoku', 'name':'Ann', 'seated':True})[1]['code']
+        self.assertEqual(sit(A, 0, code)['people'][0]['board'], {'code':code, 'game':'gomoku', 'phase':'open'})
+        self.assertEqual(sit(B, 1)['people'][0]['board']['code'], code)
+        self.assertEqual(self.post('open', {'visitor':C, 'game':'gomoku', 'seated':True})[1]['phase'], 'open')
+        # Both ask for somebody to play: that is each other.
+        met = self.post('open', {'visitor':B, 'game':'gomoku', 'name':'Ben', 'seated':True})[1]
+        self.assertEqual((met['code'], met['phase']), (code, 'play'))
+        self.assertEqual(sit(B, 1, code)['people'][0]['board']['phase'], 'open')
+        self.assertEqual(sit(A, 0, code)['people'][1]['board']['phase'], 'play')
 
     def test_other_sites_and_floods_are_kept_out(self):
         self.assertEqual(self.post('open', {'visitor':A, 'game':'chess'}, {'Origin':'https://elsewhere.example'})[0], 403)

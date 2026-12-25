@@ -19,6 +19,10 @@ WORLD = (*PUBLIC, TOWN)
 # A home has no public room: its room code is the code of the home.
 PLACES = (*WORLD, 'home')
 SEATS = 10
+# In the pavilion the seats belong to its tables, two by two (TABLES in site/signs.mjs).
+GAMES_AT = 'pavilion'
+# In place of a table's code: a game with somebody of the town, which is on the reader's own page alone.
+TOWN_GAME = 'town'
 NOTE = 60
 SITTING = re.compile(r'[0-9a-f]{16}')
 MAX_PARTS = 1_000_000
@@ -90,6 +94,7 @@ class Sitter:
     invite: str = ''
     line: str = ''
     near: str = ''  # the place a walker is standing in
+    board: dict | None = None  # the game on the table they sit at
     reports: set = field(default_factory=set)
 
 
@@ -114,8 +119,8 @@ class Places:
     Visitor IDs are credentials: whoever has one can move or speak as that
     reader. They stay in here, and others see a random ID made for the sitting."""
 
-    def __init__(self, titles, clock=time.monotonic, homes=lambda code: False, books=lambda book: None):
-        self.titles, self.clock, self.homes, self.books = titles, clock, homes, books
+    def __init__(self, titles, clock=time.monotonic, homes=lambda code: False, books=lambda book: None, boards=lambda visitor, code: None):
+        self.titles, self.clock, self.homes, self.books, self.boards = titles, clock, homes, books, boards
         # Public rooms always exist, so private rooms can never use up their space.
         self.rooms = {(place, ''):Room('') for place in WORLD}
         # One entry per visitor, which is what makes a seat exclusive across
@@ -136,7 +141,7 @@ class Places:
             afoot = [self.sitters[who].near for who in self.rooms[TOWN, ''].seats.values()]
             return {'places':{place:len(self.rooms[place, ''].seats) + afoot.count(place) for place in PUBLIC}}
 
-    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to='', address='', x=None, z=None, turn=0, pet='', invite='', near='', line=''):
+    def sync(self, place, visitor, room='', seat=None, name='', look='', book_id=None, typing=False, after=0, at=0, of=0, status='', note='', to='', address='', x=None, z=None, turn=0, pet='', invite='', near='', line='', board=''):
         """Heartbeat and poll in one: sit, walk or go away, and see who is about."""
         _check_visitor(visitor)
         if seat is not None and (type(seat) is not int or not 0 <= seat < SEATS): raise ValueError('座位無效。')
@@ -154,6 +159,7 @@ class Places:
         # Where in which book someone is asked to come and read along.
         if not isinstance(invite, str) or invite and not (VISITOR.fullmatch(invite[:32]) and invite[32:33] == ':' and relay.SPOT.fullmatch(invite[33:])) and not HOME_INVITE.fullmatch(invite) and not STORY_INVITE.fullmatch(invite): raise ValueError('邀請無效。')
         if not isinstance(line, str) or line and not LINE.fullmatch(line): raise ValueError('閱讀進度無效。')
+        if not isinstance(board, str) or board and board != TOWN_GAME and not CODE.fullmatch(board): raise ValueError('桌號無效。')
         self._check_room(place, room, after)
         walking = place == TOWN
         if walking and (seat is not None or x is None): raise ValueError('位置無效。')
@@ -161,6 +167,9 @@ class Places:
         title = STORIES[book_id][0] if book_id in STORIES else self.titles(book_id) if book_id and VISITOR.fullmatch(book_id) else None
         # Of a book nobody else can open, nothing is told.
         if title is None: book_id, title, line = None, '', ''
+        # So does this. The tables also ask in here whose name is put away, so it is never done with the lock held.
+        if place != GAMES_AT or room or seat is None: board = ''
+        board = {'code':'', 'game':'', 'phase':TOWN_GAME} if board == TOWN_GAME else self.boards(visitor, board) if board else None
         with self.lock:
             now = self._expire()
             if seat is None and not walking:
@@ -190,7 +199,7 @@ class Places:
                 here.seats[key] = visitor
             if sitter:
                 sitter.name, sitter.look, sitter.book, sitter.title, sitter.typing, sitter.at, sitter.of, sitter.status, sitter.note, sitter.to, sitter.seen = name, look, book_id, title, typing, at, of, status, note, to, now
-                sitter.x, sitter.z, sitter.turn, sitter.pet, sitter.invite, sitter.line, sitter.near = x, z, turn, pet, invite, line, near if near in PUBLIC else ''
+                sitter.x, sitter.z, sitter.turn, sitter.pet, sitter.invite, sitter.line, sitter.near, sitter.board = x, z, turn, pet, invite, line, near if near in PUBLIC else '', board
                 self.sitters.move_to_end(visitor)
             return self._state(place, room, visitor, after, taken)
 
@@ -288,6 +297,14 @@ class Places:
     def hides(self, visitor):
         """Whether what this reader calls themselves is put away for now; asked by the game tables too."""
         with self.lock: return self.muted.get(visitor, 0) > self.clock()
+
+    def across(self, visitor):
+        """Who sits on the other side of a reader's table in the pavilion, if anyone does."""
+        with self.lock:
+            self._expire()
+            sitter = self.sitters.get(visitor)
+            if not sitter or sitter.place != GAMES_AT or sitter.room.code or sitter.seat is None: return ''
+            return sitter.room.seats.get(sitter.seat ^ 1, '')
 
     def leave(self, place, visitor):
         _check_visitor(visitor)
@@ -391,7 +408,7 @@ class Places:
         last = self._last(room)
         # A number above the last one is from before a restart.
         if after > last: after = 0
-        def shown(p): return {'id':p.id, 'seat':p.seat, 'name':p.name, 'look':p.look, 'bookId':p.book, 'title':p.title, 'typing':p.typing, 'at':p.at, 'of':p.of, 'line':p.line, 'status':p.status, 'note':p.note, 'to':p.to, 'invite':p.invite if you and (p is you or p.to == you.id) else ''}
+        def shown(p): return {'id':p.id, 'seat':p.seat, 'name':p.name, 'look':p.look, 'bookId':p.book, 'title':p.title, 'typing':p.typing, 'at':p.at, 'of':p.of, 'line':p.line, 'status':p.status, 'note':p.note, 'to':p.to, 'invite':p.invite if you and (p is you or p.to == you.id) else '', **({'board':p.board} if p.board else {})}
         state = {'you':you.id if you else None, 'seat':you.seat if you else None, 'taken':taken,
                  'people':[] if place == TOWN else [shown(self.sitters[who]) for _, who in sorted(room.seats.items())],
                  'messages':sorted(self._heard(room, you, after), key=lambda message: message['n']), 'last':last}

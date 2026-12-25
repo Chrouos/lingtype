@@ -45,13 +45,19 @@ class Tables:
                 first INTEGER NOT NULL, turn INTEGER, offer INTEGER, asked TEXT NOT NULL, again INTEGER, result TEXT NOT NULL, words TEXT NOT NULL, changed REAL NOT NULL)""")
             for column in ('host', 'guest', 'phase'): db.execute(f'CREATE INDEX IF NOT EXISTS tables_{column} ON tables ({column})')
 
-    def open(self, visitor, game, name='', listed=True, address=''):
-        """A new table with one reader at it."""
+    def open(self, visitor, game, name='', listed=True, address='', across=''):
+        """A new table with one reader at it. If the one who sits across waits for somebody at the same game, the two play it instead."""
         self._check(visitor)
         if not isinstance(game, str) or game not in GAMES or type(listed) is not bool: raise ValueError('棋種無效。')
         name = reader_name(name)
         with self.lock, closing(sqlite3.connect(self.path)) as db, db:
             now = self._sweep(db)
+            waits = self._rows(db, "phase = 'open' AND listed = 1 AND host = ? AND game = ? ORDER BY changed DESC LIMIT 1", (across, game)) if listed and across and across != visitor else []
+            for table in waits:
+                self._join(db, table, visitor, None, name, now)
+                table['news'] += 1
+                self._save(db, table)
+                return self._state(table, visitor, now)
             self._room(db, visitor)
             if db.execute("SELECT COUNT(*) FROM tables WHERE phase = 'open' AND host = ?", (visitor,)).fetchone()[0] >= WAITING: raise PlaceError('你已經有兩桌在等人了。', 409)
             waiting = {code for code, in db.execute("SELECT code FROM tables WHERE phase = 'open'")}
@@ -64,6 +70,13 @@ class Tables:
             self.seen[table['code'], visitor] = now
             self._save(db, table)
             return self._state(table, visitor, now)
+
+    def laid(self, visitor, code):
+        """What others may know of the game a reader has before them: nothing of a table for a friend, or of one they are not at."""
+        if not isinstance(code, str) or not CODE.fullmatch(code): return None
+        with self.lock, closing(sqlite3.connect(self.path)) as db:
+            table = db.execute("SELECT game, phase FROM tables WHERE code = ? AND listed = 1 AND phase != 'done' AND (host = ? OR guest = ?)", (code, visitor, visitor)).fetchone()
+        return {'code':code, 'game':table[0], 'phase':table[1]} if table else None
 
     def list(self, visitor):
         """The reader's own games, and those anybody can join or watch, wherever in the world they were opened."""

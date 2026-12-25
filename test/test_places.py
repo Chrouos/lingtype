@@ -44,6 +44,33 @@ class PlacesTests(unittest.TestCase):
         seen = [(p['bookId'], p['title'], p['line']) for p in self.places.sync('library', visitor(999), '', None, '', LOOK)['people']]
         self.assertEqual(seen, [('story-coffee', 'At the coffee shop', 'all:2:3'), (None, '', ''), (BOOK, 'A story', '2:7:80')])
 
+    def test_a_game_on_a_table_of_the_pavilion_is_seen_by_those_about(self):
+        asked = []
+        def boards(who, code):
+            asked.append((who, code))
+            return {'code':code, 'game':'chess', 'phase':'open'} if code == ROOM else None
+        self.places.boards = boards
+        def seen(): return [p.get('board') for p in self.places.sync('pavilion', C, '', None, '', LOOK)['people']]
+        self.sit(A, 4, 'pavilion', board=ROOM)
+        self.assertEqual((seen(), self.places.across(A), self.places.across(C)), ([{'code':ROOM, 'game':'chess', 'phase':'open'}], '', ''))
+        self.sit(B, 5, 'pavilion', board='town')
+        self.assertEqual([one['phase'] for one in seen()], ['open', 'town'])
+        self.assertEqual((self.places.across(A), self.places.across(B)), (B, A))
+        # From the street too; and nobody is across a table of the next pair.
+        passer = self.places.sync('town', C, '', None, 'C', LOOK, x=0, z=0)
+        self.assertEqual(passer['around'], [])
+        self.sit(A, 4, 'pavilion', board=ROOM, x=10, z=0)
+        self.assertEqual(self.places.sync('town', C, '', None, 'C', LOOK, x=0, z=0)['around'][0]['board']['code'], ROOM)
+        self.sit(B, 6, 'pavilion')
+        self.assertEqual((self.places.across(A), seen()[1]), ('', None))
+        # Elsewhere there are no such tables, and a private room is nobody's business.
+        asked.clear()
+        self.sit(A, 4, board=ROOM)
+        self.sit(B, 5, 'pavilion', ROOM, board=ROOM)
+        self.assertEqual((asked, self.places.across(A), self.places.across(B)), ([], '', ''))
+        for wrong in (None, 5, 'x', 'A' * 8, 'towns'):
+            with self.assertRaises(ValueError): self.sit(A, 4, 'pavilion', board=wrong)
+
     def test_seated_readers_see_each_other_and_what_they_read(self):
         ann = self.sit(A, 2, name=' Ann ', book_id=BOOK, typing=True, at=3, of=12, status='tea', note='  so\n funny ')
         bob = self.sit(B, 0, name='', book_id='f' * 32)
