@@ -32,7 +32,7 @@ try {
   assert.deepEqual((await (await fetch(`${base}api/margins/${oz}/1?visitor=${'f'.repeat(32)}&language=zh`)).json()).sentences.flatMap(one => one.notes.map(note => note.text)), ['到處都是漂亮的草地']);
   await ann.act('next'); await ben.act('next'); await Promise.all([ann.phase('ask'), ben.phase('ask')]); await ann.page.eval(() => document.querySelector('#together [data-do="word"]').click()); await ben.act('next'); await Promise.all([ann.phase('told'), ben.phase('told')]);
   // Ben stops here and sees what he keeps; Ann goes on. When the server forgets the table, she reads the paragraph to its end alone.
-  await ben.act('quit'); await ben.phase('over'); assert.match(await ben.body(), /今天一起讀了 1 段[\s\S]*讀過的難句/); await ben.shot('t6-phone-over'); assert.equal((await ben.marks())[0].hard, true); await ann.act('next'); await ann.phase('read', 2); await ann.act('line');
+  await ben.act('quit'); await ben.phase('over'); assert.match(await ben.body(), /今天一起讀了 1 回[\s\S]*讀過的難句/); await ben.shot('t6-phone-over'); assert.equal((await ben.marks())[0].hard, true); await ann.act('next'); await ann.phase('read', 2); await ann.act('line');
   await ann.page.eval(() => { window.forgot = true; }); await ann.wait(() => /中斷了/.test(document.querySelector('#together [data-is=state]').textContent), 'it is said'); assert.equal(await dataset(ann), 'read'); assert.equal(await ann.page.eval(() => document.querySelectorAll('.round-s.past').length), 1, 'from the sentence she was at'); await ann.shot('t7-broken');
   await ann.act('line'); await ann.wait(() => document.querySelectorAll('.round-s.past').length === 2 || document.getElementById('together').dataset.phase === 'pick', 'goes on');
 } finally { await Promise.all(browsers.map(browser => browser.close())); }
