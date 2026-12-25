@@ -879,7 +879,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 /* What can be done from a seat, or beside someone */
 .world-ring{position:fixed;left:50%;bottom:30px;z-index:3;display:grid;gap:12px;width:min(620px,calc(100vw - 40px));padding:16px;transform:translateX(-50%);background:var(--night);color:#fff1cf;box-shadow:var(--frame);animation:rise .18s steps(3)}
 .world-ring[hidden]{display:none}
-.world-ring[data-thing="carried"]{left:min(var(--left),calc(100vw - 394px));top:var(--top);bottom:auto!important;width:380px;padding:14px;transform:none;animation:none}
+.world-ring[data-thing="carried"]{left:max(14px,min(var(--left),calc(100vw - 394px)));top:var(--top);bottom:auto!important;width:min(380px,calc(100vw - 28px));padding:14px;transform:none;animation:none}
 .hand{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px}.hand .cover{align-self:start;padding:10px}.hand .cover-title{font-size:13px}.hand .cover-tag{font-size:8px}
 .hand>div:last-child{display:grid;align-content:start;gap:8px}.hand-title{font:600 19px/1.25 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
 .hand-far{display:grid;gap:4px}.hand-far small{color:#c9c4e8;font-size:12px}.hand-far progress{width:100%;height:8px;appearance:none;border:0;background:#0f0b20}.hand-far progress::-webkit-progress-bar{background:#0f0b20}.hand-far progress::-webkit-progress-value{background:#ffcf5c}.hand-far progress::-moz-progress-bar{background:#ffcf5c}

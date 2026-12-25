@@ -36,6 +36,9 @@ try {
   assert.match(await page.eval(() => document.getElementById('carried').textContent), new RegExp(await page.eval(() => document.getElementById('carried').title)));
   assert.ok(await page.eval(() => document.getElementById('carried').title.length > 0 && document.getElementById('carried').getBoundingClientRect().width > 80), 'the book in hand is shown');
   await page.eval(() => document.getElementById('carried').click()); assert.ok(await page.eval(() => document.querySelector('#world-ring [data-read]') && document.querySelector('#world-ring [data-swap]')), 'read it or change it'); await pause(300); await shot('h1b-hand'); await page.eval(() => document.getElementById('carried').click()); assert.equal(await page.eval(() => document.getElementById('world-ring').hidden), true);
+  // On a phone the whole card is in the window.
+  for (const width of [360, 375, 390]) { await page.setViewport({ width, height:667, mobile:true }); await pause(300); await page.eval(() => document.getElementById('carried').click()); const box = await page.eval(() => { const box = document.getElementById('world-ring').getBoundingClientRect(); return { left:box.left, right:box.right }; }); assert.ok(box.left >= 0 && box.right <= width, `the card at ${width}: ${JSON.stringify(box)}`); await page.eval(() => document.getElementById('carried').click()); }
+  await page.setViewport({ width:1440, height:900 }); await pause(300);
 
   // Going up to the bookcase opens it; Escape and a click on the world beside it both go back.
   await click('shelf'); await pause(500); assert.equal(await hash(), '#shelf'); await shot('h1-shelf');
