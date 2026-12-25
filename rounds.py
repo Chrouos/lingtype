@@ -19,9 +19,14 @@ PASSAGES, SENTENCES, LONGEST, LETTERS, ITEMS = 8, 12, 1500, 3000, 12
 ROUND = re.compile(r'[0-9a-f]{16}')
 WORD = re.compile(r"[A-Za-z][A-Za-z'’-]{0,39}")
 # Once most are done, the others have this long. Without that a step ends after a generous time; only one reader is never hurried.
-GRACE = {'read':60, 'pick':30, 'mean':60, 'ask':60, 'mend':60, 'order':45}
+GRACE = {'read':60, 'pick':30, 'mean':90, 'ask':60, 'mend':60, 'order':45}
 LIMIT = {'read':600, 'pick':150, 'mean':240, 'shown':180, 'ask':180, 'told':150, 'choose':180, 'talk':150, 'mend':300, 'whole':150, 'order':300, 'seen':180}
 MOST_WAIT = 30
+# Whoever is still typing a paragraph gets the time a slow hand needs for the words that are left, up to this long;
+# whoever has not stirred since somebody finished it is not waited for as long as that.
+A_WORD, SLOWEST, SILENT = 3, 240, 150
+# What a page does by itself says nothing about whether anybody sits before it.
+BY_ITSELF = ('bring', 'hear')
 # A table nobody comes to, one where a reader alone has stopped, and one that is over.
 LOBBY_SECONDS, STILL_SECONDS, SHOWN_SECONDS = 600, 3600, 180
 QUESTIONS = ('word', 'happened', 'next')
@@ -39,8 +44,8 @@ def _whole(value, least, most):
 
 
 def _alone(sentence, word):
-    """Where a word stands by itself in a sentence."""
-    return [found.start() for found in re.finditer(rf"(?<![A-Za-z'’]){re.escape(word)}(?![A-Za-z]|['’][A-Za-z])", sentence, re.I)]
+    """Where a word stands by itself in a sentence, as wholeWordOffset in site/notebook.mjs sees it: a quotation mark before it does not belong to it."""
+    return [found.start() for found in re.finditer(rf"(?<![A-Za-z])(?<![A-Za-z]['’]){re.escape(word)}(?![A-Za-z]|['’][A-Za-z])", sentence, re.I)]
 
 
 def judge(given, word):
@@ -53,6 +58,12 @@ def judge(given, word):
         for j, other in enumerate(word, 1): following.append(min(row[j] + 1, following[-1] + 1, row[j - 1] + (one != other)))
         row = following
     return 'near' if len(given) > 2 and row[-1] <= (2 if len(word) > 7 else 1) else 'wrong'
+
+
+def _formulas(lesson, text):
+    """As the pages write them, in dollar signs: that is how they know what cannot be typed."""
+    formulas = lesson.get('formulas')
+    return _printed({'text':text, 'formulas':[{**one, 'tex':f"${one['tex']}$" if one.get('tex') else ''} if isinstance(one, dict) else one for one in formulas]}) if isinstance(formulas, list) and re.search('[\ue000-\uf8ff]', text) else text
 
 
 def passages(given, title, book_of):
@@ -76,7 +87,7 @@ def passages(given, title, book_of):
                 text = lesson.get('text') or '' if section == 'all' else sections[int(section)]['text'] if int(section) < len(sections) else ''
             books[book, section] = name, lesson, _fold(_printed({**lesson, 'text':text})) if name else ''
         name, lesson, whole = books[book, section]
-        shown = [' '.join(printable(_printed({**lesson, 'text':text})).split()) for text in sentences]
+        shown = [' '.join(printable(_formulas(lesson, text)).split()) for text in sentences]
         if not name or any(not _fold(text) for text in shown) or _fold(''.join(shown)) not in whole: raise ValueError('這段話不在這本書裡。')
         kept.append({'bookId':book, 'title':name, 'section':section, 'sentences':[{'text':text, 'number':number, 'mark':fingerprint(raw)} for text, number, raw in zip(shown, numbers, sentences)]})
     return kept
@@ -89,7 +100,8 @@ class Round:
     def __init__(self, passages, items, host, now, wait=False):
         self.id, self.passages, self.items = secrets.token_hex(8), passages, items
         self.players, self.late, self.names, self.missed, self.out = [host], [], {}, {}, set()
-        self.phase, self.at, self.step, self.version, self.done, self.stirred, self.most = 'lobby', -1, 0, 0, set(), set(), None
+        self.phase, self.at, self.step, self.version, self.done, self.stirred, self.most = 'lobby', -1, 0, 0, set(), {}, None
+        self.grace, self.awaited = MOST_WAIT, None
         self.begun = self.touched = now
         if not wait: self._item(now)
 
@@ -137,7 +149,7 @@ class Round:
     # The steps.
 
     def _enter(self, phase, now):
-        self.phase, self.begun, self.touched, self.done, self.stirred, self.most = phase, now, now, set(), set(), None
+        self.phase, self.begun, self.touched, self.done, self.stirred, self.most, self.awaited = phase, now, now, set(), {}, None, None
         self.step, self.version = self.step + 1, self.version + 1
 
     def _item(self, now):
@@ -158,7 +170,7 @@ class Round:
         do = getattr(self, f'do_{deed}', None) if isinstance(deed, str) and re.fullmatch('[a-z]{1,12}', deed) else None
         if not do: raise ValueError('回合動作無效。')
         do(visitor, value)
-        self.missed.pop(visitor, None); self.stirred.add(visitor); self.touched = now
+        if deed not in BY_ITSELF: self.missed.pop(visitor, None); self.stirred[visitor] = self.touched = now
         self._settle(now)
 
     def do_next(self, visitor, value):
@@ -169,7 +181,9 @@ class Round:
         while self.players and self.phase not in ('lobby', 'done'):
             if self.done >= set(self.players): self._on(now); continue
             if len(self.done) * 2 <= len(self.players): self.most = None
-            elif self.most is None: self.most = now; self.version += 1
+            elif self.most is None: self.most, self.grace = now, self._grace(); self.version += 1
+            if not self.done: self.awaited = None
+            elif self.awaited is None: self.awaited = now
             if self._left(now) is None or self._left(now) > 0: return
             for who in [who for who in self.players if who not in self.done and who not in self.stirred]:
                 self.missed[who] = self.missed.get(who, 0) + 1
@@ -184,7 +198,10 @@ class Round:
         """Seconds until the step ends by itself; None for a reader who is alone at the table."""
         if len(self.players) < 2: return None
         left = LIMIT[self.phase] - (now - self.begun)
-        return left if self.most is None else min(left, GRACE.get(self.phase, MOST_WAIT) - (now - self.most))
+        if self.phase == 'read' and self.awaited is not None: left = min(left, max(self.awaited, *(self.stirred.get(who, 0) for who in self.players if who not in self.done), 0) + SILENT - now)
+        return left if self.most is None else min(left, self.grace - (now - self.most))
+
+    def _grace(self): return GRACE.get(self.phase, MOST_WAIT)
 
     def alive(self, now):
         self._settle(now)
@@ -227,6 +244,11 @@ class Desk(Round):
     def _open(self):
         # As long as nobody has come to the end of the paragraph, one can still read it along.
         return self.phase == 'lobby' or self.phase == 'read' and not self.done
+
+    def _grace(self):
+        if self.phase != 'read': return super()._grace()
+        words = [len(one['text'].split()) for one in self.sentences]
+        return min(SLOWEST, max(super()._grace(), *(A_WORD * sum(words[self.reached.get(who, 0):]) for who in self.players if who not in self.done and self.reached.get(who)), 0))
 
     def _begin(self, item):
         self.reached, self.picks, self.chosen, self.votes, self.notes, self.thanks, self.answers = {}, {}, None, 0, {}, {}, {}

@@ -178,6 +178,11 @@ const welcomes = ['world.welcome', 'world.welcomeTap'], homeText = (key, vars) =
 const tableBooks = createTableBooks({ storage, visitor, language:() => language.value, lessons:() => lessons, stories:() => STORIES.map(id => lessons.find(item => item.id === id)).filter(Boolean), shared:sharedIdOf, find:id => lessons.find(item => item.publicId === id),
   inHand() { const item = [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(one => one && !one.notebook); return item && !(STORIES.includes(item.id) && !nextUnread(item, readReading(storage)[item.id])) ? item : firstStory() || item || lessons.find(one => one.id === STORIES[0]); },
   translate:(list, code) => translationService.translate(list, code), meaning:word => wordMeaning(word), words:{ all:() => notebook, save(next) { notebook = next; storeNotebook(); } }, margins:() => margin,
+  // A short book of the library by its name: the one on the shelf, or a copy to look into that is not put there.
+  online:() => globalThis.navigator?.onLine !== false, async library(title) {
+    const own = lessons.find(item => item.publicId && item.title === title); if (own) return { id:own.publicId, item:own };
+    const ask = async address => { const response = await fetch(address); return response.ok ? response.json() : null; }, id = [...shelf.path, ...(await ask(`/api/workbooks?${new URLSearchParams({ query:title })}`))?.books || []].find(book => book.title === title)?.id, data = id && await ask(`/api/workbooks/${id}`); return data ? { id, item:readWorkbook(JSON.stringify(data)) } : null;
+  },
   rewarded(chars, ms, record) { const before = readCompanion(storage); record(); rewardTyping(before, chars, ms); } });
 async function readOnFrom(passage) {
   if (!tableBooks.place(passage).item && await onShelf(passage.bookId) < 0) return;

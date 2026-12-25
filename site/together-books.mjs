@@ -5,12 +5,14 @@ import { recordActivity } from './activity.mjs';
 import { addWord, recordMeeting } from './notebook.mjs';
 import { cleanMarks, sentencesOf } from './margin.mjs';
 import { ahead, behind } from './picking.mjs';
+import { QUEUE_BOOKS, queuesFrom } from './queues.mjs';
 
 // So many portions are taken to a table at once; more of the book can always follow.
 export const PARTS = 5;
 const STORY = /^story-/;
 
-export function createTableBooks({ storage, stories, lessons, inHand, shared, find, translate, meaning, words, rewarded, margins, visitor, language }) {
+export function createTableBooks({ storage, stories, lessons, inHand, shared, find, translate, meaning, words, rewarded, margins, visitor, language, library = async () => null, online = () => false }) {
+  const short = new Map();
   // Where the portions read here in one go began, so that a paragraph cut in two still counts as read when its end is reached.
   const runs = new Map();
   const own = bookId => STORY.test(bookId) ? lessons().find(item => item.id === bookId.slice(6)) : bookId.startsWith('own-') ? lessons().find(item => item.id === bookId.slice(4)) : find(bookId);
@@ -31,7 +33,18 @@ export function createTableBooks({ storage, stories, lessons, inHand, shared, fi
       const found = []; for (const [id, entry] of Object.entries(readReading(storage)).sort(([, a], [, b]) => b.time.localeCompare(a.time))) { const item = lessons().find(one => one.id === id); if (item && !item.notebook && found.length < most) found.push(...behind(item, nameOf(item), entry, most - found.length)); }
       return found;
     },
-    translate:list => translate(list, language()), meaning,
+    // Four sentences to be put in order, from the short books of the library: whoever has read nothing yet can play them as well.
+    queued:() => online() || [...short.values()].some(Boolean),
+    async queues(skip, most) {
+      const passages = [], items = [];
+      for (const title of QUEUE_BOOKS) {
+        if (items.length >= most) break; let book = short.get(title); if (!book) { book = await library(title).catch(() => null); if (!book) continue; short.set(title, book); }
+        const found = queuesFrom(book.item, book.id, skip), left = [...found.items];
+        while (left.length && items.length < most) { const [one] = left.splice(Math.floor(Math.random() * left.length), 1); items.push({ ...one, p:passages.length }); passages.push(found.passages[one.p]); }
+      }
+      return { passages, items };
+    },
+    language, translate:list => translate(list, language()), meaning,
     keep(word, sentence, title, missed = false) {
       let entries = words.all(); const had = entries.some(entry => entry.word === word.toLowerCase());
       if (!had) entries = addWord(entries, { word, sentence, source:title, translations:{ [language()]:meaning(word) } });
@@ -54,9 +67,9 @@ export function createTableBooks({ storage, stories, lessons, inHand, shared, fi
     read(passage) {
       const item = own(passage.bookId), section = item && readingSections(item).find(one => one.value === passage.section); if (!section) return false;
       const all = sentencesOf(section.source), first = all[passage.sentences[0].number], last = all[passage.sentences.at(-1).number]; if (!first || !last || first.mark !== passage.sentences[0].mark) return false;
-      const key = `${item.id}:${section.value}`, run = runs.get(key), from = run && run.end <= first.start && !/[A-Za-z]/.test(section.source.slice(run.end, first.start)) ? run.from : first.start; runs.set(key, { from, end:last.end });
+      const key = `${item.id}:${section.value}`, run = runs.get(key), from = run && run.from <= first.start && !/[A-Za-z]/.test(section.source.slice(run.end, Math.max(run.end, first.start))) ? run.from : first.start; runs.set(key, { from, end:run?.from === from ? Math.max(run.end, last.end) : last.end }); margins().ended?.(passage.bookId, section.value, partOffsets(section.source), from, last.end);
       const offsets = partOffsets(section.source), read = offsets.flatMap((part, i) => part.start >= from && part.end <= last.end ? [i] : []), entry = readReading(storage)[item.id], begins = offsets.findLastIndex(part => part.start <= first.start), ends = offsets.findIndex(part => part.end > last.end), next = ends < 0 ? offsets.length - 1 : ends;
-      const goes = !entry || entry.section === section.value && entry.at >= begins - 1 && entry.at <= next;
+      const goes = !entry || entry.section === section.value && entry.at <= next && !offsets.slice(entry.at, begins).some(part => /[A-Za-z]/.test(section.source.slice(part.start, part.end)));
       return noteReading(storage, item.id, goes ? { section:section.value, at:next, read } : { section:entry.section, at:entry.at, scope:entry.scope || null, read:[] }) && (goes || noteAside(item.id, section.value, read, entry));
     },
     // Typing and reading at a table is worth what it is worth on the page, and no more.

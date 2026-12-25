@@ -3,7 +3,7 @@
 import { partOffsets, readingSections } from './reading.mjs';
 import { sentencesOf } from './margin.mjs';
 import { plainText } from './paper.mjs';
-import { targetWords } from './recall.mjs';
+import { saysLittle, targetWords } from './recall.mjs';
 import { wholeWordOffset } from './notebook.mjs';
 import { usefulness } from './useful.mjs';
 
@@ -60,6 +60,10 @@ export function namesIn(text, others = '') {
   return [...new Set(inside.map(found => found[2].replace(/['’]s$/, '').replace(/[,.:]+$/, '').toLowerCase()))];
 }
 const long = text => words(text).length;
+// Speech, a question and an exclamation look the same in a translation too.
+const TELLS = [/["“”]/, /\?/, /!/];
+// Two sentences that are nearly the same can only be told apart by chance.
+const alike = (a, b) => { const [one, other] = [a, b].map(text => new Set(words(text.toLowerCase()))), both = [...one].filter(word => other.has(word)).length; return both / Math.max(one.size, other.size) > .7; };
 // Sentences with others of about their length beside them, none of which a name gives away. The ones that ask most reading come first in each passage.
 export function findItems(passages, { most = 6, each = 2, skip = new Set() } = {}) {
   const found = [];
@@ -69,8 +73,8 @@ export function findItems(passages, { most = 6, each = 2, skip = new Set() } = {
       const size = long(one.text); if (size < 4 || size > 45 || skip.has(one.mark) || sentences.some((other, i) => i !== target && other.text === one.text)) return null;
       const near = sentences.map((other, i) => ({ i, size:long(other.text) })).filter(({ i, size:other }) => i !== target && !sentences.some((twin, j) => j < i && twin.text === sentences[i].text) && other >= 3 && other >= size / 2 && other <= size * 2)
         .sort((a, b) => Math.abs(a.i - target) - Math.abs(b.i - target)).slice(0, 4).map(({ i }) => i);
-      if (near.length < 2 || [...names[target]].some(name => !near.some(i => names[i].has(name)))) return null;
-      return { p, pool:[target, ...near].sort((a, b) => a - b), target, worth:Math.min(size, 20) + near.length * 2 };
+      if (near.length < 2 || near.some(i => alike(one.text, sentences[i].text)) || TELLS.some(sign => !near.some(i => sign.test(sentences[i].text) === sign.test(one.text))) || [...names[target]].some(name => !near.some(i => names[i].has(name)))) return null;
+      return { p, pool:[target, ...near].sort((a, b) => a - b), target, worth:Math.min(size, 20) + near.length * 5 };
     }).filter(Boolean).sort((a, b) => b.worth - a.worth || a.target - b.target);
     for (const one of fit) if (taken.length < each && !taken.some(({ target }) => Math.abs(target - one.target) < 2 && fit.length > each)) taken.push(one);
     found.push(...taken.sort((a, b) => a.target - b.target).map(({ p, pool, target }) => ({ p, pool, target })));
@@ -84,25 +88,37 @@ export async function withMeaning(passages, items, translate) {
 }
 
 // ---- 聽了再補
+// So many gaps make a game; where the words worth knowing are fewer, plainer ones are heard and typed as well.
+const GAPS = 4;
+const plainWords = text => [...new Set(words(text))].filter(word => /^[a-z]{3,}$/.test(word) && !SMALL.has(word) && !saysLittle(word)).sort((a, b) => (b.length > 3) - (a.length > 3) || usefulness(b) - usefulness(a) || b.length - a.length);
 // One word of a sentence that is worth knowing, stands only once in it, and is not to be read anywhere else in the passage.
-export function mendItems(passages, { most = 3, skip = new Set() } = {}) {
+export function mendItems(passages, { most = 3, enough = GAPS, skip = new Set() } = {}) {
   const asked = new Set(skip);
-  return passages.map(({ title, sentences }, p) => {
+  const found = passages.map(({ title, sentences }, p) => {
     const gaps = [];
     sentences.forEach((one, i) => {
       if (long(one.text) < 4 || long(one.text) > 45) return;
-      const word = targetWords(one.text, { title, skip:asked }).find(word => !sentences.some((other, j) => j !== i && wholeWordOffset(other.text, word) >= 0) && wholeWordOffset(one.text.slice(wholeWordOffset(one.text, word) + 1), word) < 0);
-      if (word) { asked.add(word); const at = wholeWordOffset(one.text, word); gaps.push({ i, word:one.text.slice(at, at + word.length) }); }
+      add(i, targetWords(one.text, { title, skip:asked }));
     });
+    // The words that are met everywhere come last, and only until there is something to do.
+    for (const [least, until] of [[0, enough], [-1, enough - 1]]) sentences.forEach((one, i) => { if (gaps.length < until && !gaps.some(gap => gap.i === i) && long(one.text) >= 4 && long(one.text) <= 45) add(i, plainWords(one.text).filter(word => !asked.has(word) && usefulness(word) >= least)); });
     return { p, gaps };
-  }).filter(({ gaps }) => gaps.length > 1).slice(0, most);
+    function add(i, fit) {
+      const { text } = sentences[i], word = fit.find(word => !sentences.some((other, j) => j !== i && wholeWordOffset(other.text, word) >= 0) && wholeWordOffset(text.slice(wholeWordOffset(text, word) + 1), word) < 0);
+      if (word) { asked.add(word); const at = wholeWordOffset(text, word); gaps.push({ i, word:text.slice(at, at + word.length) }); }
+    }
+  }).filter(({ gaps }) => gaps.length > 1);
+  // The latest passages come first, but one with hardly a gap only when there is nothing better.
+  return [...found.filter(({ gaps }) => gaps.length > 2), ...found.filter(({ gaps }) => gaps.length < 3)].slice(0, most);
 }
 
 // ---- 故事排隊
 // What ties a sentence to those before it: a word that says so near its beginning, or somebody or something it takes up from there.
 const TIES = ['after that', 'after a while', 'at last', 'in the end', 'at once', 'just then', 'for this reason', 'then', 'but', 'so', 'yet', 'however', 'therefore', 'finally', 'afterwards', 'afterward', 'suddenly', 'instead', 'still', 'soon', 'next', 'thus', 'later', 'and', 'or', 'nor', 'besides', 'meanwhile', 'otherwise', 'nevertheless', 'presently', 'again', 'also', 'too'];
 // These say so further on in a sentence as well: „She then went out.”
-const INSIDE = ['after that', 'at last', 'in the end', 'at once', 'then', 'however', 'therefore', 'finally', 'afterwards', 'instead', 'soon', 'again', 'also', 'too', 'nevertheless', 'presently'];
+const INSIDE = ['after that', 'at last', 'in the end', 'then', 'however', 'therefore', 'finally', 'afterwards', 'soon', 'again', 'also', 'too', 'nevertheless', 'presently'];
+// Of these only what stands near the beginning looks back: not „we can then go”, nor „as soon as”.
+const EARLY = ['then', 'soon', 'again', 'afterwards', 'presently'];
 const PERSON = ['he', 'she', 'his', 'her'], THING = ['it', 'they', 'its', 'their', 'this', 'that', 'these', 'those', 'such', 'both', 'neither'];
 const SMALL = new Set('the a an and or but so of to in on at for with from by as is was were be been are had has have did do does not no he she it they his her its their him them this that these those there then when while which who whom what all one some very into out up down over if would could should will can may might must said same other first last next whole only rest'.split(' '));
 const NEW = noun => new RegExp(`\\b(?:an?|some|two|three|four|five|many|several|little|old|new|great|big|small|young)\\s+(?:[a-z]+\\s+){0,2}${noun}(?:e?s)?\\b`, 'i');
@@ -112,10 +128,10 @@ const someone = text => /\b(?:man|woman|boy|girl|king|queen|father|mother|wife|h
 export function tiesOf(texts, at) {
   const text = texts[at], lead = /^[^A-Za-z]*/.exec(text)[0].length, low = text.slice(lead).toLowerCase(), found = [], span = (from, length) => [from, from + length];
   const opens = startsWith(low, TIES); if (opens) found.push({ span:span(lead, opens.length), after:null, strong:true });
-  else { const inner = INSIDE.map(word => [word, new RegExp(`(?:^|[ ,;])(${word})(?=[${word === 'too' ? '' : ' '},.;!?])`).exec(low.slice(0, 60))]).find(([, hit]) => hit); if (inner) found.push({ span:span(lead + inner[1].index + inner[1][0].length - inner[0].length, inner[0].length), after:null, strong:true }); }
+  else { const inner = INSIDE.map(word => [word, new RegExp(`(?:^|[ ,;])(${word})(?=[${word === 'too' ? '' : ' '},.;!?])`).exec(low.slice(0, 60))]).find(([word, hit]) => hit && !/\bas $/.test(low.slice(0, hit.index + 1)) && (!EARLY.includes(word) || hit.index && long(low.slice(0, hit.index)) < 4 && !/["“”]/.test(low.slice(0, hit.index)))); if (inner) found.push({ span:span(lead + inner[1].index + inner[1][0].length - inner[0].length, inner[0].length), after:null, strong:true }); }
   // „a box” and then „the box”: what is known here was new in just one of the others.
-  for (const hit of text.matchAll(/\b(?:the|this|that|these|those|his|her|its|their) (?:[a-z]+ )?([a-z]{3,})\b/gi)) {
-    const noun = hit[1].toLowerCase().replace(/s$/, ''); if (SMALL.has(hit[1].toLowerCase()) || NEW(noun).test(text)) continue;
+  for (const hit of text.matchAll(/\b(?:the|this|that|these|those|his|her|its|their) ([a-z]+ )?([a-z]{3,})\b/gi)) {
+    const noun = hit[2].toLowerCase().replace(/s$/, ''); if (SMALL.has(hit[2].toLowerCase()) || SMALL.has(hit[1]?.trim().toLowerCase()) || NEW(noun).test(text)) continue;
     const from = texts.flatMap((other, i) => i !== at && NEW(noun).test(other) ? [i] : []); if (from.length === 1) found.push({ span:span(hit.index, hit[0].length), after:from[0], strong:true });
   }
   const person = startsWith(low, PERSON), thing = person ? null : startsWith(low, THING);
@@ -135,7 +151,7 @@ export function orderItems(passages, { most = 3, open = 6, skip = new Set() } = 
   passages.forEach(({ sentences }, p) => {
     for (let first = 0; first + 4 <= sentences.length; first++) {
       const four = sentences.slice(first, first + 4), texts = four.map(one => one.text), sizes = texts.map(long);
-      if (skip.has(four[0].mark) || four.some((one, i) => one.number !== four[0].number + i) || sizes.some(size => size < 3 || size > 40) || new Set(texts).size < 4) continue;
+      if (skip.has(four[0].mark) || four.some((one, i) => one.number !== four[0].number + i) || sizes.some(size => size < 3 || size > 40) || texts.some(text => !/[.!?]["'”’)]*$/.test(text)) || new Set(texts).size < 4) continue;
       const { ties, left, own } = ordersOf(texts); if (!own || left > open || ties[0].length || ties.slice(1).some(list => !list.length)) continue;
       const best = ties.slice(1).map(list => list.find(one => one.after !== null) || list.find(one => one.strong) || list[0]), links = best.map(one => one.span);
       // „She … She … She …” may stand in any order, and so may three lines that begin with „and”.

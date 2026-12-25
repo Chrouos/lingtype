@@ -9,6 +9,7 @@ import { partOffsets, readingSections } from '../site/reading.mjs';
 import { splitSentences } from '../site/data.mjs';
 import { fingerprint, sentencesOf } from '../site/margin.mjs';
 import { passOver, typedTo } from '../site/together.mjs';
+import { QUEUES, QUEUE_BOOKS, queuesFrom } from '../site/queues.mjs';
 import { createTableBooks } from '../site/together-books.mjs';
 
 const CLOCK = 'The old clock had not struck for years. Nobody in the house could say why. One night it began to tick again. Ann sat up and listened to the slow sound. She was not afraid of it at all.';
@@ -42,6 +43,25 @@ test('a sentence to be found has others of its length beside it, and no name giv
   assert.deepEqual(namesIn('Then Ann met Mr. Brown in 1865.'), ['ann', 'mr', 'brown', '1865']); assert.deepEqual(namesIn('Then I went home.'), []); assert.deepEqual(namesIn('Dorothy ran.', 'He saw Dorothy there.'), ['dorothy']); assert.deepEqual(namesIn('The dog ran.', 'He saw the dog.'), []);
   assert.deepEqual(findItems([passage('It was a very long night indeed for all of us who had to stay awake in the old house by the sea.', 'He left.', 'She stayed.')]), [], 'lengths tell them apart'); assert.deepEqual(findItems([split('One came home late. Two went out early.')]), [], 'too few');
   assert.equal(findItems([passage('The clock struck ten times.', 'The clock struck ten times.', 'Nobody came to see it.')]).length, 0, 'the same sentence twice');
+});
+test('neither a mark of speech nor a question gives a sentence away, and no other is nearly the same', () => {
+  const one = ['The clock struck ten in the hall.', 'Nobody came to see the old man.', 'All the doors were shut again.'], asked = texts => findItems([passage(...texts)], { each:9 }).map(item => item.target);
+  assert.deepEqual(asked(one), [0, 1, 2]); assert.deepEqual(asked([...one, '"Who is there in the hall?"']), [0, 1, 2], 'the only one that is said'); assert.deepEqual(asked([...one, 'Who was there in the hall?']), [0, 1, 2], 'the only question');
+  assert.deepEqual(asked([...one, 'Then he took another stone and dropped it into the well.', 'Then he took another stone and dropped that into the well.']).filter(i => i > 2), []);
+});
+test('there is enough to mend in the easiest books too, and more for a full table', () => {
+  for (const book of ['first-tales', 'short-fables', 'people-worth-knowing']) { const lesson = library(book), all = readingSections(lesson).flatMap(({ value }) => portions(lesson, 'x', value, 0, Infinity, 99));
+    for (let i = 0; i + 5 <= all.length; i++) { const found = mendItems(all.slice(i, i + 5)); assert.ok(found.reduce((sum, { gaps }) => sum + gaps.length, 0) >= 8, `${book} ${i}`); for (const { p, gaps } of found) assert.ok(gaps.every(({ i:at, word }) => all[i + p].sentences[at].text.includes(word))); }
+    const count = enough => mendItems(all, { most:99, enough }).reduce((sum, { gaps }) => sum + gaps.length, 0); assert.ok(count(12) > count(4)); }
+});
+test('the queues chosen by hand stand in the short books as they were read', () => {
+  let left = 0; for (const [name, title] of [['first-tales', 'First Tales'], ['tales-from-many-lands', 'Tales from Many Lands'], ['short-fables', 'Short Fables of Aesop']]) {
+    assert.ok(QUEUE_BOOKS.includes(title)); const { passages, items } = queuesFrom(library(name), 'x'); left += items.length;
+    for (const { p, first, links } of items) { const four = passages[p].sentences; assert.equal(four.length, 4); assert.equal(first, 0); assert.ok(four.every((one, i) => one.number === four[0].number + i && one.mark)); links.forEach((span, i) => assert.ok(QUEUES.some(([, begins, words]) => begins === four[0].text && words[i] === four[i + 1].text.slice(...span)))); }
+    assert.equal(queuesFrom(library(name), 'x', new Set(passages.map(one => one.sentences[0].mark))).items.length, 0, 'not the same ones again');
+  }
+  // A book may be mended or shortened; when many are gone, others have to be chosen.
+  assert.ok(left >= QUEUES.length - 3, `${left} of ${QUEUES.length}`); assert.deepEqual(queuesFrom({ title:'First Tales', text:'Something else. Quite another book.' }, 'x').items, []);
 });
 test('what has no meaning, or the meaning of another, is not asked', async () => {
   const passages = [split(CLOCK)], items = [{ p:0, pool:[0, 1, 2], target:0 }, { p:0, pool:[0, 1, 2], target:1 }];
@@ -106,4 +126,19 @@ test('what is read at a table counts on the shelf, and the bookmark goes along o
   const long = { ...item, id:'long', text:Array.from({ length:14 }, (_, i) => `This is the long sentence number ${i} of the same old paragraph here.`).join(' ') + '\n\nThe end.' }, cut = portions(long, 'x', 'all'), read = () => JSON.parse(map.get('lingtype-reading')).long.read.all; assert.equal(cut.length, 2); assert.equal(sentencesOf(long.text).length, 15);
   const other = createTableBooks({ storage, lessons:() => [long], find:() => long, shared:() => 'x', stories:() => [], margins:() => ({}) }); other.read(cut[0]); assert.equal(read(), undefined); other.read(cut[1]); assert.deepEqual(read(), [0, 1]);
   books.hard(parts[0], parts[0].sentences[1]); assert.deepEqual([marks[0][0].lesson, marks[0][0].book, marks[0][0].number], ['mine', null, 1], 'told to nobody'); books.keep('Tick', 'It began to tick.', 'T', true); assert.equal(notebook[0].word, 'tick');
+});
+test('a paragraph left in the middle keeps what was read of it, and a week\'s part read at a table is told', async () => {
+  const map = new Map(), storage = { getItem:key => map.get(key) ?? null, setItem:(key, value) => map.set(key, value) }, item = { id:'mine', title:'T', text:['clock', 'bell', 'lamp'].map(one => CLOCK.replaceAll('clock', one)).join('\n\n') }, entry = () => JSON.parse(map.get('lingtype-reading')).mine, told = [];
+  const books = createTableBooks({ storage, lessons:() => [item], stories:() => [], inHand:() => item, shared:() => 'a'.repeat(32), find:() => item, margins:() => ({ ended:(...one) => told.push(one) }), language:() => 'zh' }), [first, second, third] = books.next(), upTo = (one, n) => ({ ...one, sentences:one.sentences.slice(0, n) });
+  for (let n = 1; n <= 5; n++) books.read(upTo(first, n)); assert.deepEqual([entry().at, entry().read.all], [1, [0]]);
+  books.read(upTo(second, 2)); assert.deepEqual([entry().at, entry().read.all], [1, [0]], 'the bookmark waits in the paragraph that is not finished');
+  // The table went on without them: the next paragraph counts, but the place stays where something is unread.
+  for (let n = 1; n <= 5; n++) books.read(upTo(third, n)); assert.deepEqual([entry().at, entry().read.all], [1, [0, 2]]);
+  assert.equal(books.next()[0].sentences[0].text, second.sentences[0].text, 'and there it goes on');
+  const [book, section, offsets, from, to] = told[4]; assert.deepEqual([book, section, from, to], ['a'.repeat(32), 'all', 0, offsets[0].end]);
+});
+test('whoever has read nothing yet can put a story in order, from a book that is not on their shelf', async () => {
+  let asked = 0; const books = createTableBooks({ storage:null, lessons:() => [], stories:() => [], find:() => null, margins:() => ({}), online:() => true, async library(title) { asked++; return title === 'First Tales' ? { id:'c'.repeat(32), item:library('first-tales') } : null; } });
+  assert.equal(books.queued(), true); const { passages, items } = await books.queues(new Set(), 3); assert.equal(items.length, 3); assert.equal(new Set(passages.map(one => one.sentences[0].mark)).size, 3); assert.ok(passages.every(one => one.title === 'First Tales' && one.bookId === 'c'.repeat(32)));
+  await books.queues(new Set(), 3); assert.equal(asked, 1, 'looked up once'); assert.deepEqual((await createTableBooks({ lessons:() => [], library:async () => { throw new Error('off'); } }).queues(new Set(), 3)).items, []);
 });

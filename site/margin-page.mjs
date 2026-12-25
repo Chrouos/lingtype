@@ -195,6 +195,8 @@ export function createMarginPage({ get, t, language, storage, visitor, commentKe
     dot(index) { const one = index <= finished && here?.sentences[index], text = one && summary(left(at(one))); return text ? `<button type="button" class="margin-dot" data-margin-at="${one.number}" tabindex="-1" aria-label="${escapeHtml(t('margin.others', { text }))}" title="${escapeHtml(text)}"></button>` : ''; },
     // How far the reader is, for whoever sits with them: section, sentence, of how many.
     line() { const one = here?.book && (here.sentences[finished + 1] || here.sentences[finished]); return one ? `${here.section}:${one.number + 1}:${here.whole.length}` : ''; },
+    // A part of the week's reading that was read somewhere else, at a table with others.
+    ended(book, section, offsets, from, to) { return Promise.resolve(week.load()).then(() => { const n = partEnded(week.now, book, section, offsets, from, to); if (n >= 0 && margins.finish(week.now.week, n)) { weekly(); flush(); } }); },
     beside:paintFoot, words() { written = ''; if (box) for (const button of box.querySelectorAll('[data-mark]')) delete button.dataset.label; paint(); paintList(); week.load(); weekly(); },
   };
 }

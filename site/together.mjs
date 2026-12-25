@@ -7,8 +7,9 @@ import { targetWords } from './recall.mjs';
 import { wholeWordOffset } from './notebook.mjs';
 import { KINDS, WRITTEN, createAlone, mostPoints } from './rounds.mjs';
 import { findItems, mendItems, orderItems, withMeaning } from './picking.mjs';
+import { languageOf } from './margin.mjs';
 
-const MODE = 'lingtype-together', HURRY = 30, NEW = 60000, IDLE = 30000;
+const MODE = 'lingtype-together', HURRY = 30, QUEUE = 3, NEW = 60000, IDLE = 30000;
 const CHARS = /^[\x20-\x7e]$/, plain = char => char.normalize('NFD').replace(/\p{M}/gu, ''), sameChar = (a, b) => a === b || plain(a) === plain(b);
 // A formula, and any letter no keyboard has, is passed over by itself.
 export function passOver(text, at) { for (;;) { const formula = /^\$[^$\s](?:[^$]*[^$\s])?\$/.exec(text.slice(at)); if (formula) at += formula[0].length; else if (at < text.length && !CHARS.test(plain(text[at]))) at++; else return at; } }
@@ -47,7 +48,15 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
   // ---- opening a round, joining one, and leaving
   // Sentences chosen for a game: from what was just read at the table, or else from what was read last.
   async function choose(kind) {
-    const pool = justRead.length ? justRead : books.recent(kind === 'order' ? 60 : 8), pick = skip => kind === 'find' ? findItems(pool, { skip }) : kind === 'mend' ? mendItems(pool, { skip }) : orderItems(pool, { skip });
+    const pool = justRead.length ? justRead : books.recent(kind === 'order' ? 60 : 8), pick = skip => kind === 'find' ? findItems(pool, { skip }) : kind === 'mend' ? mendItems(pool, { skip, enough:Math.max(4, Math.min(12, 2 * company.people.length)) }) : orderItems(pool, { skip });
+    // Sentences that can be put in just one order are rare in any book, so others from the short books of the library stand by.
+    if (kind === 'order') {
+      for (;;) {
+        const own = pick(asked), more = own.length < QUEUE ? await books.queues(new Set([...asked, ...own.map(one => pool[one.p].sentences[one.first].mark)]), QUEUE - own.length) : { passages:[], items:[] };
+        if (own.length + more.items.length) return { items:[...own, ...more.items.map(one => ({ ...one, p:one.p + pool.length }))], pool:[...pool, ...more.passages] };
+        if (!asked.size) return { why:'round.cannot' }; asked = new Set();
+      }
+    }
     let items = pick(asked); if (!items.length && asked.size) { asked = new Set(); items = pick(asked); }
     if (kind === 'find' && items.length) { const all = items; items = await withMeaning(pool, items, books.translate); if (!items.length) return { why:all.length ? 'round.noMeaning' : 'round.cannot' }; }
     if (!items.length) return { why:'round.cannot' };
@@ -85,7 +94,7 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
   }
   function finish(state) {
     follow(state); finishItem(state); spend(true); if (state.kind === 'desk' && kept.read.length) justRead = kept.read;
-    over = { kind:state.kind, points:state.points, n:kept.parts, words:kept.words, hard:kept.hard, title:state.title, alone:Boolean(alone) || state.players.length < 2, place:kept.last || null, total:state.total, mended:kept.mended || [0, 0] };
+    over = { kind:state.kind, points:state.points, n:kept.parts, words:kept.words, hard:kept.hard, title:state.title, alone:Boolean(alone) || state.players.length < 2, place:kept.last || null, total:state.phase === 'done' ? state.total : state.n - (['talk', 'seen'].includes(state.phase) ? 0 : 1), mended:kept.mended || [0, 0] };
     const id = state.id, was = alone; alone = null; prev = null; if (!was) { closed = id; company.round('quit', { round:id }); }
     sound('done'); shownStep = ''; draw(); changed();
   }
@@ -95,10 +104,13 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
     if (!state || state.me === null) return;
     if (state.kind === 'order' && state.phase === 'seen' && !state.right && !state.agreed) { const wrong = state.answer.find((card, i) => i && state.queue[i].card !== card); if (wrong !== undefined) mark(state, state.sentences[state.answer.indexOf(wrong)]); }
   }
+  const passageOf = state => ({ title:state.title, bookId:state.bookId, section:state.section, sentences:state.sentences });
+  // What has been read stays read, whatever becomes of the table: the place in the book goes along sentence by sentence.
+  const keepPlace = state => books.read({ ...passageOf(state), sentences:state.sentences.slice(0, reading.at) });
   function follow(state) {
     if (prev && prev.id === state.id && prev.step === state.step) { prev = state; return; }
     const was = prev?.id === state.id ? prev : null; prev = state; if (state.me === null) return;
-    if (state.kind === 'desk' && state.phase !== 'read' && kept.done !== state.n && state.phase !== 'done') { kept.done = state.n; const passage = { title:state.title, bookId:state.bookId, section:state.section, sentences:state.sentences }; kept.parts++; kept.read.push(passage); kept.last = passage; books.read(passage); spend(true); since = Date.now(); }
+    if (state.kind === 'desk' && state.phase !== 'read' && kept.done !== state.n && state.phase !== 'done') { kept.done = state.n; const passage = passageOf(state), whole = reading?.key === `${state.id}:${state.n}` ? reading.at : 0; kept.parts++; kept.read.push(passage); kept.last = whole >= passage.sentences.length ? passage : { ...passage, sentences:passage.sentences.slice(0, Math.max(1, whole)) }; spend(true); since = Date.now(); }
     if (was) finishItem(was.kind === 'order' && was.phase === 'seen' ? was : null);
     if (state.kind === 'find' && state.phase === 'talk' && !state.right) mark(state, state.pool[state.answer]);
     if (state.kind === 'mend' && state.phase === 'whole') { kept.mended ||= [0, 0]; for (const gap of state.gaps) { kept.mended[1]++; if (gap.state === 'right') kept.mended[0]++; if (gap.mine) { if (gap.state === 'right') books.knew(gap.word.toLowerCase()); else take(state, gap.word, true); } } }
@@ -112,7 +124,7 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
   const lineOf = (state, i) => typeable(state.sentences[i]?.text || '');
   function settleLine(state) { reading.typed = passOver(lineOf(state, reading.at), 0); field.value = lineOf(state, reading.at).slice(0, reading.typed); field.setAttribute('aria-label', `${t('round.typing')} ${reading.at + 1}／${state.sentences.length}`); const said = node('said'); if (said) said.textContent = state.sentences[reading.at]?.text || ''; }
   const readable = state => state && state.kind === 'desk' && state.phase === 'read' && state.me !== null && !state.ready && readingOf(state).at < state.sentences.length;
-  function lineDone(state) { reading.at++; sound(reading.at < state.sentences.length ? 'sentence' : ''); if (reading.at < state.sentences.length) settleLine(state); word = null; toldAt = Date.now(); act('at', reading.at); draw(); }
+  function lineDone(state) { reading.at++; keepPlace(state); sound(reading.at < state.sentences.length ? 'sentence' : ''); if (reading.at < state.sentences.length) settleLine(state); word = null; toldAt = Date.now(); act('at', reading.at); draw(); }
   // Some keyboards compose whole words: those are read as they grow, and the field is left alone until they are done.
   function read(composes) {
     const state = current(); if (!readable(state) || !typing()) { if (!composes) field.value = ''; return; } const text = lineOf(state, reading.at), value = typeable(field.value), before = reading.typed, at = typedTo(text, value, before);
@@ -135,7 +147,10 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
   const wordsOf = (text, from = 0) => text.split(/([A-Za-z]+(?:['’-][A-Za-z]+)*)/).map((piece, i) => { const at = from; from += piece.length; return i % 2 ? `<span data-word="${at}">${escapeHtml(piece)}</span>` : escapeHtml(piece); }).join('');
   const quote = one => `<blockquote class="round-quote" lang="en" data-line="${escapeHtml(one.text)}">${wordsOf(one.text)}</blockquote>`;
   const form = (deed, label, main, { off = false, id = '', lang = '' } = {}) => `<form class="round-form" data-form="${deed}"><label for="round-write">${escapeHtml(label)}</label><div><input id="round-write" data-f="${deed}:${id}" maxlength="${deed === 'fill' || deed === 'word' ? 40 : WRITTEN}" autocomplete="off"${lang ? ` lang="${lang}" autocapitalize="off" autocorrect="off" spellcheck="false"` : ''} enterkeyhint="done"${off ? ' disabled' : ''}><button${off ? ' disabled' : ' class="main"'}>${escapeHtml(main)}</button></div></form>`;
-  const by = one => `<span class="round-by">${faceHtml(one.look || '000000')}<b>${escapeHtml(name(one))}</b></span>`;
+  const by = (one, text = '') => `<span class="round-by">${faceHtml(one.look || '000000')}<b>${escapeHtml(name(one))}</b>${text && tongue(text) ? `<small>${escapeHtml(tongue(text))}</small>` : ''}</span>`;
+  // Readers of several languages may sit here: what is written in another one than the page's is named, and read aloud as what it is.
+  const page = () => books.language?.() || 'zh', tag = code => code === 'zh' ? 'zh-Hant' : code, wrote = (text, word = false) => `<p lang="${word ? 'en' : tag(languageOf(text, page()))}">${escapeHtml(text)}</p>`;
+  const tongue = text => { const code = languageOf(text, page()); return code === page() || !/\p{L}/u.test(text) ? '' : new Intl.DisplayNames([tag(page())], { type:'language' }).of(code); };
   const wordCard = () => word ? `<p class="round-word" role="status"><b lang="en">${escapeHtml(word.text)}</b> <span>${escapeHtml(word.meaning === undefined ? '…' : word.meaning || t('round.noMachine'))}</span>${hearing(word.text)}${books.has(word.text) ? `<em>${say('lookup.kept')}</em>` : button('keep', t('round.take'), { value:word.text })}</p>` : '';
 
   const views = {
@@ -150,7 +165,7 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
     mean(state) { const one = state.sentences[state.chosen]; return `${state.votes > 1 ? `<p class="round-quiet">${say('round.votes', { n:state.votes })}</p>` : ''}${quote(one)}${wordCard()}${state.me === null || state.ready ? state.mine.note ? `<p class="round-own">${escapeHtml(state.mine.note)}</p>` : '' : form('write', t('round.meanLabel'), t('round.write'), { id:state.step })}`; },
     shown(state) {
       const one = state.sentences[state.chosen], key = `${state.bookId}:${one.mark}`, own = state.notes.find(note => note.mine), before = notesOf(state, one, key), here = state.notes.map(note => note.text);
-      return `${quote(one)}${wordCard()}${state.notes.length ? `<ul class="round-notes">${state.notes.map((note, i) => `<li>${by(note)}<p>${escapeHtml(hushed(note.id) && !note.mine ? '—' : note.text)}</p>${note.mine ? note.helpful ? `<small>${say('margin.helpful')} ${note.helpful}</small>` : '' : button('thank', `${t('margin.helpful')}${note.helpful ? ` ${note.helpful}` : ''}`, { value:i, pressed:note.helped })}${note.mine && books.canLeave(state) ? noted.get(`left:${key}`) ? `<small>${say('round.noteKept')}</small>` : button('leave-note', t('round.keepNote')) : ''}</li>`).join('')}</ul>` : `<p class="round-quiet">${say(solitary(state) ? 'round.shownAlone' : 'round.nobody')}</p>`}
+      return `${quote(one)}${wordCard()}${state.notes.length ? `<ul class="round-notes">${state.notes.map((note, i) => `<li>${by(note, hushed(note.id) && !note.mine ? '' : note.text)}${wrote(hushed(note.id) && !note.mine ? '—' : note.text)}${note.mine ? note.helpful ? `<small>${say('margin.helpful')} ${note.helpful}</small>` : '' : button('thank', `${t('margin.helpful')}${note.helpful ? ` ${note.helpful}` : ''}`, { value:i, pressed:note.helped })}${note.mine && books.canLeave(state) ? noted.get(`left:${key}`) ? `<small>${say('round.noteKept')}</small>` : button('leave-note', t('round.keepNote')) : ''}</li>`).join('')}</ul>` : `<p class="round-quiet">${say(solitary(state) ? 'round.shownAlone' : 'round.nobody')}</p>`}
         <h3>${say('round.machine')}</h3>${meantBy([one.text])}${before?.length ? `<h3>${say('round.before')}</h3><ul class="round-notes">${before.filter(note => !here.includes(note.text) || !own).map(note => `<li><span class="round-by"><b>${escapeHtml(note.author === '匿名讀者' ? t('public.namePlaceholder') : note.author)}</b></span><p>${escapeHtml(note.text)}</p>${button('thank-note', `${t('margin.helpful')}${note.helpful ? ` ${note.helpful}` : ''}`, { value:note.id, pressed:note.helped })}</li>`).join('')}</ul>` : ''}`;
     },
     ask(state) {
@@ -159,7 +174,7 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
       return `${text}<div class="round-chips">${wordChips(state).map(one => button('word', one, { value:one, more:' lang="en"' })).join('')}</div>${form('word', t('round.wordLabel'), t('round.take'), { id:state.step, lang:'en' })}${paragraph(state)}`;
     },
     told(state) {
-      const list = state.answers.length ? `<ul class="round-notes">${state.answers.map(one => `<li>${by(one)}<p${state.question === 'word' ? ' lang="en"' : ''}>${escapeHtml(hushed(one.id) && !one.mine ? '—' : one.text)}</p>${state.question === 'word' ? `<span class="round-means">${escapeHtml(meaningOf(one.text) || '…')}</span>${one.mine ? '' : books.has(one.text) ? `<small>${say('lookup.kept')}</small>` : button('keep', t('round.take'), { value:one.text })}` : ''}</li>`).join('')}</ul>` : `<p class="round-quiet">${say('round.nothing')}</p>`;
+      const list = state.answers.length ? `<ul class="round-notes">${state.answers.map(one => `<li>${by(one, state.question === 'word' || hushed(one.id) && !one.mine ? '' : one.text)}${wrote(hushed(one.id) && !one.mine ? '—' : one.text, state.question === 'word')}${state.question === 'word' ? `<span class="round-means">${escapeHtml(meaningOf(one.text) || '…')}</span>${one.mine ? '' : books.has(one.text) ? `<small>${say('lookup.kept')}</small>` : button('keep', t('round.take'), { value:one.text })}` : ''}</li>`).join('')}</ul>` : `<p class="round-quiet">${say('round.nothing')}</p>`;
       return `<p class="round-question">${say(`round.told${solitary(state) ? 'Alone' : ''}.${state.question}`)}</p>${list}${state.question === 'happened' ? `<h3>${say('round.wholeMachine')}</h3>${meantBy(state.sentences.map(one => one.text))}` : ''}`;
     },
     choose:state => pool(state), talk:state => pool(state),
@@ -196,7 +211,7 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
     // Without a voice the meaning of the sentence stands in for its sound.
     const deaf = !voice(); if (deaf && !gap.say && wantsVoice !== gapNow) { wantsVoice = gapNow; const i = gapNow; queueMicrotask(() => act('hear', i)); }
     if (gap.say && wantsVoice === gapNow && !deaf) { wantsVoice = -1; hear(gap.say, .85); }
-    return `${text}<div class="round-mend"><p class="round-row"><b>${say('round.mend.label', { n:gapNow + 1 })}</b>${deaf ? '' : button('sound', t(gap.say ? 'round.mend.again' : 'round.mend.hear'), { main:!gap.say, value:gapNow })}${gap.hint ? `<span class="round-hint" lang="en">${escapeHtml(gap.hint)}…</span>` : button('hint', t('round.mend.hint'), { value:gapNow })}${button('give', t('round.mend.give'), { value:gapNow })}</p>${deaf && gap.say ? meantBy([gap.say]) : ''}${form('fill', t('round.mend.label', { n:gapNow + 1 }), t('round.mend.fill'), { id:`${state.step}:${gapNow}`, lang:'en' })}<p class="round-quiet" role="status">${gap.last && !gap.unsaid ? say(gap.last === 'near' ? 'round.mend.near' : 'round.mend.wrong') : ''}</p></div>`;
+    return `${text}<div class="round-mend"><p class="round-row"><b>${say('round.mend.label', { n:gapNow + 1 })}</b>${deaf ? '' : button('sound', t(gap.say ? 'round.mend.again' : 'round.mend.hear'), { main:!gap.say, value:gapNow })}${gap.hint ? `<span class="round-hint" lang="en">${escapeHtml(gap.hint)}…</span>` : button('hint', t('round.mend.hint'), { value:gapNow })}${button('give', t('round.mend.give'), { value:gapNow })}</p>${deaf && gap.say ? meantBy([gap.say]) : ''}${form('fill', t('round.mend.label', { n:gapNow + 1 }), t('round.mend.fill'), { id:`${state.step}:${gapNow}`, lang:'en' })}<p class="round-quiet" role="status">${gap.last && !gap.unsaid ? say(gap.last === 'near' ? 'round.mend.near' : deaf ? 'round.mend.wrongLook' : 'round.mend.wrong') : ''}</p></div>`;
   }
 
   // What to do now, said in one line.
@@ -205,7 +220,7 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
     const one = solitary(state), key = { read:!typing() ? 'round.read.read' : one ? 'round.read.typeAlone' : 'round.read.type', pick:one ? 'round.pickAlone' : 'round.pick', mean:one ? 'round.meanAlone' : 'round.mean', shown:one ? '' : 'round.shown', choose:state.tries?.length ? 'round.find.again' : one ? 'round.find.state' : 'round.find.secret', talk:state.right ? one ? '' : 'round.find.talk' : 'round.find.missed', mend:voice() ? 'round.mend.state' : 'round.mend.look', whole:'round.mend.whole', order:state.tries ? 'round.order.hint' : one ? 'round.order.state' : 'round.order.together', seen:state.right ? 'round.order.right' : 'round.order.missed' }[state.phase];
     if (state.late) return t('round.late'); const waits = state.players.filter((player, i) => i !== state.me && !player.done).map(player => name(player)).join('、');
     const line = state.ready ? waits ? `${state.phase === 'mean' && state.mine?.note ? `${t('round.wrote')} ` : ''}${t('round.waiting', { names:waits })}` : '' : state.phase === 'read' && typing() && document.activeElement !== field ? `${t(key)} ${t('round.read.tap')}` : foreign && state.phase === 'read' ? t('hint.ime') : key ? t(key) : '';
-    return [line, state.left !== null && state.left <= HURRY && state.most ? t('round.left', { n:state.left }) : ''].filter(Boolean).join(' · ');
+    return [line, state.left !== null && state.left <= HURRY && !state.late ? t('round.left', { n:state.left }) : ''].filter(Boolean).join(' · ');
   }
   function acts(state) {
     const last = state.n >= state.total, out = button('quit', t(state.phase === 'told' || ['talk', 'whole', 'seen'].includes(state.phase) ? 'round.stop' : 'round.leave')), on = (key, more) => state.me === null || state.ready ? '' : button('next', t(key), more);
@@ -320,8 +335,8 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
     opened:one => t(`round.opened.${one.kind}`, { name:name(one.by) }),
     menu(relay, playable = true) {
       const row = (attribute, key, about, off = false) => `<li><button type="button" ${attribute}${off ? ' disabled' : ''}><b>${say(key)}</b><span>${escapeHtml(about)}</span></button></li>`, recent = books.recent(8), none = !recent.length && !justRead.length, from = justRead.length ? justRead : recent;
-      const can = { find:!none && available('find', from), mend:!none && available('mend', from), order:!none && available('order', justRead.length ? justRead : books.recent(60)) }, tables = this.here().filter(one => !one.full);
-      return `<p class="ring-name">${say('round.group')}</p><p class="ring-from">${say(playable ? 'round.lead' : 'round.leadAlone')}</p>${tables.length ? `<p class="round-now">${say('round.now')}</p><ul class="round-menu">${tables.map(one => row(`data-round-join="${one.id}" class="main"`, `round.${one.kind}`, `${name(one.by)} · ${one.title} · ${t('round.count', { n:one.count })}`)).join('')}</ul>` : ''}<ul class="round-menu">${this.resting ? row('data-round-resume class="main"', 'round.resume', t(`round.${current().kind}`)) : ''}${row('data-round-open="desk"', 'round.desk', t('round.desk.about'))}${relay ? row('data-relay', 'relay.title', t('round.relay.about')) : ''}${['find', 'mend', 'order'].map(kind => row(`data-round-open="${kind}"`, `round.${kind}`, none ? t('round.none') : can[kind] ? t(`round.${kind}.about`) : t(kind === 'order' ? 'round.order.none' : 'round.cannot'), !can[kind])).join('')}</ul>`;
+      const can = { find:!none && available('find', from), mend:!none && available('mend', from), order:books.queued() || !none && available('order', justRead.length ? justRead : books.recent(60)) }, tables = this.here().filter(one => !one.full);
+      return `<p class="ring-name">${say('round.group')}</p><p class="ring-from">${say(playable ? 'round.lead' : 'round.leadAlone')}</p>${tables.length ? `<p class="round-now">${say('round.now')}</p><ul class="round-menu">${tables.map(one => row(`data-round-join="${one.id}" class="main"`, `round.${one.kind}`, `${name(one.by)} · ${one.title} · ${t('round.count', { n:one.count })}`)).join('')}</ul>` : ''}<ul class="round-menu">${this.resting ? row('data-round-resume class="main"', 'round.resume', t(`round.${current().kind}`)) : ''}${row('data-round-open="desk"', 'round.desk', t('round.desk.about'))}${relay ? row('data-relay', 'relay.title', t('round.relay.about')) : ''}${['find', 'mend', 'order'].filter(kind => kind !== 'order' || can.order).map(kind => row(`data-round-open="${kind}"`, `round.${kind}`, can[kind] ? t(`round.${kind}.about`) : t(none ? 'round.none' : 'round.cannot'), !can[kind])).join('')}</ul>`;
     },
     key(event) {
       if (panel?.hidden !== false || event.key === 'Escape' || event.target?.closest?.('button,summary') && [' ', 'Enter'].includes(event.key)) return panel?.hidden === false && event.key !== 'Escape' && event.key !== 'Enter' && event.key !== ' ';

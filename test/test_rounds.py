@@ -91,6 +91,18 @@ class DeskTests(RoundCase):
     def stay(self):
         for seat, who in enumerate((A, B, C)): self.sit(who, seat, 'ABC'[seat])
 
+    def test_a_slow_hand_gets_time_and_an_empty_chair_does_not(self):
+        code = self.open()['id']; self.join(B, code); self.join(C, code)
+        # C types on: what is left of the paragraph is worth more than a minute to them.
+        self.do(C, 'at', 1); self.all(A, B, deed='at', value=5); left = sum(len(one.split()) for one in CLOCK[1:]) * rounds.A_WORD
+        self.assertGreater(left, 60); self.assertEqual(self.look(C)['left'], left)
+        self.now += left - 1; self.stay(); self.do(C, 'at', 4); self.assertEqual(self.look(C)['phase'], 'read'); self.now += 2; self.stay(); self.assertEqual(self.look(C)['phase'], 'pick')
+        # Of two, the one who has finished does not sit ten minutes before a page nobody looks at; one who still reads is not cut short.
+        for who in (A, B, C): self.places.round('cafe', who, '', 'quit', code)
+        code = self.open()['id']; self.join(B, code); self.now += 60; self.stay(); self.do(A, 'at', 5)
+        for at in (1, 2): self.now += 70; self.stay(); self.now += 70; self.stay(); self.do(B, 'at', at); self.assertEqual(self.look(A)['phase'], 'read')
+        self.now += 74; self.stay(); self.now += 74; self.stay(); self.assertEqual(self.look(A)['phase'], 'read'); self.now += 3; self.stay(); self.assertEqual(self.look(A)['phase'], 'pick')
+
     def test_alone_at_a_table_there_is_no_clock(self):
         self.open(); self.assertIsNone(self.look(A)['left'])
         for _ in range(40): self.now += 60; self.stay()
@@ -157,7 +169,7 @@ class DeskTests(RoundCase):
     def test_formulas_are_printed_and_the_mark_is_of_the_text_itself(self):
         from margin import fingerprint
         self.lesson = {'title':'P', 'text':'Let \ue000 be small. It is.', 'formulas':[{'tex':'x^2'}]}
-        self.assertEqual(self.open(given=[self.part(['Let \ue000 be small.', 'It is.'])])['sentences'][0], {'text':'Let x^2 be small.', 'number':0, 'mark':fingerprint('Let \ue000 be small.')})
+        self.assertEqual(self.open(given=[self.part(['Let \ue000 be small.', 'It is.'])])['sentences'][0], {'text':'Let $x^2$ be small.', 'number':0, 'mark':fingerprint('Let \ue000 be small.')})
 
     def test_somebody_on_foot_hears_of_a_table_near_them(self):
         for seat, who in enumerate((A, B)): self.sit(who, seat, 'AB'[seat], x=0, z=0)
@@ -189,6 +201,19 @@ class GameTests(RoundCase):
         for bad in ({'p':1}, {'pool':[0, 1]}, {'pool':[0, 0, 1]}, {'pool':[0, 1, 9], 'target':0}, {'target':4}, {'pool':[0, 1, True], 'target':0}):
             with self.subTest(bad), self.assertRaises(ValueError): self.places.gather('cafe', visitor(3) if self.sit(visitor(3), 5, 'D') else '', '', 'open', 'find', [self.part()], [{**item, **bad}])
 
+    def test_what_a_page_does_by_itself_does_not_keep_an_empty_chair(self):
+        item = {'p':0, 'pool':[0, 1, 2, 3], 'target':2}
+        code = self.open('find', items=[item] * 4, wait=True)['id']; self.join(B, code); self.join(C, code); self.places.round('cafe', A, '', 'start', code)
+        # B has gone from the desk; their page still asks for the meaning of every question.
+        for _ in range(3):
+            if not self.look(B): break
+            for who in (A, B, C): self.do(who, 'bring', ['零', '一', '二', '三'])
+            self.do(A, 'choose', 2); self.do(C, 'choose', 2); self.now += 31
+            for seat, who in enumerate((A, B, C)): self.sit(who, seat, 'ABC'[seat])
+            if self.look(A)['phase'] == 'talk': self.do(A); self.do(C); self.now += 31
+            for seat, who in enumerate((A, B, C)): self.sit(who, seat, 'ABC'[seat])
+        self.assertEqual((self.look(B), [one['name'] for one in self.look(A)['players']]), (None, ['A', 'C']))
+
     def test_a_paragraph_is_mended_by_everyone(self):
         gaps = [{'i':0, 'word':'struck'}, {'i':1, 'word':'house'}, {'i':2, 'word':'tick'}, {'i':3, 'word':'listened'}]
         state = self.open('mend', items=[{'p':0, 'gaps':gaps}], wait=True); self.join(B, state['id']); self.places.round('cafe', A, '', 'start', state['id'])
@@ -205,6 +230,14 @@ class GameTests(RoundCase):
         self.assertEqual((state['phase'], state['points']), ('whole', 2)); self.assertEqual(self.all(A, B)['phase'], 'done')
         for bad in ([], [{'i':0, 'word':'absent'}], [{'i':0, 'word':'clock'}, {'i':0, 'word':'old'}], [{'i':9, 'word':'clock'}], [{'i':0, 'word':'loc'}], [3]):
             with self.subTest(bad), self.assertRaises(ValueError): self.places.gather('cafe', C, '', 'open', 'mend', [self.part()], [{'p':0, 'gaps':bad}])
+
+    def test_a_word_in_quotation_marks_can_be_a_gap(self):
+        said = 'She said \'purpose\' and not ‘porpoise’, but it was the dog\'s.'; self.lesson = {'title':'T', 'text':said + ' Nobody knew.'}
+        for word in ('purpose', 'porpoise', 'dog'):
+            if word == 'dog':
+                with self.assertRaises(ValueError): self.open('mend', [self.part([said])], [{'p':0, 'gaps':[{'i':0, 'word':word}]}])
+            else:
+                state = self.open('mend', [self.part([said])], [{'p':0, 'gaps':[{'i':0, 'word':word}]}]); self.assertNotIn(word, state['sentences'][0]['parts'][0]); self.places.round('cafe', A, '', 'quit', state['id'])
 
     def test_the_gaps_of_whoever_goes_are_left_to_the_others(self):
         gaps = [{'i':i, 'word':word} for i, word in enumerate(('clock', 'house', 'night'))]
