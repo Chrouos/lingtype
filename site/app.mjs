@@ -116,7 +116,8 @@ reportStorageError = () => {
 // Server and parser messages are written in Chinese; other languages get a translated summary.
 // The few values kept in Chinese with a book or a comment, in the reader's language.
 const localText = value => storedKey(value) ? t(storedKey(value)) : value;
-const localError = (message, key) => language.value === 'zh' && message ? message : t(key);
+// The server explains in Chinese; what a browser says of a lost connection ("Failed to fetch") is for nobody.
+const localError = (message, key) => language.value === 'zh' && /\p{Script=Han}/u.test(message) ? message : t(key);
 applyStatic(globalThis.document, language.value);
 mountIcons(globalThis.document);
 if (!editorLock.protected && $('lock-warning')) { $('lock-warning').textContent = t('lock.unsupported'); $('lock-warning').hidden = false; }
