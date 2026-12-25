@@ -22,7 +22,7 @@ async function reader(name, host, language = 'zh') {
     // After typing the page glides on to keep the line in the window; nobody presses a button that quickly, so it is pressed once it stands still.
     async click(part) { const spot = () => page.eval(part => { const node = document.querySelector(part); node.scrollIntoView({ block:'center' }); const box = node.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; }, part); let at = await spot(); for (let still = 0, i = 0; still < 3 && i < 60; i++) { await pause(50); const now = await spot(); still = now[0] === at[0] && now[1] === at[1] ? still + 1 : 0; at = now; } for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x:at[0], y:at[1], button:'left', clickCount:1 }); await pause(60); },
     typing:() => page.eval(() => document.activeElement?.id === 'typing' && document.getElementById('typing').value), kept:() => page.eval(() => JSON.parse(localStorage.getItem('lingtype-margin') || '{"marks":[],"outbox":[]}')),
-    here:() => page.send('Page.bringToFront'), fresh:() => page.eval(() => { const real = Date.now; Date.now = () => real() + 40000; document.dispatchEvent(new Event('visibilitychange')); Date.now = real; }),
+    async here() { await page.send('Page.bringToFront'); await wait(() => !document.hidden, 'the page is seen'); }, fresh:() => page.eval(() => { const real = Date.now; Date.now = () => real() + 40000; document.dispatchEvent(new Event('visibilitychange')); Date.now = real; }),
     shot:file => shots ? page.screenshot({ path:`${shots}/${file}.png` }) : null };
 }
 const server = async (visitor = '') => (await (await fetch(new URL(`api/margins/${book.id}/all?visitor=${visitor}`, base))).json()).sentences;
