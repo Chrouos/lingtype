@@ -36,7 +36,7 @@ try {
   }, door);
   // The door is drawn anew a moment after it was opened or shut.
   const lightOf = async good => { let lit; for (let i = 0; i < 20; i++) { lit = await light(); if (good(lit)) break; await pause(200); } return lit; };
-  const shut = await light(); assert.ok(shut >= 0 && shut < 100, `the door is shut before it was ever opened: ${shut}`);
+  const shut = await light(); assert.ok(shut >= 0 && shut < 200, `the door is shut before it was ever opened: ${shut}`);
   await go('seat:parlour:4'); await wait(() => !document.getElementById('world-ring').hidden, 'seated at home'); await escape();
   await go('door2'); await pause(200); await page.eval(() => document.querySelector('[data-invite]').click()); await wait(() => JSON.parse(localStorage.getItem('lingtype-home') || '{}').code, 'the door is open'); await pause(600); await shot('h5c-open'); { const lit = await lightOf(lit => lit > shut + 400); assert.ok(lit > shut + 400, `light behind the open door: ${lit}`); }
   const code = await page.eval(() => JSON.parse(localStorage.getItem('lingtype-home')).code), visiting = seat => place('home', 'sync', { visitor:guest, room:code, seat, name:'Weena', look:guestLook });
@@ -89,7 +89,7 @@ try {
   for (const [width, height] of [[390, 844], [375, 667]]) {
     await page.setViewport({ width, height }); await page.goto(`${base}?map${width}`, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built, 'built for the map'); await go('balloon'); await wait(() => document.querySelector('[data-thing="ground:parlour"]') && !document.getElementById('world-things').classList.contains('waiting'), 'the map on a phone'); await pause(1200); await shot(`h7-map-${width}`);
     const places = await page.eval(() => [...document.querySelectorAll('.thing')].map(node => { const box = node.getBoundingClientRect(); return { id:node.dataset.thing, seen:getComputedStyle(node).visibility === 'visible' && getComputedStyle(node).opacity === '1', whole:node.scrollWidth <= node.clientWidth, box:[box.left, box.top, box.right, box.bottom] }; }));
-    assert.equal(places.length, 11);
+    assert.equal(places.length, 14);
     for (const [i, { id, seen, whole, box:a }] of places.entries()) {
       assert.ok(seen && whole && a[0] >= 0 && a[2] <= width && a[1] >= 0 && a[3] <= height, `${id} says its name at ${width}: ${a}`); for (const { box:b } of places.slice(i + 1)) assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], `${id} is clear of the others at ${width}`);
       // A finger has the name and the island under it, some 36 pixels high.

@@ -50,6 +50,8 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/app.mjs` | 頁面進入點，連接其他模組 |
 | `site/trail.mjs` | 瀏覽器上一頁和下一頁走的步數 |
 | `site/home.mjs`、`site/house.mjs`、`site/grounds.mjs` | 世界的物件、小屋和其他地點 |
+| `site/lands.mjs` | 棋盤涼亭、夜行列車和夜市的外觀、座位、燈光，以及可以點的東西在哪裡 |
+| `site/signs.mjs` | 夜市的招牌、站牌的字和棋桌的座位，不需要 3D |
 | `site/footing.mjs` | 哪裡可以走，以及繞過東西的路 |
 | `site/company.mjs` | 和伺服器同步附近的人、位置和說的話 |
 | `site/relay.mjs` | 打字接力的面板和輸入 |
@@ -72,6 +74,9 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 - 一般鍵盤打不出的字元（例如 `£`、`æ`）也會跳過，不計分；有重音的字母打原本的字母就算對。文字本身不改，因為進度、翻譯和排行都靠原文對應。規則在 `site/sentences.mjs` 的 `keyFor`。
 - 匯入的 PDF 原檔存在 IndexedDB，顯示到某一頁時才用 pdf.js 繪製。練習冊和公開分享不包含 PDF 頁面。
 - 內容安全政策只允許本站的程式。`index.html` 的 import map 改動後，伺服器會自動更新雜湊值。
+- 新地點要同時加進 `site/grounds.mjs` 的 `PLACES`、`site/home.mjs` 的 `PLACES` 和 `AT`、`places.py` 的 `PUBLIC`。`test/lands.test.mjs` 會核對島和橋沒有互相重疊。地點數是 13 的倍數時，`tonight` 的輪替要重新檢查。
+- 夜市的招牌每行是英文、中文、日文、韓文。改英文時，三種意思要一起改。
+- 列車的班次由 `rideOf()` 算出，同一班的人 `number` 相同。棋桌的編號是 `table:0` 到 `table:4`，座位在 `TABLES`。
 - `site/moment.mjs` 中書中人物說的話必須是隨附書的原句，`test/moment.test.mjs` 會核對。
 
 ## 重建圖書館
