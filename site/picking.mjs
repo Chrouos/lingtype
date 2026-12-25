@@ -67,7 +67,7 @@ export function findItems(passages, { most = 6, each = 2, skip = new Set() } = {
     const all = sentences.map(one => one.text).join(' '), names = sentences.map(one => new Set(namesIn(one.text, all))), taken = [];
     const fit = sentences.map((one, target) => {
       const size = long(one.text); if (size < 4 || size > 45 || skip.has(one.mark) || sentences.some((other, i) => i !== target && other.text === one.text)) return null;
-      const near = sentences.map((other, i) => ({ i, size:long(other.text) })).filter(({ i, size:other }) => i !== target && other >= 3 && other >= size / 2 && other <= size * 2)
+      const near = sentences.map((other, i) => ({ i, size:long(other.text) })).filter(({ i, size:other }) => i !== target && !sentences.some((twin, j) => j < i && twin.text === sentences[i].text) && other >= 3 && other >= size / 2 && other <= size * 2)
         .sort((a, b) => Math.abs(a.i - target) - Math.abs(b.i - target)).slice(0, 4).map(({ i }) => i);
       if (near.length < 2 || [...names[target]].some(name => !near.some(i => names[i].has(name)))) return null;
       return { p, pool:[target, ...near].sort((a, b) => a - b), target, worth:Math.min(size, 20) + near.length * 2 };
