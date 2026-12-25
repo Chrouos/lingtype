@@ -1157,7 +1157,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
   #exercise .btn-quiet{opacity:0;transition:opacity .15s}
   .practice:hover #exercise .btn-quiet,#exercise .btn-quiet:focus-visible{opacity:1}
 }
-@media(min-width:721px){.workspace-head .menu-list{top:calc(100% + 14px)}}
+@media(min-width:721px){.workspace-head .menu-list{top:calc(100% + 14px);max-height:calc(100dvh - 90px);overflow:auto}}
 .workspace-head .menu-list:not(.mood-list){top:calc(100% + 14px);min-width:210px;max-height:calc(100dvh - 120px);overflow:auto}
 .signs .menu-list{--text:#fff1cf;--muted:#c9c4e8;--border:#4a4080;--rule:#3a3164;--surface:#3a3164;--raised:#2a2350;color:var(--text);color-scheme:dark}
 .workspace-head .segmented{display:flex;margin-bottom:4px;border-radius:0}
