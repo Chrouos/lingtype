@@ -20,6 +20,14 @@ def visitor(number):
 
 
 class PlacesTests(unittest.TestCase):
+    def test_a_relay_from_the_last_line_of_a_section_begins_a_little_before(self):
+        book = {'lesson':{'sections':[{'text':'It was a cold day. Nobody went out.\n\nThe wind was loud.\n\nλόγος μόνο.\n\nThen it stopped.'}]}}
+        self.assertEqual(relay.passage(book, '0:3'), (['The wind was loud.', 'Then it stopped.'], 0))
+        self.assertEqual(relay.passage(book, '0:2')[0], ['The wind was loud.', 'Then it stopped.'])
+        self.assertEqual(relay.passage(book, '0:1')[0], ['The wind was loud.', 'Then it stopped.'])
+        self.assertEqual(relay.passage(book, '0:0')[0][0], 'It was a cold day.')
+        self.assertEqual(relay.passage({'lesson':{'text':'Only one line here.'}}, 'all:0')[0], ['Only one line here.'])
+
     def setUp(self):
         self.now, self.homes = 1000, set()
         self.places = Places({BOOK:'A story'}.get, clock=lambda: self.now, homes=lambda code: code in self.homes)

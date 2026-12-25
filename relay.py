@@ -59,12 +59,16 @@ def passage(book, spot, skip=0):
     else: text = lesson.get('text') or ''
     paragraphs = [one.strip() for one in re.split(r'\n\s*\n', text) if one.strip()]
     part = int(part) if int(part) < len(paragraphs) else 0
+    # A sentence with a formula or a foreign letter would stop whoever has to type it.
+    def turns(paragraph): return [piece for sentence in _sentences(paragraph) if _typeable(sentence) for piece in _short(sentence)]
     pieces = []
     for paragraph in paragraphs[part:]:
-        # A sentence with a formula or a foreign letter would stop whoever has to type it.
-        for sentence in _sentences(paragraph):
-            if _typeable(sentence): pieces += _short(sentence)
+        pieces += turns(paragraph)
         if len(pieces) >= skip + PIECES: break
+    # At the last lines of a section too little is left for two: then one begins a paragraph or more before.
+    while len(pieces) < 2 and part > 0:
+        part -= 1
+        pieces = turns(paragraphs[part]) + pieces
     # Past the end of the section one begins again, and the game after that goes on from there.
     if len(pieces) < skip + 2: skip = 0
     return pieces[skip:skip + PIECES], skip
