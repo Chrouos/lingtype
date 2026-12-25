@@ -46,6 +46,9 @@ try {
   for (let i = 0; i < 6; i++) await sentence();
   asked = await until(value => value.open, 'another sentence comes back');
   const item = read.find(({ text, target }) => target && target !== 'recondite' && text.replace(target, '') === asked.line);
+  // Keys that come without a pause still belong to the book, however long that lasts; after one, the answer is heard.
+  const spilled = await page.eval(async () => { const field = document.getElementById('recall-answer'), taken = []; for (let i = 0; i < 9; i++) { const event = new InputEvent('beforeinput', { data:'a', inputType:'insertText', cancelable:true, bubbles:true }); field.dispatchEvent(event); taken.push(event.defaultPrevented); await new Promise(done => setTimeout(done, 100)); } return taken; });
+  assert.ok(spilled.every(Boolean), `kept out of the answer: ${spilled}`);
   assert.ok(item, asked.line); await pause(500); await type(item.target);
   await until(value => !value.open, 'the question closes');
   entry = (await notes()).find(value => value.word === item.target); assert.equal(entry.recalled, 1);
