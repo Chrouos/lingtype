@@ -4,21 +4,22 @@
 .way ol{margin:0;padding:0;list-style:none;counter-reset:way}
 .way li{counter-increment:way}
 .way li+li{border-top:1px solid var(--border)}
-.way li button{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;width:100%;min-height:44px;padding:10px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
-.way li button::before{content:counter(way);width:1.2em;color:var(--muted);font-size:13px}
+.way li button{display:grid;grid-template-columns:1.6em 1fr auto auto;align-items:baseline;gap:2px 12px;width:100%;min-height:44px;padding:10px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.way li button::before{content:counter(way);color:var(--muted);font-size:13px}
 .way li b{font-weight:600}.way li button:hover b{text-decoration:underline}
 .way li small{color:var(--muted);font-size:13px}
-.way li .way-state{margin-left:auto;color:var(--text);font-weight:600}
+.way li .way-state{font-size:13px;font-weight:600}
+@media(max-width:560px){.way li button{grid-template-columns:1.2em 1fr auto}.way li small{grid-row:2;grid-column:2/4}.way li .way-state{grid-row:1;grid-column:3}}
 .way li.read b{font-weight:400;color:var(--muted)}
 .check-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0 0;color:var(--muted);font-size:13px}
 .check-line button{min-height:44px;padding:0 2px;border:0;background:none;color:var(--text);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .shelf-head .check-line{margin-top:2px}
-.result-first .check-line{justify-content:center;margin:10px 0 0}
+.result-first .check-line{margin:10px 0 0}
 .check{flex-direction:column}
 .check .check-count{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .check .check-word{padding:26px 0 30px;font:36px/1.3 Georgia,serif;text-align:center;overflow-wrap:anywhere}
 .check .check-size{margin:6px 0 10px;font-size:20px;font-weight:600}
 .check #check-body p+p:not(.check-word){margin-top:6px}
-.check #check-foot .btn{min-height:44px}.check #check-foot kbd{margin:0 6px}
-@media(max-width:480px){.check .recall-foot .btn{flex:1 1 40%}.check .recall-foot .btn-quiet{flex:1 1 100%;margin:0}.way li .way-state{margin-left:calc(1.2em + 12px)}}
+.check #check-foot{margin-top:18px}.check #check-foot button{min-height:44px}.check #check-foot kbd{margin:0 6px}
+@media(max-width:480px){.check .recall-foot .btn{flex:1 1 40%}.check .recall-foot .btn-quiet{flex:1 1 100%;margin:0}}
 @media(hover:none) and (pointer:coarse){.check #check-foot kbd{display:none}}

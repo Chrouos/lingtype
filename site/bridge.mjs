@@ -51,9 +51,9 @@ export function createBridge({ get, t, storage, lessons, notebook, knownWords, p
       }
       for (const line of globalThis.document?.querySelectorAll?.('[data-check-line]') || []) line.innerHTML = bridge.offer();
     },
-    offer:() => check.can ? `<span>${escapeHtml(size ? t('check.known', { n:size.toLocaleString() }) : t('check.offer'))}</span><button type="button" data-word-check>${escapeHtml(t(size ? 'check.again' : 'check.open'))}</button>` : '',
+    offer:(why = 'check.offer') => check.can ? `<span>${escapeHtml(size ? t('check.known', { n:size.toLocaleString() }) : t(why))}</span><button type="button" data-word-check>${escapeHtml(t(size ? 'check.again' : 'check.open'))}</button>` : '',
     // After the last story, where the first of these books comes next.
-    offerAfter(node) { if (!size && check.can) node?.insertAdjacentHTML?.('beforeend', `<p class="check-line">${bridge.offer()}</p>`); },
+    offerAfter(node) { if (!size && check.can) node?.insertAdjacentHTML?.('afterend', `<p class="check-line">${bridge.offer('check.after')}</p>`); },
     // The next book, where the shelf has nothing half read.
     card:(book, cover) => `<div class="continue-cover" aria-hidden="true">${cover}</div><div class="continue-info"><p class="eyebrow">${escapeHtml(t('way.next'))}</p><h2 lang="en">${escapeHtml(book.title)}</h2><p class="muted">${escapeHtml(bridge.text(own(book.id) || book))}</p></div><button class="btn primary" type="button" data-way="${book.id}">${escapeHtml(t('way.start'))}</button>`,
     repaint:() => check.repaint(),
