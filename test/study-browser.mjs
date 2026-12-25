@@ -66,6 +66,11 @@ try {
   // On a phone everything has room, and getting up puts the task down.
   await page.setViewport({ width:390, height:844 }); await pause(900); await shot('phone');
   assert.equal(await page.eval(() => { const a = document.getElementById('focus-clock').getBoundingClientRect(), b = document.getElementById('carried').getBoundingClientRect(); return a.width > 0 && b.right <= a.left && a.right <= innerWidth; }), true, 'the clock stands beside the book in hand');
+  // What the break brings is said clear of the last words, and of the button to answer them.
+  await page.setViewport({ width:375, height:667 }); await page.eval(() => roundTo(24.9)); const host = mine(await place('sync', { ...friend, status:'heart', to:mine(await place('sync', friend)).id })); await place('sync', { ...friend, status:'invite', to:host.id, invite:'home:abcd2345' });
+  await wait(() => document.querySelector('#talk-log .asks [data-join]') && /收到 1 個鼓勵.*休息 5 分鐘/.test(document.getElementById('home-message').textContent), 'the break, and an invitation'); await shot('phone-rest');
+  { const [message, rows] = await page.eval(() => [document.getElementById('home-message'), document.querySelectorAll('#talk-log li')].map((one, i) => i ? [...one].filter(node => node.getClientRects().length).map(node => node.getBoundingClientRect().bottom) : one.getBoundingClientRect().top)); assert.ok(Math.max(...rows) <= message, `${rows} above ${message}`); }
+  await place('sync', friend); await page.setViewport({ width:390, height:844 });
   await page.eval(() => document.querySelector('.thing.person:not(.resident) .tag-task') && [...document.querySelectorAll('.thing.person')].find(node => /工作/.test(node.textContent)).click()); await pause(700); await shot('phone-panel');
   const box = await page.eval(() => { const { top, bottom, left, right } = document.getElementById('world-ring').getBoundingClientRect(); return { top, bottom, left, right, wide:document.getElementById('world-ring').scrollWidth - document.getElementById('world-ring').clientWidth }; });
   assert.ok(box.top > 0 && box.bottom <= 844 && box.left >= 0 && box.right <= 390 && box.wide <= 0, JSON.stringify(box));
