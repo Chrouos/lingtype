@@ -87,8 +87,9 @@ class Tables:
             now = self._sweep(db)
             table = next(iter(self._rows(db, 'code = ?', (code,))), None)
             if not table: raise PlaceError('這張桌子已經收起來了。', 404)
-            if len(self.seen) < 20 * LIVE or (code, visitor) in self.seen: self.seen[code, visitor] = now
             me = self._me(table, visitor)
+            # However many look on, the two who play are always noticed.
+            if me is not None or len(self.seen) < 20 * LIVE or (code, visitor) in self.seen: self.seen[code, visitor] = now
             if action == 'look':
                 if news == table['news']: return {'same':True, 'away':self._away(table, now), 'watching':self._watching(table, now), 'left':self._left(table, now)}
                 return self._state(table, visitor, now)
@@ -126,6 +127,7 @@ class Tables:
         if table['phase'] != 'open': raise PlaceError('有人先坐下了。你可以在旁邊看。', 409)
         self._room(db, visitor)
         table['guest'], table['ids'][1], table['names'][1] = visitor, secrets.token_hex(4), name
+        self.seen[table['code'], visitor] = now
         self._begin(table, secrets.randbelow(2), now)
 
     def _begin(self, table, first, now):
@@ -142,7 +144,9 @@ class Tables:
         if table['turn'] != me: raise PlaceError('還沒輪到你。', 409)
         game = replay(table['game'], table['moves'].split())
         game.play(move)
-        table['moves'], table['offer'] = f"{table['moves']} {move}".strip(), None
+        table['moves'] = f"{table['moves']} {move}".strip()
+        # To play on is to refuse; whoever asked and then moves is still asking.
+        if table['offer'] != me: table['offer'] = None
         if game.over: return self._finish(table, None if game.over['winner'] is None else game.over['winner'] ^ table['first'], game.over['why'], now)
         table.update(turn=game.turn ^ table['first'], version=table['version'] + 1, changed=now)
 
@@ -255,7 +259,8 @@ class Tables:
             table['news'] += 1
             self._save(db, table)
         db.execute("DELETE FROM tables WHERE phase = 'done' AND code NOT IN (SELECT code FROM tables WHERE phase = 'done' ORDER BY changed DESC LIMIT ?)", (KEPT,))
-        self.seen = {key:when for key, when in self.seen.items() if now - when < DAY}
-        kept = {one for ids, in db.execute('SELECT ids FROM tables') for one in json.loads(ids)}
+        rows = db.execute('SELECT code, host, guest, ids FROM tables').fetchall()
+        players, kept = {(code, who) for code, *two, _ in rows for who in two}, {one for *_, ids in rows for one in json.loads(ids)}
+        self.seen = {key:when for key, when in self.seen.items() if now - when < (DAY if key in players else HERE_SECONDS)}
         self.objections = {person:by for person, by in self.objections.items() if person in kept}
         return now

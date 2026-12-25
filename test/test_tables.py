@@ -112,6 +112,27 @@ class TablesTests(unittest.TestCase):
         self.tables.act('draw', B if begins == A else A, code, 2)
         self.assertIsNone(self.play(code, begins, ['h8'])['offer'])
 
+    def test_whoever_asked_for_a_draw_may_move_and_still_asks(self):
+        code, begins = self.pair()
+        other = B if begins == A else A
+        self.tables.act('draw', begins, code, 2)
+        self.assertEqual(self.tables.act('move', begins, code, 2, 'h8')['offer'], [A, B].index(begins))
+        self.assertEqual(self.tables.act('draw', other, code, 3)['result'], {'winner':None, 'why':'agreed'})
+
+    def test_a_crowd_of_lookers_does_not_make_a_player_seem_away(self):
+        crowd, (code, _) = self.pair()[0], self.pair()
+        with patch.object(tables_module, 'LIVE', 3):
+            for number in range(100, 200): self.tables.act('look', visitor(number), crowd)
+            waiting = self.tables.open(C, 'chess')['code']
+            self.tables.act('join', visitor(99), waiting)
+            self.now += AWAY_SECONDS + 5
+            self.assertEqual(self.tables.act('look', visitor(99), waiting)['away'][1], 0)
+            self.refused(409, self.tables.act, 'end', C, waiting, 2)
+        # Whoever looked on and went is forgotten soon, and the two of a game are not.
+        self.now += 60
+        self.tables.list(C)
+        self.assertEqual({who for _, who in self.tables.seen}, {A, B, C, visitor(99)})
+
     def test_a_draw_by_repetition_is_there_for_the_asking(self):
         code, begins = self.pair('chess')
         self.play(code, begins, ['g1f3', 'g8f6', 'f3g1'])
