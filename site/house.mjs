@@ -211,7 +211,7 @@ export function createHouse(canvas) {
   const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(), still = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)');
   const night = new THREE.Color('#8794f0'), warm = new THREE.Color('#ffd9b4');
   // By day the same two lights are the sky and the sun. Beside a text it is always night, for there the words give the light.
-  const noon = new THREE.Color('#dcebff'), meadow = new THREE.Color('#8f8a78'), soil = new THREE.Color('#2a2746'), sunny = new THREE.Color('#fff0d2'), sinking = new THREE.Color('#ff9a55'), moonlit = new THREE.Color('#aab8ff'); let daytime = { day:0, gold:0 }, day = null, gold = 0;
+  const noon = new THREE.Color('#dcebff'), meadow = new THREE.Color('#8f8a78'), soil = new THREE.Color('#2a2746'), sunny = new THREE.Color('#fff0d2'), sinking = new THREE.Color('#ff9a55'), moonlit = new THREE.Color('#aab8ff'); let daytime = { day:0, gold:0 }, day = null, gold = 0, told = false;
   const hemi = new THREE.HemisphereLight('#8794f0', '#2a2746', .5);
   const moon = new THREE.DirectionalLight('#aab8ff', .8); moon.position.set(-40, 150, 150); moon.target.position.set(56, 0, 30); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); moon.shadow.normalBias = .7;
   Object.assign(moon.shadow.camera, { left:-250, right:190, top:170, bottom:-150, near:10, far:560 });
@@ -683,7 +683,7 @@ export function createHouse(canvas) {
     },
     // Where the cat sits when the reader has this seat, or has none.
     beside(seat) { if (here === 'home' || here === 'town') return REST; if (seat === null || !SEATS[here]?.[seat]) { const [x, z] = arrival(here); return [x + 13, -4, z]; } const [x, y, z] = seatAt(here, seat); return [x + 9, y < 3 ? -4 : 0, z + 1]; },
-    sun(value) { daytime = value; if (still?.matches) draw(0, true); },
+    sun(value) { daytime = value; if (!told) { told = true; day = null; } if (still?.matches) draw(0, true); }, // The world opens in the light there is, without a sunrise first.
     weather(name) { if (name === sky3) return; sky3 = name; cloud(); if (still?.matches) draw(0, true); },
     momo:{ dress:momo.dress, become(name) { momo.become(name); onLayer(cat, 0); if (still?.matches) draw(0, true); }, feel:momo.feel, show(value) { petted = value; cat.visible = value; } },
     stand(value) { if (aside === value) return; aside = value; look3(1, 0, 0); stand3(); cloud(); settle(); },

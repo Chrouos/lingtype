@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DRY, stack } from '../site/cubes.mjs';
 import { GROUNDS, PLACES, SEATS, STREETS, buildGround, shelterOf } from '../site/grounds.mjs';
-import { STANDS, travelled } from '../site/lands.mjs';
+import { STANDS, lively, travelled } from '../site/lands.mjs';
 import { LANGUAGES, RIDE, rideOf, slotOf } from '../site/moment.mjs';
 import { NOTICES, TABLES, departure, noticeAt, signHtml, timetable } from '../site/signs.mjs';
 
@@ -49,4 +49,9 @@ test('the train leaves every twenty minutes, and everybody aboard is on the same
   }
   const riding = Array.from({ length:80 }, (_, i) => rideOf(start + i * 15000)).filter(one => one.riding).length; assert.equal(riding * 15000, RIDE);
   for (let now = start; now < start + SLOT * 2; now += 1000) assert.ok(Math.abs(travelled(rideOf(now + 1000)) - travelled(rideOf(now))) < 40 || rideOf(now).riding !== rideOf(now + 1000).riding, 'the country does not jump');
+});
+
+test('behind the windows of the train it is day by day and night by night', () => {
+  const drawn = []; lively.train((mesh, move) => drawn.push([mesh, move]));
+  const sky = drawn.map(([mesh]) => mesh).find(mesh => mesh.count === 3); for (const day of [0, 1, .5, 0]) { for (const [, move] of drawn) move(1, day); assert.deepEqual([sky.visible, sky.visible ? sky.material.opacity : 0], [day > 0, day]); }
 });
