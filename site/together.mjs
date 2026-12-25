@@ -139,7 +139,7 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
     for (const input of at.querySelectorAll('input[data-f]')) drafts.set(input.dataset.f, input.value);
     at.innerHTML = drawn[id] = html;
     for (const input of at.querySelectorAll('input[data-f]')) if (drafts.has(input.dataset.f)) input.value = drafts.get(input.dataset.f);
-    if (focus) ((key && at.querySelector(`[data-f="${CSS.escape(key)}"]:not(:disabled)`)) || at.querySelector('input:not(:disabled),button:not(:disabled)') || panel).focus({ preventScroll:true });
+    if (focus) ((key && at.querySelector(`[data-f="${CSS.escape(key)}"]:not(:disabled)`)) || at.querySelector('input:not(:disabled)') || at.querySelector('.main:not(:disabled)') || at.querySelector('button:not(:disabled)') || panel).focus({ preventScroll:true });
   }
   const button = (deed, label, { main = false, value = '', off = false, pressed = null, more = '' } = {}) => `<button type="button" data-do="${deed}" data-f="${deed}:${value}"${value !== '' ? ` data-value="${escapeHtml(String(value))}"` : ''}${main ? ' class="main"' : ''}${off ? ' disabled' : ''}${pressed === null ? '' : ` aria-pressed="${pressed}"`}${more}>${escapeHtml(label)}</button>`;
   const hearing = (text, label = 'round.hear') => `<button type="button" class="round-hear needs-voice" data-do="hear" data-f="hear:${escapeHtml(text.slice(0, 20))}" data-value="${escapeHtml(text)}">${say(label)}</button>`;
@@ -273,7 +273,7 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
     if (deed === 'go-on') { const { place } = over; over = null; changed(); return goOn(place); }
     if (!state) return;
     if (deed === 'keep') { take(state, value); status = t('round.kept', { word:value.toLowerCase() }); return draw(); }
-    if (deed === 'quit') { if (kept && (kept.parts || kept.words.length || kept.hard.length)) return finish(state); await leave(); return; }
+    if (deed === 'quit') { finishItem(state); if (kept && (kept.parts || kept.words.length || kept.hard.length)) return finish(state); await leave(); return; }
     if (deed === 'start') return company.round('start', { round:state.id });
     if (deed === 'way') { chosenWay = typing() ? 'read' : 'type'; try { storage?.setItem(MODE, chosenWay); } catch { /* for this visit */ } settleLine(state); draw(); return focusIn(); }
     if (deed === 'line') { if (readable(state)) lineDone(state); return; }
@@ -349,7 +349,9 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
       // The server may have begun afresh, or the table waited too long; the paragraph can still be read to its end.
       if (!alone && !state && prev && closed !== prev.id && !over && !busy) {
         const was = prev; prev = null; spend(true); if (company.dropped === was.id) { tell('round.away'); kept = null; }
-        else if (was.phase === 'lobby') tell('round.lapsed'); else if (was.kind === 'desk' && was.phase !== 'done' && was.me !== null && was.sentences) { const rest = passages.length ? passages.slice(was.n - 1) : [{ title:was.title, bookId:was.bookId, section:was.section, sentences:was.sentences }], at = was.phase === 'read' ? reading?.at || 0 : 0; alone = createAlone({ kind:'desk', passages:rest, me }); if (at) alone.act(alone.state().step, 'at', at); if (was.phase !== 'read') kept.done = 1; since = Date.now(); state = alone.state(); status = t('round.broken'); shownStep = `${state.id}:${state.step}`; }
+        else if (was.phase === 'lobby') tell('round.lapsed'); else if (was.kind === 'desk' && was.phase !== 'done' && was.me !== null && was.sentences) { const past = ['shown', 'ask', 'told'].includes(was.phase) && was.n < passages.length, rest = passages.length ? passages.slice(past ? was.n : was.n - 1) : [passageOf(was)], at = past ? 0 : was.phase === 'read' ? reading?.at || 0 : was.sentences.length;
+          // What was read there is not read again: the steps after it follow, or the next paragraph when most of them are done.
+          alone = createAlone({ kind:'desk', passages:rest, me }); kept.done = past || was.phase === 'read' ? 0 : 1; if (at) alone.act(alone.state().step, 'at', at); since = Date.now(); state = alone.state(); status = t('round.broken'); shownStep = `${state.id}:${state.step}`; }
         else if (was.phase !== 'done') { over = { kind:was.kind, broken:'round.ended', points:0, total:0, words:kept.words, hard:kept.hard, title:was.title, mended:[0, 0] }; }
       }
       if (state) { if (!kept) begin(); if (state.phase === 'done') { if (state.me !== null || alone) finish(state); state = null; } else { follow(state); if (!alone && state.phase === 'read' && state.me !== null && reading?.key === `${state.id}:${state.n}` && reading.at > (state.players[state.me].at || 0) && !state.ready && !lost() && Date.now() - toldAt > 2500) { toldAt = Date.now(); act('at', reading.at); } } }

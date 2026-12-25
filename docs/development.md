@@ -62,6 +62,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/together.mjs`、`site/together-words.mjs`、`site/together.css` | 同桌和句子遊戲的面板、三種語言的文字、樣式 |
 | `site/rounds.mjs` | 一個人玩的一輪，步驟和 `rounds.py` 相同 |
 | `site/picking.mjs` | 把書分成幾段，並從中選出要問的句子、空格和順序 |
+| `site/queues.mjs` | 「故事排隊」備用的句子，由人從短篇裡挑出，順序只有一種。改動短篇後，`test/rounds.test.mjs` 會數還剩幾組 |
 | `site/together-books.mjs` | 同桌和書架之間：接著讀哪裡、收下什麼、讀到哪裡 |
 | `site/boards.mjs` | 和 `boards.py` 相同的規則，用來標出能下的位置和單人下棋 |
 | `site/tables.mjs`、`site/boardview.mjs`、`site/tables.css` | 棋桌的視窗，以及能用滑鼠、手指和鍵盤操作的棋盤 |

@@ -34,7 +34,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   const together = createTogether({ get, t, storage:acts.storage, company, books:acts.books, hear:acts.hear, voice:acts.voice, online, tell, hushed:id => company.hushed(id), goOn:acts.goOn, changed:() => paint(),
     sound:name => { if (name === 'done') atmosphere.chime('present'); else if (name) atmosphere.chime(name); } });
   // One way in to everything that is played or read together; what is open here already comes first.
-  function gathering() { ring({ thing:'rounds', html:together.menu(online(), online()) }); panel.querySelector('button:not(:disabled)')?.focus({ preventScroll:true }); }
+  const tablesHere = () => together.here().map(one => [one.id, one.count, one.full, company.hushed(one.by.id)]).join();
+  function gathering() { ring({ thing:'rounds', html:together.menu(online(), online()), tables:tablesHere() }); panel.querySelector('button:not(:disabled)')?.focus({ preventScroll:true }); }
   const roundsNear = () => walking() ? (company.nearTables || []).find(one => one.place === beside && !company.hushed(one.by.id)) : null;
   // Only on a seat has one waited: whoever got up has left the game with it. Over a book it is said beside the text.
   // The place is where the game was, until the reader goes elsewhere; a game played on this page alone is over only by leaving it.
@@ -416,6 +417,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     get('home-message').textContent = message(); inHand();
     if (company.game) table = room(); const playing = relay.shown; if (relay.paint(current(), page === 'world' && canPlay() && !travelling && !open && !together.active) !== playing) raise();
     const laid = together.shown; if (together.paint(page === 'world' && inPlace() && company.seat !== null && !travelling && !open) !== laid) raise();
+    // A table that is opened or fills up while somebody is choosing is shown at once; what they were at keeps the focus.
+    if (open?.thing === 'rounds' && open.tables !== tablesHere()) { const at = panel.contains(document.activeElement) && document.activeElement.outerHTML.match(/ data-[a-z-]+(?:="[^"]*")?/)?.[0].trim(); ring({ ...open, html:together.menu(online(), online()), tables:tablesHere() }); if (at) (panel.querySelector(`[${at}]:not(:disabled)`) || panel.querySelector('button:not(:disabled)'))?.focus({ preventScroll:true }); }
     const news = together.fresh(); if (news && !called.has(news.id)) { called.add(news.id); company.mention(news.by.id, '', together.opened(news)); }
     talk();
     if (!(get('wardrobe').hidden = !(page === 'world' && spot() === 'me'))) count();
