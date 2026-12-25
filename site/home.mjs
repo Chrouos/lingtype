@@ -851,6 +851,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     // By a link to where friends meet: there one only has to sit down.
     meet(name) { if (!PLACES.includes(name)) return; if (page !== 'world') acts.page('world'); path = ['home', 'map', name]; arrive(); },
     sitDown,
+    // Another language: what is open beside a person or the clock is written anew.
+    retell() { if (!open) return; if (open.thing === 'clock') return rewho(); if (open.thing === 'rounds') return gathering(); if (open.thing) return; open = everyone().find(one => one.id === open.id) || open; again('[data-retold]'); },
     visit(name) { const again = page === 'world' && name === 'world'; page = name; if (again) back(); else { ring(null); settle(); paint(); tally(); if (name === 'world' && spot() === 'room') decorate(); } },
     paint(next) { state = next; dress(); light(); paint(); },
     // Out on foot there is nothing to step back from: going home is a choice of its own.

@@ -1515,7 +1515,7 @@ lessonSelect.addEventListener('change', () => {
 });
 language.addEventListener('change', () => {
   try { storage?.setItem('lingtype-language', language.value); } catch { /* the choice lasts for this visit */ }
-  applyStatic(globalThis.document, language.value); tables.repaint();
+  applyStatic(globalThis.document, language.value); tables.repaint(); home.retell();
   const section = $('section-mode').value; updateSections(); $('section-mode').value = section;
   // News of a translation into another language says nothing about this one.
   if (preparing && preparing.code !== language.value) { unprepared = preparing; preparing = null; ++prefetchRun; if ($('translation-progress')) $('translation-progress').hidden = true; }
