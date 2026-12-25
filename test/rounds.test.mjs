@@ -7,7 +7,9 @@ import { createAlone, mostPoints } from '../site/rounds.mjs';
 import { usefulness } from '../site/useful.mjs';
 import { partOffsets, readingSections } from '../site/reading.mjs';
 import { splitSentences } from '../site/data.mjs';
-import { fingerprint } from '../site/margin.mjs';
+import { fingerprint, sentencesOf } from '../site/margin.mjs';
+import { passOver, typedTo } from '../site/together.mjs';
+import { createTableBooks } from '../site/together-books.mjs';
 
 const CLOCK = 'The old clock had not struck for years. Nobody in the house could say why. One night it began to tick again. Ann sat up and listened to the slow sound. She was not afraid of it at all.';
 const TALE = 'Sam found a small key in the garden. Then he tried it in every door of the house. But no door would open for him. At last he saw a box under the stairs.';
@@ -90,4 +92,18 @@ test('alone a story is ordered in two tries, and may be objected to', () => {
   state = act('next'); assert.deepEqual([state.phase, state.tries], ['order', 1]); assert.deepEqual(state.queue.find(one => one.card === 1).link, [0, 4]);
   for (const card of [0, 1, 2, 3]) act('move', [card, card]); state = act('next'); assert.deepEqual([state.phase, state.right, state.points], ['seen', true, 1]); assert.equal(act('fine').fine, 0);
   act = played(createAlone({ kind:'order', passages, items, me })); act('next'); assert.equal(act('next').right, false); assert.equal(act('fine').fine, 1); assert.equal(act('next').phase, 'done');
+});
+
+test('only the right letter goes on, and what no keyboard has is passed over', () => {
+  assert.equal(typedTo('Hello there', 'Hexlo'), 2); assert.equal(typedTo('Hello', 'He', 4), 4, 'never back'); assert.equal(typedTo('caf\u00e9', 'cafe'), 4); assert.equal(typedTo('It costs \u00a35 now', 'It costs '), 10); assert.equal(passOver('$x^2$ is', 0), 5); assert.equal(passOver('$5 and $6', 0), 0);
+});
+test('what is read at a table counts on the shelf, and the bookmark goes along only if it lay there', () => {
+  const map = new Map(), storage = { getItem:key => map.get(key) ?? null, setItem:(key, value) => map.set(key, value) }, item = { id:'mine', title:'T', text:['clock', 'bell', 'radio', 'lamp'].map(one => CLOCK.replaceAll('clock', one)).join('\n\n') }, entry = () => JSON.parse(map.get('lingtype-reading')).mine;
+  let notebook = []; const marks = [], books = createTableBooks({ storage, lessons:() => [item], stories:() => [], inHand:() => item, shared:() => 'a'.repeat(32), find:() => item, translate:async list => list, meaning:() => '', words:{ all:() => notebook, save(next) { notebook = next; } }, rewarded() {}, margins:() => ({ set:(...one) => marks.push(one), reported:() => false }), visitor:'v', language:() => 'zh' });
+  const parts = books.next(); assert.equal(parts.length, 4); books.read(parts[0]); assert.deepEqual([entry().at, entry().read.all], [1, [0]]); books.read(parts[1]); assert.deepEqual([entry().at, entry().read.all], [2, [0, 1]]); assert.equal(books.place(parts[1]).index, 2);
+  map.set('lingtype-reading', JSON.stringify({ mine:{ section:'all', at:0, time:'', read:{} } })); books.read(parts[3]); assert.deepEqual([entry().at, entry().read.all], [0, [3]], 'the reader was elsewhere');
+  // A paragraph cut in two is read when its second half is.
+  const long = { ...item, id:'long', text:Array.from({ length:14 }, (_, i) => `This is the long sentence number ${i} of the same old paragraph here.`).join(' ') + '\n\nThe end.' }, cut = portions(long, 'x', 'all'), read = () => JSON.parse(map.get('lingtype-reading')).long.read.all; assert.equal(cut.length, 2); assert.equal(sentencesOf(long.text).length, 15);
+  const other = createTableBooks({ storage, lessons:() => [long], find:() => long, shared:() => 'x', stories:() => [], margins:() => ({}) }); other.read(cut[0]); assert.equal(read(), undefined); other.read(cut[1]); assert.deepEqual(read(), [0, 1]);
+  books.hard(parts[0], parts[0].sentences[1]); assert.deepEqual([marks[0][0].lesson, marks[0][0].book, marks[0][0].number], ['mine', null, 1], 'told to nobody'); books.keep('Tick', 'It began to tick.', 'T', true); assert.equal(notebook[0].word, 'tick');
 });

@@ -46,6 +46,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `places.py` | 座位、散步的人、位置和說的話，只存在記憶體 |
 | `margin.py` | 頁邊記號、理解、本週共讀，以及內建短文的副本 |
 | `relay.py` | 打字接力：從書裡取句子、輪到誰、誰離開 |
+| `rounds.py` | 同桌和三個句子遊戲：一輪的步驟、等候時間、誰看得到什麼 |
 | `importers.py`、`arxiv_import.py` | 把檔案、網頁、字幕和論文轉成文字 |
 | `translate.py` | 免費翻譯服務的備援順序 |
 | `site/app.mjs` | 頁面進入點，連接其他模組 |
@@ -54,6 +55,10 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/footing.mjs` | 哪裡可以走，以及繞過東西的路 |
 | `site/company.mjs` | 和伺服器同步附近的人、位置和說的話 |
 | `site/relay.mjs` | 打字接力的面板和輸入 |
+| `site/together.mjs`、`site/together-words.mjs`、`site/together.css` | 同桌和句子遊戲的面板、三種語言的文字、樣式 |
+| `site/rounds.mjs` | 一個人玩的一輪，步驟和 `rounds.py` 相同 |
+| `site/picking.mjs` | 把書分成幾段，並從中選出要問的句子、空格和順序 |
+| `site/together-books.mjs` | 同桌和書架之間：接著讀哪裡、收下什麼、讀到哪裡 |
 | `site/margin.mjs`、`site/margin-page.mjs`、`site/margin-words.mjs`、`site/margin.css` | 頁邊記號：儲存和補送、畫面、三種語言的文字、樣式 |
 | `site/week.mjs` | 本週共讀的那一行，以及讀完了哪一份 |
 | `site/purse.mjs`、`site/shop.mjs` | 錢幣、商品價格和商城 |
@@ -79,6 +84,11 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 - 一般鍵盤打不出的字元（例如 `£`、`æ`）也會跳過，不計分；有重音的字母打原本的字母就算對。文字本身不改，因為進度、翻譯和排行都靠原文對應。規則在 `site/sentences.mjs` 的 `keyFor`。
 - 頁邊記號以整節的第幾句，加上句子的 FNV-1a 雜湊認出句子。`margin.py` 和 `site/margin.mjs` 的算法必須相同，`test/margin.test.mjs` 會核對。伺服器只收在書裡找得到的句子。書改過而找不到句子時，記號就不顯示。
 - `margin.py` 的 `STORIES` 必須和 `site/data.mjs` 的內建短文相同，`test/test_margin.py` 會核對。
+- 同桌和句子遊戲的題目由開桌的頁面選，因為切句子的程式只有 JavaScript 那一份；`rounds.py` 核對每一句都照順序在那本公開的書裡，才開桌。
+- 一桌的狀態有 `step`（第幾步）和 `version`（有沒有變）。動作附上 `step`，晚到的動作不算。輪到大家一起看的步驟，伺服器才會送出別人的選擇、寫的話和答案。
+- 「找出這一句」的意思由各自的頁面翻譯：頁面送出所有選項的譯文，伺服器只還給它要找的那一句，所以伺服器不用翻譯，加入的人在揭曉前也拿不到答案。
+- 「聽了再補」用裝置上的語音，所以按下「聽這一句」後，那一句的文字會送到那一格主人的瀏覽器，用開發者工具看得到。
+- 單獨一人、書不是公開的，或伺服器連不上時，一輪由 `site/rounds.mjs` 在頁面上進行。`test/rounds.test.mjs` 和 `test/test_rounds.py` 各自核對兩邊的步驟。
 - 匯入的 PDF 原檔存在 IndexedDB，顯示到某一頁時才用 pdf.js 繪製。練習冊和公開分享不包含 PDF 頁面。
 - 內容安全政策只允許本站的程式。`index.html` 的 import map 改動後，伺服器會自動更新雜湊值。
 - 認得字義和拼得出來分開記錄。`lingtype-notebook` 的 `recognised`、`metAt`、`metDue`、`metIntervalDays` 是認得，`recalled`、`reviewDue`、`reviewIntervalDays` 是拼出來。同一天答對兩次只算一次。

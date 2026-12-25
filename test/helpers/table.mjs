@@ -2,17 +2,17 @@
 import { reader } from './reader.mjs';
 const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8791/', pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 // `read` is what this reader has read already, `book` the public book in their hands, `voice` whether the device can speak.
-export async function guest(browser, name, { read = {}, book = null, voice = true, language = 'zh', size = null, seat = 'cafe', store = {} } = {}) {
+export async function guest(browser, name, { read = {}, book = null, shared = true, voice = true, language = 'zh', size = null, seat = 'cafe', store = {} } = {}) {
   const [page] = [await browser.newPage()]; browser.newPage = async () => page; await page.send('Emulation.setFocusEmulationEnabled', { enabled:true });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source:`{ const real = window.fetch; window.asked = 0; window.spoken = [];
     window.fetch = async (url, options) => { if (!String(url).endsWith('/api/translate')) { const answer = await real(url, options); if (!window.forgot || !/\\/(sync|round)$/.test(url) || !answer.ok) return answer; return new Response(JSON.stringify({ ...await answer.json(), round:null, rounds:[], dropped:'' }), { headers:{ 'Content-Type':'application/json' } }); } const { sentences } = JSON.parse(options.body); window.asked += sentences.length; const sum = text => [...text].reduce((n, one) => (n * 31 + one.charCodeAt(0)) % 9973, 7);
       return new Response(JSON.stringify({ translations:sentences.map(one => /\\s/.test(one) ? '這一句的意思，第 ' + sum(one) + ' 號。' : '意思' + sum(one)) }), { headers:{ 'Content-Type':'application/json' } }); };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } }; Object.defineProperty(window, 'speechSynthesis', { configurable:true, value:${voice} ? { getVoices:() => [{ lang:'en-US', name:'Test', localService:true, default:true }], speak(one) { window.spoken.push(one.text); setTimeout(() => one.onend?.({}), 30); }, cancel() {}, pause() {}, resume() {}, addEventListener() {}, removeEventListener() {} } : { getVoices:() => [], speak() {}, cancel() {}, addEventListener() {}, removeEventListener() {} } }); }` });
   const who = await reader(browser, name, 'cat');
-  await page.eval(async (id, read, language, store) => {
-    if (id) { const { lesson } = (await (await fetch(`/api/workbooks/${id}`)).json()); localStorage.setItem('lingtype-custom-lessons', JSON.stringify([{ ...lesson, id:'taken', custom:true, publicId:id, translations:lesson.translations || {}, words:lesson.words || [] }])); }
+  await page.eval(async (id, shared, read, language, store) => {
+    if (id) { const { lesson } = (await (await fetch(`/api/workbooks/${id}`)).json()); localStorage.setItem('lingtype-custom-lessons', JSON.stringify([{ ...lesson, id:'taken', custom:true, ...(shared ? { publicId:id } : {}), translations:lesson.translations || {}, words:lesson.words || [] }])); }
     localStorage.setItem('lingtype-reading', JSON.stringify(Object.fromEntries(Object.entries(read).map(([id, entry], i) => [id, { time:new Date(Date.now() - i * 60000).toISOString(), ...entry }])))); localStorage.setItem('lingtype-language', language); for (const [key, value] of Object.entries(store)) localStorage.setItem(key, value);
-  }, book, read, language, store);
+  }, book, shared, read, language, store);
   await page.goto(`${base}?${Math.random()}`, { settleMs:500 }); await who.wait(() => document.documentElement.dataset.built, 'the world is built');
   if (size) await page.setViewport(size);
   const press = selector => page.eval(selector => { const node = document.querySelector(selector); if (!node) throw new Error(`Not there: ${selector}`); node.click(); }, selector), use = id => press(`[data-thing="${id}"]`);

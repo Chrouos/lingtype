@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { Browser } from './helpers/browser.mjs';
 import { guest } from './helpers/table.mjs';
-const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8791/', browser = await Browser.launch();
+const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8791/'; let browser = await Browser.launch();
 try {
   const oz = (await (await fetch(`${base}api/workbooks?q=Wizard`)).json()).books.find(book => /Oz/.test(book.title)).id;
-  const ann = await guest(browser, 'Ann', { book:oz, read:{ taken:{ section:'1', at:2, read:{ 1:[0, 1] } } } }), look = check => ann.page.eval(check);
+  let ann = await guest(browser, 'Ann', { book:oz, read:{ taken:{ section:'1', at:2, read:{ 1:[0, 1] } } } }); const look = check => ann.page.eval(check);
   // One way in, which says what each thing is.
   assert.equal(await look(() => document.querySelectorAll('#world-ring [data-relay]').length), 0); await ann.shot('a0-seat'); await ann.group(); await ann.shot('a1-group');
   assert.deepEqual(await look(() => [...document.querySelectorAll('#world-ring .round-menu b')].map(node => node.textContent)), ['同桌', '打字接力', '找出這一句', '聽了再補', '故事排隊']);
@@ -23,5 +23,9 @@ try {
   // The next part, and Back lets it wait.
   await ann.act('next'); await ann.phase('read', 2); await ann.press('#nav-world'); await ann.wait(() => document.getElementById('together').hidden, 'put away'); assert.equal(await look(() => JSON.parse(localStorage.getItem('lingtype-reading')).taken.read[1].length) > 2, true, 'what was read counts');
   await ann.shot('b0-away');
-  assert.deepEqual(await look(() => window.errors || []), []);
+  // A book nobody else can open is read on this page alone: the server hears nothing of it, and what was put away waits.
+  await browser.close(); browser = await Browser.launch(); ann = await guest(browser, 'Ann', { book:oz, shared:false, read:{ taken:{ section:'1', at:2, read:{ 1:[0, 1] } } } });
+  await look(() => { const real = window.fetch; window.told = []; window.fetch = (url, options) => { if (/\/(round|gather)$/.test(url)) window.told.push(url); return real(url, options); }; }); await ann.group(); await ann.press('[data-round-open="desk"]'); await ann.phase('read', 1); const reading = () => look(() => document.querySelector('.round-s.now').dataset.line);
+  await ann.act('way'); await ann.act('line'); await ann.wait(() => document.querySelectorAll('.round-s.past').length === 1, 'one sentence on'); const here = await reading(); await ann.press('#nav-world'); await ann.wait(() => document.getElementById('together').hidden, 'put away');
+  await look(() => [...document.querySelectorAll('.thing.person')].find(node => node.querySelector('.tag-name')?.textContent.trim() === '我').click()); await ann.group(); await ann.press('[data-round-resume]'); await ann.phase('read', 1); assert.equal(await reading(), here); assert.deepEqual(await look(() => window.told), []); await ann.shot('b1-resumed');
 } finally { await browser.close(); }

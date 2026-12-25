@@ -7,7 +7,7 @@ import { LOOK, validPurse } from './purse.mjs';
 import { validSigned } from './village.mjs';
 import { validMargin } from './margin.mjs';
 
-export const BACKUP_KEYS = ['lingtype-custom-lessons','lingtype-custom-lesson','lingtype-translations','lingtype-notebook','lingtype-builtin-words','lingtype-progress','lingtype-practice-history','lingtype-best-results','lingtype-last-practice','lingtype-language','lingtype-published-keys','lingtype-public-progress','lingtype-visitor','lingtype-comment-key','lingtype-reader-name','lingtype-pending-comments','lingtype-reading','lingtype-activity','lingtype-companion','lingtype-mood','lingtype-look','lingtype-purse','lingtype-signed','lingtype-margin','lingtype-known'];
+export const BACKUP_KEYS = ['lingtype-custom-lessons','lingtype-custom-lesson','lingtype-translations','lingtype-notebook','lingtype-builtin-words','lingtype-progress','lingtype-practice-history','lingtype-best-results','lingtype-last-practice','lingtype-language','lingtype-published-keys','lingtype-public-progress','lingtype-visitor','lingtype-comment-key','lingtype-reader-name','lingtype-pending-comments','lingtype-reading','lingtype-activity','lingtype-companion','lingtype-mood','lingtype-look','lingtype-purse','lingtype-signed','lingtype-margin','lingtype-known','lingtype-together'];
 const arrays = new Set(['lingtype-custom-lessons','lingtype-notebook','lingtype-practice-history','lingtype-signed','lingtype-known']);
 const legacyOptional = new Set(['lingtype-visitor', 'lingtype-comment-key', 'lingtype-reader-name', 'lingtype-pending-comments']);
 export const MAX_BACKUP_BYTES = 200_000_000;
@@ -63,6 +63,7 @@ export function readBackup(json) {
     if (key === 'lingtype-visitor') { if (!/^[0-9a-f]{32}$/.test(value)) throw new Error('Invalid backup'); continue; }
     if (key === 'lingtype-comment-key') { if (!/^[0-9a-f]{64}$/.test(value)) throw new Error('Invalid backup'); continue; }
     if (key === 'lingtype-look') { if (!LOOK.test(value)) throw new Error('Invalid backup'); continue; }
+    if (key === 'lingtype-together') { if (!['type','read'].includes(value)) throw new Error('Invalid backup'); continue; }
     if (key === 'lingtype-reader-name') { if (value.length > 40) throw new Error('Invalid backup'); continue; }
     const parsed = JSON.parse(value);
     if (arrays.has(key) ? !Array.isArray(parsed) : (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))) throw new Error('Invalid backup');

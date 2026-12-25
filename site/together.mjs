@@ -215,7 +215,8 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
     if (state.phase === 'mend') return out;
     if (state.phase === 'order') return `${on('round.order.agree', { main:true })}${out}`;
     if (['mean', 'ask', 'choose'].includes(state.phase)) return `${on('round.skip')}${out}`;
-    return `${on(state.phase === 'shown' ? 'round.next' : last ? 'round.toEnd' : state.kind === 'desk' ? 'round.nextPart' : 'round.nextItem', { main:true })}${out}`;
+    // At the last one, stopping and going on are the same.
+    return `${on(state.phase === 'shown' ? 'round.next' : last ? 'round.toEnd' : state.kind === 'desk' ? 'round.nextPart' : 'round.nextItem', { main:true })}${last && state.phase !== 'shown' && !state.ready && state.me !== null ? '' : out}`;
   }
   function head(kind, title, more = '') { return `<b>${say(`round.${kind}`)}</b> <span lang="en">${escapeHtml(title)}</span>${more ? ` <span>${escapeHtml(more)}</span>` : ''}`; }
   function draw() {
@@ -307,10 +308,10 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
 
   return {
     open, join, leave, kinds:KINDS,
-    get shown() { return Boolean(panel && !panel.hidden); }, get active() { return Boolean(over || current()); }, get table() { return !alone && company.table && company.table.id !== closed && company.table.phase !== 'done' ? company.table : null; },
-    // Out of the way without being over: a table with others is left, one's own waits.
-    back() { if (panel?.hidden !== false) return false; if (over) { over = null; changed(); } else if (alone) { resting = true; spend(true); changed(); } else leave(); return true; },
-    resume() { resting = false; since = Date.now(); changed(); focusIn(); }, get resting() { return resting && Boolean(alone); },
+    get shown() { return Boolean(panel && !panel.hidden); }, get active() { return Boolean(over || current() && !resting); }, get table() { return !alone && company.table && company.table.id !== closed && company.table.phase !== 'done' ? company.table : null; },
+    // Out of the way without being over: a table with others is left, one with nobody else at it waits.
+    back() { if (panel?.hidden !== false) return false; if (over) { over = null; changed(); } else if (current() && solitary(current())) { resting = true; spend(true); changed(); } else leave(); return true; },
+    resume() { resting = false; since = Date.now(); changed(); focusIn(); }, get resting() { return resting && Boolean(current()); },
     // Up from the seat: the table is left with it.
     stood() { const was = this.shown; if (alone || over || current()) { const state = current(); if (state) follow(state); finishItem(prev); spend(true); alone = over = prev = null; resting = false; closed = company.table?.id || closed; } return was; },
     // Tables here that can be joined, those just opened first; for a minute they are told of beside the road as well.
@@ -320,7 +321,7 @@ export function createTogether({ get, t, storage, company, books, hear, voice, s
     menu(relay, playable = true) {
       const row = (attribute, key, about, off = false) => `<li><button type="button" ${attribute}${off ? ' disabled' : ''}><b>${say(key)}</b><span>${escapeHtml(about)}</span></button></li>`, recent = books.recent(8), none = !recent.length && !justRead.length, from = justRead.length ? justRead : recent;
       const can = { find:!none && available('find', from), mend:!none && available('mend', from), order:!none && available('order', justRead.length ? justRead : books.recent(60)) }, tables = this.here().filter(one => !one.full);
-      return `<p class="ring-name">${say('round.group')}</p><p class="ring-from">${say(playable ? 'round.lead' : 'round.leadAlone')}</p>${tables.length ? `<p class="round-now">${say('round.now')}</p><ul class="round-menu">${tables.map(one => row(`data-round-join="${one.id}" class="main"`, `round.${one.kind}`, `${name(one.by)} · ${one.title} · ${t('round.count', { n:one.count })}`)).join('')}</ul>` : ''}<ul class="round-menu">${this.resting ? row('data-round-resume class="main"', 'round.resume', t(`round.${alone.state().kind}`)) : ''}${row('data-round-open="desk"', 'round.desk', t('round.desk.about'))}${relay ? row('data-relay', 'relay.title', t('round.relay.about')) : ''}${['find', 'mend', 'order'].map(kind => row(`data-round-open="${kind}"`, `round.${kind}`, none ? t('round.none') : can[kind] ? t(`round.${kind}.about`) : t(kind === 'order' ? 'round.order.none' : 'round.cannot'), !can[kind])).join('')}</ul>`;
+      return `<p class="ring-name">${say('round.group')}</p><p class="ring-from">${say(playable ? 'round.lead' : 'round.leadAlone')}</p>${tables.length ? `<p class="round-now">${say('round.now')}</p><ul class="round-menu">${tables.map(one => row(`data-round-join="${one.id}" class="main"`, `round.${one.kind}`, `${name(one.by)} · ${one.title} · ${t('round.count', { n:one.count })}`)).join('')}</ul>` : ''}<ul class="round-menu">${this.resting ? row('data-round-resume class="main"', 'round.resume', t(`round.${current().kind}`)) : ''}${row('data-round-open="desk"', 'round.desk', t('round.desk.about'))}${relay ? row('data-relay', 'relay.title', t('round.relay.about')) : ''}${['find', 'mend', 'order'].map(kind => row(`data-round-open="${kind}"`, `round.${kind}`, none ? t('round.none') : can[kind] ? t(`round.${kind}.about`) : t(kind === 'order' ? 'round.order.none' : 'round.cannot'), !can[kind])).join('')}</ul>`;
     },
     key(event) {
       if (panel?.hidden !== false || event.key === 'Escape' || event.target?.closest?.('button,summary') && [' ', 'Enter'].includes(event.key)) return panel?.hidden === false && event.key !== 'Escape' && event.key !== 'Enter' && event.key !== ' ';
