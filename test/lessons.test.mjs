@@ -34,7 +34,7 @@ test('sentence segments preserve the original text and sentence boundaries', () 
 });
 
 test('a title ends no sentence, nor does speech before who said it', () => {
-  for (const sentences of [['“Let them!” he answered. ', 'Then Mrs. Darling came. ', '“Boy,” she said, “why?” ', 'He met St. John, i.e. Tom.'], ['"No." ', 'He left.\n', 'and a line of verse!\n', 'and another'], ['Really? ', 'Yes! ', 'It is.']]) assert.deepEqual(splitSentences(sentences.join('')), sentences);
+  for (const sentences of [['“Let them!” he answered. ', 'Then Mrs. Darling came. ', '“Boy,” she said, “why?” ', 'He met St. John, i.e. Tom.'], ['"No." ', 'He left.\n', 'and a line of verse!\n', 'and another'], ['Really? ', 'Yes! ', 'It is.'], ['It is K. K. K.! ', 'At No. 31 Lyon Place. ', 'So do I. ', 'No. ', 'He went. ', 'See Appendix D. ', 'By Eq. 2. ', 'We are done.']]) assert.deepEqual(splitSentences(sentences.join('')), sentences);
   // A text without any capitals is still cut.
   assert.ok(splitSentences('really? you know? yes! '.repeat(200)).every(piece => piece.length <= 400));
   assert.deepEqual(splitSentences('彼は言った。「行け！」 mr. と', 'ja').join(''), '彼は言った。「行け！」 mr. と');

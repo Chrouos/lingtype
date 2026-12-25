@@ -885,8 +885,10 @@ def typeable(text):
     return text
 
 
-# As TITLE, GOES_ON and FAR in site/data.mjs.
+# As TITLE, INITIAL, ANOTHER, NUMBER, GOES_ON and FAR in site/data.mjs.
 TITLE_END = re.compile(r'(?:^|[\W_])(?:M(?:rs?|s|essrs|me|lle)|Dr|St|Prof|Capt|Col|Gen|Lt|Sgt|Rev|Hon|vs|cf|e\.g|i\.e)\.[^\S\n]+$')
+INITIAL_END, ANOTHER_INITIAL = re.compile(r'(?:^|[\W_])[A-Z]\.[^\S\n]+$'), re.compile(r'[A-Z]\.(?![^\W_])')
+NUMBER_END = re.compile(r'(?:^|[\W_])(?:No|Eq|Fig|Sec)s?\.[^\S\n]+$')
 SENTENCE_FAR = 400
 
 
@@ -896,7 +898,8 @@ def sentence_spans(text):
     for start, end in _sentence_pieces(text):
         if last is not None and not re.search(r'[\n\r]\s*$', text[last:start]):
             following = text[start:end].lstrip('"\'([{' + ''.join(map(chr, range(0x2018, 0x2020))))
-            if TITLE_END.search(text[max(last, start - 40):start]) or following[:1].islower() and end - last <= SENTENCE_FAR:
+            before, piece = text[max(last, start - 40):start], text[start:end]
+            if TITLE_END.search(before) or INITIAL_END.search(before) and ANOTHER_INITIAL.match(piece) or NUMBER_END.search(before) and re.match('[0-9]', piece) or following[:1].islower() and end - last <= SENTENCE_FAR:
                 continue
         if last is not None:
             yield last, start

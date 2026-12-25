@@ -236,6 +236,8 @@ export function createNight({ get, t, atmosphere, lesson, notebook, language, me
 
   return {
     enter, target, round, review, shut,
+    // The meaning beside a light would answer a question about the same word.
+    hush() { clearTimeout(labelTimer); const node = get('house-label'); if (node) node.hidden = true; },
     // Typing moved from one place in the text to another: a word just completed lights its thing.
     typed({ text, start, end:close }, before, after, ended = false) {
       moves++;
