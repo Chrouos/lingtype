@@ -508,7 +508,9 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   // The place being furnished stays framed.
   let pointed = null, touch = false, mouse = null, lay = '';
   // The view can move under a pointer that keeps still, so what is there is looked up again.
-  function repoint() { if (world && !(dragged && held.size)) point(mouse ? named(...mouse) || world.pick(...mouse) : null); }
+  // On the map a name that had to make room for another stands off its island; what lies between the two is still that place.
+  const beneath = (x, y) => spot() === 'map' ? named(x, y, 40) : null;
+  function repoint() { if (world && !(dragged && held.size)) point(mouse ? named(...mouse) || world.pick(...mouse) || beneath(...mouse) : null); }
   // A name that shows can be pressed like the thing it names. Where each stands is known from the last picture.
   const named = (x, y, more = 0) => [...labels].sort((a, b) => b.node.classList.contains('near') - a.node.classList.contains('near')).find(({ node, left, half, foot, high }) => Math.abs(x - left) <= half && y >= foot - 12 - high - more && y <= foot - 12 + more / 2 && node.isConnected && getComputedStyle(node).opacity >= .5)?.node.dataset.thing || null;
   function point(id) { pointed = id || null; world?.hover((targets.find(target => target.id === id)?.sign ? null : id) || (arranging() ? `spot:${chosenSpot}` : null)); view.style.cursor = id ? 'pointer' : world && page === 'world' ? 'grab' : ''; for (const node of box.children) node.classList.toggle('near', node.dataset.thing === id); }
@@ -592,7 +594,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (event.target !== view || event.detail > 1 && !touch) return;
     if (dragged) { dragged = false; return; }
     if (travelling) return world?.walk();
-    const id = named(event.clientX, event.clientY, touch ? 8 : 0) || world?.pick(event.clientX, event.clientY), next = targets.find(target => target.id === id);
+    const id = named(event.clientX, event.clientY, touch ? 8 : 0) || world?.pick(event.clientX, event.clientY) || beneath(event.clientX, event.clientY), next = targets.find(target => target.id === id);
     // A finger cannot point first: the first touch says what a thing is, the second goes to it.
     if (touch && !walking() && next && !next.id.startsWith('spot:') && box?.dataset.quiet && pointed !== id) { ring(null); tell('walk.again', { name:next.person ? next.person.name : next.name }); return point(id); }
     if (touch) point(null);

@@ -11,8 +11,8 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const LIMIT_MS = 180_000;
 // Started first, so that a long check is not left running alone at the end.
 // These are about the 3D scenes, so --no-3d leaves them out.
-const NEEDS_3D = ['clicks-browser.mjs', 'walk-browser.mjs', 'relay-browser.mjs', 'flat-browser.mjs', 'home-browser.mjs', 'home-classroom-browser.mjs', 'home-rooms-browser.mjs', 'night-browser.mjs', 'immersive-browser.mjs'];
-const LONGEST = ['walk-browser.mjs', 'night-browser.mjs', 'home-rooms-browser.mjs', 'browser-e2e.mjs'];
+const NEEDS_3D = ['clicks-browser.mjs', 'walk-browser.mjs', 'relay-browser.mjs', 'flat-browser.mjs', 'home-browser.mjs', 'home-classroom-browser.mjs', 'home-rooms-browser.mjs', 'map-names-browser.mjs', 'night-browser.mjs', 'immersive-browser.mjs'];
+const LONGEST = ['walk-browser.mjs', 'night-browser.mjs', 'home-rooms-browser.mjs', 'map-names-browser.mjs', 'browser-e2e.mjs'];
 
 const args = process.argv.slice(2), names = args.filter(arg => !arg.startsWith('--'));
 const option = (name, fallback) => args.find(arg => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
