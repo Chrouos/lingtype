@@ -19,9 +19,11 @@ export function validSolo(value) {
   try { replay(value.kind, value.moves); return true; } catch { return false; }
 }
 
-export function createTables({ get, t, language, visitor, name, storage, ask, atmosphere, copy, notice = () => true, changed = () => {} }) {
+export function createTables({ get, t, language, visitor, name, storage, ask, atmosphere, copy, notice = () => true, changed = () => {}, across = () => null, laidOut = () => {} }) {
   const box = get('tables-dialog'), body = get('tables-body'), call = get('tables-call'), able = typeof box?.show === 'function';
-  // `at` is what the window shows: the list, a table by its code, or the game against somebody of the town.
+  // `at` is what the window shows: the list, the table one sits at in the pavilion, a table by its code, or the game against somebody of the town.
+  // `desk` is the game of that table in the pavilion, and `mat` the code of what lies on it, for those about to see and to join.
+  let desk = null, mat = '', townsman = false, lay = '';
   let at = 'list', lists = { mine:[], open:[], playing:[] }, known = false, table = null, solo = readSolo(), kind = 'gomoku', sent = null, lost = false, problem = '', chosen = null, ghost = null, rising = null, thinking = 0, timer = null, busy = null, doing = '', from = null, drawn = '', heard = '', ends = '';
   let shown = 0;
   const told = new Set(), phases = new Map(), hidden = new Set();
@@ -32,6 +34,12 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
   const unfinished = () => solo && !replay(solo.kind, solo.moves).over;
   // Only one game against the town is kept, so a new one is not begun over it without asking.
   const mayBegin = async () => !unfinished() || solo.moves.length < 2 || ask(t('table.replaceAsk', { name:rival(solo.level) }), t('table.new'));
+  // What lies on the table before the reader, and how far it is.
+  function lies() {
+    if (!desk) return ''; const one = table?.code === mat ? table : lists.mine.find(one => one.code === mat);
+    return mat && one?.phase !== 'done' ? `${mat}:${one?.phase || 'open'}` : townsman && unfinished() && solo.kind === desk ? 'town' : '';
+  }
+  const listing = () => at === 'list' || at === 'desk', base = () => desk ? 'desk' : 'list', picked = () => at === 'desk' ? desk : kind;
   // Whoever has no table need not ask the server about them at every arrival in the world.
   function seated(on) { try { if (on) storage?.setItem(SEATED, '1'); else storage?.removeItem(SEATED); } catch { /* storage is off; it holds for this page */ } }
   function wasSeated() { try { return Boolean(storage?.getItem(SEATED)); } catch { return false; } }
@@ -44,22 +52,22 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
   const mine = () => table?.me ?? null, waiting = () => lists.mine.find(one => one.phase === 'open'), turns = () => lists.mine.filter(one => one.phase === 'play' && one.turn === one.me);
   // News comes by two ways, the answer to what was done and the next look, and the older one of them is no news.
   function take(next) {
-    if (!next?.code || at !== next.code || table?.code === next.code && next.news < table.news) return; const was = table; table = next; if (next.me !== null) seated(true);
+    if (!next?.code || at !== next.code || table?.code === next.code && next.news < table.news) return; const was = table; table = next; if (next.me !== null) { seated(true); if (next.game === desk && next.phase !== 'done') mat = next.code; }
     if (sent && (next.version !== sent.version || next.round !== sent.round)) sent = null;
     if (!was || was.code !== next.code || was.round !== next.round || was.version !== next.version) { chosen = ghost = rising = null; problem = ''; }
     if (was?.code === next.code) for (const [who, one] of next.words.entries()) if (one && who !== next.me && one[1] !== was.words[who]?.[1] && atmosphere.aloud()) atmosphere.hear(PHRASES[one[0]] || '');
   }
   async function look() {
-    if (busy === at || at === 'list' || at === 'solo') return; const code = busy = at;
+    if (busy === at || listing() || at === 'solo') return; const code = busy = at;
     try {
       const answer = sent ? await post('move', { code, version:sent.version, move:sent.move }) : await post('look', { code, news:table?.code === code ? table.news : 0 });
       if (at !== code) return; lost = answer === null || answer.status === 429 || answer.status >= 500;
-      if (answer?.same) Object.assign(table, answer); else if (answer?.status === 404) { lists.mine = lists.mine.filter(one => one.code !== code); show('list'); problem = 'table.gone'; } else if (answer?.status && !lost) { sent = null; problem = 'table.sorry'; } else if (answer) take(answer);
+      if (answer?.same) Object.assign(table, answer); else if (answer?.status === 404) { lists.mine = lists.mine.filter(one => one.code !== code); show(base()); problem = 'table.gone'; } else if (answer?.status && !lost) { sent = null; problem = 'table.sorry'; } else if (answer) take(answer);
     } finally { if (busy === code) busy = null; } paint(); soon();
   }
   async function glance() {
-    clearTimeout(timer); if (!able) return; const answer = await post('list'); if (at === 'list') lost = answer === null;
-    if (answer?.mine) { lists = answer; known = true; seated(lists.mine.length); for (const one of lists.mine) if (arrived(one)) phases.set(one.code, one.phase); remind(); }
+    clearTimeout(timer); if (!able) return; const answer = await post('list'); if (listing()) lost = answer === null;
+    if (answer?.mine) { lists = answer; known = true; if (mat && table?.code !== mat && !lists.mine.some(one => one.code === mat && one.phase !== 'done')) mat = ''; seated(lists.mine.length); for (const one of lists.mine) if (arrived(one)) phases.set(one.code, one.phase); remind(); }
     paint(); soon(); if (turns().length !== shown) { shown = turns().length; changed(); }
   }
   // Somebody has sat down at a table that waited. Where it cannot be told now, such as over a book, it is told later.
@@ -74,14 +82,14 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
   }
   function soon() {
     clearTimeout(timer); if (!able || globalThis.document?.hidden) return;
-    const open = box.open && at !== 'list' && at !== 'solo', other = open && mine() !== null ? table.away?.[mine() ^ 1] < AWAY : true;
-    const wait = open ? !table ? 2500 : lost ? 2000 : sent ? 50 : table.phase === 'play' ? !other ? 6000 : table.turn === mine() ? 3000 : 1500 : table.phase === 'open' ? 2500 : 4000 : box.open ? at === 'list' ? 5000 : waiting() ? 4000 : 0 : lists.mine.some(one => one.phase !== 'done') ? 10000 : 0;
+    const open = box.open && !listing() && at !== 'solo', other = open && mine() !== null ? table.away?.[mine() ^ 1] < AWAY : true;
+    const wait = open ? !table ? 2500 : lost ? 2000 : sent ? 50 : table.phase === 'play' ? !other ? 6000 : table.turn === mine() ? 3000 : 1500 : table.phase === 'open' ? 2500 : 4000 : box.open ? listing() ? 5000 : waiting() ? 4000 : 0 : lists.mine.some(one => one.phase !== 'done') ? 10000 : 0;
     if (wait) timer = setTimeout(open ? look : glance, wait);
   }
   // Whatever is done is told to the server with the state it was done to; if that has changed meanwhile, nothing happens and the new one is shown.
   async function act(action, more = {}) {
     if (doing === action && action !== 'say') return null; const code = at; doing = action; let answer; try { answer = await post(action, { code, version:table?.version || 0, ...more }); } finally { doing = ''; } if (at !== code) return answer; lost = answer === null;
-    if (answer?.left === true) { show('list'); return answer; } if (answer?.status) problem = answer.status === 404 ? 'table.gone' : answer.status === 429 ? 'talk.fast' : action === 'join' ? answer.status === 409 ? 'table.taken' : 'table.sorry' : action === 'draw' ? 'table.asked' : 'table.sorry'; else if (answer) { take(answer); problem = answer.stale ? 'table.stale' : ''; }
+    if (answer?.left === true) { if (code === mat) mat = ''; show(base()); return answer; } if (answer?.status) problem = answer.status === 404 ? 'table.gone' : answer.status === 429 ? 'talk.fast' : action === 'join' ? answer.status === 409 ? 'table.taken' : 'table.sorry' : action === 'draw' ? 'table.asked' : 'table.sorry'; else if (answer) { take(answer); problem = answer.stale ? 'table.stale' : ''; }
     if (action === 'join' && answer?.status === 409) { table = null; const kept = problem; await look(); problem = kept; } paint(); soon(); return answer;
   }
 
@@ -124,20 +132,30 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
 
   // ---- the window
   const button = (data, label, main = false, more = '') => `<button type="button" class="btn${main ? ' primary' : ''}" ${data}${more}>${escapeHtml(label)}</button>`;
-  const head = (title, back) => `<div class="tables-head">${back ? `<button type="button" class="btn" data-go="list">◀ ${say('table.all')}</button>` : ''}<h2 id="tables-title" tabindex="-1">${title}</h2><button type="button" class="btn tables-close" data-close aria-label="${say('share.close')}">✕</button></div>`;
+  const head = (title, back) => `<div class="tables-head">${back ? `<button type="button" class="btn" data-go="${at === 'desk' ? 'list' : base()}">◀ ${say(at === 'desk' || !desk ? 'table.all' : `pavilion.${desk}`)}</button>` : ''}<h2 id="tables-title" tabindex="-1">${title}</h2><button type="button" class="btn tables-close" data-close aria-label="${say('share.close')}">✕</button></div>`;
   function outcome(one, winner, why) { return winner === undefined ? '' : t(why === 'late' ? 'table.end.late' : why === 'away' ? 'table.end.away' : winner === null ? 'table.drawn' : winner === one ? 'table.won' : 'table.lostGame'); }
   function row(one) {
     const state = one.phase === 'open' ? t('table.waiting') : one.phase === 'done' ? outcome(one.me, one.result.winner, one.result.why) : one.turn === one.me ? t('table.yours') : t('table.theirs'), soonOver = one.phase === 'play' && one.left < DAY;
     return `<li><button type="button" class="tables-row${one.phase === 'play' && one.turn === one.me ? ' mine' : ''}" data-go="${one.code}">${picture(one.game)}<span><b>${one.phase === 'open' ? say(`table.${one.game}`) : say('table.with', { name:against(one) })}</b><small>${say(`table.${one.game}`)}${one.phase === 'play' && one.here[one.me ^ 1] ? ` · ${say('table.here')}` : ''}${soonOver ? ` · ${say('table.hours', { n:Math.max(1, Math.ceil(one.left / 3600)) })}` : ''}</small></span><em>${escapeHtml(state)}</em></button></li>`;
   }
   const guest = (one, watch) => `<li><button type="button" class="tables-row" data-${watch ? 'go' : 'join'}="${one.code}">${picture(one.game)}<span><b>${escapeHtml(one.names.map((_, who) => nameAt(one, who)).join(' · '))}</b><small>${say(`table.${one.game}`)}${watch ? ` · ${say('table.moves', { n:one.moves })}` : one.here[0] ? ` · ${say('table.here')}` : ''}</small></span><em>${say(watch ? 'table.watch' : 'table.join')}</em></button></li>`;
+  const rivals = () => `<div class="tables-acts">${Object.keys(RIVALS).map(level => `<button type="button" class="btn primary tables-rival" data-rival="${level}">${faceHtml(RIVALS[level].look)}<span>${escapeHtml(rival(level))}<small>${say(`table.${level}`)}</small></span></button>`).join('')}</div>`;
+  const alone = () => `<li><button type="button" class="tables-row" data-go="solo">${picture(solo.kind)}<span><b>${say('table.with', { name:rival(solo.level) })}</b><small>${say(`table.${solo.kind}`)} · ${say('table.town')}</small></span><em>${say('table.goOn')}</em></button></li>`;
+  // The table one has sat down at: whoever sits across comes first, then what was begun, then somebody new.
+  function deskHtml() {
+    const foe = across(), own = lists.mine.filter(one => one.game === desk && one.phase !== 'done' && one.code !== foe?.code), left = unfinished() && solo.kind === desk;
+    return `${head(say(`table.${desk}`), true)}<div class="tables-desk"><p>${say(`table.rules.${desk}`)}</p>
+      ${foe?.code ? `<section><p><b>${say(foe.phase === 'open' ? 'table.waits' : 'pavilion.busy', { name:foe.name })}</b></p>${foe.phase === 'open' ? button(`data-join="${foe.code}"`, t('table.sit'), true) : button(`data-go="${foe.code}"`, t('table.watch'))}</section>` : ''}
+      ${own.length || left ? `<section><h3>${say('table.mine')}</h3><ul>${own.map(row).join('')}${left ? alone() : ''}</ul></section>` : ''}
+      <section><h3>${say('table.now')}</h3>${rivals()}</section><section><h3>${say('table.people')}</h3><div class="tables-acts">${button('data-open="true"', t('table.open'))}</div></section></div>
+      <p class="tables-state" role="status">${problem ? say(problem) : known && lost ? say('relay.lost') : ''}</p>`;
+  }
   function listHtml() {
     const own = [...lists.mine].sort((a, b) => Number(b.phase === 'play' && b.turn === b.me) - Number(a.phase === 'play' && a.turn === a.me) || Number(a.phase === 'done') - Number(b.phase === 'done')), left = unfinished();
-    const alone = left ? `<li><button type="button" class="tables-row" data-go="solo">${picture(solo.kind)}<span><b>${say('table.with', { name:rival(solo.level) })}</b><small>${say(`table.${solo.kind}`)} · ${say('table.town')}</small></span><em>${say('table.goOn')}</em></button></li>` : '';
     return `${head(say('table.title'))}<div class="tables-list"><section class="tables-new"><h3>${say('table.new')}</h3><div class="tables-kinds" role="group" aria-label="${say('table.kind')}">${KINDS.map(one => `<button type="button" data-pick="${one}" aria-pressed="${kind === one}">${picture(one)}<b>${say(`table.${one}`)}</b></button>`).join('')}</div><p>${say(`table.rules.${kind}`)}</p>
-      <h4>${say('table.now')}</h4><div class="tables-acts">${Object.keys(RIVALS).map(level => `<button type="button" class="btn primary tables-rival" data-rival="${level}">${faceHtml(RIVALS[level].look)}<span>${escapeHtml(rival(level))}<small>${say(`table.${level}`)}</small></span></button>`).join('')}</div>
+      <h4>${say('table.now')}</h4>${rivals()}
       <h4>${say('table.people')}</h4><div class="tables-acts">${button('data-open="true"', t('table.open'))}${button('data-open="false"', t('table.friend'))}</div></section>
-      <div>${own.length || left ? `<section><h3>${say('table.mine')}</h3><ul>${own.map(row).join('')}${alone}</ul></section>` : ''}<section><h3>${say('table.waitingFor')}</h3>${lists.open.length ? `<ul>${lists.open.map(one => guest(one)).join('')}</ul>` : `<p>${say(known ? 'table.nobody' : lost ? 'relay.lost' : 'table.looking')}</p>`}</section>${lists.playing.length ? `<section><h3>${say('table.running')}</h3><ul>${lists.playing.map(one => guest(one, true)).join('')}</ul></section>` : ''}</div></div>
+      <div>${own.length || left ? `<section><h3>${say('table.mine')}</h3><ul>${own.map(row).join('')}${left ? alone() : ''}</ul></section>` : ''}<section><h3>${say('table.waitingFor')}</h3>${lists.open.length ? `<ul>${lists.open.map(one => guest(one)).join('')}</ul>` : `<p>${say(known ? 'table.nobody' : lost ? 'relay.lost' : 'table.looking')}</p>`}</section>${lists.playing.length ? `<section><h3>${say('table.running')}</h3><ul>${lists.playing.map(one => guest(one, true)).join('')}</ul></section>` : ''}</div></div>
       <p class="tables-state" role="status">${problem ? say(problem) : known && lost ? say('relay.lost') : ''}</p>`;
   }
   function player(now, side) {
@@ -155,7 +173,7 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
   }
   // The window in parts, each painted only when it says something new: a press on a button is not lost to news of something else.
   function parts() {
-    if (at === 'list') return { all:listHtml() };
+    if (at === 'list') return { all:listHtml() }; if (at === 'desk') return { all:deskHtml() };
     if (!table && at !== 'solo') return { all:`${head(say('table.title'), true)}<p class="tables-state" role="status">${say(lost ? 'relay.lost' : 'table.looking')}</p>` };
     if (at !== 'solo' && table.phase === 'open') return { all:waitHtml() };
     const now = scene(), me = now.side, top = me === null ? 1 : me ^ 1, foe = now.who[top], acts = [], more = [], quit = at !== 'solo' && me !== null;
@@ -188,8 +206,9 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
     if (kept) (node.querySelector(`[${kept.name}="${CSS.escape(kept.value)}"]`) || get('tables-title'))?.focus({ preventScroll:true });
   }
   function paint() {
+    const mats = lies(); if (mats !== lay) { lay = mats; laidOut(); }
     if (call) { const n = turns().length; call.hidden = !n || box.open; if (n) call.innerHTML = `${picture('gomoku')}<span>${say('table.yourTurnN', { n })}</span>`; }
-    if (!able || !box.open) return; const html = parts(), whole = 'all' in html; box.dataset.at = at === 'list' ? 'list' : whole ? 'wait' : 'board';
+    if (!able || !box.open) return; const html = parts(), whole = 'all' in html; box.dataset.at = listing() ? at : whole ? 'wait' : 'board';
     if (whole) { drawn = ''; return put(body, html.all); }
     if (drawn !== at) { drawn = at; put(body, FRAME); body.painted = null; body.querySelector('.tables-board').replaceWith(cells.node); }
     for (const [name, text] of Object.entries(html)) put(body.querySelector(`[data-part="${name}"]`), text);
@@ -203,17 +222,25 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
   }
   // The world waits behind the window, but the line to talk to those nearby stays in use.
   function still(on) { for (const node of [get('main-content'), get('world-things'), document.querySelector('header.bar')]) if (node) node.inert = on; }
-  function show(next) { at = next; if (next !== table?.code) table = null; chosen = ghost = rising = sent = null; problem = ''; drawn = ''; lost = false; if (next !== 'solo') thinking++; paint(); soon(); if (box.open) { box.scrollTop = 0; get('tables-title')?.focus({ preventScroll:true }); } }
+  function show(next) { at = next; if (next !== table?.code) table = null; chosen = ghost = rising = sent = null; problem = ''; drawn = ''; lost = false; if (next !== 'solo') thinking++; else if (solo.kind === desk) townsman = true; paint(); soon(); if (box.open) { box.scrollTop = 0; get('tables-title')?.focus({ preventScroll:true }); } }
   function open(next = 'list') {
     if (!able) return; if (!box.open) { from = document.activeElement; still(true); box.show(); } show(next);
-    if (next === 'solo') reply(); else if (next !== 'list') look(); glance();
+    if (next === 'solo') reply(); else if (!listing()) look(); glance();
   }
   async function seat(listed) {
-    if (doing === 'open') return; doing = 'open'; const answer = await post('open', { game:kind, listed, name:name() }); doing = '';
+    if (doing === 'open') return; doing = 'open'; const game = picked(), answer = await post('open', { game, listed, name:name(), seated:desk === game }); doing = '';
     // Put away before the answer came: the table waits all the same.
-    if (answer?.code && !box.open) { seated(true); return glance(); }
-    if (answer?.code) { at = answer.code; table = null; show(answer.code); take(answer); phases.set(answer.code, 'open'); } else { lost = answer === null; problem = !answer ? 'relay.lost' : answer.status === 409 ? 'table.many' : 'table.sorry'; } paint(); glance();
+    if (answer?.code && !box.open) { seated(true); if (listed && game === desk) mat = answer.code; return glance(); }
+    if (answer?.code) { at = answer.code; table = null; show(answer.code); take(answer); phases.set(answer.code, answer.phase); } else { lost = answer === null; problem = !answer ? 'relay.lost' : answer.status === 409 ? 'table.many' : 'table.sorry'; } paint(); glance();
   }
+
+  // Whoever sits down with somebody at a table of the pavilion no longer waits there for somebody else.
+  async function join(code) {
+    const waits = desk && lists.mine.find(one => one.code === mat && one.phase === 'open' && one.code !== code); if (at !== code) show(code); const answer = await act('join', { name:name() });
+    if (waits && answer?.phase === 'play' && answer.me === 1) await post('leave', { code:waits.code, version:waits.version }); return glance();
+  }
+  // The table in the pavilion the reader has sat down at, by its game, or none.
+  function settle(which) { if (which === desk) return; desk = which; mat = ''; townsman = false; if (at === 'desk') at = base(); lay = lies(); }
 
   // The second half of a double click is only for the button the first half was on, not for what has come up in its place. A piece taken so stays taken.
   let first = null; const pressed = target => { const node = target.closest('button,summary'); return node ? [...node.attributes].find(one => one.name.startsWith('data-'))?.nodeValue ?? node.tagName : null; };
@@ -221,24 +248,24 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
   body?.addEventListener('click', async event => {
     const on = key => event.target.closest(`[data-${key}]`)?.dataset[key];
     if (on('close') !== undefined) return box.close();
-    if (on('go')) { const next = on('go'); show(next); return next === 'list' ? glance() : next === 'solo' ? reply() : look(); }
+    if (on('go')) { const next = on('go'); show(next); return listing() ? glance() : next === 'solo' ? reply() : look(); }
     if (on('pick')) { kind = on('pick'); return paint(); }
-    if (on('rival')) { const level = on('rival'); if (await mayBegin()) begin(kind, level); return; }
+    if (on('rival')) { const level = on('rival'); const game = picked(); if (await mayBegin()) begin(game, level); return; }
     if (on('open')) return seat(on('open') === 'true');
-    if (on('join')) { show(on('join')); await act('join', { name:name() }); return glance(); }
+    if (on('join')) return join(on('join'));
     if (on('rise')) { play(rising + on('rise')); if (!event.detail) cells.node.querySelector('[tabindex="0"]').focus({ preventScroll:true }); return; }
     if (on('sure') !== undefined) return ghost !== null && play(scene().game.name(ghost));
     if (on('word')) return act('say', { word:on('word') });
     if (on('meanwhile') !== undefined) return unfinished() ? (show('solo'), reply()) : begin(table.game, 'easy');
     if (on('copy') !== undefined) { const link = `${location.origin}/#table-${table.code}`; problem = ''; const done = await copy(link); if (!done) await ask(t('share.copyFail', { url:link }), t('ask.ok')); else notice(t('table.copied')); return; }
-    if (on('keep') !== undefined) { show('list'); return glance(); }
+    if (on('keep') !== undefined) { show(base()); return glance(); }
     if (on('takeover') !== undefined) { if (!await mayBegin() || !table) return; const { game, moves, first } = table, side = mine() ^ first, answer = await act('end'); if (answer?.result?.why === 'away') begin(game, 'medium', side, moves); return glance(); }
     if (on('end') !== undefined) { if (await ask(t('table.finishAsk'), t('table.finish'))) act('end'); return; }
     if (on('resign') !== undefined) { if (!await ask(t(at === 'solo' ? 'table.giveUpAsk' : 'table.resignAsk'), t(at === 'solo' ? 'table.giveUp' : 'table.resign'))) return; // Given up is the game, not one state of it: a move that came meanwhile changes nothing.
-      if (at !== 'solo') { const { round } = table, answer = await act('resign'); if (answer?.stale && answer.round === round && answer.phase === 'play') await act('resign'); return; } thinking++; solo = null; keepSolo(); return show('list'); }
+      if (at !== 'solo') { const { round } = table, answer = await act('resign'); if (answer?.stale && answer.round === round && answer.phase === 'play') await act('resign'); return; } thinking++; solo = null; keepSolo(); return show(base()); }
     if (on('again') !== undefined) { const { over } = replay(solo.kind, solo.moves), first = solo.kind === 'gomoku' && over?.winner !== null && over ? over.winner ^ 1 : null; return begin(solo.kind, solo.level, first === null ? solo.side ^ 1 : solo.side === first ? 0 : 1); }
     if (on('report')) { const person = on('report'), who = table.players.findIndex(one => one.id === person); if (!await ask(t('table.reportAsk'), t('person.report'))) return; hidden.add(`${at}:${who}`); const answer = await post('report', { code:at, person }); problem = answer?.reported ? 'person.reported' : 'person.reportFail'; return paint(); }
-    if (on('act')) { const what = on('act'); await act(what, what === 'join' ? { name:name() } : {}); if (['join', 'leave'].includes(what)) glance(); }
+    if (on('act')) { const what = on('act'); if (what === 'join') return join(at); await act(what, {}); if (what === 'leave') glance(); }
   });
   call?.addEventListener('click', () => { const own = turns(); open(own.length === 1 ? own[0].code : 'list'); });
   box?.addEventListener('close', () => { still(false); thinking++; at = 'list'; table = sent = null; drawn = ''; if (from?.isConnected && document.activeElement === document.body) from.focus({ preventScroll:true }); paint(); glance(); });
@@ -247,6 +274,9 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
     if (event.key !== 'Escape' || !box.open || event.isComposing || event.keyCode === 229 || document.querySelector('dialog:modal') || event.target.id === 'talk-text') return;
     event.preventDefault(); event.stopImmediatePropagation(); if (chosen !== null || ghost !== null) { chosen = ghost = rising = null; paint(); } else box.close();
   }, true);
-  if (able) document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else if (box.open && at !== 'list' && at !== 'solo') look(); else if (box.open || known && lists.mine.length) glance(); });
-  return { open, visit:code => open(code), arrive() { if (lists.mine.length || wasSeated()) glance(); }, remind, repaint() { drawn = ''; paint(); }, get waits() { return turns().length; }, label:() => turns().length ? t('table.yourTurnN', { n:turns().length }) : t('table.title') };
+  if (able) document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else if (box.open && !listing() && at !== 'solo') look(); else if (box.open || known && lists.mine.length) glance(); });
+  return { open, settle, get laid() { return lies().split(':')[0]; }, news() { if (box?.open && at === 'desk') paint(); },
+    // Sat down to play: with whoever waits across, or on with what lies there, or to choose.
+    sit(which) { settle(which); mat ||= lists.mine.find(one => one.game === which && one.phase === 'open')?.code || ''; const foe = across(); open(foe?.phase === 'open' ? foe.code : mat || (townsman && lies() ? 'solo' : 'desk')); },
+    visit:code => open(code), arrive() { if (lists.mine.length || wasSeated()) glance(); }, remind, repaint() { drawn = ''; paint(); }, get waits() { return turns().length; }, label:() => turns().length ? t('table.yourTurnN', { n:turns().length }) : t('table.title') };
 }

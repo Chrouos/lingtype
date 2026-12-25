@@ -97,7 +97,8 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 - 內容安全政策只允許本站的程式。`index.html` 的 import map 改動後，伺服器會自動更新雜湊值。
 - 新地點要同時加進 `site/grounds.mjs` 的 `PLACES`、`site/home.mjs` 的 `PLACES` 和 `AT`、`places.py` 的 `PUBLIC`。`test/lands.test.mjs` 會核對島和橋沒有互相重疊，也會核對有屋頂的地點沒有超過 `site/cubes.mjs` 的 `DRY`。
 - 夜市的招牌每行是英文、中文、日文、韓文。改英文時，三種意思要一起改。
-- 列車的班次由 `rideOf()` 算出，同一班的人 `number` 相同。棋桌的編號是 `table:0` 到 `table:4`，座位在 `TABLES`。
+- 列車的班次由 `rideOf()` 算出，同一班的人 `number` 相同。棋桌的編號是 `table:0` 到 `table:4`，座位在 `TABLES`，兩個一組，`places.py` 用 `seat ^ 1` 找對面的人。
+- 坐在涼亭時，`sync` 會帶上桌上那盤棋的桌號（`board`，和鎮民下則是 `town`）。伺服器查過才告訴別人，用連結開的桌子不說。`Places.sync` 要在拿到自己的鎖之前問 `Tables`，否則會互相等待。
 - 認得字義和拼得出來分開記錄。`lingtype-notebook` 的 `recognised`、`metAt`、`metDue`、`metIntervalDays` 是認得，`recalled`、`reviewDue`、`reviewIntervalDays` 是拼出來。同一天答對兩次只算一次。
 - 按「早就知道了」的字，在單字本裡的記在該筆的 `known`，其他的存在 `lingtype-known`。
 - `site/moment.mjs` 中書中人物說的話必須是隨附書的原句，`test/moment.test.mjs` 會核對。

@@ -8,7 +8,7 @@ const CLOSED = 'home', HEARD_FOR = 9000, LATELY = 180000;
 // Farther off than this somebody may have run out of sight before the next news.
 const NEARBY = 80;
 
-export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', heard = () => {}, gone = () => {}, changed }) {
+export function createCompany({ visitor, name, look, carrying, where = () => null, pet = () => '', board = () => '', heard = () => {}, gone = () => {}, changed }) {
   let place = null, room = '', seat = null, status = 'book', note = '', to = '', people = [], around = [], last = null, you = null, held = null, newest = 0, problem = '', timer, run = 0, game = null, moved = 0, calls = [], invite = '', stood = null, shut = '', pending = null, leaving = null, counted = '', counting = 0;
   // People whose words the reader would rather not see, for as long as this page is open.
   const quiet = new Set(), words = new Map(), noted = new Map(), log = [];
@@ -40,7 +40,7 @@ export function createCompany({ visitor, name, look, carrying, where = () => nul
     if (place === 'home' && !room) { you = 'me'; people = seat === null ? [] : [{ ...carrying(), id:you, seat, name:name(), look:look(), status, note, to }]; problem = ''; changed(); return; }
     const at = spot(), there = place;
     try {
-      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, to, invite, pet:pet(), after:last ?? 0, ...at, ...carrying() }), data = response.ok && await response.json(); if (data) stands(mine, there === 'town' ? at.near || '' : there === CLOSED || data.seat === null ? '' : there); if (mine !== run) return;
+      const response = await post(place, 'sync', { seat, name:name(), look:look(), status, note, to, invite, pet:pet(), board:board(), after:last ?? 0, ...at, ...carrying() }), data = response.ok && await response.json(); if (data) stands(mine, there === 'town' ? at.near || '' : there === CLOSED || data.seat === null ? '' : there); if (mine !== run) return;
       // Too many requests from one address: whoever already has the seat keeps it and asks again a little later.
       if (response.status === 429) { if (seat === null || seat !== held) { seat = you = held = null; people = []; } problem = 'place.busy'; changed(); timer = setTimeout(sync, 15000); return; }
       // The door of this living room was shut meanwhile. Anything else that goes wrong may be right again the next time.

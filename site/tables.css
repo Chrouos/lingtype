@@ -21,6 +21,10 @@
 .tables-state{min-height:1.5em;font-size:15px;font-weight:600;line-height:1.5}.tables-list+.tables-state{margin-top:12px;color:var(--negative)}.tables-list+.tables-state:empty{display:none}
 .tables-wait{display:grid;justify-items:center;gap:14px;padding:12px 0 8px;text-align:center;line-height:1.6}.tables-wait .pixels{width:88px}.tables-wait .tables-acts{justify-content:center}
 
+/* The table one sits at in the pavilion: only what can be done there. */
+.tables[data-at="desk"]{width:min(560px,calc(100vw - 48px))}
+.tables-desk{display:grid;gap:18px}.tables-desk>p{color:var(--muted);font-size:14px;line-height:1.6}.tables-desk section>p{margin-bottom:8px}.tables-desk+.tables-state{color:var(--negative)}.tables-desk+.tables-state:empty{display:none}
+
 /* The board on the left, everything about it on the right; on a phone one under the other. */
 .tables-game{--board:min(560px,calc(100dvh - 140px),calc(100vw - 420px));display:grid;grid-template-columns:var(--board) minmax(0,1fr);grid-template-rows:repeat(6,auto) 1fr;gap:10px 22px}
 :root:has(#talk:not([hidden])) .tables-game{--board:min(560px,calc(100dvh - 216px),calc(100vw - 420px))}
@@ -70,7 +74,10 @@
 @media(max-width:1250px){:root:has(#tables-dialog[open]) .talk-log{display:none}}
 @media(max-width:820px){
   .tables,:root:has(#talk:not([hidden])) .tables[open]{inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:10px 12px 20px;z-index:7}
-  .tables[data-at="wait"]{width:100vw}.tables-head{top:-10px;margin:-10px -12px 0;padding:10px 12px 8px}
+  .tables:is([data-at="wait"],[data-at="desk"]){width:100vw}
+  /* Room for a finger. The keys of every window in the world are 36 high by a stronger rule. */
+  .tables:not([data-at="board"]) .btn{min-width:44px;min-height:44px!important}
+  .tables-head{top:-10px;margin:-10px -12px 0;padding:10px 12px 8px}
   .tables-list{grid-template-columns:minmax(0,1fr);gap:20px}
   .tables-game,:root:has(#talk:not([hidden])) .tables-game{--board:min(calc(100vw - 32px),calc(100dvh - 260px));grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:8px}
   .tables-game>*,.tables-board,.tables-game>:not(.tables-board){grid-column:1;grid-row:auto}.tables-board{justify-self:center;margin:4px 0 8px}

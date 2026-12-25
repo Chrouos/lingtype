@@ -160,7 +160,7 @@ function carrying() {
 const publicIdOf = item => item && !item.gone && BOOK_ID.test(item.publicId || '') ? item.publicId : null;
 // A story of the house is on every reader's shelf, so it can be named to others as well. Of any other book here nothing is told.
 const sharedIdOf = item => publicIdOf(item) || (item && !item.custom && !item.notebook && STORIES.includes(item.id) ? `story-${item.id}` : null);
-const company = createCompany({ visitor, name:readerName, look:look.read, carrying, where:() => home.where(), pet:() => purse.pet, heard:words => home.heard(words), gone:one => home.gone(one), changed:() => { home.changed(); margin.beside(); } });
+const company = createCompany({ visitor, name:readerName, look:look.read, carrying, where:() => home.where(), pet:() => purse.pet, board:() => tables.laid, heard:words => home.heard(words), gone:one => home.gone(one), changed:() => { home.changed(); tables.news(); margin.beside(); } });
 // What friends find in the reader's living room.
 const parlour = createParlour({ storage:local, describe() {
   const days = Object.values(readActivity(storage)).filter(day => day.ms > 0), companion = readCompanion(storage), owners = readOwnerKeys();
@@ -175,7 +175,7 @@ const cast = createCast({ get:$, t, ask, storage:local, look, visitor, changed:(
 const welcomes = ['world.welcome', 'world.welcomeTap'], homeText = (key, vars) => t(welcomes.includes(key) && document.documentElement?.dataset?.plain ? 'world.welcomePlain' : key, vars);
 const copyText = text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false);
 // Boards for two. What is new there is told in the world only, never over a book.
-const tables = createTables({ get:$, t, language:() => language.value, visitor, name:readerName, storage:local, ask, atmosphere, copy:text => copyText(text), changed:() => home.changed(),
+const tables = createTables({ get:$, t, language:() => language.value, visitor, name:readerName, storage:local, ask, atmosphere, copy:text => copyText(text), changed:() => home.changed(), across:() => home.across(), laidOut:() => company.sync(),
   notice(text) { if (currentView !== 'world' || globalThis.document?.hidden) return false; announce(text, 6000); return true; } });
 const home = createHome({ get:$, t:homeText, language:() => language.value, atmosphere, company, cast, parlour, acts:{
   petName, choices:purse.choices, trying:() => shopkeeper.look(), shopSpot:() => shopkeeper.spot(),
@@ -191,7 +191,7 @@ const home = createHome({ get:$, t:homeText, language:() => language.value, atmo
   seen:title => atmosphere.meaning(levelOf({ title })), meaning:async text => (await translationService.translate([text], language.value))[0] || '', // Typing in turns is reading too: the time of the game and one's own letters count for today.
   // A page opened again is shown the same finished game, which has been counted already.
   relayed(id, letters, seconds) { try { if (storage?.getItem('lingtype-relay') === id) return; storage?.setItem('lingtype-relay', id); } catch { /* storage is off */ } const before = readCompanion(storage), ms = seconds * 1000; recordActivity(storage, { ms, chars:letters }); rewardTyping(before, letters, ms); reward('relay', id); },
-  copy:text => copyText(text), tables:() => tables.open(), tablesName:() => tables.label(), turns:() => tables.waits,
+  copy:text => copyText(text), tables:() => tables.open(), table:code => tables.open(code), play:game => tables.sit(game), settle:game => tables.settle(game), tablesName:() => tables.label(), turns:() => tables.waits,
   page:name => $(`nav-${name}`)?.click(), book:id => { const story = id.startsWith('story-') ? lessons.findIndex(item => item.id === id.slice(6)) : -1; if (story < 0) openPublicBook(id); else openBook(story); }, read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
   library() { $('nav-public').click(); }, store() { wantShop = true; $('nav-public').click(); },
