@@ -149,18 +149,18 @@ let tidying;
 function tidied() { clearTimeout(tidying); if (parlour.code) tidying = setTimeout(() => { if (parlour.code) parlour.open().catch(() => {}); }, 1500); }
 function redecorated() { atmosphere.keep({ pet:purse.pet, room:purse.room }); tidied(); }
 // The book in the reader's hands and how far into it they are, for those sitting with them.
-let carried = { bookId:null, at:0, of:0 }, chosen = null, recentBook = null;
-// The one chosen on purpose, at a book's own page, is not put down for a look into another.
+let chosen = null, recentBook = null;
+// The one chosen on purpose, at a book's own page, is not put down for a look into another, nor for one that is only offered.
 let packed = null;
 const takenAlong = () => chosen !== null && chosen === packed;
+function offer(id) { if (!takenAlong()) { chosen = id; packed = null; } }
+// The corner, the chair, the tables, the relay and those who sit nearby all go by this one: the book taken along or offered next, or else the one read last.
+const bookInHand = () => [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(Boolean);
 // The bookstore shows what is new on its own shelves; the library shows everything.
 let shop = false, wantShop = false;
 function carrying() {
-  const reading = atmosphere.reading(), place = reading && mode === 'article' ? readerPlaceOf(readerPart()) : null;
-  if (place) carried = { bookId:sharedIdOf(lesson()), at:place.n, of:place.total };
-  // Read at home and then taken outside: the book shown in the corner is the one others see.
-  if (!reading && takenAlong()) carried = { bookId:null, at:0, of:0 };
-  if (!carried.of) { const item = [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(Boolean), first = !item && firstStory(); if (item) carried = carriedFrom(item); else if (first) return { ...carriedFrom(first), typing:false }; }
+  const reading = atmosphere.reading(), place = reading && mode === 'article' ? readerPlaceOf(readerPart()) : null, item = reading && !lesson().notebook ? lesson() : bookInHand() || firstStory();
+  const carried = place ? { bookId:sharedIdOf(item), at:place.n, of:place.total } : item ? carriedFrom(item) : { bookId:null, at:0, of:0 };
   return { ...carried, line:place ? margin.line() : '', typing:Boolean(reading && started !== null && !paused && !finished) };
 }
 // The id by which others can open a book too; none for a book only here, or one that has left the library.
@@ -182,7 +182,7 @@ const cast = createCast({ get:$, t, ask, storage:local, look, visitor, changed:(
 const welcomes = ['world.welcome', 'world.welcomeTap'], homeText = (key, vars) => t(welcomes.includes(key) && document.documentElement?.dataset?.plain ? 'world.welcomePlain' : key, vars);
 // What a table takes from the shelf and leaves there.
 const tableBooks = createTableBooks({ storage, visitor, language:() => language.value, lessons:() => lessons, stories:() => STORIES.map(id => lessons.find(item => item.id === id)).filter(Boolean), shared:sharedIdOf, find:id => lessons.find(item => item.publicId === id),
-  inHand() { const item = [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(one => one && !one.notebook); return item && !(STORIES.includes(item.id) && !nextUnread(item, readReading(storage)[item.id])) ? item : firstStory() || item || lessons.find(one => one.id === STORIES[0]); },
+  inHand:() => bookInHand() || firstStory() || lessons.find(one => one.id === STORIES[0]),
   translate:(list, code) => translationService.translate(list, code), meaning:word => wordMeaning(word), words:{ all:() => notebook, save(next) { notebook = next; storeNotebook(); } }, margins:() => margin,
   // A short book of the library by its name: the one on the shelf, or a copy to look into that is not put there.
   online:() => globalThis.navigator?.onLine !== false, async library(title) {
@@ -192,13 +192,13 @@ const tableBooks = createTableBooks({ storage, visitor, language:() => language.
   // Those who sit there see how far the book has come.
   // A book read to its end there is put down as on the page, and the next one is in hand.
   moved(item, goes, before) {
-    if (goes) turnPageTo(item, before); const inHand = item.id === (chosen || recentBook), ended = !nextUnread(item, readReading(storage)[item.id]); if (ended && chosen === item.id) chosen = null;
-    if (ended && currentView === 'world') renderMyShelf(); if (ended || inHand) carried = { bookId:null, at:0, of:0 };
+    if (goes) turnPageTo(item, before); if (nextUnread(item, readReading(storage)[item.id])) return;
+    if (chosen === item.id) chosen = null; if (currentView === 'world') renderMyShelf();
   },
   rewarded(chars, ms, record) { const before = readCompanion(storage); record(); rewardTyping(before, chars, ms); } });
 async function readOnFrom(passage) {
   if (!tableBooks.place(passage).item && await onShelf(passage.bookId) < 0) return;
-  const { item, section, index } = tableBooks.place(passage); if (!item || !saveProgress()) return; chosen = item.id; if (startReading(lessons.indexOf(item), section, index) !== false) showReader();
+  const { item, section, index } = tableBooks.place(passage); if (!item || !saveProgress()) return; offer(item.id); if (startReading(lessons.indexOf(item), section, index) !== false) showReader();
 }
 const copyText = text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false);
 // Boards for two. What is new there is told in the world only, never over a book.
@@ -210,9 +210,9 @@ const home = createHome({ get:$, t:homeText, language:() => language.value, atmo
   room:() => purse.room, owned:() => WARES.filter(({ id, kind }) => [...ROOM, 'piece'].includes(kind) && purse.owns(id)), arrange(place) { kept(purse.arrange(place)); redecorated(); },
   paint(value, wall) { kept(purse.paint(value, wall)); redecorated(); }, use(id) { kept(purse.use(id)); redecorated(); },
   furniture() { $('nav-shop')?.click(); shopkeeper.open('furniture'); },
-  announce:text => announce(text, 4200), hand:handBook, handCover, story() { const item = [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(Boolean) || firstStory(); return item && STORIES.includes(item.id) ? { id:`story-${item.id}`, spot:'all:0' } : null; }, signed:() => readSigned(local), sign(id) { const first = sign(local, id); if (first) reward('sign', id); else kept(readSigned(local).includes(id)); return first; }, wished() { reward('well', dayKey()); },
+  announce:text => announce(text, 4200), hand:handBook, handCover, story() { const item = bookInHand() || firstStory(); return item && STORIES.includes(item.id) ? { id:`story-${item.id}`, spot:'all:0' } : null; }, signed:() => readSigned(local), sign(id) { const first = sign(local, id); if (first) reward('sign', id); else kept(readSigned(local).includes(id)); return first; }, wished() { reward('well', dayKey()); },
   // Some sentences to take turns at, from the page the reader is at; short stories fill up what is missing.
-  passage(round) { const fit = text => splitSentences(text).map(piece => plainText(piece).replace(/\s+/g, ' ').trim()).filter(piece => piece.length >= 8 && piece.length <= 160 && !/[^ -~‘-‟…–—]/.test(piece)), item = [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(Boolean) || firstStory() || lessons.find(one => one.id === STORIES[0]) || lesson(), own = fit(item.id === lesson().id ? articleText : item.text || '');
+  passage(round) { const fit = text => splitSentences(text).map(piece => plainText(piece).replace(/\s+/g, ' ').trim()).filter(piece => piece.length >= 8 && piece.length <= 160 && !/[^ -~‘-‟…–—]/.test(piece)), item = bookInHand() || firstStory() || lessons.find(one => one.id === STORIES[0]) || lesson(), own = fit(item.id === lesson().id ? articleText : item.text || '');
     // The stories of the house follow one another, so another game goes on where the last one stopped.
     const from = STORIES.indexOf(item.id), tales = STORIES.map((_, i) => lessons.find(one => one.id === STORIES[(Math.max(0, from) + i) % STORIES.length])).filter(Boolean).flatMap(one => fit(one.text || '').map(piece => ({ piece, title:one.title }))), line = from < 0 && own.length >= 6 ? own.map(piece => ({ piece, title:item.title })) : from < 0 ? [...own.map(piece => ({ piece, title:item.title })), ...tales] : tales;
     const at = line.length > 6 ? round * 6 % line.length : 0, part = [...line.slice(at), ...line.slice(0, at)].slice(0, 6); return { title:part[0]?.title || item.title, pieces:part.map(one => one.piece) }; }, firstBook() { const book = firstNight(); return book ? { id:book.id, spot:'all:0' } : null; }, together:readTogether,
@@ -828,7 +828,7 @@ function startTimer() {
   if (started !== null) return;
   started = lastKeyAt;
   // Whoever types in another book has put down the one that was only offered next, so the chair and the corner go on with this one.
-  if (chosen && !takenAlong() && mode === 'article' && !lesson().notebook && chosen !== lesson().id) chosen = null;
+  if (mode === 'article' && !lesson().notebook) { recentBook = lesson().id; if (chosen !== recentBook) offer(null); }
   notePublicStart(); notePresence();
   timer = setInterval(() => { if (performance.now() - lastKeyAt > IDLE_MS) holdClock(lastKeyAt); else { updateMetrics(); notePresence(); } }, 1000);
 }
@@ -1748,7 +1748,7 @@ function nextBook() {
 const nextTale = () => firstStory() || nextBook() || lessons.find(item => item.id === STORIES[0]);
 function nextStory(item) {
   const reading = readReading(storage), id = STORIES.slice(STORIES.indexOf(item.id) + 1).find(id => { const one = lessons.find(one => one.id === id); return one && nextUnread(one, reading[id]); });
-  const next = lessons.find(one => one.id === id); if (next) return { kind:'story', title:next.title, run:() => { chosen = next.id; if (continueReading(lessons.indexOf(next)) !== false) showReader(); } };
+  const next = lessons.find(one => one.id === id); if (next) return { kind:'story', title:next.title, run:() => { offer(next.id); if (continueReading(lessons.indexOf(next)) !== false) showReader(); } };
   const book = nextBook(); return book && { kind:'story', title:book.title, check:true, run:() => readFirst(book.id) };
 }
 // The chair in the house, and any seat taken elsewhere, is where a night of reading starts.
@@ -1778,12 +1778,12 @@ function nextPlace(item) {
   return lastPlace.place;
 }
 function handCover() {
-  const item = [chosen, recentBook].map(id => id && lessons.find(one => one.id === id)).find(Boolean) || nextTale(); if (!item) return null;
+  const item = bookInHand() || nextTale(); if (!item) return null;
   const place = lessons.includes(item) && nextPlace(item);
   return { cover:lessons.includes(item) ? bookCover(item) : coverHtml(item), by:(item.authors || []).filter(Boolean).slice(0, 2).join(', '), at:place?.n || 0, of:place?.total || 0 };
 }
 function handBook() {
-  const item = [chosen, activeSettings?.id, recentBook].map(id => id && lessons.find(one => one.id === id)).find(Boolean); if (!publicIdOf(item)) return null;
+  const item = bookInHand(); if (!publicIdOf(item)) return null;
   const open = activeSettings?.id === item.id && readingTracked && mode === 'article' ? { section:activeSettings.section, index:readerPart() } : nextUnread(item, readReading(storage)[item.id]) || { section:readingSections(item)[0].value, index:0 };
   const whole = open.section === 'all' && item.sections?.length;
   return { id:item.publicId, spot:whole ? '0:0' : `${open.section}:${open.index}` };
@@ -1806,7 +1806,7 @@ function rereadHard(mark) {
 }
 function readAside(index, section, part) {
   if (!saveProgress()) return false;
-  const { id } = lessons[index], own = readReading(storage)[id]; if (!takenAlong()) chosen = id; if (!startReading(index, section, part)) return false;
+  const { id } = lessons[index], own = readReading(storage)[id]; offer(id); if (!startReading(index, section, part)) return false;
   if (own) { guestOf = { ...own, id }; noteCurrentReading(); } return true;
 }
 // The next part of the week's reading, from its first paragraph not read yet.
@@ -1820,7 +1820,7 @@ function paintWeek() { const line = $('week-line'); if (line) { line.innerHTML =
 $('week-line')?.addEventListener('click', event => { if (event.target.closest?.('[data-week]')) readWeek(); });
 function takeAlong(index) {
   const item = lessons[index]; if (!item) return;
-  chosen = packed = item.id; carried = carriedFrom(item);
+  chosen = packed = item.id;
   goWorld(); if (!home.away()) home.out(); else company.sync();
 }
 $('look-name')?.addEventListener('change', event => { try { storage?.setItem('lingtype-reader-name', event.target.value.trim().slice(0, 40)); } catch { notKept(); event.target.value = readerName(); } });
@@ -1840,7 +1840,7 @@ async function deleteBook(item, button) {
   deletingLesson = true;
   if (button) button.disabled = true;
   try {
-    await persistLessonRemoval(storage, lessons, item.id);
+    await persistLessonRemoval(storage, lessons, item.id); if (chosen === item.id) chosen = null;
     const selectedId = lesson()?.id;
     lessons.splice(lessons.indexOf(item), 1);
     updateLessonOptions();
@@ -3021,7 +3021,6 @@ function linkShared(item, id, category = '') {
 function bookGone(id, own = Boolean(readOwnerKeys()[id])) {
   if (wholeBook?.id === id) wholeBook = null;
   shelf.books = shelf.books.filter(book => book.id !== id); shelf.path = shelf.path.filter(book => book.id !== id);
-  if (carried.bookId === id) carried.bookId = null;
   const items = lessons.filter(item => item.custom && item.publicId === id && (own || !item.gone));
   for (const item of items) { delete item.hasCover; delete item.gone; if (own) delete item.publicId; else item.gone = true; }
   if (items.length) { keepShared(); paintCovers(items); }
@@ -3182,7 +3181,7 @@ function openedFrom(item, section, part) { const source = readingSections(item).
 // Read one section of a book from one of its paragraphs to the section's end.
 function startReading(index, section, part, restore = true, passage = null) {
   if (restore && !passage && lessons[index] && saveProgress()) part = openedFrom(lessons[index], section, part);
-  passage ??= part > 0 ? 'from' : 'full'; carried = { bookId:null, at:0, of:0 };
+  passage ??= part > 0 ? 'from' : 'full';
   if (!lessons[index] || !saveProgress()) return false;
   guestOf = null; selectBook(index); mode = 'article';
   const sectionSelect = $('section-mode');
