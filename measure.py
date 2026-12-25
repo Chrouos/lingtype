@@ -21,6 +21,8 @@ LONG, SLICES, SLICE = 60_000, 12, 5_000
 ENDINGS = (('ies', 'y'), ('ied', 'y'), ('ily', 'y'), ('es', ''), ('s', ''), ('ed', 'e'), ('ed', ''), ('ing', 'e'), ('ing', ''), ('ly', ''))
 # Short words that no longer word is made of: shed is not she, mining not mine.
 NO_STEMS = frozenset('she the her his him not but and for was are has had you all any its our who out off why how yet nor mine this that then than what when with some'.split())
+# Everybody knows a cry, and no list of words has one.
+CRIES = frozenset('oh ah ha ho ow eh hm um uh er aha hey wow ok okay'.split())
 
 # Books are measured again when the list or the way of counting has changed.
 VERSION = hashlib.sha256(RANKS.read_bytes() + Path(__file__).read_bytes()).hexdigest()[:8]
@@ -48,7 +50,7 @@ def ranks():
 def rank(word, table=None):
     """The place of a word's family, or 0 when it is not among the commonest."""
     places, forms = table or ranks()
-    if len(word) == 1 or word.endswith("n't"): return 1
+    if len(word) == 1 or word in CRIES or word.endswith("n't"): return 1
     word = word.split("'")[0]
     for form in (word, forms.get(word), *bases(word)):
         if form in places: return places[form]
@@ -67,7 +69,7 @@ def sample(text):
 
 def words_of(text):
     """(its words in order, the names among them, how many sentences)"""
-    text = plain(sample(text))
+    text = plain(text)
     words, small, inside = [], set(), set()
     for match in WORD.finditer(text):
         word, lower = match[0], match[0].lower()
@@ -81,7 +83,7 @@ def words_of(text):
 def measure(text):
     """{words, sentence, new}: how many words, how long a sentence, and how many different words in
     every hundred are new to a reader who knows as many families as each of STEPS says."""
-    words, names, sentences = words_of(text)
+    words, names, sentences = words_of(sample(text))
     if not words: return {'words':0, 'sentence':0, 'new':[0] * len(STEPS)}
     counts, place_of, met = {}, {}, set()
     for index, word in enumerate(words):

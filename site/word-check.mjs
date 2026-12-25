@@ -5,14 +5,14 @@ import { escapeHtml } from './data.mjs';
 const KEY = 'lingtype-vocabulary';
 // From each stretch of the commonest families, words that a reader of English meets as such: no names, nothing that looks like an ending.
 export const BANDS = [
-  [300, 600, 'belong blow careful during general listen manner pleasant reason straight weather'],
-  [600, 1000, 'bend complete curious effort faint path pause slight travel shadow'],
-  [1000, 1500, 'bless chin contain cost examine heel narrow prevent seek stern suspect vain'],
-  [1500, 2000, 'claim conceal definite frown gloomy lend mercy perch shriek stoop trap'],
-  [2000, 3000, 'ambition bustle conscious critical dismal falter impress mist resolve savage stagger summon'],
-  [3000, 4500, 'blunder condemn dazzle grudge haughty impose meek quest resist snarl tickle vital'],
+  [300, 600, 'blow careful doubt during general listen manner pleasant reason straight weather'],
+  [600, 1000, 'belong bend complete curious effort faint path pause slight travel shadow'],
+  [1000, 1500, 'bless chin examine forehead heel hollow narrow prevent seek stern swallow weary'],
+  [1500, 2000, 'claim conceal cost frown gloomy lend scatter shriek stoop suspect trap vain'],
+  [2000, 3000, 'ambition conscious critical dazzle falter impress mercy mist resist resolve stagger summon'],
+  [3000, 4500, 'blunder bustle condemn grudge haughty impose meek quest snarl tickle vital'],
 ].map(([from, to, words]) => ({ from, to, words:words.split(' ') }));
-export const MADE_UP = 'plandle morvish blenter sarple glimber fronish pellish drimble cromple brasker sordle quenter'.split(' ');
+export const MADE_UP = 'plandle morvish blenter sarple norple fronish pellish drimble hoskle brasker sordle quenter'.split(' ');
 const PICKED = [2, 3, 3, 3, 3, 2], FAKES = 4;
 
 export const validVocabulary = value => Boolean(value) && typeof value === 'object' && Number.isInteger(value.size) && value.size >= 300 && value.size <= 4500 && typeof value.at === 'string' && value.at.length <= 40;

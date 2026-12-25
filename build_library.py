@@ -230,14 +230,18 @@ TAKEN_FROM = {'first-tales':'A Primary Reader (1896)', 'tales-from-many-lands':'
 # What the scans and the typing of a hundred years ago left behind, and a few words nobody writes any more.
 MENDED = {
     'first-tales': [('deep in the ground.\n\n"But there', 'deep in the ground. But there'), ("'No other tree", 'No other tree'), ('?--We will see', '? We will see'), ('Good morning, Idun Those', 'Good morning, Idun. Those'), ('Any thing to get', 'Anything to get'), ('every thing I wanted', 'everything I wanted'), ('vail', 'veil'),
-                    ('He did not tell a story that time.', 'He did not tell a lie that time.'),
+                    ('He did not tell a story that time.', 'He did not tell a lie that time.'), ('duck they met, said,', 'duck they met said,'),
                     ('\n\nThe following stories by Miss Smythe were originally published under the title of "The Golden Fleece." They have been carefully revised and illustrated for this book.', '')],
     'tales-from-many-lands': [('had begun freeze', 'had begun to freeze'), ('But warn you', 'But I warn you'), ('in army was', 'an army was'), ('by the! noise', 'by the noise'), ('a great black giant', 'a great giant'), ('and so they be walked on', 'and so they walked on'),
-                              ("on the donkey's back\n", "on the donkey's back.\n"), ('said the fairy "At sunrise', 'said the fairy. "At sunrise')],
+                              ("on the donkey's back\n", "on the donkey's back.\n"), ('said the fairy "At sunrise', 'said the fairy. "At sunrise'), ('was waked by', 'was woken by'),
+                              # One who goes on speaking keeps to one paragraph, or it seems to be the other one.
+                              ('said Mr. Fox.\n\n"If you', 'said Mr. Fox. "If you'), ('said the fox.\n\n"I always', 'said the fox. "I always'), ('cried the fox.\n\n"Wait', 'cried the fox. "Wait')],
     'people-worth-knowing': [('learn to do that--oh, ever', 'learn to do that, oh, ever'), ('in my hat, said Otanes', 'in my hat," said Otanes'), ('tell lies"', 'tell lies."'), ('pieces of gold" answered', 'pieces of gold," answered'), ('good story" he', 'good story," he'), ('with robbers" said', 'with robbers," said'),
-                             ('wreaths." said', 'wreaths," said'), ('said,--"Here', 'said, "Here'), ("the page's mother:--", "the page's mother:"), ('Dearest Carl; You', 'Dearest Carl, you'),
-                             ('if I can." The next day', 'if I can."\n\nThe next day'), ('hammer and saw. "What', 'hammer and saw.\n\n"What'), ('small company of merchants who were going to the same place. "Good', 'small company of merchants who were going to the same place.\n\n"Good'), ('said his father. "Farewell', 'said his father.\n\n"Farewell')],
-    'short-fables': [('as this. But at this moment', 'as this.” But at this moment'), ('toss my head like this. As she', 'toss my head like this.” As she'), ('waggon', 'wagon'), ('come you with me', 'come with me'), ('have nought to do', 'have nothing to do'), ('said the mother,\n\n', 'said the mother, ')],
+                             ('wreaths." said', 'wreaths," said'), ('said,--"Here', 'said, "Here'), ("the page's mother:--", "the page's mother:"), ('Dearest Carl; You', 'Dearest Carl, you'), ('sick to- day', 'sick today'), ('accept of this', 'accept this'),
+                             ('if I can." The next day', 'if I can."\n\nThe next day'), ('hammer and saw. "What', 'hammer and saw.\n\n"What'), ('small company of merchants who were going to the same place. "Good', 'small company of merchants who were going to the same place.\n\n"Good'), ('said his father. "Farewell', 'said his father.\n\n"Farewell'),
+                             ("said the stranger. The boy's face", "said the stranger.\n\nThe boy's face"), ('grow very angry. The old man', 'grow very angry.\n\nThe old man'), ('for a whistle." Benjamin', 'for a whistle."\n\nBenjamin'), ('for his trouble. Jonathan', 'for his trouble.\n\nJonathan')],
+    'short-fables': [('as this. But at this moment', 'as this.” But at this moment'), ('toss my head like this. As she', 'toss my head like this.” As she'), ('waggon', 'wagon'), ('come you with me', 'come with me'), ('have nought to do', 'have nothing to do'), ('said the mother,\n\n“Do not', 'said the mother, “do not'), ('laughing, said “What', 'laughing, said, “What'),
+                     ('said the other,\n\n', 'said the other, '), ('he replied;\n\n', 'he replied; ')],
 }
 
 
@@ -280,6 +284,7 @@ def build_collection(slug, number, title, authors, chapters):
                 if wrong in text: wrong_ones.discard(wrong)
                 text = text.replace(wrong, right)
             text = re.sub(r'\b([Tt]o)-(day|night|morrow)\b', r'\1\2', re.sub(r'\b([Gg]ood)-by\b', r'\1-bye', text)).replace('can not', 'cannot')
+            text = re.sub(r'\b([Ss]ome|[Aa]ny|[Ee]very) one\b(?! of)', r'\1one', text)
             sections.append({'title': f'{name} ({index})' if len(parts) > 1 else name, 'text': text})
     if wrong_ones: raise ValueError(f'{title}: no longer in the source: {wrong_ones}')
     return workbook({'title': title, 'category': 'tales', 'authors': authors, 'sections': sections,
@@ -421,6 +426,25 @@ SCHOOL = ('coffee tea milk juice water bread rice noodle egg fish meat chicken b
           'pants jeans shoe sock hat cap glove umbrella glasses watch gift party birthday holiday vacation picnic weekend hobby game toy ball kite head hair face eye ear nose mouth tooth neck shoulder arm hand finger leg foot knee '
           'happy sad angry tired hungry thirsty sick healthy busy free easy difficult important interesting boring beautiful cute popular expensive cheap clean dirty meeting plan news newspaper magazine letter stamp box key').split()
 
+# What is written and said every day now, and seldom or never was in those books, the commonest first.
+# Without them a page of news would look harder than a novel of 1890.
+TODAY = ('job problem program project research area data available system community process support technology online site level team media user social public local government policy issue customer business company service provide '
+         'include create design product manager economy economic industry market focus skill review result percent app message digital download file screen button search web network code click connect password software device laptop account '
+         'major similar current recent recently actually definitely basically specific particular significant significantly potential positive negative effective efficient successful creative individual personal professional national international global '
+         'environment environmental energy resource climate pollution traffic transport construction mayor president minister election vote law crime victim evidence expert official scientist researcher professor university college degree education training method '
+         'theory analysis model factor function structure section role goal task challenge opportunity solution strategy plan option access impact benefit effect cause risk trend range rate amount total average single multiple various additional '
+         'develop reduce increase improve involve require achieve produce protect prevent affect allow avoid compare contain control deliver demand depend describe encourage ensure estimate evaluate generate identify indicate introduce invest maintain '
+         'measure monitor occur organize participate perform predict prepare promote publish recommend recover recycle replace represent reveal select solve target transfer update upload share post comment contact respond response react '
+         'physical mental medical health stress exercise diet emotion emotional relationship personality opinion attitude behavior pressure anxiety disease virus patient treatment medicine drug cancer surgery therapy vitamin protein calorie fitness '
+         'region culture cultural tradition traditional religion generation population citizen immigrant minority gender female male adult teenager childhood parent marriage divorce career salary budget income tax loan credit debt bank insurance fund '
+         'employee employer interview resume colleague client meeting schedule deadline document report presentation conference contract brand advertisement campaign consumer purchase discount delivery package factory equipment machine engine battery '
+         'electric electronic electricity fuel nuclear solar robot artificial intelligence satellite planet species habitat ocean desert forest earthquake temperature carbon plastic waste chemical material metal quality quantity standard version feature '
+         'image text context content source reference article journal author blog channel video audio podcast stream subscribe host guest audience series episode character scene camera studio director actor actress performance concert band album celebrity '
+         'fashion style trendy casual comfortable convenient tourist tourism destination flight passenger luggage visa reservation apartment furniture elevator downtown suburb highway truck subway vehicle license accident emergency ambulance rescue safety security '
+         'military army weapon peace conflict victory leader leadership freedom justice equality rights politics political politician party debate democracy republic protest reform crisis disaster refugee recession growth billion statistic '
+         'athlete coach championship tournament league stadium score competitor competition competitive olympic medal fan gym yoga marathon volunteer charity donate neighborhood grocery snack dessert recipe ingredient vegetable organic frozen microwave refrigerator '
+         'approach aspect complex concept define definition element establish exist experience experiment feedback final flexible previous primary prior process relevant respect reward role secondary sector sequence strength survey symbol technique technical theme tool tradition typical unique visual volume').split()
+
 
 def ranks_file(texts):
     """The families of words from the commonest on. Each book has the same say, and a word that only one of them likes comes late."""
@@ -433,7 +457,7 @@ def ranks_file(texts):
         named.update({name:found[name] for name in names})
     # Said with a capital wherever it stands in most of its places: a name.
     words = [word for word in counts if "'" not in word and len(word) > 1 and named[word] * 2 < counts[word]] + ['i', 'a']
-    school, family = set(SCHOOL), {}
+    school, family = {*SCHOOL, *TODAY}, {}
     for word in sorted(set(words) | school | set(forms.values()), key=lambda word: (word in forms, len(word), word)):
         parent = next((form for form in [forms.get(word), *measure.bases(word)] if form in family and form != word), None) if word not in school else None
         # A form is seldom far commoner than its word; where it is, it has a life of its own.
@@ -450,6 +474,10 @@ def ranks_file(texts):
     late = [word for word in dict.fromkeys(SCHOOL) if family[word] == word and word not in set(order[:700])]
     order = [word for word in order if word not in set(late)]
     for index, word in enumerate(sorted(late, key=lambda word: (-score[word], word))): order.insert(min(len(order), 500 + index * 3), word)
+    # Those of today are spread from the first thousand to the third.
+    late = [word for word in dict.fromkeys(TODAY) if family.get(word, word) == word and word not in set(order[:1000 + 2000 * TODAY.index(word) // len(TODAY)])]
+    order = [word for word in order if word not in set(late)]
+    for word in late: order.insert(1000 + 2000 * TODAY.index(word) // len(TODAY), word)
     order = order[:RANKED]
     kept = {form:word for form, word in forms.items() if form != word and word in order and form not in order}
     return ('// Written by `python3 build_library.py --ranks`: families of words from the commonest on, counted in public-domain books; not edited by hand.\n'

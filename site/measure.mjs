@@ -9,6 +9,8 @@ export const START = 1000;
 const LONG = 60_000, SLICES = 12, SLICE = 5_000, OFTEN = 3;
 const ENDINGS = [['ies', 'y'], ['ied', 'y'], ['ily', 'y'], ['es', ''], ['s', ''], ['ed', 'e'], ['ed', ''], ['ing', 'e'], ['ing', ''], ['ly', '']];
 const NO_STEMS = new Set('she the her his him not but and for was are has had you all any its our who out off why how yet nor mine this that then than what when with some'.split(' '));
+// Everybody knows a cry, and no list of words has one.
+const CRIES = new Set('oh ah ha ho ow eh hm um uh er aha hey wow ok okay'.split(' '));
 const places = new Map(ranked.split(' ').map((word, i) => [word, i + 1])), irregular = new Map(forms.split(' ').map(pair => pair.split(':')));
 
 function bases(word) {
@@ -24,7 +26,7 @@ function bases(word) {
 const ranks = new Map();
 // The place of a word's family from 1, or 0 when it is not among the commonest.
 export function rank(word) {
-  if (word.length === 1 || word.endsWith("n't")) return 1;
+  if (word.length === 1 || CRIES.has(word) || word.endsWith("n't")) return 1;
   word = word.split("'")[0];
   if (!ranks.has(word)) { const form = [word, irregular.get(word), ...bases(word)].find(form => places.has(form)); if (ranks.size > 50_000) ranks.clear(); ranks.set(word, form ? places.get(form) : 0); }
   return ranks.get(word);

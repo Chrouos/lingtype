@@ -43,7 +43,7 @@ class TalesTest(unittest.TestCase):
                 text = section['text']
                 with self.subTest(book=name, part=section['title']):
                     self.assertEqual(re.findall(r'[^\x20-\x7e\n“”‘’—]', text), [])
-                    self.assertEqual(re.findall(r'  |--|[\[\]*_{}|]|[a-z][.!?][A-Z]| [,.;!?]|\n{3}|\bto-day\b|\bGutenberg\b', text), [])
+                    self.assertEqual(re.findall(r'  |--|[\[\]*_{}|]|[a-z][.!?][A-Z]| [,.;!?]|\n{3}|\bto-day\b|\bGutenberg\b|\w- |\b(?:some|any|every) one (?!of)', text), [])
                     self.assertRegex(text.strip()[-2:], r'[.!?]["”]?$')
                     for part in text.split('\n\n'): self.assertEqual((part.count('"') % 2, part.count('“') - part.count('”')), (0, 0), part[:80])
 
@@ -65,6 +65,13 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual((rank('zzyzx'), rank("don't")), (0, 1))
         self.assertEqual(measure('He saw Zzyzx. Then Zzyzx went to the house with Zzyzx.')['new'][0], 0, 'a name is no new word')
         self.assertEqual(measure('')['words'], 0)
+
+    def test_a_cry_is_no_new_word_and_the_words_of_today_have_their_place(self):
+        for cry in ('oh', 'ah', 'okay'): self.assertEqual(rank(cry), 1, cry)
+        # None of these stood, or hardly any, in the old novels the words were counted in.
+        news = ('The city government announced on Tuesday that the project will create thousands of jobs in the area. Some local customers worry about traffic and construction, but experts say that better '
+                'public transport has reduced pollution in other countries. More information is available online. You can download the app, or send a message to the manager of the program.')
+        self.assertLess(measure(news)['new'][STEPS.index(3000)], 1.5); self.assertGreater(measure(news)['new'][STEPS.index(1000)], 15)
 
     def test_a_word_is_new_once_in_a_hundred(self):
         self.assertEqual(measure('the quokka ' * 50)['new'], [1.0] * len(STEPS))
