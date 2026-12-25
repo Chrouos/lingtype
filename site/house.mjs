@@ -141,7 +141,7 @@ const SIGHTS = { cafe:[-50, 26, 20], classroom:[0, -36, 30], aquarium:[0, 24, 28
 // What can be gone up to, as boxes from corner to corner.
 const WAYS = {
   room:[[88, 0, 52], [96, 10, 60]], shelf:[[0, 0, 3], [7, 43, 34]], slate:[[0, 13, 40], [3, 34, 57]], chair:[[39, 0, 45], [53, 20, 58]], fire:[[31, 0, 0], [57, 31, 9]], board:[[115, -4, 76], [137, 17, 81]],
-  me:[[25, -4, 84], [37, 19, 99]], library:[[-141, -4, -46], [-87, 38, -5]], door:[[-141, -4, -46], [-87, 38, -5]], road:[[70, -4, 88], [88, 22, 94]], stall:[[96, -4, 92], [114, 20, 107]], 'ground:home':[[-20, -8, -14], [120, 44, 90]],
+  me:[[25, -4, 84], [37, 19, 99]], library:[[-141, -4, -46], [-87, 38, -5]], door:[[-141, -4, -46], [-87, 38, -5]], road:[[70, -4, 88], [88, 22, 94]], stall:[[96, -4, 92], [114, 20, 107]], games:[[39, -4, 88], [59, 6, 97]], 'ground:home':[[-20, -8, -14], [120, 44, 90]],
   case:[[GROUNDS.parlour.at[0] - 58, 0, GROUNDS.parlour.at[1] - 40], [GROUNDS.parlour.at[0] - 9, 41, GROUNDS.parlour.at[1] - 35]], door2:[[GROUNDS.parlour.at[0] - 61, 0, GROUNDS.parlour.at[1] + 3], [GROUNDS.parlour.at[0] - 50, 33, GROUNDS.parlour.at[1] + 25]],
   shelves:[[GROUNDS.bookstore.at[0] - 58, 0, GROUNDS.bookstore.at[1] - 40], [GROUNDS.bookstore.at[0] + 58, 43, GROUNDS.bookstore.at[1] - 34]],
 };
@@ -195,6 +195,9 @@ function hill() {
   s.fill(98, 112, -4, 3, 97, 101, (x, y) => y === 3 ? '#dba768' : x % 5 === 0 ? WOOD : OAK); for (const x of [98, 112]) for (const z of [94, 102]) s.fill(x, x, -4, 15, z, z, WOOD);
   for (let i = 0; i < 5; i++) s.fill(96, 114, 19 - i, 19 - i, 92 + i * 3, 94 + i * 3, x => Math.floor(x / 3) % 2 ? '#d9604f' : '#fff1dc');
   s.fill(100, 102, 4, 6, 98, 100, '#e9b44f').set(101, 7, 99, '#d9604f').fill(105, 106, 4, 7, 99, 100, '#5b86c4').fill(109, 111, 4, 5, 98, 100, '#7fae6a').fill(108, 108, 9, 11, 103, 103, '#ffd98a', true);
+  // A table with a game on it, and a stool on either side.
+  s.fill(48, 50, -4, 0, 91, 93, OAK).fill(44, 54, 1, 1, 87, 97, (x, y, z) => x === 44 || x === 54 || z === 87 || z === 97 ? WOOD : (x + z) % 2 ? '#f1e8d8' : '#8a5230'); for (const x of [39, 57]) s.fill(x, x + 2, -4, -1, 91, 93, '#dba768');
+  for (const [x, z, color] of [[46, 90, '#fff6e0'], [47, 93, '#fff6e0'], [51, 91, '#2f2540'], [50, 94, '#2f2540'], [52, 95, '#2f2540']]) s.fill(x, x, 2, 3, z, z, color);
   library(far); group.add(s.build(true, AWAY, true)); away.add(far.build(true, AWAY, true)); group.userData.solid = [...s.solid(0, 3), ...far.solid(0, 3)]; group.userData.away = away; return group;
 }
 export const solidHill = () => hill().userData.solid, solidRoom = () => room(roomOf(null)).userData.solid;

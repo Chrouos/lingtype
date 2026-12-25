@@ -44,6 +44,17 @@ test('the chair goes on to the first story not read, and then to a whole book', 
   elements.get('nav-public').click(); await tick(); await home(); assert.equal(chair(), '繼續讀 The Wonderful Wizard of Oz'); assert.match(hand(), /Wizard/);
   // A search in the library does not take it away.
   books.length = 0; elements.get('nav-public').click(); await tick(); await home(); assert.equal(chair(), '繼續讀 The Wonderful Wizard of Oz');
+
+  // Where the library has short books that lead on to it, the easiest comes first, and the shelf offers it.
+  const measure = { sentence:9, new:[12, 8, 5, 4, 3, 2, 1] }, first = 'd'.repeat(32), answer = globalThis.fetch;
+  globalThis.fetch = async url => { const response = await answer(url); return String(url).startsWith('/api/workbooks?') ? { ...response, json:async () => ({ total:0, books:[], path:[{ id:first, title:'First Tales', measure }, { id:oz, title:'The Wonderful Wizard of Oz', measure }] }) } : response; };
+  elements.get('nav-public').click(); await tick(); assert.match(elements.get('public-way').innerHTML, /First Tales[^]*每 100 字約 5 個生字[^]*接著讀這本/); assert.equal(elements.get('public-way').hidden, false);
+  await home(); assert.equal(chair(), '繼續讀 First Tales'); assert.match(elements.get('shelf-continue').innerHTML, /下一本[^]*First Tales[^]*每 100 字約 5 個生字[^]*data-way/);
+  // Whoever is reading the last of them is not sent back to the first.
+  const novel = { id:'custom-oz', custom:true, publicId:oz, title:'The Wonderful Wizard of Oz', category:'novel', text:'One is here.\n\nTwo is here.', words:[], translations:{} };
+  lessons.push(novel); noteReading(localStorage, novel.id, { section:'all', at:1, read:[0] }); await home(); assert.equal(chair(), '繼續讀 The Wonderful Wizard of Oz');
+  lessons.pop(); noteReading(localStorage, novel.id, { section:'all', at:0, read:[] });
+  globalThis.fetch = async () => ({ ok:true, status:200, json:async () => ({ total:0, books:[], path:[] }) }); elements.get('nav-public').click(); await tick();
 });
 
 test('a book from the library shows its own cover in the hand, and gives way when it is taken down', async () => {

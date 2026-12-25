@@ -1,3 +1,4 @@
+import { firstTales, manyLands } from './glossary-tales.mjs';
 // What the words of a chapter mean where they stand. A dictionary gives "radiation" for the soft
 // radiance of a lamp, so the words a night asks for in this chapter are explained by hand: zh, ja, ko.
 const timeMachine = `
@@ -137,7 +138,7 @@ conjuror|魔術師|手品師|마술사
 collapsed|中斷、垮掉|途中で崩れた|무너졌다
 anecdote|軼事|逸話|일화`;
 
-const books = { 'The Time Machine':timeMachine }, read = new Map();
+const books = { 'The Time Machine':timeMachine, 'First Tales':firstTales, 'Tales from Many Lands':manyLands }, read = new Map();
 export function glossed(title, word, language) {
   if (!Object.hasOwn(books, title)) return '';
   if (!read.has(title)) read.set(title, new Map(books[title].trim().split('\n').map(line => { const [name, zh, ja, ko] = line.split('|'); return [name, { zh, ja, ko }]; })));

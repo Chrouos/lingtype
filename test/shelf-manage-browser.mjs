@@ -54,7 +54,7 @@ try {
   const after = Object.values(await page.eval(() => JSON.parse(localStorage.getItem('lingtype-activity'))))[0];
   assert.equal(after.chars, 'Could I have a cup of coffee, please? I would like it with milk. Thank you for your help.'.length);
   assert.equal(after.runs, 1);
-  // The chair of the house goes on to the next story, also on another visit, and after all of them to a whole book.
+  // The chair of the house goes on to the next story, also on another visit, and after all of them to the first short book of the library.
   const chair = () => page.eval(() => document.querySelector('[data-thing="chair"]')?.textContent || '');
   const sits = async (title, label) => { for (let i = 0; i < 150; i++) { if ((await chair()).includes(title)) return; await sleep(100); } throw new Error(`${label}: ${await chair()}`); };
   await page.eval(() => { document.getElementById('nav-shelf').click(); document.getElementById('nav-world').click(); }); await sits('A better meeting', 'the next story');
@@ -63,8 +63,8 @@ try {
   await page.eval(() => document.querySelector('[data-thing="chair"]').click()); await wait(() => document.getElementById('view-practice')?.hidden === false && /^Before the meeting/.test(document.getElementById('article-text')?.textContent || ''), 'the next story is open');
   const kept = await page.eval(async () => { const { lessons } = await import('./data.mjs'), { noteReading, readingSections } = await import('./reading.mjs'), { passageParts } = await import('./data.mjs'), kept = localStorage.getItem('lingtype-reading');
     for (const story of lessons) { const [section] = readingSections(story), read = passageParts(section.source).map((_, i) => i); noteReading(localStorage, story.id, { section:section.value, at:read.length, read }); } return kept; });
-  await page.goto(`${base}?manage=${Date.now()}`, { settleMs:500 }); await sits('The Wonderful Wizard of Oz', 'a whole book');
-  await page.eval(() => document.querySelector('[data-thing="chair"]').click()); await wait(() => document.getElementById('view-practice')?.hidden === false && document.getElementById('lesson-chooser').hidden && document.getElementById('reader-title').textContent.includes('Oz'), 'the whole book is open');
+  await page.goto(`${base}?manage=${Date.now()}`, { settleMs:500 }); await sits('First Tales', 'the first book of the library');
+  await page.eval(() => document.querySelector('[data-thing="chair"]').click()); await wait(() => document.getElementById('view-practice')?.hidden === false && document.getElementById('lesson-chooser').hidden && document.getElementById('reader-title').textContent.includes('First Tales'), 'the book is open');
   await page.eval(kept => localStorage.setItem('lingtype-reading', kept), kept);
 
   // A book of one's own: rename it, then remove it.

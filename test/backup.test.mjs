@@ -28,6 +28,12 @@ test('what the site itself keeps, signatures among it, can be exported and resto
   for (const wrong of ['{}', '["nobody"]', '["alice","alice"]']) assert.throws(() => readBackup(JSON.stringify({ format:'lingtype-backup', version:1, data:{ 'lingtype-signed':wrong } })));
 });
 
+test('a game against the town is kept only if it can be gone on with', async () => {
+  const source = memory(), destination = memory(), game = { kind:'gomoku', level:'easy', side:0, moves:['h8', 'h9'] }; source.setItem('lingtype-solo', JSON.stringify(game));
+  await restoreBackup(destination, readBackup(JSON.stringify(createBackup(source)))); assert.deepEqual(JSON.parse(destination.getItem('lingtype-solo')), game);
+  for (const wrong of [{ kind:'go' }, { level:'hard' }, { level:'toString' }, { side:2 }, { moves:['h8', 'h8'] }, { moves:'h8' }, { moves:[8] }]) assert.throws(() => readBackup(JSON.stringify({ format:'lingtype-backup', version:1, data:{ 'lingtype-solo':JSON.stringify({ ...game, ...wrong }) } })), JSON.stringify(wrong));
+});
+
 test('reading positions are backed up and malformed ones are rejected', async () => {
   const reading = JSON.stringify({ a:{ section:'all', at:2, time:'2026-11-11T00:00:00.000Z', read:{ all:[0, 1] } } });
   const source = memory({'lingtype-reading':reading});

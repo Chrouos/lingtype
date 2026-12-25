@@ -285,6 +285,10 @@ class Places:
                 if action == 'quit': here.game.quit(visitor, now)
             return {'relay':self._game(here, visitor, now)}
 
+    def hides(self, visitor):
+        """Whether what this reader calls themselves is put away for now; asked by the game tables too."""
+        with self.lock: return self.muted.get(visitor, 0) > self.clock()
+
     def leave(self, place, visitor):
         _check_visitor(visitor)
         with self.lock:
