@@ -8,10 +8,16 @@ them again and rewrite the workbooks in `library/`:
 
 The server publishes every workbook in `library/` to its public shelf
 when it starts (see `PublicLibrary.seed`).
+
+The useful words suggested while reading are counted in the novels that are
+already in `library/`, without downloading anything:
+
+    python3 build_library.py --words
 """
 import json
 import re
 import sys
+from collections import Counter, defaultdict
 from html import unescape
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -177,7 +183,91 @@ def build_paper(number):
                      **({'figures': article['figures']} if article.get('figures') else {})})
 
 
+# ---- useful words: met often enough in the novels to be met again, and not so often that everyone knows them
+WORDS = LIBRARY.parent / 'site' / 'frequency.mjs'
+EVERYDAY, PLAIN, SELDOM = 45, 25, 5
+# Old forms and sounds that a reader of today has no use for.
+OLD = set('thou thee thy thine hath doth shalt wilt hast art unto oh ah hullo hallo alas nay yea aye ha ho hush pooh fie etc'.split())
+
+# Forms no ending tells, each with its word. They count for it, and stand where it stands.
+IRREGULAR = dict(pair.split(':') for pair in (
+    'ate:eat bade:bid beaten:beat became:become began:begin begun:begin bent:bend bitten:bite blew:blow blown:blow bore:bear borne:bear bought:buy bound:bind broke:break '
+    'broken:break brought:bring built:build burnt:burn caught:catch chosen:choose chose:choose crept:creep drawn:draw drew:draw driven:drive drove:drive drank:drink drunk:drink dug:dig '
+    'eaten:eat fallen:fall fed:feed feet:foot fell:fall felt:feel fled:flee flew:fly flown:fly flung:fling forgot:forget forgotten:forget forgave:forgive forgiven:forgive fought:fight '
+    'found:find froze:freeze frozen:freeze gave:give geese:goose given:give gone:go grew:grow grown:grow heard:hear held:hold hid:hide hidden:hide hung:hang kept:keep knelt:kneel knew:know known:know '
+    'laid:lay lain:lie leant:lean leapt:leap learnt:learn led:lead left:leave lent:lend lit:light lost:lose made:make meant:mean met:meet mice:mouse paid:pay ran:run rang:ring rung:ring '
+    'risen:rise rose:rise rode:ride ridden:ride said:say sang:sing sung:sing sank:sink sunk:sink sat:sit saw:see seen:see sent:send shaken:shake shook:shake shone:shine shot:shoot shown:show '
+    'slept:sleep slid:slide sold:sell sought:seek spent:spend spoke:speak spoken:speak sprang:spring sprung:spring spun:spin stole:steal stolen:steal stood:stand struck:strike stuck:stick '
+    'swam:swim swept:sweep swore:swear sworn:swear swung:swing taken:take taught:teach teeth:tooth thought:think threw:throw thrown:throw told:tell took:take tore:tear torn:tear understood:understand '
+    'went:go wept:weep woke:wake woken:wake won:win wore:wear worn:wear wound:wind woven:weave wove:weave written:write wrote:write older:old').split())
+
+
+def bases(word):
+    """What a word may be a form of, likeliest first. site/useful.mjs undoes the same endings."""
+    found = []
+    for ending, instead in (('ies', 'y'), ('ied', 'y'), ('ily', 'y'), ('es', ''), ('s', ''), ('ed', 'e'), ('ed', ''), ('ing', 'e'), ('ing', ''), ('ly', '')):
+        if word.endswith(ending) and len(word) - len(ending) + len(instead) > 1 and not word.endswith('ss'):
+            stem = word[:-len(ending)]
+            if instead == '' and len(stem) > 3 and stem[-1] == stem[-2] and stem[-1] not in 'aeiouls':
+                found.append(stem[:-1])
+            found.append(stem + instead)
+    return found
+
+
+def useful_words(novels):
+    """Families of words from the texts of the novels: (useful, plainer, met everywhere). Names are left out."""
+    counts, small, inside, books = Counter(), Counter(), Counter(), defaultdict(set)
+    for index, text in enumerate(novels):
+        text = text.replace('’', "'")
+        for match in re.finditer(r"[A-Za-z]+(?:'[a-z]+)?", text):
+            word, lower = match[0], match[0].lower()
+            if "'" in word:
+                continue
+            counts[lower] += 1
+            books[lower].add(index)
+            # At the start of a sentence every word has a capital, so those say nothing about names.
+            if re.search(r'[a-z,;] $', text[max(0, match.start() - 2):match.start()]):
+                inside[lower] += 1
+                small[lower] += word[0].islower()
+    named = {word for word in counts if small[word] < inside[word] * .6 or not inside[word] and small[word] == 0 and counts[word] < 3}
+    family = {}
+    for word in sorted(counts, key=lambda word: (word in IRREGULAR, len(word), word)):
+        parent = IRREGULAR[word] if IRREGULAR.get(word) in family else next((base for base in bases(word) if base in family and counts[base] * 40 > counts[word]), word)
+        family[word] = family[parent] if parent != word else word
+    totals, spread = Counter(), defaultdict(set)
+    for word, base in family.items():
+        if word not in named:
+            totals[base] += counts[word]
+            spread[base] |= books[word]
+    useful, plainer, everywhere = [], [], []
+    for form in IRREGULAR:
+        if form in counts and family[form] != form:
+            totals[form], spread[form] = totals[family[form]], spread[family[form]]
+    for word in sorted(totals):
+        if word in OLD or word in named:
+            continue
+        if totals[word] >= EVERYDAY and len(spread[word]) > 3:
+            everywhere.append(word)
+        elif len(word) > 3 and totals[word] >= SELDOM and (len(spread[word]) > 1 or totals[word] >= SELDOM + 2):
+            (plainer if totals[word] >= PLAIN else useful).append(word)
+    return useful, plainer, everywhere
+
+
+def words_file(folder=LIBRARY):
+    lessons = [json.loads((folder / f'{novel[0]}.json').read_text(encoding='utf-8'))['lesson'] for novel in NOVELS]
+    useful, plainer, everywhere = useful_words(['\n\n'.join(part['text'] for part in lesson['sections']) for lesson in lessons])
+    titles = json.dumps([lesson['title'] for lesson in lessons], ensure_ascii=False)
+    return ('// Written by `python3 build_library.py --words` from the public-domain novels in library/; not edited by hand.\n'
+            f'export const counted = {titles};\n'
+            f"export const useful = '{' '.join(useful)}';\n"
+            f"export const plainer = '{' '.join(plainer)}';\n"
+            f"export const everywhere = '{' '.join(everywhere)}';\n")
+
+
 def main(only=()):
+    if '--words' in only:
+        WORDS.write_text(words_file(), encoding='utf-8')
+        return
     LIBRARY.mkdir(exist_ok=True)
     jobs = [(slug, lambda args=args: build_novel(*args)) for args in NOVELS for slug in [args[0]]]
     jobs += [(slug, lambda number=number: build_paper(number)) for slug, number in PAPERS]
