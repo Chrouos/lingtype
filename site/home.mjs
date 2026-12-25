@@ -38,7 +38,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     sound:name => { if (name === 'done') atmosphere.chime('present'); else if (name) atmosphere.chime(name); } });
   // One way in to everything that is played or read together; what is open here already comes first.
   const tablesHere = () => together.here().map(one => [one.id, one.count, one.full, company.hushed(one.by.id)]).join();
-  function gathering() { ring({ thing:'rounds', html:together.menu(online(), online()), tables:tablesHere() }); panel.querySelector('button:not(:disabled)')?.focus({ preventScroll:true }); }
+  const gatherHtml = () => `${together.menu(online(), online())}<div class="ring-row"><button type="button" data-tables>${say('table.title')}</button></div>`;
+  function gathering() { ring({ thing:'rounds', html:gatherHtml(), tables:tablesHere() }); panel.querySelector('button:not(:disabled)')?.focus({ preventScroll:true }); }
   const roundsNear = () => walking() ? (company.nearTables || []).find(one => one.place === beside && !company.hushed(one.by.id)) : null;
   // Only on a seat has one waited: whoever got up has left the game with it. Over a book it is said beside the text.
   // The place is where the game was, until the reader goes elsewhere; a game played on this page alone is over only by leaving it.
@@ -119,6 +120,13 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   async function joinTable(id, from) {
     if (page !== 'world') acts.page('world'); if (company.tables.some(one => one.id === id)) { ring(null); return together.join(id); }
     const place = from?.place || company.nearTables.find(one => one.id === id)?.place; if (!walking() || !PLACES.includes(place)) return tell('round.full'); return joinFrom(place, id);
+  }
+  // A book begun on foot in one of the places is read there: on the free seat closest by, as from the book in hand.
+  async function sitDown() {
+    if (!walking() || travelling || !PLACES.includes(beside)) return;
+    const place = beside, at = world.at(), taken = new Set([...present(place), ...guests(place)].map(person => person.seat)), far = seat => { const one = world.seatAt(place, seat); return Math.hypot(one.x - at.x, one.z - at.z); };
+    const [free] = Array.from({ length:SEATS }, (_, seat) => seat).filter(seat => !taken.has(seat)).sort((a, b) => far(a) - far(b)); if (free === undefined) return;
+    going = null; await sitAt(place, free); if (page !== 'world') ring(null);
   }
   // Reading along happens side by side: whoever is still on the road takes a seat first, where the others are.
   async function joinReading(page) {
@@ -260,8 +268,8 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     // Where nothing can be drawn there is still the list of things to go to.
     if (!world) return paint();
     world.host(parlour.host ? parlour.host.room : acts.room(), parlour.host?.room?.pet, parlour.host?.worn, Boolean(parlour.room));
-    // From a seat every page opens over the place itself.
-    world.go(page === 'world' || inPlace() || walking() && page !== 'practice' ? spot() : page === 'practice' ? 'home' : page === 'shop' ? acts.shopSpot() : BESIDE[page] || 'home');
+    // Out in the world every page opens over the place itself, a book as well; only by the house does it take one to the chair.
+    world.go(page === 'world' || inPlace() || walking() && !(page === 'practice' && world.hearth) ? spot() : page === 'practice' ? 'home' : page === 'shop' ? acts.shopSpot() : BESIDE[page] || 'home');
     // Paint is chosen by good light.
     if (!atmosphere.reading()) world.light('lamps', state.active || indoors() ? 1 : .65);
     raise(); world.pose(page === 'shop' && acts.shopSpot() === 'me' || page === 'world' && spot() === 'me' ? 'wave' : null);
@@ -273,21 +281,28 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   }
 
   // ---- who is here
+  // Whoever of the town the reader plays against at a table of the pavilion sits there too, across from them, unless a real reader does.
+  function townsman(place) {
+    const foe = place === 'pavilion' && inPlace() && company.seat !== null && place === spot() && acts.foe(); if (!foe) return null;
+    const seat = TABLES[tableOf(company.seat)].seats.find(one => one !== company.seat); if (present(place).some(one => one.seat === seat)) return null;
+    return { id:'townsman', name:foe.name, look:foe.look, seat, status:foe.thinking ? 'write' : 'tea', line:'', note:'', title:'', of:0, resident:true, folk:true, foe:true };
+  }
   function guests(place = here()) {
     if (!PLACES.includes(place)) return [];
     const i = Math.max(0, LANGUAGES.indexOf(language()));
-    return seated(present(place), guestsIn(place, PLACES, SEATS, slotOf(), cast.here(place))).map(one => ({ ...one, resident:true, ...(one.made ? {} : { name:one.name[i], meaning:one.means[i] }), ...(place === 'classroom' ? { status:roundAt().focus ? 'write' : 'tea' } : {}), ...(duel && rival?.id === one.id && duel.state().phase === 'play' && duel.state().who === 1 ? { status:'write' } : {}), ...(answering.has(one.id) ? { status:answering.get(one.id), to:company.you } : {}) }));
+    const foe = townsman(place);
+    return seated(foe ? [...present(place), foe] : present(place), guestsIn(place, PLACES, SEATS, slotOf(), cast.here(place))).map(one => ({ ...one, resident:true, ...(one.made ? {} : { name:one.name[i], meaning:one.means[i] }), ...(place === 'classroom' ? { status:roundAt().focus ? 'write' : 'tea' } : {}), ...(duel && rival?.id === one.id && duel.state().phase === 'play' && duel.state().who === 1 ? { status:'write' } : {}), ...(answering.has(one.id) ? { status:answering.get(one.id), to:company.you } : {}) }));
   }
   // Real readers on the seats of a place, seen from a seat among them or from the street.
   const present = place => inPlace() && place === spot() ? company.people : company.around.filter(person => person.place === place && person.seat !== null);
   // Every island in sight has its people, so from the bridge one sees who is there.
   const elsewhere = () => { const at = me(); return at ? PLACES.filter(name => name !== here() && name !== 'parlour' && world.far(`ground:${name}`, at) < 260).map(name => [name, [...company.around.filter(person => person.place === name && person.seat !== null), ...guests(name)]]) : []; };
   const me = () => walking() ? world?.at() : company.seat !== null && inPlace() && spot() !== 'parlour' ? world?.seatAt(spot(), company.seat) : null;
-  const onSeats = () => here() ? [...present(here()).map(person => ({ ...person, mine:person.id === company.you })), ...guests()] : [];
+  const onSeats = () => here() ? [...present(here()).map(person => ({ ...person, mine:person.id === company.you })), ...guests(), ...[townsman(here())].filter(Boolean)] : [];
   const walkers = () => inPlace() || walking() ? spread(company.around.filter(person => person.seat === null), walking() ? world?.at() : null).map(person => ({ ...person, onFoot:true })) : [];
   const myself = () => walking() ? [{ id:company.you || 'me', mine:true, onFoot:true, name:t('world.me'), status:company.status, note:company.note, mood:company.mood, seat:null, of:0, title:'' }] : [];
   const everyone = () => [...onSeats(), ...walkers(), ...myself()];
-  function people() { return everyone().filter(person => !(walking() && world?.homely) || person.mine || person.onFoot && world.homelike(person.x, person.z)).map(person => ({ id:person.onFoot ? person.mine ? 'self' : `walker:${person.id}` : `seat:${here()}:${person.seat}`, person, name:person.name, act:() => ring(person) })); }
+  function people() { return everyone().filter(person => !(walking() && world?.homely) || person.mine || person.onFoot && world.homelike(person.x, person.z)).map(person => ({ id:person.onFoot ? person.mine ? 'self' : `walker:${person.id}` : `seat:${here()}:${person.seat}`, person, name:person.name, act:() => person.foe ? acts.play(gameAt(spot(), company.seat)) : ring(person) })); }
   // Someone's page has turned: that is worth a cheer for a little while.
   function follows() {
     const now = Date.now(), about = [...company.people, ...company.around];
@@ -372,7 +387,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
       : PAINTED[doing].map((_, i) => choice(`data-paint="${i}"`, choiceOf(room.paint, doing) === i && !(doing === 'wall' && room.wall !== 'wall'), `${t(`decor.${doing}`)} ${i + 1}`, swatch(doing, i)));
     return `<p class="ring-name">${say('decor.title')}</p><div class="ring-tabs" role="group" aria-label="${say('decor.title')}">${tabs.map(name => `<button type="button" data-doing="${name}" aria-pressed="${doing === name}">${say(`decor.${name}`)}</button>`).join('')}</div>${doing === 'place' ? `<div class="ring-spot"><button type="button" data-spot="-1" aria-label="${say('spot.back')}">◀</button><p role="status"><b>${say(`spot.${chosenSpot}`)}</b> · ${escapeHtml(pieceName(room.place[chosenSpot]))}</p><button type="button" data-spot="1" aria-label="${say('spot.next')}">▶</button></div>` : doing === 'furniture' ? `<div class="ring-spot"><button type="button" data-fitting="-1" aria-label="${say('set.back.go')}">◀</button><p role="status"><b>${say(`set.${part}`)}</b>${part === 'covers' ? '' : ` · ${escapeHtml(fitName(part, fixed(room.set, part)))}`}</p><button type="button" data-fitting="1" aria-label="${say('set.next.go')}">▶</button></div>` : ''}<div class="ring-choices">${choices.join('')}</div><div class="ring-row"><button type="button" data-mix>${say('decor.mix')}</button>${doing === 'place' || doing === 'furniture' ? `<button type="button" data-clear>${say('decor.clear')}</button>` : ''}<button type="button" data-furnish>${say('decor.shop')}</button></div>`;
   }
-  function again(selector) { const text = panel.querySelector('[data-note] input')?.value; ring(open); const input = panel.querySelector('[data-note] input'); if (input && text !== undefined) input.value = text; panel.querySelector(selector)?.focus({ preventScroll:true }); paint(); }
+  function again(selector) { const text = panel.querySelector('[data-note] input')?.value, shown = panel.querySelector('details[open]')?.dataset.fold; ring(open); for (const one of panel.querySelectorAll('details[data-fold]')) one.open = one.dataset.fold === shown; const input = panel.querySelector('[data-note] input'); if (input && text !== undefined) input.value = text; panel.querySelector(selector)?.focus({ preventScroll:true }); paint(); }
   function redo(selector) { decorate(); panel.querySelector(selector)?.focus({ preventScroll:true }); }
   const shelfHtml = host => `<p class="ring-from">${say('parlour.stats', { name:host.name, minutes:host.stats?.minutes || 0, days:host.stats?.days || 0 })}</p><ul class="ring-books">${host.books.map(book => `<li><button type="button" data-book="${escapeHtml(book.id)}">${escapeHtml(book.title)}</button></li>`).join('') || `<li>${say('parlour.noBooks')}</li>`}</ul>`;
   const doorHtml = () => `<p class="ring-from">${say(parlour.code ? 'parlour.openNote' : 'parlour.shutNote')}</p><div class="ring-row"><button type="button" class="main" data-invite>${say(parlour.code ? 'parlour.copy' : 'parlour.open')}</button>${parlour.code ? `<button type="button" data-shut>${say('parlour.close')}</button>` : ''}</div>`;
@@ -462,7 +477,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (company.game) table = room(); const playing = relay.shown; if (relay.paint(current(), page === 'world' && canPlay() && !travelling && !open && !together.active) !== playing) raise();
     const laid = together.shown; if (together.paint(page === 'world' && inPlace() && company.seat !== null && !travelling && !open) !== laid) raise();
     // A table that is opened or fills up while somebody is choosing is shown at once; what they were at keeps the focus.
-    if (open?.thing === 'rounds' && open.tables !== tablesHere()) { const at = panel.contains(document.activeElement) && document.activeElement.outerHTML.match(/ data-[a-z-]+(?:="[^"]*")?/)?.[0].trim(); ring({ ...open, html:together.menu(online(), online()), tables:tablesHere() }); if (at) (panel.querySelector(`[${at}]:not(:disabled)`) || panel.querySelector('button:not(:disabled)'))?.focus({ preventScroll:true }); }
+    if (open?.thing === 'rounds' && open.tables !== tablesHere()) { const at = panel.contains(document.activeElement) && document.activeElement.outerHTML.match(/ data-[a-z-]+(?:="[^"]*")?/)?.[0].trim(); ring({ ...open, html:gatherHtml(), tables:tablesHere() }); if (at) (panel.querySelector(`[${at}]:not(:disabled)`) || panel.querySelector('button:not(:disabled)'))?.focus({ preventScroll:true }); }
     const news = together.fresh(); if (news && !called.has(news.id)) { called.add(news.id); company.mention(news.by.id, '', together.opened(news)); }
     talk(); wind(); rewho();
     if (!(get('wardrobe').hidden = !(page === 'world' && spot() === 'me'))) count();
@@ -555,13 +570,16 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     button.hidden = page !== 'world' || travelling; const book = state.title && acts.handCover(); const html = `${book ? book.cover : picture('book')}<span><b>${escapeHtml(state.title || t('place.choose'))}</b><small>${say(!state.title ? 'carried.none' : book?.of ? 'book.partOf' : 'carried.with', { n:book?.at, total:book?.of })}</small></span>`;
     if (html !== shownBook) { button.innerHTML = shownBook = html; button.title = state.title || ''; }
   }
+  function handHtml() {
+    // In a place one reads from a seat.
+    const book = acts.handCover(), seated = !walking() && !inPlace() || company.seat !== null;
+    return `<div class="hand">${book?.cover || ''}<div><p class="hand-title" lang="en">${escapeHtml(state.title)}</p>${book?.by ? `<p class="ring-from">${escapeHtml(book.by)}</p>` : ''}${book?.of ? `<div class="hand-far"><progress max="${book.of}" value="${book.at}" aria-hidden="true"></progress><small>${say('book.partOf', { n:book.at, total:book.of })}</small></div>` : ''}<div class="ring-row"><button type="button" class="main" ${seated ? 'data-read' : 'data-seat'}>${say(seated ? 'carried.read' : 'carried.seat')}</button><button type="button" data-swap>${say('place.swap')}</button></div></div></div>`;
+  }
   get('carried')?.addEventListener?.('click', () => {
     if (!state.title) return acts.page('shelf');
     if (open?.thing === 'carried') return ring(null);
-    // In a place one reads from a seat.
-    const book = acts.handCover(), seated = !walking() && !inPlace() || company.seat !== null, box = get('carried').getBoundingClientRect();
-    panel.style.setProperty('--left', `${Math.round(box.left)}px`); panel.style.setProperty('--top', `${Math.round(box.bottom + 14)}px`);
-    ring({ thing:'carried', html:`<div class="hand">${book?.cover || ''}<div><p class="hand-title" lang="en">${escapeHtml(state.title)}</p>${book?.by ? `<p class="ring-from">${escapeHtml(book.by)}</p>` : ''}${book?.of ? `<div class="hand-far"><progress max="${book.of}" value="${book.at}" aria-hidden="true"></progress><small>${say('book.partOf', { n:book.at, total:book.of })}</small></div>` : ''}<div class="ring-row"><button type="button" class="main" ${seated ? 'data-read' : 'data-seat'}>${say(seated ? 'carried.read' : 'carried.seat')}</button><button type="button" data-swap>${say('place.swap')}</button></div></div></div>` });
+    const box = get('carried').getBoundingClientRect(); panel.style.setProperty('--left', `${Math.round(box.left)}px`); panel.style.setProperty('--top', `${Math.round(box.bottom + 14)}px`);
+    ring({ thing:'carried', html:handHtml() });
   });
   // While walking: which place is at hand, and the one thing near enough to use.
   let atHome = false;
@@ -609,10 +627,19 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (!panel) return; panel.hidden = !person; panel.dataset.thing = person?.thing || ''; raise(); if (!person) { panel.innerHTML = ''; return; }
     if (person.thing) { panel.innerHTML = person.html + (person.thing === 'carried' ? '' : shutter()); return; }
     const button = (data, label, main) => `<button type="button" ${data}${main ? ' class="main"' : ''}>${escapeHtml(label)}</button>`, title = person.title, head = key => `<p class="ring-head" aria-hidden="true">${say(key)}</p>`;
-    const asked = t(person.mine && !person.onFoot ? 'focus.say' : 'place.note'), note = `${head('mood.title')}<div class="ring-moods" role="group" aria-label="${say('mood.title')}">${MOODS.map(name => `<button type="button" data-mood="${name}" aria-pressed="${company.mood === name}" aria-label="${say(`mood.${name}`)}" title="${say(`mood.${name}`)}">${picture(`mood-${name}`)}</button>`).join('')}</div><form class="ring-row" data-note><input maxlength="${NOTE}" autocomplete="off" value="${escapeHtml(company.note)}" placeholder="${escapeHtml(asked)}" aria-label="${escapeHtml(asked)}"><button>${say('place.say')}</button></form>`;
+    const asked = t(person.mine && !person.onFoot ? 'focus.say' : 'place.note'), note = `<div class="ring-moods" role="group" aria-label="${say('mood.title')}">${MOODS.map(name => `<button type="button" data-mood="${name}" aria-pressed="${company.mood === name}" aria-label="${say(`mood.${name}`)}" title="${say(`mood.${name}`)}">${picture(`mood-${name}`)}</button>`).join('')}</div><form class="ring-row" data-note><input maxlength="${NOTE}" autocomplete="off" value="${escapeHtml(company.note)}" placeholder="${escapeHtml(asked)}" aria-label="${escapeHtml(asked)}"><button>${say('place.say')}</button></form>`;
     const doing = names => `<div class="ring-acts">${names.map(name => `<button type="button" data-status="${name}"${person.mine ? ` aria-pressed="${company.status === name}"` : ''} aria-label="${say(`status.${name}`)}" title="${say(`status.${name}`)}">${picture(name)}</button>`).join('')}</div>`;
-    if (person.mine && person.onFoot) panel.innerHTML = `${head('status.title')}${doing(STATUSES)}${note}`;
-    else if (person.mine) panel.innerHTML = `${atWork() && !roundAt().focus ? `<p class="ring-from">${say('focus.wait', { time:nextAt() })}</p>` : ''}${head('task.title')}<div class="ring-tabs ring-tasks" role="group" aria-label="${say('task.title')}">${TASKS.map(name => `<button type="button" data-task="${name}" aria-pressed="${company.task === name}">${say(`task.${name}`)}</button>`).join('')}</div>${note}<div class="ring-row">${button('data-read', state.title ? t('place.readTitle', { title:state.title }) : t('place.choose'), !company.task || company.task === 'read')}${state.title ? button('data-swap', t('place.swap')) : ''}${company.seat !== null && inPlace() && (current()?.me == null || current().phase === 'done') ? button('data-rounds', t('round.group')) : ''}${button('data-tables', gameAt(spot(), company.seat) ? t('pavilion.play', { game:t(`table.${gameAt(spot(), company.seat)}`) }) : t('table.title'))}</div>${head('status.title')}${doing(STATUSES)}`;
+    // What one came for is in sight; how one feels, what one is at and the gestures are there for whoever asks.
+    const fold = (name, label, now, html, shown = false) => `<details class="ring-fold" name="ring-fold" data-fold="${name}"${shown ? ' open' : ''}><summary><span>${label}</span>${now}</summary><div>${html}</div></details>`, face = company.mood ? picture(`mood-${company.mood}`) : '';
+    if (person.mine && person.onFoot) panel.innerHTML = `${head('status.title')}${doing(STATUSES)}${fold('mood', say('mood.title'), face, note)}`;
+    else if (person.mine) {
+      const game = gameAt(spot(), company.seat), round = company.seat !== null && inPlace() && (current()?.me == null || current().phase === 'done');
+      const read = main => button('data-read', state.title ? t('place.readTitle', { title:state.title }) : t('place.choose'), main), tables = main => button('data-tables', game ? t('pavilion.play', { game:t(`table.${game}`) }) : t('table.title'), main);
+      const tasks = `<div class="ring-tabs ring-tasks" role="group" aria-label="${say('task.title')}">${TASKS.map(name => `<button type="button" data-task="${name}" aria-pressed="${company.task === name}">${say(`task.${name}`)}</button>`).join('')}</div>`;
+      panel.innerHTML = `${atWork() && !roundAt().focus ? `<p class="ring-from">${say('focus.wait', { time:nextAt() })}</p>` : ''}<div class="ring-row">${game ? tables(true) + read(false) : read(!company.task || company.task === 'read') + (state.title ? button('data-swap', t('place.swap')) : '')}${round ? button('data-rounds', t('round.group')) : game ? '' : tables(false)}</div>${
+        // In the classroom everybody is at something, so that is what one is asked first.
+        fold('task', `${say('task.title')} · ${say('mood.title')}`, `${company.task ? `<b>${say(`task.${company.task}`)}</b>` : ''}${face}`, tasks + note, spot() === 'classroom' && !company.task)}${fold('acts', say('status.title'), '', doing(STATUSES))}`;
+    }
     else if (person.made) panel.innerHTML = `${person.line ? `<p class="ring-line">${escapeHtml(person.line)}</p>` : ''}<p class="ring-from">${title ? say('person.recommends', { title }) : say('person.made')}</p>${doing(['wave', 'heart', 'laugh', 'dance'])}<div class="ring-row">${person.bookId ? button('data-open', t('person.openBook'), true) : ''}${button('data-report', t('person.report'))}</div>`;
     else if (person.resident) panel.innerHTML = `<form class="echo" data-echo autocomplete="off"><p class="ring-line echo-line" lang="en"><b></b><span>${escapeHtml(person.line)}</span></p><details><summary>${say('person.meaning')}</summary><p>${escapeHtml(person.meaning)}</p></details><label for="echo-text">${say('echo.say')}${acts.signed().includes(person.id) ? ' ✓' : ''}</label><input id="echo-text" lang="en" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="200" placeholder="${say('echo.hint')}"><p class="ring-from" role="status"></p></form><p class="ring-from">${say('person.from', { title })}</p>${doing(['wave', 'heart', 'laugh', 'dance'])}<div class="ring-row">${canPlay() && spot() !== 'parlour' && (!current() || waiting()) ? button('data-duel', t('duel.ask'), true) : ''}${button('data-open-title', t('person.openBook'))}</div>`;
     else panel.innerHTML = `${person.task && person.seat !== null ? `<div class="ring-row">${button('data-status="cheer"', t('give.cheer'), true)}${button('data-status="tea"', t('give.tea'), true)}</div><p class="ring-from">${say('task.for', { task:t(`task.${person.task}`), n:person.minutes || 0 })}</p>` : ''}${person.note ? `<p class="ring-line">${escapeHtml(person.note)}</p>` : ''}${person.task && person.task !== 'read' ? '' : `<p class="ring-from">${escapeHtml([bookOf(person), person.of ? t('book.partOf', { n:person.at, total:person.of }) : ''].filter(Boolean).join(' · ') || t('person.noBook'))}</p>`}${doing(person.task ? ['wave', 'heart', 'laugh', 'dance'] : ['wave', 'heart', 'laugh', 'cheer', 'dance'])}<div class="ring-row">${person.bookId ? button('data-open', t('person.sameBook'), true) : ''}${acts.hand() || acts.story() || acts.firstBook() ? button('data-together', t('together.ask')) : ''}${person.board && person.seat !== null && person.board.code ? button('data-board', t(person.board.phase === 'open' ? 'pavilion.join' : 'table.watch')) : ''}${together.table && !person.onFoot ? button('data-round-ask', t('round.ask')) : ''}${spot() === 'parlour' ? '' : button('data-ask-home', t('parlour.ask'))}${button('data-hush', t(company.hushed(person.id) ? 'person.unhush' : 'person.hush'))}${button('data-report', t('person.report'))}</div>`;
@@ -827,6 +854,15 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     grown() { const me = targets.find(target => target.person?.mine || target.id === 'me'); if (page !== 'world' || !me) return; atmosphere.chime('splash'); world?.spark(me.id, ['#ffe08a', '#fff6dc', '#7fcf8c']); if (open?.thing === 'hero') ring({ thing:'hero', html:heroHtml() }); },
     // By a link to where friends meet: there one only has to sit down.
     meet(name) { if (!PLACES.includes(name)) return; if (page !== 'world') acts.page('world'); path = ['home', 'map', name]; arrive(); },
+    sitDown,
+    // Another language: what is open is written anew. What was typed, what was unfolded and the place of the keyboard stay.
+    retell() {
+      if (!open) return; const anew = { rounds:gatherHtml, carried:handHtml, hero:heroHtml, room:decorHtml, door2:doorHtml }[open.thing]; if (open.thing === 'clock') return rewho(); if (open.thing && !anew) return;
+      const all = query => [...panel.querySelectorAll(query)], typed = all('input').map(node => node.value), shown = all('details').map(node => node.open), was = document.activeElement, at = all('button,input,summary').indexOf(was);
+      ring(anew ? { ...open, html:anew() } : everyone().find(one => one.id === open.id) || open);
+      all('input').forEach((node, i) => { if (typed[i] !== undefined) node.value = typed[i]; }); all('details').forEach((node, i) => { node.open = Boolean(shown[i]); });
+      const to = at < 0 ? was : all('button,input,summary')[at]; if (to && to !== document.activeElement) to.focus?.({ preventScroll:true });
+    },
     visit(name) { const again = page === 'world' && name === 'world'; page = name; if (again) back(); else { ring(null); settle(); paint(); tally(); if (name === 'world' && spot() === 'room') decorate(); } },
     paint(next) { state = next; dress(); light(); paint(); },
     // Out on foot there is nothing to step back from: going home is a choice of its own.

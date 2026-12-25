@@ -6,7 +6,7 @@ import { createHome } from '../site/home.mjs';
 import { createNight } from '../site/night.mjs';
 
 const YOU = 'a'.repeat(16), BOB = 'b'.repeat(16), bob = { id:BOB, seat:null, name:'Bob', look:'000000', x:10, z:10, turn:0, status:'book', to:'', note:'', place:'town' };
-async function world(context, answer = () => ({})) {
+async function world(context, answer = () => ({}), more = {}) {
   context.mock.timers.enable({ apis:['setTimeout', 'setInterval', 'Date'], now:1.76e12 });
   const nodes = {}, kept = Object.fromEntries(['document', 'fetch', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle', 'innerWidth', 'innerHeight'].map(name => [name, globalThis[name]])); context.after(() => Object.assign(globalThis, kept));
   const node = id => nodes[id] ||= { id, on:{}, dataset:{}, style:{ setProperty() {} }, classList:{ toggle() {}, add() {}, contains:() => false }, children:[], hidden:false, innerHTML:'', textContent:'', addEventListener(name, run) { (this.on[name] ||= []).push(run); }, querySelector:() => null, querySelectorAll:() => [], setAttribute() {}, insertAdjacentHTML() {}, replaceChildren() {}, append() {}, prepend() {}, remove() {}, focus() {}, blur() {}, getBoundingClientRect:() => ({ left:0, right:0, top:0, bottom:0 }), scrollHeight:0, scrollTop:0, clientHeight:0 };
@@ -17,7 +17,7 @@ async function world(context, answer = () => ({})) {
     const { status = 200, ...data } = answer(action, body, path) || {}; return { ok:status < 400, status, json:async () => ({ you:YOU, seat:body?.seat ?? null, people:body?.seat == null ? [] : [{ ...bob, id:YOU, seat:body.seat }], around:path.includes('/town/') ? [bob] : [], messages:[], last:1, calls:[], relay:null, places:{}, ...data }) };
   } });
   const anything = more => new Proxy(more, { get:(object, key) => key in object ? object[key] : key === 'then' ? undefined : () => {} });
-  const drawn = anything({ homely:false, homelike:() => false, gliding:false, cottages:[], far:id => id === 'folk:0' ? 10 : 500, at:() => ({ x:0, z:0, turn:0, moving:false }), seatAt:() => ({ x:0, z:0, turn:0 }), top:() => [0, 0], steer:(x, y) => steered.push([x, y]), host:(room, pet, worn, open) => doors.push(open) });
+  const drawn = anything({ homely:false, homelike:() => false, gliding:false, cottages:[], far:id => id === 'folk:0' ? 10 : 500, at:() => ({ x:0, z:0, turn:0, moving:false }), seatAt:() => ({ x:0, z:0, turn:0 }), top:() => [0, 0], steer:(x, y) => steered.push([x, y]), host:(room, pet, worn, open) => doors.push(open) }); for (const key of Reflect.ownKeys(more)) Object.defineProperty(drawn, key, { get:() => { const one = more[key]; return typeof one === 'function' ? one.bind(more) : one; }, configurable:true });
   const parlour = { host:null, code:'', get room() { return this.host ? this.host.code : this.code; }, goHome() { this.host = null; }, async open() { this.code = 'abcd1234'; }, async close() { this.code = ''; }, link:'', visit:async code => { visits++; parlour.host = { code, name:'Filby', books:[], stats:{} }; return true; } };
   let home; const company = createCompany({ visitor:'a'.repeat(32), name:() => 'A', look:() => '000000', carrying:() => ({}), where:() => home.where(), changed:() => home.changed() });
   home = createHome({ get:node, t:key => key, language:() => 'zh', company, parlour, atmosphere:anything({ world:async () => drawn, reading:() => false, aloud:() => false }), cast:anything({ here:() => [], look:() => '000000' }),
@@ -131,4 +131,11 @@ test('an invitation home stays through later talk, and goes once the door is shu
   company.mention(BOB, '', 'Come in', false, `home:${code}`); for (let i = 0; i < 6; i++) company.mention(BOB, 'Bob', `line ${i}`); home.heard(); await pass(15);
   assert.equal(looked(), 1, 'looked after although six lines came later'); assert.equal(offered(), true); shut = true; await pass(15); assert.equal(offered(), false);
   const before = looked(); await pass(20); assert.equal(looked(), before, 'nobody goes on asking');
+});
+
+test('a book begun on foot in the garden is read in the chair of the house, however often, and one begun further off right there', async context => {
+  const went = [], where = { hearth:true, get homely() { return went.at(-1) === 'town' && this.hearth; }, go:name => { went.push(name); } }, { home, settle } = await world(context, undefined, where);
+  await settle(); home.visit('world'); home.out(); await settle(); assert.equal(went.at(-1), 'town');
+  for (let i = 0; i < 3; i++) { home.visit('practice'); home.tell('walk.out'); for (let k = 0; k < 3; k++) { home.changed(); home.moved(); assert.equal(went.at(-1), 'home'); } home.visit('world'); await settle(); assert.equal(went.at(-1), 'town'); }
+  where.hearth = false; home.visit('practice'); home.moved(); assert.equal(went.at(-1), 'town'); home.moved(); assert.equal(went.at(-1), 'town');
 });

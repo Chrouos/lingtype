@@ -243,6 +243,8 @@ export function createHouse(canvas) {
     Object.assign(eyeGoal, { scale, u:Math.max(-wide, Math.min(wide, u)), v:Math.max(-high, Math.min(high, v)) });
     if (still?.matches) draw(0, true);
   }
+  // On foot away from the house, such as on a bridge or where every seat is taken, one reads right there.
+  const outside = () => spot === 'town' && !hearth;
   // What the camera should show: a part of the world, or the place read in beside or under a text.
   function goal(w, h) {
     const { at, size:[wide, high], tall, near:upright = at } = SPOTS[walking ? 'road' : spot], beside = w > 900;
@@ -250,7 +252,7 @@ export function createHouse(canvas) {
     // Beside a panel at the right it stands in the middle of what is left, and no smaller than it must.
     if (!aside) return { across:w > h ? Math.max(wide * w / (w - docked), high * w / h) : tall || wide * .8, left:(1 - docked / w) / 2, rise:(w > h ? .5 : ['home', 'map'].includes(spot) && !walking ? .54 : .42) - lifted, at:w > h ? at : upright };
     // Beside a text a place takes the room the house would.
-    if (GROUNDS[spot]) return { across:beside ? 324 : 158, left:beside ? .775 : .5, rise:.5, at };
+    if (GROUNDS[spot] || outside()) return { across:beside ? 324 : 158, left:beside ? .775 : .5, rise:.5, at };
     return { across:beside ? viewGoal.wide : viewGoal.narrow, left:beside ? .73 : .5, rise:viewGoal.rise, at:viewGoal.at };
   }
   // Moves the camera part of the way there; k = 1 goes at once.
@@ -340,7 +342,7 @@ export function createHouse(canvas) {
   function looking() {
     camera.layers.enableAll();
     // At home there is the house and its garden, and nothing else but sky.
-    if (aside || !abroad) for (let layer = 2; layer <= LAND; layer++) camera.layers.disable(layer);
+    if (aside && !outside() || !abroad) for (let layer = 2; layer <= LAND; layer++) camera.layers.disable(layer);
     if (!aside || !GROUNDS[spot]) return;
     camera.layers.set(0); camera.layers.enable(layerOf(spot)); if (spot === 'library') { camera.layers.enable(1); camera.layers.enable(LAND); }
   }
@@ -660,6 +662,8 @@ export function createHouse(canvas) {
     },
     // Whether the reader on foot has not left the house and its garden, and whether somebody else is in there too.
     get homely() { return spot === 'town' && hearth; }, homelike,
+    // The same, whatever is looked at meanwhile, such as the chair beside a text.
+    get hearth() { return hearth; },
     at() { return roam && { x:Math.round(roam.x * 10) / 10, z:Math.round(roam.z * 10) / 10, turn:Math.round(roam.turn * 100) / 100, moving:roam.moving }; },
     act(status) { if (roam) roam.doing = status === 'book' ? '' : status; },
     // How far the reader is from the edge of a thing.

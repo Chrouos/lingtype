@@ -278,7 +278,10 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
     event.preventDefault(); event.stopImmediatePropagation(); if (chosen !== null || ghost !== null) { chosen = ghost = rising = null; paint(); } else box.close();
   }, true);
   if (able) document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else if (box.open && !listing() && at !== 'solo') look(); else if (box.open || known && lists.mine.length) glance(); });
-  return { open, settle, get laid() { return lies().split(':')[0]; }, news() { const was = mat; resume(); if (mat !== was || box?.open && at === 'desk') paint(); }, own:code => lists.mine.some(one => one.code === code),
+  return { open, settle,
+    // Who of the town sits across from the reader, for as long as their game lies there.
+    get foe() { return desk && !mat && townsman && solo?.kind === desk && (unfinished() || at === 'solo' && box?.open) ? { name:rival(solo.level), look:RIVALS[solo.level].look, thinking:Boolean(unfinished()) && played(solo.kind, solo.moves).turn !== solo.side } : null; },
+    get laid() { return lies().split(':')[0]; }, news() { const was = mat; resume(); if (mat !== was || box?.open && at === 'desk') paint(); }, own:code => lists.mine.some(one => one.code === code),
     // Sat down to play: with whoever waits across, or on with what lies there, or to choose. A table for a friend waits for that friend alone.
     sit(which) { settle(which); resume(); mat ||= lists.mine.find(one => one.game === which && one.phase === 'open' && one.listed !== false)?.code || ''; const foe = across(); if (foe?.quiet && foe.phase === 'open') hidden.add(`${foe.code}:0`); open(foe?.phase === 'open' ? foe.code : mat || (townsman && lies() ? 'solo' : 'desk')); },
     visit:code => open(code), arrive() { if (lists.mine.length || wasSeated()) glance(); }, remind, repaint() { drawn = ''; paint(); }, get waits() { return turns().length; }, label:() => turns().length ? t('table.yourTurnN', { n:turns().length }) : t('table.title') };
