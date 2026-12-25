@@ -6,7 +6,7 @@ import { readCustomLessons, addCustomLesson, persistLessonRemoval, persistEdited
 import { editableLessonText, createEditedLessonCopy } from './lesson-edit.mjs';
 import { readHistory, saveResult } from './history.mjs';
 import { dayKey, readActivity, recordActivity, activitySummary, longestStreak } from './activity.mjs';
-import { snapshotKey, saveSnapshot, readSnapshot, hasSnapshot, clearSnapshot, clearModeSnapshots, clearLessonSnapshots, hasModeSnapshots, lastArticleScope, randomPassageSnapshots, wrongWordAt, comparison, bestResult, saveBest, passageId } from './practice.mjs';
+import { snapshotKey, saveSnapshot, readSnapshot, hasSnapshot, clearSnapshot, clearModeSnapshots, clearLessonSnapshots, hasModeSnapshots, lastArticleScope, draftStart, randomPassageSnapshots, wrongWordAt, comparison, bestResult, saveBest, passageId } from './practice.mjs';
 import { setupViews } from './views.mjs';
 import { sentenceAt, createSentenceInput, hardlyEnglish, passageTranslations, separatorPositions, typeable } from './sentences.mjs';
 import { createWorkbook, readWorkbook, selectedArticleWords } from './workbook.mjs';
@@ -406,6 +406,8 @@ let spare = false;
 let slips = [];
 // The reader's own place in a book opened at a friend's page.
 let guestOf = null;
+// The page a text was left at for its words, to come back to.
+let leftPage = null;
 let autoSeparators = new Set();
 let elapsedBase = 0, paused = false, activeKey = '', activeSettings = null, retryWords = null, pickerPage = 0, unfinishedSavePending = false;
 const PASSAGE_PAGE_SIZE = 100;
@@ -505,12 +507,29 @@ function updateSections() {
   sectionSelect.value = long ? '0' : 'all';
   return current;
 }
+function leaveForWords() { leftPage = mode === 'article' && input.length < articleText.length ? { ...activeSettings } : null; }
+// Chooses the page a text is opened at and gives its paragraph: the one it was left at, or else where the reader is in the book.
+// The text typed last is another page when a part was read aside, so it counts only for a book without a place.
 function restoreArticleScope(item) {
-  const scope = lastArticleScope(storage, item.id);
-  if (!scope) return;
+  const scope = lastArticleScope(storage, item.id), page = leftPage?.id === item.id ? leftPage : null, whole = scope?.section === 'all' && item.sections?.length; leftPage = null;
+  const place = page ? { ...page, index:page.passageIndex } : !item.notebook && !whole && placeInBook(item);
+  if (place) { if (!page) guestOf = null; $('section-mode').value = place.section; $('passage-mode').value = place.passage; return place.index ?? null; }
+  if (!scope) return null;
   const section = scope.section;
   if ((section === 'all' && !(item.sections?.length && item.text.length > LONG_TEXT)) || (/^\d+$/.test(section) && Number(section) < (item.sections?.length || 0))) $('section-mode').value = section;
   $('passage-mode').value = item.custom || scope.passage === 'from' ? scope.passage : 'full';
+  return null;
+}
+// Where a book goes on: the passage left unfinished, then the next unread paragraph.
+function placeInBook(item) {
+  const entry = readReading(storage)[item.id], scope = entry?.scope; if (!entry) return null;
+  if (scope && readingSections(item).some(section => section.value === scope.section)) {
+    if (scope.passage === 'random' && Number.isInteger(scope.start) && item.custom) return { section:scope.section, index:scope.start, passage:'random' };
+    const from = scope.passage === 'from', key = snapshotKey(item.id, 'article', scope.section, scope.passage, from ? `from:${scope.start}` : null);
+    if ((scope.passage === 'full' || scope.start > 0) && hasSnapshot(storage, key)) return { section:scope.section, index:from ? scope.start : 0, passage:scope.passage };
+  }
+  const next = nextUnread(item, entry); if (!next) return null;
+  const index = openedFrom(item, next.section, next.index); return { section:next.section, index, passage:index ? 'from' : 'full' };
 }
 const LONG_TEXT = 12000;
 const BOOK_ID = /^[0-9a-f]{32}$/;
@@ -537,7 +556,8 @@ function saveProgress() {
     return ok;
   }
   let ok = saveSnapshot(storage, activeKey, { input, wordIndex, errors, elapsed:elapsed(), articleText, articlePassageIndex, wrongWords:[...wrongWords], creditedWords:[...creditedWords], creditedMistakes:[...creditedMistakes], retryWords, activityLogged });
-  if (ok) try { storage?.setItem('lingtype-last-practice', JSON.stringify(activeSettings)); } catch { ok = false; }
+  // A page opened aside is still one when the browser is opened again.
+  if (ok) try { storage?.setItem('lingtype-last-practice', JSON.stringify(guestOf?.id === activeSettings.id ? { ...activeSettings, aside:true } : activeSettings)); } catch { ok = false; }
   if (ok && !noteCurrentReading()) ok = false;
   if (!ok) setHint('hint.saveFail');
   else unfinishedSavePending = false;
@@ -664,10 +684,10 @@ function restart() {
   if (!finished && (input || wordIndex || errors || elapsedBase || started !== null) && !sure(t('confirm.restart'), restart)) return;
   const exists = hasSnapshot(storage, activeKey);
   if (exists === null || (exists && !clearSnapshot(storage, activeKey))) { setHint('hint.saveFail'); return; }
-  const repeat = retryWords, sameArticle = mode === 'article' ? articleText : null, samePosition = articlePassageIndex;
+  const repeat = retryWords, sameArticle = mode === 'article' ? articleText : null, samePosition = activeSettings.passage === 'from' ? activeSettings.passageIndex ?? null : articlePassageIndex;
   loadPractice(false, repeat, sameArticle, samePosition, activeSettings.wordScope); $('typing')?.focus?.({ preventScroll:true });
 }
-function setMode(value) { if (value === mode && !finished) return; if (!saveProgress()) return; mode = value; if (mode === 'article') restoreArticleScope(lesson()); loadPractice(); }
+function setMode(value) { if (value === mode && !finished) return; if (!saveProgress()) return; if (value === 'word') leaveForWords(); mode = value; loadPractice(true, null, null, mode === 'article' ? restoreArticleScope(lesson()) : null); }
 function updatePause() { if (!$('pause')) return; const label = t(paused ? 'action.resume' : 'action.pause'); $('pause').textContent = label; $('pause').setAttribute?.('aria-label', label); if ($('pause').dataset) $('pause').dataset.paused = String(paused); $('pause').insertAdjacentHTML?.('afterbegin', picture(paused ? 'play' : 'pause')); $('pause').disabled = finished; $('pause').hidden = finished; if ($('finish-now')) { $('finish-now').disabled = finished; $('finish-now').hidden = finished; } if ($('edit-translation')) $('edit-translation').disabled = finished || (mode === 'word' && !currentWords()?.[wordIndex]); if ($('typing')) $('typing').disabled = paused; if ($('focus-veil')) $('focus-veil').textContent = t(paused ? 'hint.paused' : 'focus.click'); }
 function renderPassageChoices() {
   const select = $('passage-choice'), label = $('passage-choice-label'), navigation = $('passage-navigation');
@@ -1250,7 +1270,7 @@ function finish(early = false, carryOn = null) {
       if (!canResumeNotebook() || !saveProgress()) return;
       const chosen = [...missed].map(word => lesson().words.find(entry => entry[0] === word) || [word, '', '', '']);
       const scope = `retry:${passageId(JSON.stringify(chosen.map(entry => entry[0])))}`;
-      mode = 'word'; loadPractice(true, chosen, null, null, scope); globalThis.scrollTo?.(0, 0);
+      leaveForWords(); mode = 'word'; loadPractice(true, chosen, null, null, scope); globalThis.scrollTo?.(0, 0);
       if (paused) resumePractice(); else $('typing')?.focus();
     });
     $('save-selected-words')?.addEventListener('click', function saveSelected() {
@@ -1469,7 +1489,7 @@ $('pause')?.addEventListener('click', () => {
 lessonSelect.addEventListener('change', () => {
   if (!saveProgress()) { lessonSelect.value = String(lessons.findIndex(item => item.id === activeSettings.id)); return; }
   if (activeSettings?.id === 'notebook' && !notebook.length && !lesson().notebook) syncNotebookLesson();
-  updateSections(); if (lesson().custom) mode = 'article'; if (mode === 'article') restoreArticleScope(lesson()); pickerPage = 0; loadPractice();
+  updateSections(); if (lesson().custom) mode = 'article'; pickerPage = 0; loadPractice(true, null, null, mode === 'article' ? restoreArticleScope(lesson()) : null);
 });
 language.addEventListener('change', () => {
   try { storage?.setItem('lingtype-language', language.value); } catch { /* the choice lasts for this visit */ }
@@ -3129,7 +3149,7 @@ function renderBookPage(item) {
   }).join('');
 }
 function selectBook(index) {
-  lessonSelect.value = String(index);
+  lessonSelect.value = String(index); leftPage = null;
   if (activeSettings?.id === 'notebook' && !notebook.length && !lesson().notebook) syncNotebookLesson();
   updateSections(); pickerPage = 0;
 }
@@ -3146,9 +3166,12 @@ function openBook(index) {
   // The page was still out of sight when it was opened, so its cover takes the focus now.
   showReader(); if (adrift()) $('book-open')?.focus({ preventScroll:true });
 }
+// The paragraph from which a paragraph is opened: itself, or where the text began in which it stands half typed.
+function openedFrom(item, section, part) { const source = readingSections(item).find(one => one.value === section)?.source || ''; return draftStart(storage, item.id, section, part, source, partOffsets(source)) ?? part; }
 // Read one section of a book from one of its paragraphs to the section's end.
-function startReading(index, section, part, restore = true, passage = part > 0 ? 'from' : 'full') {
-  carried = { bookId:null, at:0, of:0 };
+function startReading(index, section, part, restore = true, passage = null) {
+  if (restore && !passage && lessons[index] && saveProgress()) part = openedFrom(lessons[index], section, part);
+  passage ??= part > 0 ? 'from' : 'full'; carried = { bookId:null, at:0, of:0 };
   if (!lessons[index] || !saveProgress()) return false;
   guestOf = null; selectBook(index); mode = 'article';
   const sectionSelect = $('section-mode');
@@ -3165,9 +3188,10 @@ function startReading(index, section, part, restore = true, passage = part > 0 ?
 function turnPageTo(item, before) {
   const { section, passage, start } = before?.scope || {}, scope = { from:`from:${start}`, random:`part:${start}` }[passage] || null;
   if (passage && readReading(storage)[item.id]?.read[before.section]?.includes(before.at)) clearSnapshot(storage, snapshotKey(item.id, 'article', section, passage, scope));
+  if (guestOf?.id === item.id) guestOf = null; if (leftPage?.id === item.id) leftPage = null;
   if (activeSettings?.id !== item.id || mode !== 'article') return;
   const next = nextUnread(item, readReading(storage)[item.id]); if (!next || readingTracked && activeSettings.section === next.section && readerPart() === next.index) return;
-  activeKey = ''; guestOf = null; $('section-mode').value = next.section; $('passage-mode').value = next.index ? 'from' : 'full'; loadPractice(true, null, null, next.index || null);
+  const from = openedFrom(item, next.section, next.index); activeKey = ''; $('section-mode').value = next.section; $('passage-mode').value = from ? 'from' : 'full'; loadPractice(true, null, null, from || null);
   try { storage?.setItem('lingtype-last-practice', JSON.stringify(activeSettings)); } catch { /* storage is off; the page holds until the browser is closed */ }
 }
 // A book's main button: the reading already open carries on; otherwise the
@@ -3176,15 +3200,9 @@ function continueReading(index) {
   const item = lessons[index]; if (!item) return false;
   // A book only loaded as one whole text, with nothing typed yet, keeps no bookmark: it starts at its next paragraph instead.
   // So does one opened again at a page that has been read to its end.
-  const entry = readReading(storage)[item.id], scope = entry?.scope, untouched = mode === 'article' && !input && (!readingTracked || entry?.read[activeSettings?.section]?.includes(readerPart()) && nextUnread(item, entry));
+  const entry = readReading(storage)[item.id], untouched = mode === 'article' && !input && (!readingTracked || entry?.read[activeSettings?.section]?.includes(readerPart()) && nextUnread(item, entry));
   if (activeSettings?.id === item.id && !finished && !untouched) { lessonPreview?.close(); return true; }
-  if (scope && readingSections(item).some(section => section.value === scope.section)) {
-    if (scope.passage === 'random' && Number.isInteger(scope.start) && item.custom) return startReading(index, scope.section, scope.start, true, 'random');
-    const key = snapshotKey(item.id, 'article', scope.section, scope.passage, scope.passage === 'from' ? `from:${scope.start}` : null);
-    if ((scope.passage === 'full' || scope.start > 0) && hasSnapshot(storage, key)) return startReading(index, scope.section, scope.passage === 'from' ? scope.start : 0);
-  }
-  const target = nextUnread(item, entry);
-  if (target) return startReading(index, target.section, target.index);
+  const place = entry && placeInBook(item) || nextUnread(item, entry); if (place) return startReading(index, place.section, place.index, true, place.passage);
   return startReading(index, readingSections(item)[0].value, 0, false);
 }
 // The cat's corner of the shelf: today's reading, the next present, and what it wears.
@@ -3314,6 +3332,7 @@ if (lastIndex >= 0) {
 updateSections();
 if (lastIndex >= 0) { $('section-mode').value = lastPractice.section || 'all'; $('passage-mode').value = lastPractice.passage || 'full'; }
 loadPractice(true, null, null, mode === 'article' && Number.isInteger(lastPractice?.passageIndex) ? lastPractice.passageIndex : null, mode === 'word' ? lastWordScope : null);
+if (lastPractice?.aside === true && lastIndex >= 0) { const own = readReading(storage)[lastPractice.id]; if (own) guestOf = { ...own, id:lastPractice.id }; }
 if ($('lesson-chooser')) {
   lessonPreview = setupLessonPreview({ select:$('preview-lesson'), start:$('preview-start'), back:$('preview-back'), preview:$('lesson-preview'), chooser:$('lesson-chooser'), practice:$('practice-content'), returnFocus:$('choose-lesson') }, () => lessons, index => { if (continueReading(index) !== false) showReader(); },
     // Opening a book's page pauses the reading in progress; it is kept as it is.
