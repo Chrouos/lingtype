@@ -150,9 +150,10 @@ function tidied() { clearTimeout(tidying); if (parlour.code) tidying = setTimeou
 function redecorated() { atmosphere.keep({ pet:purse.pet, room:purse.room }); tidied(); }
 // The book in the reader's hands and how far into it they are, for those sitting with them.
 let carried = { bookId:null, at:0, of:0 }, chosen = null, recentBook = null;
-// The one chosen on purpose, at a book's own page, is not put down for a look into another.
+// The one chosen on purpose, at a book's own page, is not put down for a look into another, nor for one that is only offered.
 let packed = null;
 const takenAlong = () => chosen !== null && chosen === packed;
+function offer(id) { if (!takenAlong()) { chosen = id; packed = null; } }
 // The bookstore shows what is new on its own shelves; the library shows everything.
 let shop = false, wantShop = false;
 function carrying() {
@@ -198,7 +199,7 @@ const tableBooks = createTableBooks({ storage, visitor, language:() => language.
   rewarded(chars, ms, record) { const before = readCompanion(storage); record(); rewardTyping(before, chars, ms); } });
 async function readOnFrom(passage) {
   if (!tableBooks.place(passage).item && await onShelf(passage.bookId) < 0) return;
-  const { item, section, index } = tableBooks.place(passage); if (!item || !saveProgress()) return; chosen = item.id; if (startReading(lessons.indexOf(item), section, index) !== false) showReader();
+  const { item, section, index } = tableBooks.place(passage); if (!item || !saveProgress()) return; offer(item.id); if (startReading(lessons.indexOf(item), section, index) !== false) showReader();
 }
 const copyText = text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false);
 // Boards for two. What is new there is told in the world only, never over a book.
@@ -828,7 +829,7 @@ function startTimer() {
   if (started !== null) return;
   started = lastKeyAt;
   // Whoever types in another book has put down the one that was only offered next, so the chair and the corner go on with this one.
-  if (chosen && !takenAlong() && mode === 'article' && !lesson().notebook && chosen !== lesson().id) chosen = null;
+  if (mode === 'article' && !lesson().notebook && chosen !== lesson().id) offer(null);
   notePublicStart(); notePresence();
   timer = setInterval(() => { if (performance.now() - lastKeyAt > IDLE_MS) holdClock(lastKeyAt); else { updateMetrics(); notePresence(); } }, 1000);
 }
@@ -1748,7 +1749,7 @@ function nextBook() {
 const nextTale = () => firstStory() || nextBook() || lessons.find(item => item.id === STORIES[0]);
 function nextStory(item) {
   const reading = readReading(storage), id = STORIES.slice(STORIES.indexOf(item.id) + 1).find(id => { const one = lessons.find(one => one.id === id); return one && nextUnread(one, reading[id]); });
-  const next = lessons.find(one => one.id === id); if (next) return { kind:'story', title:next.title, run:() => { chosen = next.id; if (continueReading(lessons.indexOf(next)) !== false) showReader(); } };
+  const next = lessons.find(one => one.id === id); if (next) return { kind:'story', title:next.title, run:() => { offer(next.id); if (continueReading(lessons.indexOf(next)) !== false) showReader(); } };
   const book = nextBook(); return book && { kind:'story', title:book.title, check:true, run:() => readFirst(book.id) };
 }
 // The chair in the house, and any seat taken elsewhere, is where a night of reading starts.
@@ -1806,7 +1807,7 @@ function rereadHard(mark) {
 }
 function readAside(index, section, part) {
   if (!saveProgress()) return false;
-  const { id } = lessons[index], own = readReading(storage)[id]; if (!takenAlong()) chosen = id; if (!startReading(index, section, part)) return false;
+  const { id } = lessons[index], own = readReading(storage)[id]; offer(id); if (!startReading(index, section, part)) return false;
   if (own) { guestOf = { ...own, id }; noteCurrentReading(); } return true;
 }
 // The next part of the week's reading, from its first paragraph not read yet.
@@ -1840,7 +1841,7 @@ async function deleteBook(item, button) {
   deletingLesson = true;
   if (button) button.disabled = true;
   try {
-    await persistLessonRemoval(storage, lessons, item.id);
+    await persistLessonRemoval(storage, lessons, item.id); if (chosen === item.id) chosen = null;
     const selectedId = lesson()?.id;
     lessons.splice(lessons.indexOf(item), 1);
     updateLessonOptions();

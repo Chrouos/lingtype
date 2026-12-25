@@ -93,6 +93,16 @@ test('a book taken along is kept through a look into another, until a page of th
   delete elements.get('section-mode').options; lessons.splice(index, 2);
 });
 
+test('a story offered next takes the place of no book taken along, only of one that is gone', async () => {
+  const before = saved['lingtype-reading'], garden = lessons.findIndex(item => item.id === 'garden'), own = { id:'custom-gone', custom:true, title:'Gone Book', category:'custom', text:'One is here now.', words:[], translations:{} };
+  const take = async index => { saved['lingtype-reading'] = '{}'; elements.get('preview-lesson').value = String(index); elements.get('preview-out').click(); await tick(); };
+  const pick = async index => { elements.get('nav-practice').click(); elements.get('lesson').value = String(index); elements.get('lesson').dispatchEvent(new Event('change')); elements.get('article-mode').click(); await tick(); };
+  const goOn = async () => { elements.delete('next-action'); const index = lessons.findIndex(item => item.id === 'coffee'); await pick(index); type(lessons[index].text); await tick(); elements.get('next-action').click(); await tick(); assert.equal(elements.get('lesson').value, String(lessons.findIndex(item => item.id === 'meeting'))); await home(); };
+  await take(garden); await goOn(); assert.match(hand(), new RegExp(title('garden')), 'the next story was only opened');
+  const index = lessons.push(own) - 1; await take(index); await pick(index); elements.get('delete-lesson').click(); await tick(); elements.get('ask-yes').click(); await tick(30); assert.equal(lessons.includes(own), false);
+  noteReading(localStorage, 'garden', { section:'all', at:0 }); await goOn(); assert.match(hand(), new RegExp(title('meeting')), 'nothing is held by a book that was deleted'); saved['lingtype-reading'] = before;
+});
+
 test('news told together keeps to its own lines', async () => {
   const toast = elements.get('session-toast'); toast.hidden = true; toast.textContent = '';
   // A present for the letters typed, and then coins for sharing the story.
