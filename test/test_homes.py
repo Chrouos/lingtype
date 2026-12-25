@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -240,7 +241,10 @@ class PreviousVersionTests(LibraryTestCase):
         super().setUp()
         # The last version before replies, reactions and homes.
         source = subprocess.run(['git', '-C', str(ROOT), 'show', '39f5e97:public_library.py'], capture_output=True, text=True, encoding='utf-8')
-        if source.returncode: self.skipTest('the history of this checkout does not reach the previous version')
+        if source.returncode:
+            missing = 'the history of this checkout does not reach the previous version'
+            if os.environ.get('CI'): self.fail(missing)
+            self.skipTest(missing)
         previous = types.ModuleType('previous_library')
         exec(source.stdout, previous.__dict__)
         self.path = self.path.with_name('previous.db')

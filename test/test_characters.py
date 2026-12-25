@@ -84,6 +84,15 @@ class CharacterTests(LibraryTestCase):
         for bad in ('0' * 16, 'BAD', None):
             with self.subTest(bad=bad), self.assertRaises(ValueError): self.library.report_character(bad, A)
 
+    def test_deleting_one_leaves_the_others_who_they_were(self):
+        a, b, c = self.library.save_characters(KEY, [made(name, number=n) for n, name in enumerate('ABC')])
+        for address in '12': self.library.report_character(a, A, f'10.0.0.{address}')
+        self.assertEqual(self.library.save_characters(KEY, [made('B', number=1), made('C', number=2)]), [b, c])
+        self.assertEqual({one['name'] for slot in range(40) for one in self.out(slot)}, {'B', 'C'})
+        self.assertEqual(self.library.save_characters(KEY, [made('B', number=1), made('D', number=0)]), [b, a])
+        for wrong in ([made(number=5)], [made(number=-1)], [made(number=True)], [made(number='0')], [made(number=1), made(number=1)]):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError): self.library.save_characters(KEY, wrong)
+
     def test_operator_can_show_and_remove_a_character(self):
         self.path = self.path.with_name('public.db')
         self.library = PublicLibrary(self.path)

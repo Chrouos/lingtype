@@ -11,7 +11,9 @@ const candidates = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Co
 // Without a graphics card the site shows lists in place of its 3D scenes. three.js reports that as an error.
 const no3d = process.env.LINGTYPE_NO_3D === '1';
 export class Browser {
-  static async launch() {
+  // `buttons` gives the browser's own Back and Forward, through a small extension: they jump over entries a page has pushed by itself,
+  // which nothing in the DevTools protocol does.
+  static async launch({ buttons = false } = {}) {
     let executable;
     for (const path of candidates) {
       try { await access(path); executable = path; break; } catch { /* try next */ }
@@ -19,7 +21,7 @@ export class Browser {
     if (!executable) throw new Error('Chrome or Chromium not found. Set CHROME_PATH to its executable.');
     if (typeof WebSocket === 'undefined') throw new Error('Browser checks require Node.js 22 or later.');
     const profile = await mkdtemp(join(tmpdir(), 'lingtype-chrome-'));
-    const child = spawn(executable, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-dev-shm-usage', ...(no3d ? ['--disable-3d-apis'] : []), '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio:'ignore' });
+    const child = spawn(executable, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-dev-shm-usage', ...(no3d ? ['--disable-3d-apis'] : []), '--remote-debugging-port=0', ...(buttons ? ['--remote-debugging-pipe', '--enable-unsafe-extension-debugging'] : []), `--user-data-dir=${profile}`, 'about:blank'], { stdio:buttons ? ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] : 'ignore' });
     const browser = new Browser(child, profile);
     try {
       let port;
@@ -28,11 +30,25 @@ export class Browser {
         try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; break; } catch { await sleep(100); }
       }
       if (!port) throw new Error('Chrome did not start within 30 seconds');
-      browser.base = `http://127.0.0.1:${port}`;
+      browser.base = `http://127.0.0.1:${port}`; if (buttons) await browser.addButtons();
       return browser;
     } catch (error) { await browser.close(); throw error; }
   }
   constructor(child, profile) { this.child = child; this.profile = profile; this.pages = new Set(); }
+  async addButtons() {
+    const [, , , ask, told] = this.child.stdio, waits = new Map(); let id = 0, rest = '';
+    told.setEncoding('utf8'); ask.on('error', () => {});
+    told.on('data', data => { const parts = (rest + data).split('\0'); rest = parts.pop(); for (const part of parts) { const { id, result, error } = JSON.parse(part), wait = waits.get(id); if (!wait) continue; waits.delete(id); clearTimeout(wait.late); error ? wait.reject(new Error(error.message)) : wait.resolve(result); } });
+    const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => { const late = setTimeout(() => reject(new Error(`Chrome command timed out: ${method}`)), 30000); waits.set(++id, { resolve, reject, late }); ask.write(`${JSON.stringify({ id, method, params, sessionId })}\0`); });
+    const folder = join(this.profile, 'buttons'); await mkdir(folder, { recursive:true });
+    await writeFile(join(folder, 'manifest.json'), JSON.stringify({ manifest_version:3, name:'buttons', version:'1', permissions:['tabs'], background:{ service_worker:'buttons.js' } }));
+    await writeFile(join(folder, 'buttons.js'), `self.press = async (url, forward) => { const tab = (await chrome.tabs.query({})).find(tab => tab.url === url); try { await (forward ? chrome.tabs.goForward(tab.id) : chrome.tabs.goBack(tab.id)); return true; } catch { return false; } };`);
+    await send('Extensions.loadUnpacked', { path:folder }); let worker;
+    for (let i = 0; !worker; i++) { if (i === 100) throw new Error('The extension did not start'); worker = (await send('Target.getTargets')).targetInfos.find(target => target.type === 'service_worker' && target.url.endsWith('/buttons.js')); if (!worker) await sleep(100); }
+    const { sessionId } = await send('Target.attachToTarget', { targetId:worker.targetId, flatten:true });
+    // False when there is nowhere to go.
+    this.press = async (page, forward = false) => { const result = await send('Runtime.evaluate', { expression:`press(${JSON.stringify(await page.eval(() => location.href))}, ${forward})`, awaitPromise:true, returnByValue:true }, sessionId); if (result.exceptionDetails) throw new Error(result.exceptionDetails.text); return result.result.value; };
+  }
   async newPage() {
     const response = await fetch(`${this.base}/json/new?about:blank`, { method:'PUT', signal:AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error(`Could not create Chrome tab: ${response.status}`);

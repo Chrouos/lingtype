@@ -123,6 +123,10 @@ test('publishing creates a share link and public books can be added to the local
     await new Promise(resolve => shelfSetTimeout(resolve, 300));
     assert.match(elements.get('public-message').textContent, /無法載入/);
     stallShelf = false;
+    // What the browser itself says of a lost connection is not shown.
+    const online = globalThis.fetch; globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+    elements.get('nav-public').click(); await new Promise(resolve => shelfSetTimeout(resolve, 20)); globalThis.fetch = online;
+    assert.match(elements.get('public-message').textContent, /無法載入/); assert.doesNotMatch(elements.get('public-message').textContent, /fetch/);
     elements.get('nav-public').click();
     await new Promise(resolve => shelfSetTimeout(resolve, 0));
     assert.match(elements.get('public-books').innerHTML, /Shared practice/);

@@ -20,6 +20,14 @@ def visitor(number):
 
 
 class PlacesTests(unittest.TestCase):
+    def test_a_relay_from_the_last_line_of_a_section_begins_a_little_before(self):
+        book = {'lesson':{'sections':[{'text':'It was a cold day. Nobody went out.\n\nThe wind was loud.\n\nλόγος μόνο.\n\nThen it stopped.'}]}}
+        self.assertEqual(relay.passage(book, '0:3'), (['The wind was loud.', 'Then it stopped.'], 0))
+        self.assertEqual(relay.passage(book, '0:2')[0], ['The wind was loud.', 'Then it stopped.'])
+        self.assertEqual(relay.passage(book, '0:1')[0], ['The wind was loud.', 'Then it stopped.'])
+        self.assertEqual(relay.passage(book, '0:0')[0][0], 'It was a cold day.')
+        self.assertEqual(relay.passage({'lesson':{'text':'Only one line here.'}}, 'all:0')[0], ['Only one line here.'])
+
     def setUp(self):
         self.now, self.homes = 1000, set()
         self.places = Places({BOOK:'A story'}.get, clock=lambda: self.now, homes=lambda code: code in self.homes)
@@ -37,13 +45,47 @@ class PlacesTests(unittest.TestCase):
         with self.assertRaises(PlaceError) as caught: action(*args, **more)
         self.assertEqual(caught.exception.status, status)
 
+    def test_a_story_has_a_title_and_nothing_is_told_of_a_private_book(self):
+        self.sit(A, 0, book_id='story-coffee', at=1, of=3, line='all:2:3')
+        self.sit(B, 1, book_id='f' * 32, at=1, of=3, line='2:7:80')
+        self.sit(C, 2, book_id=BOOK, at=1, of=3, line='2:7:80')
+        seen = [(p['bookId'], p['title'], p['line']) for p in self.places.sync('library', visitor(999), '', None, '', LOOK)['people']]
+        self.assertEqual(seen, [('story-coffee', 'At the coffee shop', 'all:2:3'), (None, '', ''), (BOOK, 'A story', '2:7:80')])
+
+    def test_a_game_on_a_table_of_the_pavilion_is_seen_by_those_about(self):
+        asked = []
+        def boards(who, code):
+            asked.append((who, code))
+            return {'code':code, 'game':'chess', 'phase':'open'} if code == ROOM else None
+        self.places.boards = boards
+        def seen(): return [p.get('board') for p in self.places.sync('pavilion', C, '', None, '', LOOK)['people']]
+        self.sit(A, 4, 'pavilion', board=ROOM)
+        self.assertEqual((seen(), self.places.across(A), self.places.across(C)), ([{'code':ROOM, 'game':'chess', 'phase':'open'}], '', ''))
+        self.sit(B, 5, 'pavilion', board='town')
+        self.assertEqual([one['phase'] for one in seen()], ['open', 'town'])
+        self.assertEqual((self.places.across(A), self.places.across(B)), (B, A))
+        # From the street too; and nobody is across a table of the next pair.
+        passer = self.places.sync('town', C, '', None, 'C', LOOK, x=0, z=0)
+        self.assertEqual(passer['around'], [])
+        self.sit(A, 4, 'pavilion', board=ROOM, x=10, z=0)
+        self.assertEqual(self.places.sync('town', C, '', None, 'C', LOOK, x=0, z=0)['around'][0]['board']['code'], ROOM)
+        self.sit(B, 6, 'pavilion')
+        self.assertEqual((self.places.across(A), seen()[1]), ('', None))
+        # Elsewhere there are no such tables, and a private room is nobody's business.
+        asked.clear()
+        self.sit(A, 4, board=ROOM)
+        self.sit(B, 5, 'pavilion', ROOM, board=ROOM)
+        self.assertEqual((asked, self.places.across(A), self.places.across(B)), ([], '', ''))
+        for wrong in (None, 5, 'x', 'A' * 8, 'towns'):
+            with self.assertRaises(ValueError): self.sit(A, 4, 'pavilion', board=wrong)
+
     def test_seated_readers_see_each_other_and_what_they_read(self):
         ann = self.sit(A, 2, name=' Ann ', book_id=BOOK, typing=True, at=3, of=12, status='tea', note='  so\n funny ')
         bob = self.sit(B, 0, name='', book_id='f' * 32)
         self.assertEqual((ann['seat'], ann['taken'], bob['seat']), (2, False, 0))
         self.assertEqual(bob['people'], [
-            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'status':'', 'note':'', 'to':'', 'invite':'', 'task':'', 'mood':'', 'level':0, 'minutes':0},
-            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'status':'tea', 'note':'so funny', 'to':'', 'invite':'', 'task':'', 'mood':'', 'level':0, 'minutes':0}])
+            {'id':bob['you'], 'seat':0, 'name':'匿名讀者', 'look':LOOK, 'bookId':None, 'title':'', 'typing':False, 'at':0, 'of':0, 'line':'', 'status':'', 'note':'', 'to':'', 'invite':'', 'task':'', 'mood':'', 'level':0, 'minutes':0},
+            {'id':ann['you'], 'seat':2, 'name':'Ann', 'look':LOOK, 'bookId':BOOK, 'title':'A story', 'typing':True, 'at':3, 'of':12, 'line':'', 'status':'tea', 'note':'so funny', 'to':'', 'invite':'', 'task':'', 'mood':'', 'level':0, 'minutes':0}])
         self.assertNotEqual(ann['you'], bob['you'])
         for who in (A, B): self.assertNotIn(who, json.dumps(bob))
         self.assertEqual(self.places.counts(), {'places':{**dict.fromkeys(PUBLIC, 0), 'library':2}})
@@ -246,7 +288,7 @@ class PlacesTests(unittest.TestCase):
         self.sit(A, 0)
         sync = dict(place='library', visitor=A, room='', seat=0, name='', look=LOOK, book_id=None, typing=False, after=0)
         for change in ({'visitor':'bad'}, {'visitor':None}, {'room':'ABCD1234'}, {'room':'abc'}, {'room':None}, {'seat':10}, {'seat':-1}, {'seat':True}, {'seat':1.0},
-                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'01234z'}, {'look':None}, {'book_id':5}, {'typing':1}, {'at':-1}, {'at':2, 'of':1}, {'of':True}, {'of':10 ** 9}, {'status':'fly'}, {'note':'x' * 61}, {'note':None}, {'to':'a'}, {'to':None}, {'status':None, 'at':'1'}, {'after':-1}, {'after':'0'}, {'after':True}):
+                       {'name':'x' * 41}, {'name':None}, {'look':'01234'}, {'look':'01234z'}, {'look':None}, {'book_id':5}, {'typing':1}, {'at':-1}, {'at':2, 'of':1}, {'of':True}, {'of':10 ** 9}, {'status':'fly'}, {'note':'x' * 61}, {'note':None}, {'to':'a'}, {'to':None}, {'line':'3'}, {'line':'3:x:9'}, {'line':None}, {'status':None, 'at':'1'}, {'after':-1}, {'after':'0'}, {'after':True}):
             with self.subTest(change=change), self.assertRaises(ValueError) as caught: self.places.sync(**{**sync, **change})
             self.assertNotIsInstance(caught.exception, PlaceError)
         for kind, text in (('say', ''), ('say', ' \n '), ('say', 'x' * 121), ('say', None), ('emote', 'fly'), ('emote', []), ('shout', 'Hi'), (None, 'Hi')):
@@ -295,6 +337,20 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual(self.sit(A, 0, name='Rude', note='sorry')['people'][0]['note'], 'sorry')
         with self.assertRaises(ValueError): self.places.report('library', A, '', self.sit(A, 0)['you'])
         self.refused(404, self.places.report, 'library', B, '', 'f' * 16)
+
+    def test_after_a_hush_two_addresses_have_to_object_again(self):
+        def report(who, address, place='library', room=''): self.places.report(place, who, room, self.places.sitters[A].id, address)
+        def everyone(place='library', room=''):
+            for seat, who in enumerate((A, B, C)): self.sit(who, seat, place, room, name='Rude')
+        everyone(); report(B, '1.1.1.1'); report(C, '2.2.2.2'); self.assertIn(A, self.places.muted)
+        report(B, '3.3.3.3')  # Nothing of theirs is shown now, so this does not count later.
+        self.now += 3601
+        everyone(); report(B, '1.1.1.1')
+        self.assertNotIn(A, self.places.muted)
+        # The same holds when the hush came in a private room and the first objection from outside.
+        everyone('cafe', ROOM); report(B, '1.1.1.1', 'cafe', ROOM); report(C, '2.2.2.2', 'cafe', ROOM)
+        self.assertIn(A, self.places.muted)
+        self.assertEqual(self.places.known[A][1], set())
 
     def walk(self, who, x, z, **more):
         return self.places.sync('town', who, '', None, more.pop('name', 'W'), LOOK, x=x, z=z, **more)
@@ -459,6 +515,43 @@ class PlacesTests(unittest.TestCase):
         game = self.play(B, 'open', book_id=BOOK)
         self.assertEqual((len(game['pieces']), len(game['players'])), (4, 1), 'whoever closed it is left alone')
 
+    def test_after_the_end_of_a_section_games_go_on_from_its_start(self):
+        text = ' '.join(f'Line {chr(97 + n)} is here.' for n in range(20))
+        skip, first = 0, []
+        for _ in range(6):
+            pieces, skip = relay.passage({'lesson':{'text':text}}, 'all:0', skip)
+            first.append(pieces[0][5]); skip += len(pieces)
+        self.assertEqual(first, list('aiqaiq'))
+
+    def test_a_turn_cannot_be_held(self):
+        self.places.books = {BOOK:{'lesson':{'text':'And so it goes… on. Line two is here.'}}}.get
+        def beat():
+            for seat, who in enumerate((A, B)): self.sit(who, seat, 'cafe')
+        beat(); self.play(A, 'open', book_id=BOOK); self.play(B, 'join'); self.play(A, 'start')
+        self.assertEqual(self.play(A, 'type', turn=0, typed=22)['typed'], 0, 'longer than the sentence')
+        self.assertEqual(self.play(A, 'type', turn=0, typed=21)['typed'], 21, 'an ellipsis is three dots')
+        self.play(A, 'type', turn=0, done=True)
+        started, typed = self.now, 0
+        while self.play(B)['who'] == 1 and typed < 17:
+            typed += 1; self.play(B, 'type', turn=1, typed=typed); self.now += 39; beat()
+        self.assertEqual((self.play(A)['who'], self.now - started), (0, 312))
+        self.assertEqual(self.play(A)['left'], 40)
+
+    def test_whoever_comes_back_to_a_relay_starts_afresh(self):
+        game = relay.Relay('T', ['One came.', 'Two went.'], A, 0)
+        game.join(B, 0); game.start(A, 0); game.alive(40); game.alive(80); game.alive(120)
+        self.assertEqual(game.players, [B], 'quiet twice in a row')
+        game.join(A, 120); game.type(B, 0, 0, True, 121); game.alive(161)
+        self.assertEqual((game.players, game.who), ([B, A], 0))
+
+    def test_a_private_room_is_not_told_to_players_elsewhere(self):
+        self.places.books = {BOOK:{'lesson':{'text':'Line one is here. Line two is here. Line three is here.'}}}.get
+        for seat, who in enumerate((A, B, C)): self.sit(who, seat, 'cafe', name='ABC'[seat])
+        self.play(A, 'open', book_id=BOOK); self.play(B, 'join'); self.play(C, 'join'); self.play(A, 'start')
+        public = self.play(A, 'type', turn=0, done=True)['players'][0]
+        self.sit(A, 0, 'cafe', ROOM, name='Secret')
+        self.assertEqual(self.play(B)['gone'], [public])
+
     def test_leaving_a_relay_passes_the_turn(self):
         self.places.books = {BOOK:{'lesson':{'sections':[{'text':'No.'}, {'text':'First one here. Second one there. Third one gone.'}]}}}.get
         self.sit(A, 0, 'cafe', name='A'); self.sit(B, 1, 'cafe', name='B')
@@ -470,10 +563,10 @@ class PlacesTests(unittest.TestCase):
 
     def test_every_turn_can_be_typed(self):
         text = '“I saw Mr. Holmes,” said J. Watson. “No. Never!” He met the née Adler in Phœnicia. The angle α was small. It was \ue000 large. All was well.'
-        self.assertEqual(relay.passage({'lesson':{'text':text}}, 'all:0'), ['“I saw Mr. Holmes,” said J. Watson.', '“No. Never!”', 'He met the née Adler in Phoenicia.', 'All was well.'])
+        self.assertEqual(relay.passage({'lesson':{'text':text}}, 'all:0')[0], ['“I saw Mr. Holmes,” said J. Watson.', '“No. Never!”', 'He met the née Adler in Phoenicia.', 'All was well.'])
 
     def test_long_sentences_are_cut(self):
-        pieces = relay.passage({'lesson':{'text':'Once ' + 'upon a time, ' * 40 + 'it ended.'}}, 'all:0')
+        pieces, _ = relay.passage({'lesson':{'text':'Once ' + 'upon a time, ' * 40 + 'it ended.'}}, 'all:0')
         self.assertTrue(all(0 < len(piece) <= relay.LONGEST for piece in pieces) and len(pieces) > 2, pieces)
 
     def test_an_invitation_names_a_book_and_a_page(self):
@@ -522,6 +615,11 @@ class PlacesHttpTests(HttpTestCase):
         self.assertEqual(self.post('camp/report', {'visitor':B, 'person':ann['you']}), (200, {'reported':True}))
         self.assertEqual([(r['kind'], r['id'], r['reports'], r['words']) for r in self.library.moderation_reports()], [('place', ann['you'], 1, 'R：so funny')])
         self.assertEqual(self.post('camp/report', {'visitor':B, 'person':'f' * 16})[0], 404)
+
+    def test_reports_count_toward_the_ordinary_limit(self):
+        with patch.object(server_module, 'request_limiter', RequestLimiter(1)):
+            self.assertEqual([self.post('camp/report', {'visitor':B, 'person':'f' * 16})[0] for _ in range(2)], [404, 429])
+            self.assertEqual(self.post('camp/leave', {'visitor':B})[0], 200)
 
     def test_reading_together_over_http(self):
         book, _ = self.library.publish(workbook('Night Train'))

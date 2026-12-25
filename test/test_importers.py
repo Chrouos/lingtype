@@ -6,11 +6,13 @@ from email.message import Message
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import zipfile
 from functools import partial
-from http.server import ThreadingHTTPServer
-from urllib.error import HTTPError
+from http.cookiejar import CookieJar
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 from pathlib import Path
@@ -50,7 +52,153 @@ def tiny_pdf(text):
     return out.getvalue()
 
 
+def book(manifest, spine, **files):
+    """An EPUB whose manifest maps ids to files and whose spine lists ids."""
+    items = ''.join(f'<item id="{key}" href="{href}"/>' for key, href in manifest.items())
+    return zipped({'META-INF/container.xml': '<container><rootfile full-path="book.opf"/></container>',
+                   'book.opf': f'<package xmlns="http://www.idpf.org/2007/opf"><manifest>{items}</manifest><spine>' + ''.join(f'<itemref idref="{key}"/>' for key in spine) + '</spine></package>',
+                   **{name + '.xhtml': text for name, text in files.items()}})
+
+
+WORD_DOCUMENT = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><w:body>{}</w:body></w:document>'
+
+
 class FileImportTests(unittest.TestCase):
+    def test_heads_of_a_table_are_kept_apart(self):
+        page = '<article><p>An ordinary paragraph comes first here.</p><table><tr><th>The first of two heads</th><th>And the second of them</th></tr></table></article>'
+        self.assertIn('The first of two heads\n\nAnd the second of them', html_to_text(page)['text'])
+
+    def test_brackets_and_tags_never_closed_are_read_in_one_pass(self):
+        started = time.thread_time()
+        for unit in ('[', '[note', '[ '):
+            html_to_text('<article><p>' + unit * (60000 // len(unit)) + '</p></article>')
+        extract_file('a.srt', ('1\n00:00:01,000 --> 00:00:02,000\nhi <i' + ' ' * 60000 + 'x').encode())
+        for mark in '[(\uff08':
+            importers.clean_captions([{'text': mark * 60000}])
+        html_to_text('<article>' + '<h1>a</h1>' * 6000 + '</article>')
+        for unit in ('x[a] ', '<div>', '<sup>[a]', '<form><main>x'):
+            html_to_text('<article><p>' + unit * (30000 // len(unit)))
+        for unit in ('.', '."', '. "', '. 1 ', '.  '):
+            cue = [{'text': (unit * 60000)[:60000], 'start': 0, 'duration': 1}]
+            captions_to_text(cue, preserve_text=True), importers.align_translations(cue, cue)
+        # The old patterns took over twenty seconds here.
+        self.assertLess(time.thread_time() - started, 2)
+
+    def test_every_kind_of_citation_and_subtitle_markup_is_removed(self):
+        marks = '[1] [12] [ 3 ] [a] [n 4] [citation needed] [better source needed] [note 3] [Note] [edit]'
+        self.assertEqual(html_to_text(f'<article><p>One{marks} two [sic] three [1990s].</p></article>')['text'].split(), ['One', 'two', '[sic]', 'three', '[1990s].'])
+        cue = '<i>One</i> <font color="x">two</font> <c.yellow>three</c> <v Name>four</v> <i >five</i > <00:01.000>six <index> <b'
+        self.assertEqual(extract_file('a.vtt', f'WEBVTT\n\n00:00.000 --> 00:01.000\n{cue}'.encode())['text'], 'One two three four five six <index> <b')
+
+    def test_brackets_an_editor_put_in_are_kept(self):
+        article = lambda text: html_to_text(f'<article><p>{text}</p></article>')['text']
+        for kept in ('“[T]he court held that [I] was right.”', "'[I] saw him,' [s]he said [sic].", 'He was [a] man of his word[s] and want[e]d it.', '[A] man came.',
+                     '"[I] know" [what he needed] and [note that he was ill] [notebook].', 'A—[I] mean it.', 'The answer is [b]. Press [w], [a] or [d].'):
+            with self.subTest(kept=kept): self.assertEqual(article(kept), kept)
+        for marked, plain in [('He was right[a] about it.[b][C]', 'He was right about it.'), ('He said "yes"[a] [b] twice<sup>[b]</sup>.', 'He said "yes" twice.'),
+                              ('</p><div>A loose<sup>[a]</sup> line</div><p>', 'A loose line'), ('Word<sup>[<i>a</i>]</sup>s and <sup>[a] </sup>the rest.[clarification\nneeded][note a][better source needed]', 'Words and the rest.')]:
+            with self.subTest(marked=marked): self.assertEqual(article(marked), plain)
+        self.assertEqual(html_to_text('<body><p>Word<sup>[a]</sup> here.</p></body>', preserve_book_text=True)['text'], 'Word[a] here.')
+
+    def test_lines_inside_one_block_are_not_glued(self):
+        for page, text in [('<ul><li><b>Step one</b><div>Open the lid.</div><div>Close <i>i</i>t.</div>Done.</li></ul>', 'Step one\n\nOpen the lid.\n\nClose it.\n\nDone.'),
+                           ('<table><tr><td><div>Red</div><div>Blue</div></td></tr></table>', 'Red Blue'), ('<h2><div>Part one</div><div>Home</div></h2>', 'Part one Home'),
+                           ('<blockquote><section>One.</section><section>Two.</section></blockquote>', 'One.\n\nTwo.'), ('<p>Never closed<div>Next</div>', 'Never closed\n\nNext'),
+                           ('<p>Be<span>fo</span>re<svg><div>x</div></svg>hand H<sub>2</sub>O<script>x</script>!</p>', 'Beforehand H2O!'), ('<li>One<figure>x</figure>two</li>', 'One\n\ntwo')]:
+            with self.subTest(page=page): self.assertEqual(html_to_text(f'<article>{page}</article>')['text'], text)
+        for page, text in [('<details><summary>What is it?</summary>It is a tool.</details>', 'What is it?\n\nIt is a tool.'), ('<div>word<hr>ne<b>x</b>t</div>', 'word\n\nnext'),
+                           ('Come in<address>10 Main St</address>Call us<center>A title</center>Body<table><caption>Cap</caption><tr><td>Cell</td></tr></table>', 'Come in\n\n10 Main St\n\nCall us\n\nA title\n\nBody\n\nCap\n\nCell')]:
+            for whole in (f'<article>{page}</article>', f'<body>{page}</body>'):
+                with self.subTest(page=whole): self.assertEqual(html_to_text(whole, preserve_book_text=whole.startswith('<body>'))['text'], text)
+        self.assertEqual(html_to_text('<body><div>One two<hr>three four</div></body>')['text'], 'One two\n\nthree four')
+        # A paragraph never closed is still the article's, and lines that were short together count together.
+        self.assertEqual(html_to_text('<body><article><p>First here.<p>Last here.</article><div>Copyright belongs to us</div></body>')['text'], 'First here.\n\nLast here.')
+        self.assertEqual(html_to_text('<body><li><b>Step one</b><div>Open it.</div></li></body>')['text'], 'Step one\n\nOpen it.')
+
+    def test_a_page_inside_one_form_is_read_and_other_forms_are_not(self):
+        story, comment = '<p>The boats came home before dark.</p>', '<form><p>Your email address will not be published.</p></form>'
+        for page in (f'<body><form><div>{story}</div></form></body>', f'<body><a>Skip to the main content</a><form><main>{story}</main></form></body>',
+                     f'<body><form><p>Search all of our pages</p></form>{story}{comment}</body>', f'<body><article>{story}{comment}</article></body>'):
+            with self.subTest(page=page): self.assertEqual(html_to_text(page)['text'], 'The boats came home before dark.')
+
+    def test_only_the_title_of_the_document_counts(self):
+        icon, story = '<svg><title>Menu</title><path/></svg>', '<article><p>The boats came home before dark.</p></article>'
+        for page, title in [(f'<title>My page</title><body>{icon}{story}', 'My page'), (f'{icon}<title>My page</title><body>{story}', 'My page'), (f'<body>{icon}{story}', '')]:
+            for book_text in (False, True):
+                with self.subTest(page=page, book_text=book_text):
+                    self.assertEqual(html_to_text(page, preserve_book_text=book_text), {'title': title, 'text': 'The boats came home before dark.'})
+
+    def test_docx_leaves_out_what_track_changes_removed(self):
+        run = lambda text, tag='t': f'<w:r><w:{tag} xml:space="preserve">{text}</w:{tag}><w:br/></w:r>'
+        body = ('<w:p><w:pPr><w:rPr><w:moveFrom w:id="1"/></w:rPr></w:pPr><w:moveFromRangeStart w:id="1"/><w:moveFrom w:id="2">' + run('Moved text.') + '</w:moveFrom><w:moveFromRangeEnd w:id="1"/></w:p>'
+                '<w:p>' + run('Middle') + '<w:del w:id="3">' + run('gone', 'delText') + run('gone') + '</w:del><w:ins w:id="4">' + run('added.') + '</w:ins></w:p>'
+                '<w:p><w:moveTo w:id="5">' + run('Moved text.') + '</w:moveTo></w:p>')
+        self.assertEqual(extract_file('a.docx', zipped({'word/document.xml': WORD_DOCUMENT.format(body)}))['text'], 'Middle added.\n\nMoved text.')
+
+    def test_docx_joins_paragraphs_whose_end_was_removed(self):
+        def paragraph(text, end='', inside=''): return f'<w:p><w:pPr><w:rPr>{end}</w:rPr></w:pPr><w:r><w:t xml:space="preserve">{text}</w:t></w:r>{inside}</w:p>'
+        read = lambda body: extract_file('a.docx', zipped({'word/document.xml': WORD_DOCUMENT.format(body)}))['text']
+        gone, moved = '<w:del w:id="1"/>', '<w:moveFrom w:id="1"/>'
+        box = f'<w:r><w:txbxContent>{paragraph("Box.", gone)}</w:txbxContent></w:r>'
+        for body, text in [(paragraph('The cat sat ', gone) + paragraph('on the ', moved) + paragraph('mat.') + paragraph('End.', gone), 'The cat sat on the mat.\n\nEnd.'),
+                           (paragraph('One.') + paragraph('', gone) + paragraph('Two.'), 'One.\n\nTwo.'),
+                           (paragraph('One.', '<w:ins w:id="1"/>') + paragraph('Two.', f'<w:rPrChange><w:rPr>{gone}</w:rPr></w:rPrChange>') + paragraph('Three.'), 'One.\n\nTwo.\n\nThree.'),
+                           (f'<w:tbl><w:tr><w:tc>{paragraph("Red", gone)}</w:tc><w:tc>{paragraph("Blue")}</w:tc></w:tr></w:tbl>', 'Red\n\nBlue'),
+                           (paragraph('Before.', gone) + f'<w:tbl><w:tr><w:tc>{paragraph("Cell.")}</w:tc></w:tr></w:tbl>', 'Before.\n\nCell.'),
+                           (paragraph('Before.', '', box) + paragraph('After.'), 'Before.\n\nBox.\n\nAfter.')]:
+            with self.subTest(text=text): self.assertEqual(read(body), text)
+
+    def test_epub_reads_a_chapter_once_and_stops_at_the_text_limit(self):
+        page = '<html><body><p>Hello there my friend.</p></body></html>'
+        result = extract_file('a.epub', book({'a': 'a.xhtml', 'b': 'a.xhtml#part', 'c': 'c.xhtml'}, ['a'] * 300 + ['b', 'c', 'a'], a=page, c=page.replace('friend', 'dear')))
+        self.assertEqual([section['text'] for section in result['sections']], ['Hello there my friend.', 'Hello there my dear.'])
+        names = [f'c{i}' for i in range(50)]
+        many = book({name: name + '.xhtml' for name in names}, names, **dict.fromkeys(names, page))
+        with patch.object(importers, 'MAX_TEXT', 60), patch.object(importers, 'html_to_text', wraps=html_to_text) as read:
+            with self.assertRaisesRegex(ValueError, '100 萬字元'): extract_file('a.epub', many)
+        self.assertEqual(read.call_count, 3)
+        with patch.object(importers, 'MAX_CHAPTERS', 3 * len(page)), self.assertRaisesRegex(ValueError, '過大'): extract_file('a.epub', many)
+
+    def test_docx_is_read_without_building_a_tree(self):
+        import tracemalloc
+        run = '<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:t xml:space="preserve">morning </w:t></w:r>'
+        text = extract_file('a.docx', zipped({'word/document.xml': WORD_DOCUMENT.format(('<w:p>' + run * 60 + '</w:p>') * 2000)}))['text']
+        self.assertGreater(len(text), 950_000)
+        empty = zipped({'word/document.xml': WORD_DOCUMENT.format('<w:p><w:r><w:t>Hello.</w:t></w:r></w:p>' + '<a/>' * 50_000)})
+        tracemalloc.start()
+        try:
+            self.assertEqual(extract_file('a.docx', empty)['text'], 'Hello.')
+            # A tree of the same 200 KB takes 6 MB.
+            self.assertLess(tracemalloc.get_traced_memory()[1], 2_000_000)
+        finally:
+            tracemalloc.stop()
+        with patch.object(importers, 'MAX_TEXT', 10), self.assertRaisesRegex(ValueError, '100 萬字元'):
+            extract_file('a.docx', zipped({'word/document.xml': WORD_DOCUMENT.format('<w:p><w:r><w:t>Hello there friend.</w:t></w:r></w:p>')}))
+
+    def test_docx_nested_alternatives_choose_at_every_level(self):
+        paragraph = lambda text: f'<w:p><w:r><w:t>{text}</w:t></w:r></w:p>'
+        either = lambda choice, fallback: f'<mc:AlternateContent><mc:Choice>{choice}</mc:Choice><mc:Fallback>{fallback}</mc:Fallback><w:p><w:t>Neither.</w:t></w:p></mc:AlternateContent>'
+        body = paragraph('Start.') + either(either('', paragraph('Inner.')), paragraph('Outer.')) + either(either('', ''), paragraph('Spare.')) + paragraph('End.')
+        self.assertEqual(extract_file('a.docx', zipped({'word/document.xml': WORD_DOCUMENT.format(body)}))['text'], 'Start.\n\nInner.\n\nSpare.\n\nEnd.')
+        with self.assertRaisesRegex(ValueError, 'Word'):
+            extract_file('a.docx', zipped({'word/document.xml': WORD_DOCUMENT.format('<mc:AlternateContent><mc:Choice>' * 200 + '</mc:Choice></mc:AlternateContent>' * 200)}))
+
+    def test_damaged_archives_are_explained(self):
+        def damaged(data, name, compressed):
+            if compressed:
+                out = io.BytesIO()
+                with zipfile.ZipFile(io.BytesIO(data)) as old, zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as new:
+                    for info in old.infolist(): new.writestr(info.filename, old.read(info))
+                data = out.getvalue()
+            with zipfile.ZipFile(io.BytesIO(data)) as archive: at = archive.getinfo(name).header_offset + 30 + len(name)
+            return data[:at] + bytes(255 - byte for byte in data[at:at + 8]) + data[at + 8:]
+        page = '<html><body><p>Hello there my friend.</p></body></html>'
+        for name, data, member in [('a.docx', zipped({'word/document.xml': WORD_DOCUMENT.format('<w:p/>' * 50)}), 'word/document.xml'),
+                                   ('a.epub', book({'a': 'a.xhtml'}, ['a'], a=page), 'a.xhtml'), ('a.epub', book({'a': 'a.xhtml'}, ['a'], a=page), 'book.opf')]:
+            for compressed in (False, True):
+                with self.subTest(member=member, compressed=compressed), self.assertRaisesRegex(ValueError, '已損毀'):
+                    extract_file(name, damaged(data, member, compressed))
+
     def test_plain_text_and_markdown_keep_paragraphs(self):
         result = extract_file('notes.md', 'First line\nstill first.\n\n\nSecond paragraph.'.encode())
         self.assertEqual(result, {'title': 'notes', 'text': 'First line still first.\n\nSecond paragraph.'})
@@ -114,6 +262,11 @@ class FileImportTests(unittest.TestCase):
         declared = '<html><head><meta charset="windows-1251"></head><body><main><p>Привет мир.</p></main></body></html>'
         self.assertEqual(read_page(declared.encode('cp1251')), 'Привет мир.')
         self.assertEqual(read_page(legacy.encode('utf-16')), '“That’s right,” she said.')
+        for label in ('iso-8859-1', 'latin1', 'us-ascii', 'windows-1252'):
+            with self.subTest(label=label):
+                self.assertEqual(read_page(legacy.encode('cp1252').replace(b'she', b'sh\x81e'), f'text/html; charset={label}'), '“That’s right,” sh\x81e said.')
+                self.assertEqual(read_page(f'<meta charset="{label}">'.encode() + legacy.encode('cp1252')), '“That’s right,” she said.')
+        self.assertEqual(read_page(legacy.encode('cp1252') + b'\x9d'), '“That’s right,” she said.')
 
     def test_docx_paragraphs(self):
         document = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello</w:t></w:r><w:r><w:t xml:space="preserve"> world.</w:t></w:r></w:p><w:p><w:r><w:t>Second one.</w:t></w:r></w:p></w:body></w:document>'
@@ -347,6 +500,34 @@ class FileImportTests(unittest.TestCase):
         with patch.object(importers, 'MAX_UNZIPPED', 0):
             with self.assertRaises(ValueError): extract_file('big.docx', bomb)
 
+    def test_subtitles_leave_out_positions_and_take_long_recordings(self):
+        placed = '1\n0:00:01,000 --> 0:00:02,000\n{\\an8}Up here.\n\n2\n0:00:03,000 --> 0:00:04,000\n{\\pos(1,2)\\b1}Down {here}.\n'
+        self.assertEqual(extract_file('clip.srt', placed.encode())['text'], 'Up here. Down {here}.')
+        again = 'WEBVTT\n\n100:00:01.000 --> 100:00:02.000\nHello.\n\n100:00:01.000 --> 100:00:02.000\nHello.\n'
+        self.assertEqual(extract_file('clip.vtt', again.encode())['text'], 'Hello.')
+
+    def test_subtitles_leave_out_lines_that_are_only_sounds(self):
+        def read(*cues, kind='srt'):
+            return extract_file('a.' + kind, ''.join(f'{i}\n00:00:{i:02},000 --> 00:00:{i:02},900\n{cue}\n\n'.replace(',', ',' if kind == 'srt' else '.') for i, cue in enumerate(cues)).encode())['text']
+        notes = ['[music]', '(applause)', '[Door opens]', '\u266a', '\u266b \u266a', '- [sighs]', '<i>[music]</i>', '[Door opens\nand closes]', '\uff08笑聲\uff09', '\u200e(laughs) [thunder]', '&nbsp;[rain]', '>> [cheers]']
+        for kind in ('srt', 'vtt'):
+            self.assertEqual(read('Hello there.', *notes, 'Come in.', kind=kind), 'Hello there. Come in.')
+        self.assertEqual(read('[music]\nHello there.', '- (laughs)\n- Stop it.', 'Come in.\n\u266a'), 'Hello there. - Stop it. Come in.')
+        kept = ['[JOHN]: I think (perhaps) you know.', 'JOHN: [laughs] Yes.', '\u266a Happy birthday to you \u266a', '(or so\nI think) he left.', '- No.', 'ANN:']
+        self.assertEqual(read(*kept), ' '.join(kept).replace('\n', ' '))
+        self.assertEqual(read('[music]', '\u266a'), '[music] \u266a')
+        started = time.thread_time()
+        for unit in ('(', '(\n', '[a]', '[a] x', '-', ' -\n', '\u266a ', '[\n)(]', '\u200e', '(' + 'a\n' * 100):
+            importers.SOUND_NOTES.sub('', (unit * 60000)[:60000] + 'x')
+        self.assertLess(time.thread_time() - started, 5)
+
+    def test_online_captions_leave_out_sounds_and_stay_aligned(self):
+        cue = lambda text, start: {'text': text, 'start': start, 'duration': 1}
+        english = [cue('- [music]', 0), cue('Hello there.', 1), cue('\u266b', 2), cue('[laughs]\nCome in.', 3)]
+        chinese = [cue('- （音樂）', 0), cue('你好。', 1), cue('\u266b', 2), cue('（笑）\n請進。', 3)]
+        self.assertEqual(captions_to_text(english), 'Hello there. Come in.')
+        self.assertEqual(importers.align_translations(english, chinese), {'Hello there.': '你好。', 'Come in.': '請進。'})
+
     def test_subtitles_preserve_parentheticals_and_decode_entities(self):
         vtt = ('WEBVTT\r\r00:00:01.000 --> 00:00:04.000\r'
                '<i>I think (perhaps) you &amp; I</i> [both] know 1 &lt; 2.\r')
@@ -363,7 +544,139 @@ class FileImportTests(unittest.TestCase):
         self.assertEqual(extract_file('clip.srt', srt.encode())['text'], '1 < 2 > 0')
 
 
+class LocalPageTests(unittest.TestCase):
+    """fetch_article against a server on this machine; only the address check is replaced."""
+
+    def setUp(self):
+        self.asked, self.checked, self.cookies, self.stop = [], [], [], threading.Event()
+        test = self
+        class Site(BaseHTTPRequestHandler):
+            def log_message(self, *args): pass
+            def do_GET(self):
+                test.asked.append(self.path)
+                cookie = self.headers.get('Cookie', '')
+                test.cookies.append(cookie)
+                if self.path == '/first' and 'seen=yes' not in cookie or self.path == '/refused':
+                    self.send_response(302); self.send_header('Set-Cookie', 'seen=yes; Path=/'); self.send_header('Set-Cookie', 'large=' + 'x' * 20000); self.send_header('Location', self.path); self.end_headers(); return
+                if self.path.startswith('/to?'):
+                    self.send_response(302); self.send_header('Location', self.path[4:]); self.end_headers(); return
+                if self.path == '/broken':
+                    self.wfile.write(b'not http at all\r\n\r\n'); return
+                if self.path == '/slow-header':
+                    self.wfile.write(b'HTTP/1.0 200 OK\r\nX: '); return self.drip()
+                self.send_response(200); self.send_header('Content-Type', 'text/html'); self.end_headers()
+                if self.path == '/slow': return self.drip()
+                self.wfile.write(b'<article><p>Hello there my dear old friend.</p></article>')
+            def drip(self):
+                try:
+                    while not test.stop.wait(.05): self.wfile.write(b'a'); self.wfile.flush()
+                except OSError: pass
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Site)
+        self.base = f'http://127.0.0.1:{self.server.server_port}'
+        threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': .02}, daemon=True).start()
+        def resolve(url):
+            self.checked.append(url)
+            return url, '127.0.0.1'
+        patching = patch.object(importers, 'resolve_public_url', resolve)
+        patching.start()
+        self.addCleanup(patching.stop)
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.addCleanup(self.stop.set)
+
+    def test_a_page_that_arrives_byte_by_byte_is_given_up_after_the_whole_time(self):
+        for path in ('/slow', '/slow-header', '/to?/slow'):
+            with self.subTest(path=path), patch.object(importers, 'FETCH_SECONDS', .3):
+                started = time.monotonic()
+                with self.assertRaisesRegex(TimeoutError, '太慢'): importers.fetch_article(self.base + path)
+                self.assertLess(time.monotonic() - started, 5)  # the site itself would go on for good
+
+    def test_addresses_with_spaces_and_other_scripts_are_escaped_once(self):
+        for typed, sent, shown in [('/two words?q=a b', '/two%20words?q=a%20b', '/two%20words?q=a%20b'),
+                                   ('/wiki/日本', '/wiki/%E6%97%A5%E6%9C%AC', '/wiki/日本'), ('/wiki/caf%C3%A9?x=1%2B1&y=%', '/wiki/caf%C3%A9?x=1%2B1&y=%25', '/wiki/caf%C3%A9?x=1%2B1&y=%'),
+                                   ('/a_(b),c;d=e@f#part', '/a_(b),c;d=e@f', '/a_(b),c;d=e@f#part')]:
+            with self.subTest(typed=typed):
+                result = importers.fetch_article(f' {self.base}{typed}\n')
+                self.assertEqual(self.asked[-1], sent)
+                self.assertEqual(self.checked[-1], self.base + sent)
+                self.assertEqual(result['sourceUrl'], self.base + shown)
+
+    def test_a_redirect_is_checked_as_the_address_that_is_requested(self):
+        importers.fetch_article(self.base + '/to?/wiki/caf%C3%A9')
+        self.assertEqual(self.checked, [self.base + '/to?/wiki/caf%C3%A9', self.base + '/wiki/caf%C3%A9'])
+        for target in ('ftp://127.0.0.1/file', 'http://user:word@127.0.0.1/'):
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, '請輸入'):
+                importers.fetch_article(self.base + '/to?' + target)
+
+    def test_a_cookie_is_kept_for_one_import_only(self):
+        for _ in range(2):
+            self.cookies.clear()
+            self.assertEqual(importers.fetch_article(self.base + '/first')['text'], 'Hello there my dear old friend.')
+            self.assertEqual(self.cookies, ['', 'seen=yes'])
+        self.assertEqual(self.checked, [self.base + '/first'] * 4)
+        with self.assertRaisesRegex(HTTPError, 'infinite loop') as refused: importers.fetch_article(self.base + '/refused')
+        refused.exception.close()
+
+    def test_a_broken_answer_is_a_failure_of_the_site(self):
+        with self.assertRaisesRegex(URLError, '不完整'): importers.fetch_article(self.base + '/broken')
+
+    def test_endless_redirect_bodies_count_towards_the_size(self):
+        with patch.object(importers, 'MAX_PAGE', 20), self.assertRaisesRegex(ValueError, '5 MB'):
+            importers.fetch_article(self.base + '/to?/plain')
+
+
 class WebAndYoutubeTests(unittest.TestCase):
+    def test_a_cookie_goes_only_where_a_browser_would_send_it(self):
+        def sent(cookie, setter, target):
+            jar, headers, request = CookieJar(importers.CookieRules()), Message(), Request(target)
+            headers['Set-Cookie'] = cookie
+            jar.extract_cookies(SimpleNamespace(info=lambda: headers), Request(setter))
+            jar.add_cookie_header(request)
+            return request.get_header('Cookie')
+        site = 'https://www.example.com/'
+        for cookie, target in [('a=b', site), ('a=b; Domain=example.com', 'https://news.example.com/'), ('a=b; Secure', site)]:
+            with self.subTest(cookie=cookie, target=target): self.assertEqual(sent(cookie, site, target), 'a=b')
+        for cookie, target in [('a=b', 'https://example.com/'), ('a=b', 'https://more.www.example.com/'), ('a=b', 'https://other.test/'), ('a=b; Domain=other.test', 'https://other.test/'), ('a=b; Domain=com', 'https://other.com/'),
+                               ('a=b; Secure', 'http://www.example.com/'), ('a=b; Path=/members', site), ('a=b; Max-Age=0', site), ('a=b\x01', site)]:
+            with self.subTest(cookie=cookie, target=target): self.assertIsNone(sent(cookie, site, target))
+        self.assertIsNone(sent('a=b; Domain=co.uk', 'https://www.example.co.uk/', 'https://www.other.co.uk/'))
+
+    def test_paragraphs_are_cut_at_a_space_and_nothing_is_lost(self):
+        texts = ['It grew 3.5 percent in the U.S. last year.', 'Visit example.com at 5 p.m. today.', '...and then: "Wait... what?!" It cost $1.99.', 'What?Really.', 'Well...I am.'] * 10
+        self.assertEqual(captions_to_text([{'text': text, 'start': i, 'duration': 1} for i, text in enumerate(texts)]).replace('\n\n', ' '), ' '.join(texts))
+        srt = ''.join(f'{i}\n00:00:0{i},000 --> 00:00:0{i},900\n{text}\n\n' for i, text in enumerate(texts[:5]))
+        self.assertEqual(extract_file('a.srt', srt.encode())['text'], ' '.join(texts[:5]))
+
+    def test_sentences_are_those_of_the_browser(self):
+        # As Intl.Segmenter, and so splitSentences() in site/data.mjs, cuts them.
+        for sentences in (['It grew 3.5 percent in the U.S. last year. ', 'Visit example.com at 5 p.m. today. ', 'Ok.'], ['Wait! what? no. "and then" he. ', '"And" so'],
+                          ['See No. 5 is. ', '5 Men. (and) x. ', '(And) y'], ['He said "go." and left. ', 'He said "go." ', 'And left.'], ['Dr. Smith met Mr. Jones. e.g. this. ', '“Oh, Mr. Darling!” said she. ', '"No." ', 'He left.'],
+                          ['Yes?! no. ... ', 'And. ...and'], ['Hi. ; And. - C. , D'], ['“Go.” ', '“And” he. ', '[T]he. [t]he'], ['It is K. K. K.! ', 'At No. 31 Lyon Place. ', 'So do I. ', 'No. ', 'He went. ', 'See Appendix D. ', 'By Eq. 2. ', 'We are done.'],
+                          ['Well...', 'I am not sure. ', 'Really?', 'You said yes. ', 'So...', 'Tom left early.'], ['U.S.A and 3.5 example.com p.m. ', 'Node.js a.B End.Next'],
+                          ['No...5 So..5 a?', '5 5.', 'Foo 5...', 'Foo x.)', 'Foo x."', 'Foo x.)5 x.)foo x.-Foo x.,Foo'], ['What?you ok?-B ok?,B ok?"', 'B x.', '中 A.B...', 'C']):
+            text = ''.join(sentences)
+            self.assertEqual([text[start:end] for start, end in importers.sentence_spans(text)], sentences)
+        cues = [{'text': 'Wait… what? A 2×3 of 1.5 ﬁlms.', 'start': 0, 'duration': 2}]
+        self.assertEqual(list(importers.align_translations(cues, cues)), ['Wait... what?'])
+        cues, spoken = [{'text': text, 'start': i, 'duration': 1} for i, text in enumerate(('Well...I am not sure.', 'Really?You said yes.'))], [{'text': text, 'start': i / 2, 'duration': .5} for i, text in enumerate(('嗯。', '不確定。', '真的？', '你說好。'))]
+        self.assertEqual(list(importers.align_translations(cues, spoken)), ['Well...', 'Really?'])
+        self.assertEqual(importers.typeable('A 2×3 of ﬁlms'), 'A 2x3 of films')
+        self.assertEqual(importers.typeable('a well\u2010known, non\u2011breaking one; it\u00b4s and it\u02bcs'), "a well-known, non-breaking one; it's and it's")
+
+    def test_other_scripts_in_a_host_name_and_bad_addresses(self):
+        self.assertEqual(importers.request_url('https://Bücher.example:8080/ä?ö'), 'https://xn--bcher-kva.example:8080/%C3%A4?%C3%B6')
+        self.assertEqual(importers.request_url('http://[2606:4700::1]/a'), 'http://[2606:4700::1]/a')
+        for url in ('http://a b.example/', 'http://a%2Fb.example/', 'http://example.com:port/', 'http://[::1', 'http://' + 'ä' * 70 + '.example/'):
+            with self.subTest(url=url), self.assertRaisesRegex(ValueError, '格式不正確'): importers.request_url(url)
+
+    def test_a_page_cannot_name_a_host_name_encoding(self):
+        page = b'<article><p>Hello there my dear old friend.</p></article>'
+        for charset in ('punycode', 'idna', 'undefined', 'rot13'):
+            response = io.BytesIO(page)
+            response.headers = Message()
+            response.headers['Content-Type'] = f'text/html; charset={charset}'
+            self.assertEqual(importers.fetch_article('https://example.com/', SimpleNamespace(open=lambda request, timeout: response))['text'], 'Hello there my dear old friend.')
+
     def test_https_uses_the_original_hostname_for_certificate_verification(self):
         with patch('socket.getaddrinfo', return_value=[(2, 1, 6, '', ('93.184.216.34', 443))]), patch('socket.socket') as socket_class, patch('ssl.SSLContext.wrap_socket', autospec=True, side_effect=OSError('stop')) as wrap:
             with self.assertRaises(OSError): importers.fetch_article('https://example.com/')

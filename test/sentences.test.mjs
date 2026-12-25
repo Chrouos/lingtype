@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sentenceAt, advanceSentenceInput, createSentenceInput, alignedTranslations, passageTranslations, separatorPositions, MISSED } from '../site/sentences.mjs';
+import { sentenceAt, advanceSentenceInput, createSentenceInput, alignedTranslations, passageTranslations, separatorPositions, keyFor, MISSED } from '../site/sentences.mjs';
 import { articleResult, typedCounts, sessionStats } from '../site/typing.mjs';
 
 test('prepared sentence input preserves separator behaviour across edits', () => {
@@ -57,6 +57,7 @@ test('typographic punctuation becomes what a keyboard types', async () => {
   const { typeable } = await import('../site/sentences.mjs');
   assert.equal(typeable('\u201cDon\u2019t stop\u2014ever\u2026\u201d she said\u00a0softly.'), '"Don\'t stop-ever..." she said softly.');
   assert.equal(typeable('plain text'), 'plain text');
+  assert.equal(typeable('a well\u2010known, non\u2011breaking one; it\u00b4s and it\u02bcs'), "a well-known, non-breaking one; it's and it's");
 });
 
 test('one letter left out or too many counts once, and what follows is right again', () => {
@@ -75,4 +76,21 @@ test('one letter left out or too many counts once, and what follows is right aga
   // A wrong letter, or two changed about, is only wrong where it is.
   assert.equal(wrong(type('It was dqrk in the old house. The better letter came.')), 1); assert.equal(wrong(type('It was dakr in teh old house. The better letter came.')), 4);
   assert.equal(type(text), text);
+});
+
+test('letters with accents are typed by their base letter, and what has no key is passed over', () => {
+  const sentences = ['Café Cæsar paid £5½ to Zoë. ', '∎ ', 'Fin.'], text = sentences.join(''), advance = createSentenceInput(sentences), ignored = separatorPositions(sentences);
+  const type = keys => [...keys].reduce((value, key) => advance(value, value + key), '');
+  for (const keys of ['Cafe Csar paid 5 to Zoe. Fin.', 'Café Cæsar paid £5½ to Zoë. Fin.']) assert.equal(type(keys), text, keys);
+  assert.deepEqual([articleResult(text, type('Cafe Csar paid 5 to Zoe. Fin.'), 60000, ignored).accuracy, typedCounts(text, text, ignored).total], [100, 29]);
+  // Going back over a passed character reaches the letter before it; a wrong letter is still wrong.
+  assert.equal(advance('Café Cæ', 'Café C'), 'Café C'); assert.equal(advance('Caf', 'Cafa'), 'Cafa');
+  assert.equal(type('Caf Csar paid 5 to Zoe. Fin.').length, text.length, 'a letter left out is still brought back in step');
+  assert.deepEqual(['É', 'ñ', 'ø', 'œ', '£', '½', '\u0301', 'a', '\t'].map(keyFor), ['E', 'n', 'o', '', '', '', '', 'a', ' ']);
+});
+
+test('spaces shown as one are typed as one, and a text in another script keeps its letters', () => {
+  const type = (sentences, keys) => { const advance = createSentenceInput(sentences); return [...keys].reduce((value, key) => advance(value, value + key), ''); };
+  assert.equal(type(['One\ttwo  three.'], 'One two three.'), 'One\ttwo  three.');
+  assert.equal(separatorPositions(['Привет, мир. ', 'Да.']).size, 0);
 });

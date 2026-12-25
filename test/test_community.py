@@ -1,5 +1,7 @@
+import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from io import BytesIO
 from pathlib import Path
 from PIL import Image
@@ -35,6 +37,25 @@ class CommunityTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.library.add_comment(self.book, '', ' ')
         with self.assertRaises(ValueError): self.library.add_comment(self.book, '', 'x' * 1001)
 
+    def test_a_writer_can_take_back_their_own_comment_and_nobody_elses(self):
+        key, other = 'a' * 64, 'b' * 64
+        mine, theirs, old = (self.library.add_comment(self.book, 'R', word, key=k) for word, k in (('mine', key), ('theirs', other), ('old', '')))
+        own = lambda k: {c['text']:c['own'] for c in self.library.community(self.book, '', k)['comments']}
+        self.assertEqual(own(key), {'mine':True, 'theirs':False, 'old':False})
+        for nobody in ('', 'nonsense', None): self.assertEqual(set(own(nobody).values()), {False})
+        for comment, k in ((theirs, key), (old, key), (old, ''), (mine, ''), (mine, 'nonsense'), (mine, None)): self.assertFalse(self.library.remove_comment(self.book, comment, '', k))
+        self.assertTrue(self.library.remove_comment(self.book, mine, '', key))
+        self.assertTrue(self.library.remove_comment(self.book, theirs, self.owner))
+        self.assertEqual(set(own(key)), {'old'})
+        with self.assertRaises(ValueError): self.library.add_comment(self.book, 'R', 'x', key='nonsense')
+        with closing(sqlite3.connect(self.path)) as db: self.assertNotIn(key, ' '.join(map(str, db.execute('SELECT * FROM comments').fetchall())))
+
+    def test_a_book_can_be_reported_once_by_each_reader(self):
+        for visitor in ('1' * 32, '1' * 32, '2' * 32): self.library.report_book(self.book, visitor)
+        self.assertEqual([(r['kind'], r['id'], r['reports']) for r in self.library.moderation_reports()], [('book', self.book, 2)])
+        for book, visitor in (('0' * 32, '1' * 32), (self.book, 'x')):
+            with self.assertRaises(ValueError): self.library.report_book(book, visitor)
+
     def test_comment_retries_are_idempotent_and_cannot_replace_another_comment(self):
         comment_id = 'c' * 32
         self.assertEqual(self.library.add_comment(self.book, ' Reader ', ' Hello ', comment_id), comment_id)
@@ -46,6 +67,22 @@ class CommunityTests(unittest.TestCase):
         self.library.add_comment(self.book, 'Reader', 'Hello', 'd' * 32)
         self.assertEqual(len(self.library.community(self.book)['comments']), 2)
         with self.assertRaises(ValueError): self.library.add_comment(self.book, '', 'Hello', 'invalid')
+
+    def test_direction_marks_are_cleaned_and_retries_still_match(self):
+        import sqlite3
+        name, words = ' R\u202eed ', 'One\u202e\r\n\ttwo\u2028three '
+        for _ in range(2): self.library.add_comment(self.book, name, words, 'c' * 32, 'Hello\u202e world')
+        shown = self.library.community(self.book)['comments'][0]
+        self.assertEqual((shown['author'], shown['text'], shown['quote']), ('R ed', 'One \n two\nthree', 'Hello  world'))
+        with self.assertRaises(ValueError): self.library.add_comment(self.book, name, '\u202e')
+        for _ in range(2): self.library.record_attempt(self.book, name, 40, 90, 'a' * 32, 'd' * 32)
+        self.assertEqual(self.library.community(self.book)['ranking'][0]['author'], 'R ed')
+        with self.assertRaises(ValueError): self.library.record_attempt(self.book, 'Other', 40, 90, 'a' * 32, 'd' * 32)
+        # A retry of something sent before names were cleaned.
+        with sqlite3.connect(self.path) as db:
+            db.execute('UPDATE attempts SET author = ?', (name.strip(),)); db.execute('UPDATE comments SET author = ?, text = ?', (name.strip(), words.strip()))
+        self.library.record_attempt(self.book, name, 40, 90, 'a' * 32, 'd' * 32)
+        self.assertEqual(self.library.add_comment(self.book, name, words, 'c' * 32, 'Hello\u202e world'), 'c' * 32)
 
     def test_removed_comment_cannot_be_recreated_by_a_delayed_retry(self):
         import sqlite3

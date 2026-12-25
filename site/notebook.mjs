@@ -19,6 +19,7 @@ export function readNotebook(storage) {
       missed:Number.isFinite(entry.missed) && entry.missed >= 0 ? entry.missed : 0,
       recalled:Number.isFinite(entry.recalled) && entry.recalled >= 0 ? entry.recalled : 0,
       reviewDue:validReviewTime(entry.reviewDue) ? entry.reviewDue : undefined,
+      ...Object.fromEntries(['recognised', 'metAt', 'metIntervalDays', 'metDue'].filter(field => field in entry).map(field => [field, validReviewTime(entry[field]) && entry[field] >= 0 ? entry[field] : undefined])),
     }));
   } catch { return []; }
 }
@@ -73,7 +74,7 @@ export function removeWord(entries, word) {
   return entries.filter(entry => entry.word !== word.toLowerCase());
 }
 
-const DAY = 86400000, intervals = [1, 3, 7, 14, 30];
+const DAY = 86400000, intervals = [1, 3, 7, 14, 30, 60, 120, 240];
 // Typing a word that is shown says little about knowing it, so it never puts a review off. A mistake brings one closer.
 // The exception is a due word without a meaning: it cannot be asked for, so typing it is its review.
 export function recordPractice(entries, practiced, missed, now = Date.now(), previousMisses = new Set()) {
@@ -96,17 +97,43 @@ export function recordRecall(entries, word, helped, now = Date.now()) {
     const recalled = { ...entry, recalled:(entry.recalled || 0) + (helped ? 0 : 1), last:now };
     if (helped) return { ...recalled, reviewIntervalDays:1, reviewDue:now + DAY };
     if (entry.recalled && validReviewTime(entry.reviewDue) && entry.reviewDue > now) return recalled;
-    const days = entry.recalled ? intervals.find(value => value > (entry.reviewIntervalDays || 0)) || 30 : 1;
+    const days = entry.recalled ? intervals.find(value => value > (entry.reviewIntervalDays || 0)) || intervals.at(-1) : 1;
     return { ...recalled, reviewIntervalDays:days, reviewDue:now + days * DAY };
   });
 }
 
+// To recognise a word is a step of its own, before spelling it from memory, and has its own days. Right moves them further away only
+// when the word was due: the same evening counts once. One that was missed starts again.
+const NIGHT = DAY / 2;
+export function recordMeeting(entries, word, right, now = Date.now()) {
+  return entries.map(entry => {
+    if (entry.word !== word) return entry;
+    if (!right) return { ...entry, recognised:0, metAt:now, metIntervalDays:0, metDue:now, ...(entry.recalled ? { reviewIntervalDays:1, reviewDue:Math.min(validReviewTime(entry.reviewDue) ? entry.reviewDue : now, now + DAY) } : {}) };
+    if (entry.recognised && entry.metDue > now) return entry;
+    const days = intervals.find(value => value > (entry.metIntervalDays || 0)) || intervals.at(-1);
+    return { ...entry, recognised:(entry.recognised || 0) + 1, metAt:now, metIntervalDays:days, metDue:now + days * DAY };
+  });
+}
+// Whether a word is asked by its meaning before it is to be spelled: until it has been recognised, or remembered, once.
+export const toRecognise = entry => !entry.known && !entry.recalled && !entry.recognised;
+// A word met today is spelled another day.
+const dueAt = entry => { const day = validReviewTime(entry.reviewDue) ? entry.reviewDue : 0; return validReviewTime(entry.metAt) && !entry.recalled ? Math.max(day, entry.metAt + NIGHT) : day; };
+// Whether a word that turns up in a text may be asked by its meaning there.
+export const mayMeet = (entry, now = Date.now()) => !entry.known && !entry.recalled && !(entry.metDue > now) && !(entry.metAt > now - NIGHT);
+export const setKnown = (entries, word, known) => entries.map(entry => { if (entry.word !== word) return entry; const { known:_, ...rest } = entry; return known ? { ...rest, known:true } : rest; });
+
+// Words put away as known that are in no notebook. The oldest go first when there are too many.
+const KNOWN = 'lingtype-known', MOST_KNOWN = 3000;
+export const validKnown = value => Array.isArray(value) && value.every(word => typeof word === 'string' && word && word.length <= 60);
+export function readKnown(storage) { try { const value = JSON.parse(storage?.getItem(KNOWN) || '[]'); return new Set(validKnown(value) ? value : []); } catch { return new Set(); } }
+export function saveKnown(storage, words) { try { storage?.setItem(KNOWN, JSON.stringify([...words].slice(-MOST_KNOWN))); return true; } catch { return false; } }
+
 export function dueWords(entries, now = Date.now()) {
-  return entries.filter(entry => !validReviewTime(entry.reviewDue) || entry.reviewDue <= now);
+  return entries.filter(entry => !entry.known && dueAt(entry) <= now);
 }
 
 export function nextReviewTime(entries, now = Date.now()) {
-  const future = entries.map(entry => entry.reviewDue).filter(value => validReviewTime(value) && value > now);
+  const future = entries.filter(entry => !entry.known).map(dueAt).filter(value => validReviewTime(value) && value > now);
   return future.length ? Math.min(...future) : null;
 }
 
@@ -122,7 +149,8 @@ export function practiceOrder(entries) {
 
 // The notebook practised like any lesson: its words for word mode, their sentences as the text.
 export function notebookLesson(entries, title) {
-  const ordered = practiceOrder(entries);
+  // What is put away as known is not practised, unless nothing else is left.
+  const wanted = entries.filter(entry => !entry.known), ordered = practiceOrder(wanted.length ? wanted : entries);
   const sentences = [...new Set(ordered.flatMap(entry => entry.sentences.map(item => item.text)))];
   return {
     id:'notebook', notebook:true, title, category:'notebook', translations:{},

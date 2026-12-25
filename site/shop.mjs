@@ -7,7 +7,7 @@ import { codeOf, put } from './decor.mjs';
 const COUNTERS = { pets:['pet'], clothes:['top', 'hat'], furniture:[...ROOM, 'piece'] }, AT = { top:3, hat:5 };
 const SPOTS = { pets:'cat', clothes:'me', furniture:'room' };
 
-export function createShop({ get, t, number, purse, look, atmosphere, changed }) {
+export function createShop({ get, t, number, purse, look, atmosphere, changed, failed = () => {} }) {
   let counter = 'pets', picked = null, message = '';
   const ware = () => WARES.find(one => one.id === picked), say = (key, values) => escapeHtml(t(key, values));
   const worn = (one, value = look.read()) => one.kind === 'pet' ? purse.pet === one.id : ROOM.includes(one.kind) ? purse.room[one.kind] === one.id : one.kind === 'piece' ? purse.room.place.includes(codeOf(one.id)) : value[AT[one.kind]] === one.digit;
@@ -28,10 +28,11 @@ export function createShop({ get, t, number, purse, look, atmosphere, changed })
   }
   function take() {
     const one = ware(); if (!one) return;
-    const bought = !purse.owns(one.id); if (bought && !purse.buy(one.id)) return;
-    if (AT[one.kind]) look.save(wearing(one)); else purse.use(one.id);
-    message = t(bought ? 'shop.thanks' : 'shop.changed', { name:t(`ware.${one.id}`) });
-    if (bought) atmosphere.present(); show(); paint(); get('shop').querySelector(`[data-ware="${one.id}"]`)?.focus();
+    const name = t(`ware.${one.id}`), buying = !purse.owns(one.id), bought = buying && purse.buy(one.id);
+    const used = (!buying || bought) && (AT[one.kind] ? look.save(wearing(one)) : purse.use(one.id));
+    // Only what is kept has been bought or changed.
+    message = buying && !bought ? t('shop.notBought') : [...(bought ? [t('shop.thanks', { name })] : used ? [t('shop.changed', { name })] : []), ...(used ? [] : [t('notice.notKept')])].join(' ');
+    if (!used) failed(); if (bought) atmosphere.present(); show(); paint(); get('shop').querySelector(`[data-ware="${one.id}"]`)?.focus();
   }
   get('shop')?.addEventListener?.('click', event => {
     const on = name => event.target.closest(`[data-${name}]`);

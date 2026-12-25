@@ -42,27 +42,37 @@ export function decodeSubtitleFile(buffer) {
   }
 }
 
+// Lines that hold only sounds in brackets, as in "[door opens]" or "- (applause)", or music signs. The same rule as SOUND_NOTES
+// in importers.py: a note may run over two lines, and its longest length keeps brackets never closed from being searched to the end each time.
+const gap = '[ \\t\\xa0\\u2000-\\u200f\\u202f\\u3000\\ufeff\\u2013\\u2014-]', space = gap.replace('\\u2013\\u2014-', '');
+const soundNotes = new RegExp(`^(?:${gap}|>>)*(?:(?:\\[[^\\[\\]]{0,300}\\]|\\([^()]{0,300}\\)|\uff08[^\uff08\uff09]{0,300}\uff09|[\u2669-\u266c])${space}*)+$`, 'gm');
+
 export function parseSubtitles(source) {
   const blocks = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split(/\n\s*\n/);
-  const captions = [];
+  const captions = [], spoken = [];
   let lastCue = null;
   const seconds = stamp => stamp.replace(',', '.').split(':').reduce((total, part) => total * 60 + Number(part), 0);
   for (const block of blocks) {
     const lines = block.split('\n');
-    const timing = lines.findIndex(line => /^(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3}\s+-->\s+(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3}/.test(line.trim()));
+    const timing = lines.findIndex(line => /^(?:\d+:)?\d{2}:\d{2}[.,]\d{3}\s+-->\s+(?:\d+:)?\d{2}:\d{2}[.,]\d{3}/.test(line.trim()));
     if (timing < 0) continue;
-    const raw = lines.slice(timing + 1).join(' ')
-      .replace(/<\/?(?:i|b|u|s|font|span|c|v|lang|ruby|rt)(?:\s[^<>]*|\.[^<>]*)?\s*>|<\d{2}:\d{2}(?::\d{2})?\.\d{3}>/gi, '');
-    const text = decodeEntities(raw).replace(/\s+/g, ' ').trim();
-    const times = lines[timing].trim().match(/^((?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+((?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})/);
+    // Besides tags, some SRT files carry positions over from other formats, as in "{\an8}".
+    const raw = lines.slice(timing + 1).join('\n')
+      .replace(/<\/?(?:i|b|u|s|font|span|c|v|lang|ruby|rt)(?:\s[^<>]*|\.[^<>]*)?\s*>|<\d{2}:\d{2}(?::\d{2})?\.\d{3}>|\{\\[^{}]*\}/gi, '');
+    const shown = decodeEntities(raw), text = shown.replace(/\s+/g, ' ').trim();
+    const times = lines[timing].trim().match(/^((?:\d+:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+((?:\d+:)?\d{2}:\d{2}[.,]\d{3})/);
     if (text) {
       const start = seconds(times[1]), end = seconds(times[2]);
       // Different timings may be a real repeated utterance, even when the
       // cues touch or overlap. Only merge an identical cue at the same time.
-      if (!lastCue || text !== lastCue.text || start !== lastCue.start || end !== lastCue.end) captions.push(text);
+      if (!lastCue || text !== lastCue.text || start !== lastCue.start || end !== lastCue.end) {
+        captions.push(text);
+        const words = shown.replace(soundNotes, '').replace(/\s+/g, ' ').trim(); if (words) spoken.push(words);
+      }
       lastCue = {text, start, end};
     }
   }
   if (!captions.length) throw new Error('找不到有效字幕，請選擇 SRT 或 VTT 檔案。');
-  return captions.join('\n\n');
+  // A file of nothing but sounds is kept as it is.
+  return (spoken.length ? spoken : captions).join('\n\n');
 }

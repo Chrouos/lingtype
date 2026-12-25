@@ -5,7 +5,7 @@ export const LOOK = /^[0-7][0-9a-k][0-9a-f]{3}[0-9a-i]$/;
 const KEY = 'lingtype-purse', CHARS_PER_COIN = 20, PAID_KEPT = 500;
 export const REWARDS = { goal:20, note:15, share:50, relay:10, sign:5, well:3, focus:5 };
 // So that sharing for its own sake does not pay.
-const PER_DAY = { goal:1, note:5, share:3, relay:3, sign:23, well:1, focus:4 };
+const PER_DAY = { goal:1, note:5, share:3, relay:3, sign:24, well:1, focus:4 };
 // `kind` says what a thing is used for. Whatever costs nothing is there from the start.
 // `digit` is how a piece of clothing is written in a look.
 export const WARES = [
@@ -41,7 +41,10 @@ export function createPurse({ storage, chars = 0, today, paint = '0000', place =
   try { const saved = JSON.parse(storage?.getItem(KEY)); if (validPurse(saved)) state = pick(saved, paint, place); } catch { /* a new purse */ }
   const fresh = !state;
   state ||= pick({ coins:Math.min(500, Math.floor(chars / CHARS_PER_COIN)), rest:0, owned:[], paid:[], pet:'cat', room:Object.fromEntries(ROOM.map(kind => [kind, kind])) }, paint, place);
-  const save = next => { state = next; try { storage?.setItem(KEY, JSON.stringify(state)); } catch { /* it lasts as long as the page */ } };
+  // What cannot be kept does not happen: the purse stays as it was, and whoever asked is told by a false.
+  const save = next => { try { storage?.setItem(KEY, JSON.stringify(next)); } catch { return false; } state = next; return true; };
+  // Letters typed while nothing could be kept. They are counted as soon as it can.
+  let owed = 0;
   if (fresh && state.coins) save(state);
   const owns = id => wareOf(id)?.price === 0 || state.owned.includes(id);
   return {
@@ -50,31 +53,32 @@ export function createPurse({ storage, chars = 0, today, paint = '0000', place =
     get xp() { return (state.coins + state.owned.reduce((sum, id) => sum + wareOf(id).price, 0)) * CHARS_PER_COIN + state.rest; },
     get pet() { return state.pet; }, get room() { return { ...state.room }; }, owns,
     typed(count) {
-      const total = state.rest + Math.max(0, Math.round(count) || 0), coins = Math.floor(total / CHARS_PER_COIN);
-      if (total !== state.rest) save({ ...state, coins:state.coins + coins, rest:total % CHARS_PER_COIN });
-      return coins;
+      owed += Math.max(0, Math.round(count) || 0); if (!owed) return 0;
+      const total = state.rest + owed, coins = Math.floor(total / CHARS_PER_COIN);
+      if (!save({ ...state, coins:state.coins + coins, rest:total % CHARS_PER_COIN })) return 0;
+      owed = 0; return coins;
     },
     // Paid once for each thing, and a few times a day.
     reward(kind, id) {
       const day = today(), name = `${kind}:${id}`, paid = state.paid.map(entry => entry.split('@'));
       if (paid.some(([key]) => key === name) || paid.filter(([key, when]) => key.startsWith(`${kind}:`) && when === day).length >= PER_DAY[kind]) return 0;
-      save({ ...state, coins:state.coins + REWARDS[kind], paid:[...state.paid, `${name}@${day}`].slice(-PAID_KEPT) });
-      return REWARDS[kind];
+      return save({ ...state, coins:state.coins + REWARDS[kind], paid:[...state.paid, `${name}@${day}`].slice(-PAID_KEPT) }) ? REWARDS[kind] : 0;
     },
     buy(id) {
       const ware = wareOf(id); if (!ware || owns(id) || ware.price > state.coins) return false;
-      save({ ...state, coins:state.coins - ware.price, owned:[...state.owned, id] }); return true;
+      return save({ ...state, coins:state.coins - ware.price, owned:[...state.owned, id] });
     },
     use(id) {
       const ware = wareOf(id); if (!ware || !owns(id)) return false;
-      if (ware.kind === 'pet') save({ ...state, pet:id }); else if (ROOM.includes(ware.kind)) save({ ...state, room:{ ...state.room, [ware.kind]:id } }); else if (ware.kind === 'piece') this.arrange(put(state.room.place, codeOf(id)));
-      return true;
+      if (ware.kind === 'pet') return save({ ...state, pet:id });
+      if (ROOM.includes(ware.kind)) return save({ ...state, room:{ ...state.room, [ware.kind]:id } });
+      return ware.kind !== 'piece' || this.arrange(put(state.room.place, codeOf(id)));
     },
-    arrange(place) { if (PLACE.test(place) && stands(place, owns)) save({ ...state, room:{ ...state.room, place } }); },
+    arrange(place) { return PLACE.test(place) && stands(place, owns) && save({ ...state, room:{ ...state.room, place } }); },
     // The furniture of the house itself: put away, brought out, or in another colour.
-    fit(set) { if (SET.test(set)) save({ ...state, room:{ ...state.room, set } }); },
+    fit(set) { return SET.test(set) && save({ ...state, room:{ ...state.room, set } }); },
     // Paint costs nothing. It goes over a wallpaper, which stays owned.
-    paint(value, wall = false) { if (PAINT.test(value)) save({ ...state, room:{ ...state.room, paint:value, ...(wall ? { wall:'wall' } : {}) } }); },
+    paint(value, wall = false) { return PAINT.test(value) && save({ ...state, room:{ ...state.room, paint:value, ...(wall ? { wall:'wall' } : {}) } }); },
     // What a part of the reader's look can be: what is free, and then what was bought.
     choices:part => [...FREE_LOOKS[part], ...WARES.filter(ware => ware.kind === part && owns(ware.id)).map(ware => ware.digit)],
   };

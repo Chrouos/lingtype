@@ -39,3 +39,22 @@ test('subtitle files decode UTF-16 and Windows-1252 without corrupting text', ()
     assert.throws(() => decodeSubtitleFile(le), /不支援.*UTF-8/);
   } finally { globalThis.TextDecoder = original; }
 });
+
+const cues = (...texts) => texts.map((text, i) => `${i + 1}\n00:00:0${i},000 --> 00:00:0${i},900\n${text}`).join('\n\n');
+test('sounds told in brackets are not there to be typed, words are', () => {
+  assert.equal(parseSubtitles(cues('[music]', 'Hello (my dear) friend.', '- (applause)', '[Door opens]\nCome in.', '\u266a', '<i>[wind\nblowing]</i>', '>> [cheers]')), 'Hello (my dear) friend.\n\nCome in.');
+  for (const words of ['[JOHN]: I think (perhaps) you know.', 'JOHN: [laughs] Yes.', '\u266a Happy birthday to you \u266a', '[a] or [b]']) assert.equal(parseSubtitles(cues(words)), words);
+  assert.equal(parseSubtitles(cues('[music]', '\u266a')), '[music]\n\n\u266a');
+});
+test('brackets never closed are read in one pass', () => {
+  const started = process.cpuUsage().user;
+  for (const unit of ['[', '(', '- ', '\u200e', '[a]', '[a', '>>', '\u266a ', '[\n']) parseSubtitles(cues(unit.repeat(60000 / unit.length) + 'x'));
+  assert.ok(process.cpuUsage().user - started < 3e6);
+});
+test('positions carried over from other formats are left out, words in braces are not', () => {
+  assert.equal(parseSubtitles(cues('{\\an8}Up here.', '{\\pos(1,2)\\b1}Down {here}.')), 'Up here.\n\nDown {here}.');
+});
+test('hours may have one digit, or three', () => {
+  assert.equal(parseSubtitles('1\n1:00:05,000 --> 1:00:06,000\nHello.'), 'Hello.');
+  assert.equal(parseSubtitles('WEBVTT\n\n100:00:01.000 --> 100:00:02.000\nHello.\n\n100:00:01.000 --> 100:00:02.000\nHello.'), 'Hello.');
+});

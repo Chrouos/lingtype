@@ -51,6 +51,8 @@ try {
     await page.setViewport({ width, height, mobile }); await page.send('Emulation.setTouchEmulationEnabled', { enabled:Boolean(touch) }); await press('book-open'); await pause(300); await shot(`open-${width}-${height}`);
     assert.ok(await page.eval(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
     assert.ok(await page.eval(() => { const view = document.getElementById('view-practice'); return view.scrollHeight <= view.clientHeight + 1; }), 'the open book fits its window');
+    // The dark ground that the text brings while it is typed over the scene is not laid on the paper.
+    assert.equal(await page.eval(() => getComputedStyle(document.getElementById('view-practice'), '::before').content), 'none', 'the paper is light');
     await press('book-shut'); await pause(300); await shot(`closed-${width}-${height}`);
     assert.ok(await page.eval(() => { const box = document.querySelector('.book-tools').getBoundingClientRect(); return box.bottom <= innerHeight; }), 'the signs under the cover are in the window');
   }

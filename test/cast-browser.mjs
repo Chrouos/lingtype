@@ -52,8 +52,25 @@ try {
 
   // Called back, it is gone for everyone but kept here.
   await page.goto(`${base}?cast=2`, { settleMs:1500 }); await wait(() => document.querySelector('[data-thing="me"]'), 'the house again'); await go('me'); await wait(() => document.querySelector('[data-cast="0"]'), 'the character is kept');
+  await wait(() => /現在在/.test(document.getElementById('cast-status').textContent), 'where it is is told after a visit begins anew as well');
   await press('[data-cast="0"]'); await press('[data-cast-back]'); await wait(() => !document.querySelector('[data-cast-back]'), 'called back');
   assert.deepEqual(await out(), []); assert.equal(await page.eval(() => document.querySelector('#cast-form [name="name"]').value), one.name);
+  // The numbers are those of whoever is shown, also before anything is pressed. Hats and hair say their names instead of a number.
+  await page.eval(() => { const kept = JSON.parse(localStorage.getItem('lingtype-cast')); kept.list[0].look = '000000'; localStorage.setItem('lingtype-cast', JSON.stringify(kept)); localStorage.setItem('lingtype-look', '123321'); });
+  await page.goto(`${base}?cast=count`, { settleMs:1500 }); await wait(() => document.querySelector('[data-thing="me"]'), 'the house once more'); await go('me'); await wait(() => document.querySelector('[data-cast="0"]'), 'both of them');
+  const counts = () => page.eval(() => [...document.querySelectorAll('[data-of]')].map(node => /^\d/.test(node.textContent) ? parseInt(node.textContent, 10) : node.textContent).join()), mine = await counts(); assert.equal(mine, '紅色小帽,齊耳短髮,4,2,4,3');
+  await press('[data-cast="0"]'); assert.equal(await counts(), '不戴,光頭,1,1,1,1', 'the numbers of the character'); await press('[data-cast="-1"]'); assert.equal(await counts(), mine, 'and of the reader again');
+  // Deleting asks first, by name. No, by the button or by Escape, changes nothing; yes takes it out of the world too.
+  await press('[data-cast="0"]'); await press('[data-cast-send]'); await wait(() => document.querySelector('[data-cast-back]'), 'out once more'); const saved = () => page.eval(() => localStorage.getItem('lingtype-cast')), before = await saved(), question = () => page.eval(() => document.getElementById('ask-dialog').open && document.getElementById('ask-text').textContent);
+  await press('[data-cast-remove]'); assert.match(await question(), /<b>Mr\. Fog<\/b>.*無法復原.*也會跟著離開/s); assert.equal(await page.eval(() => document.getElementById('ask-yes').textContent), '刪除'); await pause(300); await shot('c4-delete'); await press('#ask-no'); await pause(200);
+  await press('[data-cast-remove]'); await page.send('Input.dispatchKeyEvent', { type:'keyDown', key:'Escape', code:'Escape', windowsVirtualKeyCode:27 }); await page.send('Input.dispatchKeyEvent', { type:'keyUp', key:'Escape', code:'Escape', windowsVirtualKeyCode:27 }); await pause(300);
+  assert.equal(await question(), false); assert.equal(await page.eval(() => document.getElementById('wardrobe').hidden), false, 'still at the wardrobe'); assert.equal(await saved(), before); assert.equal((await out()).length, 1);
+  await press('[data-cast-remove]'); await press('#ask-yes'); await wait(() => !document.querySelector('[data-cast="0"]'), 'deleted'); assert.deepEqual(await out(), []); assert.equal(await counts(), mine);
+  // While the door is open, friends find the pet in what it wears now.
+  const ownerKey = 'p'.repeat(40), { code } = await (await fetch(`${base}api/homes`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ ownerKey, name:'Ann', look:'000000', worn:'', books:[], stats:{ chars:1, minutes:1, days:1 } }) })).json(), worn = async () => (await (await fetch(`${base}api/homes/${code}`)).json()).worn;
+  await page.eval((ownerKey, code) => { localStorage.setItem('lingtype-home', JSON.stringify({ ownerKey, code })); localStorage.setItem('lingtype-companion', JSON.stringify({ chars:1000000, worn:'', goal:10 })); }, ownerKey, code);
+  await page.goto(`${base}?cast=3#cat`, { settleMs:1500 }); await wait(() => document.querySelector('[data-wear="scarf"]'), 'the clothes'); await pause(2000); assert.equal(await worn(), '');
+  await press('[data-wear="scarf"]'); let now; for (let i = 0; i < 40 && now !== 'scarf'; i++) { await pause(200); now = await worn(); } assert.equal(now, 'scarf');
   assert.deepEqual(page.consoleErrors, []);
   console.log('character checks passed');
 } finally { await browser.close(); }

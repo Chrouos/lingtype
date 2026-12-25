@@ -52,7 +52,10 @@ try {
     } while (Date.now() < deadline);
     assert.deepEqual(actual, expected);
   };
-  assert.deepEqual(await look(), { veil:'1', bar:'1', head:'1', text:'0.55' });
+  // A book that is started has the caret in its text already, also when it had been loaded before.
+  assert.equal(await page.eval('document.activeElement.id'), 'typing');
+  await page.eval(`document.activeElement.blur()`);
+  await expectLook({ veil:'1', bar:'1', head:'1', text:'0.55' });
   assert.equal(await text('focus-veil'), '點這裡或按任意鍵開始打字');
   await click('#article-text');
   await expectLook({ veil:'0', bar:'0.18', head:'0.18', text:'1' });
@@ -265,6 +268,8 @@ try {
   assert.doesNotMatch(await text('article-text'), /Sentence number 30 is here\./);
   assert.equal(await page.eval(`document.querySelectorAll('#article-text .para').length`), 1);
   await pause(300); await click('#article-text');
+  assert.equal(await page.eval(`document.activeElement.id`), 'typing', 'a click on the text keeps the typing, though the bar comes back over it');
+  await page.eval(`document.activeElement.blur()`); await pause(300); await click('#article-text');
   assert.equal(await page.eval(`document.activeElement.id`), 'typing', 'a click on the text starts the typing');
   for (let i = 1; i <= 20; i++) await type(`Sentence number ${i} is here. `);
   await pause(700);

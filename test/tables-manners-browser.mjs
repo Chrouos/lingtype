@@ -1,0 +1,51 @@
+// What goes on around a game table: who is asked for news, double clicks, a game begun over another, a visitor who comes while one reads,
+// a slow line, a name put away, and a phone held sideways, and a pawn raised by keys. The other player is moved through the API.
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { Browser } from './helpers/browser.mjs';
+import { reader } from './helpers/reader.mjs';
+const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8791/', pause = ms => new Promise(resolve => setTimeout(resolve, ms)), other = randomBytes(16).toString('hex');
+const post = async (action, body) => (await fetch(`${base}api/tables/${action}`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor:other, ...body }) })).json();
+const browser = await Browser.launch();
+try {
+  const ann = await reader(browser, 'Ann', 'shiba'), { page } = ann, text = selector => page.eval(selector => document.querySelector(selector)?.innerText || '', selector), press = selector => page.eval(selector => document.querySelector(selector).click(), selector);
+  const click = async (selector, times = 1) => { const [x, y] = await page.eval(selector => { const node = document.querySelector(selector); node.scrollIntoView({ block:'nearest' }); const box = node.getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; }, selector); await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x, y }); for (let n = 1; n <= times; n++) for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button:'left', clickCount:n }); };
+  const asked = () => page.eval(() => performance.getEntriesByType('resource').filter(one => one.name.includes('/api/tables/')).length), mine = () => document.querySelector('.tables-board')?.dataset.free === 'true', stones = () => page.eval(() => document.querySelectorAll('.cell>.pixels').length);
+  const saved = () => page.eval(() => localStorage.getItem('lingtype-solo'));
+  assert.equal(await asked(), 0, 'whoever has no table asks for none on arrival');
+
+  // The second click of a double click is not for the board that has come up under it. (She begins: the dice are set.)
+  await press('[data-thing="games"]'); await ann.wait(() => document.querySelector('[data-rival]'), 'the list'); await page.eval(() => { Math.random = () => .2; }); await click('[data-rival="easy"]', 2); await ann.wait(mine, 'her turn'); await pause(200); assert.equal(await stones(), 0, 'no stone by a double click');
+  // A game under way is not thrown away unasked; a piece taken by a double click stays taken.
+  await click('.cell[data-name="c3"]'); await ann.wait(() => document.querySelectorAll('.cell>.pixels').length === 2, 'the answer'); const before = await saved(); let question = ''; await page.eval(() => { window.confirm = text => { window.question = text; return false; }; });
+  await press('.tables-head [data-go]'); await press('[data-pick="chess"]'); await press('[data-rival="medium"]'); await pause(200); question = await page.eval(() => window.question); assert.match(question, /還沒下完/); assert.equal(await saved(), before, 'the game is kept');
+  await page.eval(() => { window.confirm = () => true; }); await press('[data-rival="medium"]'); await ann.wait(() => document.querySelector('.tables-game')?.dataset.kind === 'chess' && document.querySelector('.tables-board').dataset.free === 'true', 'chess'); await click('.cell[data-name="e2"]', 2); assert.equal(await page.eval(() => document.querySelector('.cell[data-look~="chosen"]')?.dataset.name), 'e2'); await press('.tables-head [data-go]');
+
+  // Somebody comes while she reads: nothing over the book, and it is told at home.
+  await press('[data-pick="gomoku"]'); await press('[data-open="false"]'); await ann.wait(() => document.querySelector('[data-copy]'), 'a table for a friend'); const code = await page.eval(() => fetch('/api/tables/list', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor:localStorage.getItem('lingtype-visitor') }) }).then(answer => answer.json()).then(({ mine }) => mine[0].code));
+  await press('#tables-dialog [data-close]'); await press('[data-thing="chair"]'); await ann.wait(() => document.documentElement.dataset.place === 'reading', 'she reads'); let table = await post('join', { code, name:'Zed' });
+  // It asks every ten seconds.
+  const count = await asked(); await pause(5000); await ann.wait(count => performance.getEntriesByType('resource').filter(one => one.name.includes('/api/tables/')).length > count, 'the page has heard of it', count); await pause(300); assert.equal(await page.eval(() => document.getElementById('session-toast').hidden), true, 'nothing over the book');
+  await press('#nav-world'); await ann.wait(() => /Zed來和你下棋了/.test(document.getElementById('session-toast').textContent), 'is told at home'); assert.doesNotMatch(await text('#session-toast'), /下好了/, 'he has not moved yet');
+
+  // A move made while a look is still under way goes out right after it.
+  await page.goto(`${base}?table#table-${code}`, { settleMs:500 }); await ann.wait(() => document.querySelector('.tables-board'), 'the board'); if (table.turn === 1) table = await post('move', { code, version:table.version, move:'h8' });
+  await ann.wait(mine, 'her turn'); await page.eval(() => { const real = window.fetch; window.fetch = async (url, options) => { if (url === '/api/tables/look' && !window.held) { window.held = true; await new Promise(resolve => { window.release = resolve; }); } if (url === '/api/tables/move') window.movedAt = performance.now(); return real(url, options); }; });
+  await ann.wait(() => window.held, 'a look under way'); await click('.cell[data-name="d4"]'); const wait = await page.eval(async () => { const began = performance.now(); window.release(); while (!window.movedAt) await new Promise(resolve => setTimeout(resolve, 20)); return window.movedAt - began; }); assert.ok(wait < 1500, `sent after ${Math.round(wait)} ms`);
+
+  // A name put away is gone from the list as well, and what is said of it stands beside whose turn it is.
+  await page.eval(() => { window.confirm = () => true; }); await press('[data-report]'); await ann.wait(() => /已送出檢舉/.test(document.querySelector('.tables-state').innerText), 'reported'); assert.match(await text('.tables-state'), /等—下/); assert.doesNotMatch(await text('#tables-body'), /Zed/); await press('.tables-head [data-go]'); await ann.wait(() => document.querySelector('.tables-row'), 'the list'); assert.doesNotMatch(await text('#tables-body'), /Zed/);
+  // Held sideways, the board stands beside the rest and its cells can be hit.
+  await press(`[data-go="${code}"]`); await ann.wait(() => document.querySelector('.cell'), 'the board again'); await page.setViewport({ width:667, height:375, mobile:true }); await pause(300); const [cell, foot, over] = await page.eval(() => { const box = document.getElementById('tables-dialog'); return [document.querySelector('.cell').offsetWidth, document.querySelector('.tables-board').getBoundingClientRect().bottom, box.scrollWidth - box.clientWidth]; }); assert.ok(cell >= 18 && foot <= 375 && over === 0, `${cell} wide, down to ${foot}, ${over} too wide`);
+  // On a slow line a double click opens one table and sits down once, and a table whose window was put away meanwhile still waits.
+  const inviting = await post('open', { game:'gomoku', name:'Zed', listed:false }); await page.setViewport({ width:1440, height:900 }); await page.goto(`${base}?slow#table-${inviting.code}`, { settleMs:500 }); await ann.wait(() => document.querySelector('[data-act="join"]'), 'an invitation');
+  await page.eval(() => { const real = window.fetch; window.sent = []; window.fetch = async (url, options) => { if (/tables\/(open|join)$/.test(url)) { window.sent.push(url.split('/').pop()); await new Promise(resolve => setTimeout(resolve, 700)); } return real(url, options); }; });
+  await click('[data-act="join"]', 2); await ann.wait(() => document.querySelector('.tables-board'), 'she sits'); await pause(900); assert.doesNotMatch(await text('.tables-state'), /先坐下/); await press('.tables-head [data-go]');
+  await click('[data-open="true"]', 2); await press('#tables-dialog [data-close]'); await pause(1200); assert.deepEqual(await page.eval(() => window.sent), ['join', 'open']); assert.equal((await post('list', {})).open.filter(one => one.names[0] === 'Ann').length, 1); await press('[data-thing="games"]'); await ann.wait(() => /等人加入/.test(document.querySelector('.tables-row em')?.innerText) || [...document.querySelectorAll('.tables-row em')].some(node => /等人加入/.test(node.innerText)), 'it waits in her list');
+  // A pawn raised by keys: the arrows go on from the board.
+  await page.eval(() => localStorage.setItem('lingtype-solo', JSON.stringify({ kind:'chess', level:'easy', side:0, moves:['e2e4', 'a7a6', 'e4e5', 'd7d5', 'e5d6', 'g8f6', 'd6c7', 'e7e6'] }))); await page.goto(`${base}?rise`, { settleMs:500 }); await ann.wait(() => document.querySelector('[data-thing="games"]'), 'the yard'); await press('[data-thing="games"]'); await ann.wait(() => document.querySelector('[data-go="solo"]'), 'the kept game'); await press('[data-go="solo"]'); await ann.wait(mine, 'her turn');
+  const enter = async () => { await page.send('Input.dispatchKeyEvent', { type:'keyDown', key:'Enter', code:'Enter', windowsVirtualKeyCode:13, text:'\r' }); await page.send('Input.dispatchKeyEvent', { type:'keyUp', key:'Enter', code:'Enter', windowsVirtualKeyCode:13 }); await pause(80); };
+  for (const cell of ['c7', 'd8']) { await page.eval(cell => document.querySelector(`.cell[data-name="${cell}"]`).focus(), cell); await enter(); } assert.equal(await page.eval(() => document.activeElement.dataset.rise), 'q'); await enter(); assert.equal(await page.eval(() => document.activeElement.classList.contains('cell')), true, 'the focus is back on the board');
+  assert.deepEqual(page.consoleErrors, []);
+  console.log('Manners at the table OK: no needless requests, double clicks, a game kept, a visitor told of, a slow line, a hidden name, and a phone held sideways.');
+} finally { await browser.close(); }

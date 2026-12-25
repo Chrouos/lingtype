@@ -24,8 +24,9 @@ try {
   }
   await ann.wait(() => [...document.querySelectorAll('[data-thing^="walker:"]')].some(node => /Ben/.test(node.innerText)), 'sees Ben'); await ben.wait(() => [...document.querySelectorAll('[data-thing^="walker:"]')].some(node => /Ann/.test(node.innerText)), 'sees Ann');
   await ann.shot('1-street');
-  // The ground can be clicked, and the way there is walked.
-  const before = await find('Ben'); await ben.click(1000, 560); let went = 0; for (let i = 0; i < 24 && went <= 20; i++) { await pause(500); const now = await find('Ben'); went = Math.hypot(now.x - before.x, now.z - before.z); } assert.ok(went > 20, `Ben walked to where he clicked: ${went}`); await pause(1500);
+  // The ground can be clicked, and the way there is walked. Ann may be standing just there, and a click on her would be for her.
+  const hers = await ben.page.eval(() => { const box = [...document.querySelectorAll('[data-thing^="walker:"]')].find(node => /Ann/.test(node.innerText)).getBoundingClientRect(); return box.left + box.width / 2; });
+  const before = await find('Ben'); await ben.click(Math.abs(hers - 1000) < 120 ? 1240 : 1000, 560); let went = 0; for (let i = 0; i < 24 && went <= 20; i++) { await pause(500); const now = await find('Ben'); went = Math.hypot(now.x - before.x, now.z - before.z); } assert.ok(went > 20, `Ben walked to where he clicked: ${went}`); await pause(1500);
   // What is said is heard by whoever is near, and does not stay.
   await ann.say('Hello Ben'); await ann.wait(() => /Hello Ben/.test(document.querySelector('[data-thing="self"] .tag-said')?.textContent), 'her own words'); await ben.wait(() => /Hello Ben/.test(document.querySelector('[data-thing^="walker:"] .tag-said')?.textContent), 'hears Ann'); await ben.shot('2-hello');
   await ben.say('<b>Hi!</b>'); await ann.wait(() => document.querySelector('[data-thing^="walker:"] .tag-said')?.textContent === '<b>Hi!</b>', 'hears Ben, as text');
@@ -53,8 +54,19 @@ try {
   const reads = at => fetch(`${base}api/places/library/sync`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor:'f'.repeat(32), look:'123456', name:'Weena', seat:9, x:-78, z:6, at, of:52, typing:true }) }).then(response => response.json());
   await reads(3); await ann.wait(() => /Weena/.test(document.getElementById('world-things').innerText), 'sees a reader'); await reads(4); await ann.wait(() => document.querySelector('.thing.done .tag-done'), 'sees the page finished'); await ann.shot('6-done');
   await ann.page.eval(() => document.querySelector('.thing.done').click()); await pause(1500); const cheered = await reads(4), by = cheered.around.find(one => one.name === 'Ann'); assert.deepEqual([by.status, by.to], ['cheer', cheered.you]);
-  // A seat clicked from afar is walked to and sat on, with nothing more to press.
-  await ben.page.eval(() => document.querySelector('[data-thing="ground:library"]')?.click()); await ben.wait(() => document.querySelector('.thing.seat[data-thing^="seat:library"]'), 'comes to the library too'); await pause(2500);
+  // A seat clicked from afar is walked to and sat on, with nothing more to press. Too far off to see the library, one is led to where the others are.
+  // Where the others are can change between looking and pressing, so both are done at once, and he presses only what leads to the library.
+  // A press that is taken must set him walking: one that does nothing is a fault, and is not covered up by pressing again.
+  const there = () => ben.page.eval(() => Boolean(document.querySelector('.thing.seat[data-thing^="seat:library"]')));
+  for (let i = 0; i < 12 && !await there(); i++) {
+    const from = await find('Ben'), taken = await ben.page.eval(() => { const own = document.querySelector('[data-thing="ground:library"]'), lead = document.getElementById('lead'), it = own || (!lead.hidden && /公共圖書館/.test(lead.innerText) ? lead : null); it?.click(); return it && (own ? 'the name of the library' : 'the lead'); });
+    if (!taken) { await pause(1000); continue; }
+    let to = from; for (let n = 0; n < 20 && Math.hypot(to.x - from.x, to.z - from.z) < 1 && !await there(); n++) { await pause(500); to = await find('Ben'); }
+    assert.ok(Math.hypot(to.x - from.x, to.z - from.z) >= 1 || await there(), `Ben: ${taken} sets him walking`);
+    // He is left to walk until he stands still.
+    for (let last = from; Math.hypot(to.x - last.x, to.z - last.z) >= 1 && !await there();) { last = to; await pause(2000); to = await find('Ben'); }
+  }
+  await ben.wait(() => document.querySelector('.thing.seat[data-thing^="seat:library"]'), 'comes to the library too'); await pause(2500);
   await ben.page.eval(() => document.querySelector('.thing.seat[data-thing^="seat:library"]').click()); await ben.wait(() => document.querySelector('#world-ring [data-read]'), 'sits');
   // With the book open one is still spoken to, and can answer without closing it.
   await ben.page.eval(() => document.querySelector('#world-ring [data-read]').click()); await ben.wait(() => document.getElementById('typing') && !document.getElementById('talk').hidden, 'reads, with the line to speak beside the text'); await pause(1200);
@@ -74,5 +86,14 @@ try {
   await ben.page.setViewport({ width:1440, height:900, mobile:false }); await pause(600);
   // Back at the house everything is where it was.
   await ann.page.eval(() => document.getElementById('nav-world').click()); await pause(500); assert.ok((await ann.things()).includes('shelf')); assert.equal(await find('Ann', -100, 0), undefined, 'she has gone in');
+  // A Mac tells of no key let go while Command is held: she stops all the same.
+  await ann.hold('KeyD', 200); await ann.key('keyDown', 'KeyD'); await pause(300); for (const type of ['keyDown', 'keyUp']) await ann.page.send('Input.dispatchKeyEvent', { type, code:'MetaLeft', key:'Meta', windowsVirtualKeyCode:91, modifiers:type === 'keyDown' ? 4 : 0 });
+  await pause(1300); const stopped = await find('Ann'); await pause(1500); const later = await find('Ann'); assert.ok(Math.hypot(later.x - stopped.x, later.z - stopped.z) < 1, `she stands: ${JSON.stringify([stopped.x, stopped.z, later.x, later.z])}`); await ann.key('keyUp', 'KeyD');
+  // Up from a friend's seat one is in one's own living room, where furniture may stand on that very spot.
+  const { code } = await (await fetch(`${base}api/homes`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ ownerKey:'w'.repeat(40), name:'Filby', look:'000000', worn:'scarf', books:[], stats:{ chars:1, minutes:1, days:1 }, room:{ pet:'fox', chairs:'chairs', rug:'rug', wall:'wall', place:'000000', paint:'0000' } }) })).json();
+  await ben.page.eval(() => { const purse = JSON.parse(localStorage.getItem('lingtype-purse')); purse.room = { ...purse.room, place:'234512' }; localStorage.setItem('lingtype-purse', JSON.stringify(purse)); });
+  await ben.page.goto(`${base}?friend#home-${code}`, { settleMs:500 }); await ben.wait(() => document.querySelector('[data-thing="case"]') && !document.getElementById('talk').hidden, 'sits in the living room of a friend'); await ben.shot('9-friend');
+  await ben.press('KeyW'); await ben.wait(() => document.querySelector('[data-thing="self"]'), 'on foot'); const friends = [-240, 140], spots = []; for (const code of ['KeyA', 'KeyS', 'KeyD', 'KeyW']) { await pause(1100); spots.push(await find('Ben', ...friends)); await ben.hold(code, 350); } await pause(1100); spots.push(await find('Ben', ...friends));
+  assert.ok(spots.slice(1).some((one, i) => Math.hypot(one.x - spots[i].x, one.z - spots[i].z) > 6), `he can walk: ${JSON.stringify(spots.map(({ x, z }) => [x, z]))}`); await ben.shot('10-up');
   assert.deepEqual([...ann.page.consoleErrors, ...ben.page.consoleErrors], []); console.log('walk checks passed');
 } finally { await Promise.all(browsers.map(browser => browser.close())); }

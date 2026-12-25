@@ -4,18 +4,21 @@ const GAP = 2, UNDER = 12;
 export const LIFT = 60;
 const over = (a, foot, b) => Math.abs(a.left - b.left) < a.half + b.half && foot > b.foot - b.high - GAP && foot - a.high < b.foot + GAP;
 // Each tag has a middle `left`, half its width, a `foot` and its height, and a `roof` it stays under. `first` ones choose their
-// place before the others and are never left out; only a `person` may be. The answer is in the order asked.
+// place before the others and are never left out; a `person` may be, and a `thing`, which can be pressed without its name,
+// where only names of others would be left under the roof beside it. The answer is in the order asked.
 export function arrange(tags) {
   const placed = [], found = new Map();
   for (const tag of [...tags].sort((a, b) => Boolean(b.first) - Boolean(a.first) || b.foot - a.foot)) {
     const top = foot => foot - tag.high - UNDER; let foot = tag.foot, blocked;
     for (let i = 0; i <= placed.length && (blocked = placed.find(other => over(tag, foot, other))); i++) foot = blocked.foot - blocked.high - GAP;
     const strayed = top(foot) < tag.roof || tag.foot - foot > LIFT;
-    if (strayed && tag.person && !tag.first) { found.set(tag, { foot:tag.foot, out:true }); continue; }
+    // Of many signs close together only those with room by their own stand are named.
+    if (strayed && (tag.person || tag.sign && tag.foot - foot > LIFT) && !tag.first) { found.set(tag, { foot:tag.foot, out:true }); continue; }
     if (top(foot) < tag.roof) {
       foot = tag.roof + tag.high + UNDER;
       // With no room above it goes down instead.
-      for (let i = 0; i <= placed.length && (blocked = placed.find(other => over(tag, foot, other))); i++) foot = blocked.foot + tag.high + GAP;
+      let pushed = false; for (let i = 0; i <= placed.length && (blocked = placed.find(other => over(tag, foot, other))); i++) { foot = blocked.foot + tag.high + GAP; pushed = true; }
+      if (pushed && tag.thing && !tag.first && foot - tag.foot > LIFT) { found.set(tag, { foot:tag.foot, out:true }); continue; }
     }
     placed.push({ ...tag, foot }); found.set(tag, { foot, out:false });
   }

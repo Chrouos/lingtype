@@ -15,7 +15,10 @@ from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 
+from measure import VERSION, measure
 
+# From the short stories to the first whole book: the bundled books in the order a new reader is led through them.
+PATH = ('first-tales', 'tales-from-many-lands', 'people-worth-knowing', 'short-fables', 'wizard-of-oz')
 MAX_WORKBOOK_SECTIONS = 4000
 
 
@@ -116,6 +119,14 @@ def printable(text):
     return UNPRINTABLE.sub(' ', text)
 
 
+def printable_lines(text):
+    return '\n'.join(map(printable, text.splitlines()))
+
+
+def _author(name):
+    return printable(name).strip() or '匿名讀者'
+
+
 def reader_name(name):
     name = printable(name).strip() if isinstance(name, str) else None
     if name is None or len(name) > 40: raise ValueError('名稱不能超過 40 字。')
@@ -130,9 +141,20 @@ def _home_owner(owner_key):
 def summarize(lesson):
     """What a shelf shows without loading the whole text: an opening excerpt, the category and the length."""
     text = lesson.get('text', '') if isinstance(lesson, dict) else ''
-    excerpt = ' '.join(text.split())[:240]
+    excerpt = printable(' '.join(text.split())[:240])
     category = lesson.get('category') if isinstance(lesson, dict) and isinstance(lesson.get('category'), str) else ''
     return excerpt, category.strip()[:40], len(re.findall(r"[A-Za-z]+(?:['’][A-Za-z]+)*", text))
+
+
+def difficulty(lesson):
+    """How hard the English is (measure.py), as the shelf keeps it, with what it was counted by."""
+    text = lesson.get('text', '') if isinstance(lesson, dict) else ''
+    return json.dumps({**measure(text), 'by':VERSION}, separators=(',', ':'))
+
+
+def told(kept):
+    found = json.loads(kept or '{}')
+    return {name:found[name] for name in ('sentence', 'new')} if found.get('words') else None
 
 
 def completion_rate(starts, completions):
@@ -204,16 +226,28 @@ def _usage_expression(table, row):
         'books': ('payload',), 'covers': ('data',), 'retired_books': ('id',),
         'likes': ('book_id', 'visitor'), 'reads': ('book_id', 'visitor', 'created'),
         'starts': ('book_id', 'visitor', 'created'),
-        'comments': ('id', 'book_id', 'author', 'text', 'created', 'quote', 'look', 'parent'),
+        'comments': ('id', 'book_id', 'author', 'text', 'created', 'quote', 'look', 'parent', 'owner_hash'),
         'reactions': ('comment_id', 'visitor', 'kind'),
         'homes': ('code', 'owner_hash', 'name', 'look', 'worn', 'books', 'stats', 'updated', 'room'),
         'characters': ('id', 'owner_hash', 'name', 'look', 'line', 'does', 'book', 'updated'),
         'retired_comments': ('id', 'book_id'),
+        'margin_marks': ('book_id', 'section', 'number', 'mark', 'visitor', 'kind', 'created'),
+        'margin_notes': ('id', 'book_id', 'section', 'number', 'mark', 'visitor', 'author', 'language', 'text', 'created', 'owner_hash'),
+        'margin_thanks': ('note_id', 'visitor'),
+        'retired_notes': ('id', 'book_id'),
+        'week_reads': ('week', 'part', 'visitor', 'book_id'),
         'attempts': ('id', 'book_id', 'author', 'created', 'visitor'),
     }[table]
     lengths = [f'LENGTH(CAST({row}.{column} AS BLOB))' for column in columns]
     if table not in ('books', 'covers'): lengths.append('64')
     return ' + '.join(lengths)
+
+
+def _comment_owner(key):
+    """What is kept of the key a comment was written with; comments from before there were keys have none."""
+    if key == '': return ''
+    if not isinstance(key, str) or not re.fullmatch(r'[0-9a-f]{64}', key): raise ValueError('留言識別資料無效。')
+    return hashlib.sha256(key.encode()).hexdigest()
 
 
 def _check_capacity(db, maximum, additional):
@@ -222,11 +256,12 @@ def _check_capacity(db, maximum, additional):
 
 
 def _delete_book_dependents(db, identifier):
-    for table in ('likes', 'comments', 'attempts', 'covers', 'reads', 'starts'):
+    for table in ('likes', 'comments', 'attempts', 'covers', 'reads', 'starts', 'margin_marks', 'margin_notes', 'week_reads'):
         db.execute(f'DELETE FROM {table} WHERE book_id = ?', (identifier,))
     # The retired book ID already prevents any delayed comment being reposted
     # through a later reuse of that ID. Its individual comment tombstones can go.
     db.execute('DELETE FROM retired_comments WHERE book_id = ?', (identifier,))
+    db.execute('DELETE FROM retired_notes WHERE book_id = ?', (identifier,))
 
 
 class PublicLibrary:
@@ -247,7 +282,7 @@ class PublicLibrary:
             if 'owner_hash' not in columns: db.execute('ALTER TABLE books ADD COLUMN owner_hash TEXT')
             db.execute('CREATE TABLE IF NOT EXISTS likes (book_id TEXT NOT NULL, visitor TEXT NOT NULL, PRIMARY KEY (book_id, visitor))')
             db.execute('CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, created TEXT NOT NULL)')
-            missing = {'quote', 'look', 'parent'} - {row[1] for row in db.execute('PRAGMA table_info(comments)')}
+            missing = {'quote', 'look', 'parent', 'owner_hash'} - {row[1] for row in db.execute('PRAGMA table_info(comments)')}
             for column in missing: db.execute(f"ALTER TABLE comments ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
             if missing:
                 # The older triggers do not count these columns; they are created again
@@ -263,6 +298,12 @@ class PublicLibrary:
             db.execute('CREATE TABLE IF NOT EXISTS characters (id TEXT PRIMARY KEY, owner_hash TEXT NOT NULL, name TEXT NOT NULL, look TEXT NOT NULL, line TEXT NOT NULL, does TEXT NOT NULL, book TEXT NOT NULL, out INTEGER NOT NULL, updated TEXT NOT NULL)')
             db.execute('CREATE INDEX IF NOT EXISTS characters_owner ON characters (owner_hash)')
             db.execute('CREATE TABLE IF NOT EXISTS reports (kind TEXT NOT NULL, target TEXT NOT NULL, visitor TEXT NOT NULL, words TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY (kind, target, visitor))')
+            # What margin.py keeps: marks and notes at the sentences of a book, and who has read which part of the week's reading.
+            db.execute('CREATE TABLE IF NOT EXISTS margin_marks (book_id TEXT NOT NULL, section TEXT NOT NULL, number INTEGER NOT NULL, mark TEXT NOT NULL, visitor TEXT NOT NULL, kind TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY (book_id, section, number, mark, kind, visitor)) WITHOUT ROWID')
+            db.execute('CREATE TABLE IF NOT EXISTS margin_notes (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, section TEXT NOT NULL, number INTEGER NOT NULL, mark TEXT NOT NULL, visitor TEXT NOT NULL, author TEXT NOT NULL, language TEXT NOT NULL, text TEXT NOT NULL, created TEXT NOT NULL, owner_hash TEXT NOT NULL, UNIQUE (book_id, section, number, mark, visitor))')
+            db.execute('CREATE TABLE IF NOT EXISTS margin_thanks (note_id TEXT NOT NULL, visitor TEXT NOT NULL, PRIMARY KEY (note_id, visitor)) WITHOUT ROWID')
+            db.execute('CREATE TABLE IF NOT EXISTS retired_notes (id TEXT PRIMARY KEY, book_id TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS week_reads (week INTEGER NOT NULL, part INTEGER NOT NULL, visitor TEXT NOT NULL, book_id TEXT NOT NULL, PRIMARY KEY (week, part, visitor)) WITHOUT ROWID')
             db.execute('CREATE TABLE IF NOT EXISTS retired_comments (id TEXT PRIMARY KEY, book_id TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, author TEXT NOT NULL, wpm REAL NOT NULL, accuracy REAL NOT NULL, created TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS covers (book_id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL)')
@@ -289,7 +330,7 @@ class PublicLibrary:
             # Match the ranking's reader grouping so SQLite can group in index
             # order; unranked completion-only records need not occupy this index.
             db.execute("CREATE INDEX IF NOT EXISTS attempts_ranked_reader ON attempts (book_id, (CASE WHEN visitor != '' THEN visitor ELSE id END), wpm DESC, created ASC) WHERE ranked = 1")
-            for column, kind in (('summary', 'TEXT'), ('category', 'TEXT'), ('words', 'INTEGER'), ('authors', 'TEXT')):
+            for column, kind in (('summary', 'TEXT'), ('category', 'TEXT'), ('words', 'INTEGER'), ('authors', 'TEXT'), ('measure', 'TEXT')):
                 if column not in columns: db.execute(f'ALTER TABLE books ADD COLUMN {column} {kind}')
             for identifier, payload in db.execute('SELECT id, payload FROM books WHERE summary IS NULL').fetchall():
                 db.execute('UPDATE books SET summary = ?, category = ?, words = ? WHERE id = ?', (*summarize(json.loads(payload).get('lesson', {})), identifier))
@@ -298,11 +339,13 @@ class PublicLibrary:
                 if not isinstance(authors, list): authors = []
                 authors = [author.strip() for author in authors if isinstance(author, str) and 0 < len(author.strip()) <= 200][:4]
                 db.execute('UPDATE books SET authors = ? WHERE id = ?', (json.dumps(authors, ensure_ascii=False), identifier))
+            for identifier, payload in db.execute('SELECT id, payload FROM books WHERE measure IS NULL OR substr(measure, -11) != ?', (f'"{VERSION}"}}',)).fetchall():
+                db.execute('UPDATE books SET measure = ? WHERE id = ?', (difficulty(json.loads(payload).get('lesson', {})), identifier))
             db.execute('CREATE INDEX IF NOT EXISTS books_shared ON books (created DESC) WHERE owner_hash IS NOT NULL')
             # Triggers keep accounting correct across inserts, updates, deletions,
             # retries and multiple server processes, without scanning every table
             # on each community request. Existing databases are counted once.
-            tables = ('books', 'retired_books', 'covers', 'likes', 'reads', 'starts', 'comments', 'reactions', 'retired_comments', 'attempts', 'homes', 'characters')
+            tables = ('books', 'retired_books', 'covers', 'likes', 'reads', 'starts', 'comments', 'reactions', 'retired_comments', 'attempts', 'homes', 'characters', 'margin_marks', 'margin_notes', 'margin_thanks', 'retired_notes', 'week_reads')
             db.execute('CREATE TABLE IF NOT EXISTS content_usage (id INTEGER PRIMARY KEY CHECK(id = 1), bytes INTEGER NOT NULL)')
             if not db.execute('SELECT 1 FROM content_usage WHERE id = 1').fetchone():
                 used = sum(db.execute(f'SELECT COALESCE(SUM({_usage_expression(table, table)}), 0) FROM {table}').fetchone()[0] for table in tables)
@@ -319,17 +362,26 @@ class PublicLibrary:
             # are two triggers because one does not run again for the replies it removes.
             db.execute('CREATE TRIGGER IF NOT EXISTS comments_reactions AFTER DELETE ON comments BEGIN DELETE FROM reactions WHERE comment_id = OLD.id; END')
             db.execute('CREATE TRIGGER IF NOT EXISTS comments_replies AFTER DELETE ON comments BEGIN DELETE FROM comments WHERE book_id = OLD.book_id AND parent = OLD.id; END')
+            db.execute('CREATE TRIGGER IF NOT EXISTS notes_retire AFTER DELETE ON margin_notes BEGIN DELETE FROM margin_thanks WHERE note_id = OLD.id; INSERT OR IGNORE INTO retired_notes (id, book_id) VALUES (OLD.id, OLD.book_id); END')
             db.execute('CREATE TRIGGER IF NOT EXISTS books_retire AFTER DELETE ON books BEGIN INSERT OR IGNORE INTO retired_books (id) VALUES (OLD.id); END')
 
     def publish(self, workbook, identifier=None, owner_key=None):
         raw = validate_workbook(workbook)
+        # What the shelf shows to everyone; the text itself stays as it was shared.
+        lesson = workbook['lesson']
+        shown = {**lesson, 'title':printable(lesson['title'])}
+        if 'authors' in lesson: shown['authors'] = list(map(printable, lesson['authors']))
+        if isinstance(lesson.get('category'), str): shown['category'] = printable(lesson['category'])
+        if shown != lesson:
+            workbook = {**workbook, 'lesson':shown}
+            raw = validate_workbook(workbook)
         if identifier is None and owner_key is None:
             identifier = uuid.uuid4().hex
             owner_key = secrets.token_urlsafe(32)
         elif not isinstance(identifier, str) or not VISITOR.fullmatch(identifier) or not isinstance(owner_key, str) or not re.fullmatch(r'[0-9a-f]{64}', owner_key):
             raise ValueError('公開練習冊識別資料無效。')
         owner_hash = hashlib.sha256(owner_key.encode()).hexdigest()
-        created = datetime.now(timezone.utc).isoformat()
+        created, hard = datetime.now(timezone.utc).isoformat(), difficulty(workbook['lesson'])
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN IMMEDIATE')
             if db.execute('SELECT 1 FROM retired_books WHERE id = ?', (identifier,)).fetchone():
@@ -340,7 +392,7 @@ class PublicLibrary:
                 return identifier, owner_key
             _check_capacity(db, self.max_bytes, _bytes(raw))
             authors = [author.strip() for author in workbook['lesson'].get('authors', []) if author.strip()][:4]
-            db.execute('INSERT INTO books (id, title, created, payload, owner_hash, summary, category, words, authors) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', (identifier, workbook['lesson']['title'].strip(), created, raw, owner_hash, *summarize(workbook['lesson']), json.dumps(authors, ensure_ascii=False)))
+            db.execute('INSERT INTO books (id, title, created, payload, owner_hash, summary, category, words, authors, measure) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', (identifier, workbook['lesson']['title'].strip(), created, raw, owner_hash, *summarize(workbook['lesson']), json.dumps(authors, ensure_ascii=False), hard))
         return identifier, owner_key
 
     def seed(self, directory):
@@ -366,9 +418,9 @@ class PublicLibrary:
                 if not existing or existing[0] != raw:
                     _check_capacity(db, self.max_bytes, _bytes(raw) - (_bytes(existing[0]) if existing else 0))
                 if not existing:
-                    db.execute('INSERT INTO books (id, title, created, payload, owner_hash, summary, category, words, authors) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)', (identifier, lesson['title'].strip(), datetime.now(timezone.utc).isoformat(), raw, *summarize(lesson), authors))
+                    db.execute('INSERT INTO books (id, title, created, payload, owner_hash, summary, category, words, authors, measure) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)', (identifier, lesson['title'].strip(), datetime.now(timezone.utc).isoformat(), raw, *summarize(lesson), authors, difficulty(lesson)))
                 elif existing[0] != raw:
-                    db.execute('UPDATE books SET title = ?, payload = ?, summary = ?, category = ?, words = ?, authors = ? WHERE id = ?', (lesson['title'].strip(), raw, *summarize(lesson), authors, identifier))
+                    db.execute('UPDATE books SET title = ?, payload = ?, summary = ?, category = ?, words = ?, authors = ?, measure = ? WHERE id = ?', (lesson['title'].strip(), raw, *summarize(lesson), authors, difficulty(lesson), identifier))
             published.append(identifier)
         return published
 
@@ -412,11 +464,11 @@ class PublicLibrary:
                 (SELECT COUNT(DISTINCT visitor) FROM attempts WHERE book_id = b.id AND visitor != '') AS completions,
                 (SELECT COUNT(*) FROM attempts WHERE book_id = b.id) AS practice_count,
                 (SELECT COUNT(*) FROM comments WHERE book_id = b.id) AS comments,
-                EXISTS (SELECT 1 FROM covers WHERE book_id = b.id) AS has_cover, b.authors
+                EXISTS (SELECT 1 FROM covers WHERE book_id = b.id) AS has_cover, b.authors, b.measure
                 FROM books b""" + where + """), rated AS (SELECT *, completion_rate(starts, completions) AS rate FROM stats)
                 SELECT * FROM rated ORDER BY """ + order + ' LIMIT ? OFFSET ?', [*args, page_size, (page - 1) * page_size]).fetchall()
         reading = self.presence.readers(without=visitor)
-        books = [{'id':r[0], 'title':r[1], 'createdAt':r[2], 'summary':r[3] or '', 'category':r[4] or '', 'words':r[5] or 0, 'likes':r[6], 'reads':r[7], 'starts':r[8], 'completions':r[9], 'practiceCount':r[10], 'comments':r[11], 'hasCover':bool(r[12]), 'authors':json.loads(r[13] or '[]'), 'completionRate':r[14], 'readingNow':reading[r[0]]} for r in rows]
+        books = [{'id':r[0], 'title':r[1], 'createdAt':r[2], 'summary':r[3] or '', 'category':r[4] or '', 'words':r[5] or 0, 'likes':r[6], 'reads':r[7], 'starts':r[8], 'completions':r[9], 'practiceCount':r[10], 'comments':r[11], 'hasCover':bool(r[12]), 'authors':json.loads(r[13] or '[]'), 'measure':told(r[14]), 'completionRate':r[15], 'readingNow':reading[r[0]]} for r in rows]
         return books, total, all_categories
 
     def list_books(self):
@@ -441,10 +493,17 @@ class PublicLibrary:
         activity = [{'kind':'finished', 'author':r[0], 'bookId':r[1], 'title':r[2], 'createdAt':r[3]} for r in latest_finished]
         activity += [{'kind':'shared', 'bookId':r[0], 'title':r[1], 'createdAt':r[2]} for r in latest_shared]
         activity.sort(key=lambda event: event['createdAt'], reverse=True)
-        return {'books':books, 'total':total, 'page':page, 'pageSize':24, 'categories':all_categories,
+        return {'books':books, 'path':self.path_books(), 'total':total, 'page':page, 'pageSize':24, 'categories':all_categories,
                 'ranking':[{'author':r[0], 'wpm':r[1], 'accuracy':r[2], 'bookId':r[3], 'title':r[4]} for r in ranking],
                 'comments':[{'author':r[0], 'text':r[1], 'createdAt':r[2], 'bookId':r[3], 'title':r[4], 'quote':r[5], 'look':r[6]} for r in comments],
                 'week':{'readers':readers, 'finished':finished, 'comments':commented}, 'activity':activity[:8]}
+
+    def path_books(self):
+        """The books that lead a new reader on, easiest first, whatever the shelf shows. One that was taken down is left out."""
+        wanted = [seed_id(stem) for stem in PATH]
+        with closing(sqlite3.connect(self.path)) as db:
+            found = {row[0]:row for row in db.execute(f"SELECT id, title, measure, words, EXISTS (SELECT 1 FROM covers WHERE book_id = books.id) FROM books WHERE id IN ({', '.join('?' * len(wanted))})", wanted)}
+        return [{'id':found[one][0], 'title':found[one][1], 'measure':told(found[one][2]), 'words':found[one][3] or 0, 'hasCover':bool(found[one][4])} for one in wanted if one in found]
 
     def touch_presence(self, identifier, visitor):
         """Note that a reader has this book open; returns how many others do."""
@@ -507,16 +566,29 @@ class PublicLibrary:
         return [{'id':row[0], 'bookId':identifier, 'author':row[1], 'text':row[2], 'created':row[3], 'quote':row[4], 'look':row[5], 'parent':row[6]} for row in rows]
 
     def report(self, kind, target, visitor, words):
-        """Keep what a reader objected to for the operator; only the newest reports are kept."""
+        """Keep what a reader objected to for the operator, up to a limit.
+
+        Visitor IDs can be made up, so the target with the most reports loses its
+        oldest first: many reports of a few cannot push out those of others."""
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('INSERT OR IGNORE INTO reports (kind, target, visitor, words, created) VALUES (?, ?, ?, ?, ?)', (kind, target, visitor, words, datetime.now(timezone.utc).isoformat()))
-            db.execute('DELETE FROM reports WHERE rowid IN (SELECT rowid FROM reports ORDER BY rowid DESC LIMIT -1 OFFSET ?)', (MAX_REPORTS,))
+            extra = db.execute('SELECT COUNT(*) FROM reports').fetchone()[0] - MAX_REPORTS
+            if extra > 0:
+                db.execute("""DELETE FROM reports WHERE rowid IN (SELECT number FROM
+                    (SELECT rowid AS number, ROW_NUMBER() OVER (PARTITION BY kind, target ORDER BY rowid DESC) AS nth FROM reports) ORDER BY nth DESC, number LIMIT ?)""", (extra,))
 
     def report_comment(self, identifier, comment, visitor):
         if not isinstance(visitor, str) or not VISITOR.fullmatch(visitor): raise ValueError('讀者資料無效。')
         found = self.moderation_comment(comment)
         if not found or found['bookId'] != identifier: raise ValueError('找不到這則留言。')
         self.report('comment', comment, visitor, f"{found['author']}：{found['text'] or found['quote']}")
+
+    def report_book(self, identifier, visitor):
+        if not isinstance(visitor, str) or not VISITOR.fullmatch(visitor): raise ValueError('讀者資料無效。')
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute('SELECT title, authors FROM books WHERE id = ?', (identifier,)).fetchone()
+        if not row: raise ValueError('找不到文章。')
+        self.report('book', identifier, visitor, '：'.join(filter(None, (row[0], ', '.join(json.loads(row[1] or '[]'))))))
 
     def moderation_reports(self):
         with closing(sqlite3.connect(self.path)) as db:
@@ -556,16 +628,17 @@ class PublicLibrary:
             else: db.execute('DELETE FROM likes WHERE book_id = ? AND visitor = ?', (identifier, visitor))
             return db.execute('SELECT COUNT(*) FROM likes WHERE book_id = ?', (identifier,)).fetchone()[0]
 
-    def add_comment(self, identifier, author, text, comment_id=None, quote='', look='', parent=''):
+    def add_comment(self, identifier, author, text, comment_id=None, quote='', look='', parent='', key=''):
         if not isinstance(author, str) or len(author) > 40 or not isinstance(text, str) or len(text) > 1000 or not isinstance(quote, str):
             raise ValueError('留言內容無效。')
-        author, text, quote = author.strip() or '匿名讀者', text.strip(), quote.strip()
+        author, text, quote = _author(author), printable_lines(text).strip(), printable_lines(quote).strip()
         if not text and not quote: raise ValueError('留言內容無效。')
         if len(quote) > 500: raise ValueError('引用的句子不能超過 500 字。')
         if comment_id is not None and (not isinstance(comment_id, str) or not VISITOR.fullmatch(comment_id)):
             raise ValueError('留言識別資料無效。')
         if not isinstance(look, str) or look and not LOOK.fullmatch(look): raise ValueError('人物外觀無效。')
         if not isinstance(parent, str) or parent and not VISITOR.fullmatch(parent): raise ValueError('找不到要回覆的留言。')
+        owner_hash = _comment_owner(key)
         comment_id = comment_id or uuid.uuid4().hex
         quoted = True
         if quote:
@@ -581,15 +654,17 @@ class PublicLibrary:
             previous = db.execute('SELECT book_id, author, text, quote, parent FROM comments WHERE id = ?', (comment_id,)).fetchone()
             if previous:
                 # The look is not compared: the reader may have changed it before retrying.
-                if previous != (identifier, author, text, quote, parent): raise ValueError('留言識別資料已使用。')
+                # Comments from before names and text were cleaned are cleaned here.
+                book, name, words, cited, above = previous
+                if (book, _author(name), printable_lines(words).strip(), printable_lines(cited).strip(), above) != (identifier, author, text, quote, parent): raise ValueError('留言識別資料已使用。')
                 return comment_id
             # Checked after a retry, which stays valid if the book has changed since.
             if not quoted: raise ValueError('引用的句子不在這本書裡。')
             if parent and not db.execute("SELECT 1 FROM comments WHERE id = ? AND book_id = ? AND parent = ''", (parent, identifier)).fetchone():
                 raise ValueError('找不到要回覆的留言。')
-            row = (comment_id, identifier, author, text, datetime.now(timezone.utc).isoformat(), quote, look, parent)
+            row = (comment_id, identifier, author, text, datetime.now(timezone.utc).isoformat(), quote, look, parent, owner_hash)
             _check_capacity(db, self.max_bytes, sum(map(_bytes, row)) + 64)
-            db.execute('INSERT INTO comments (id, book_id, author, text, created, quote, look, parent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', row)
+            db.execute('INSERT INTO comments (id, book_id, author, text, created, quote, look, parent, owner_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', row)
         return comment_id
 
     def _reactions(self, db, comments, visitor):
@@ -670,9 +745,12 @@ class PublicLibrary:
         owner_hash, now = _home_owner(owner_key), datetime.now(timezone.utc).isoformat()
         if not isinstance(characters, list) or len(characters) > MAX_CHARACTERS: raise ValueError(f'最多 {MAX_CHARACTERS} 個角色。')
         if chosen is not None and (type(chosen) is not int or not 0 <= chosen < len(characters)): raise ValueError('角色資料無效。')
-        rows = []
+        rows, numbers = [], set()
         for index, one in enumerate(characters):
             if not isinstance(one, dict): raise ValueError('角色資料無效。')
+            number = one.get('number', index)
+            if type(number) is not int or not 0 <= number < MAX_CHARACTERS or number in numbers: raise ValueError('角色資料無效。')
+            numbers.add(number)
             name, line, does, book = one.get('name'), one.get('line', ''), one.get('does'), one.get('bookId') or ''
             if not isinstance(name, str) or not printable(name).strip(): raise ValueError('角色需要名字。')
             line = ' '.join(printable(line).split()) if isinstance(line, str) else None
@@ -680,8 +758,9 @@ class PublicLibrary:
             if not isinstance(one.get('look'), str) or not LOOK.fullmatch(one['look']): raise ValueError('人物外觀無效。')
             if not isinstance(does, list) or not 1 <= len(does) <= 2 or any(kind not in EMOTES for kind in does): raise ValueError('角色動作無效。')
             if not isinstance(book, str) or book and not VISITOR.fullmatch(book): raise ValueError('書籍資料無效。')
-            # The same place in the list keeps its ID, so an edit does not escape earlier reports.
-            identifier = hashlib.sha256(f'{owner_hash}:{index}'.encode()).hexdigest()[:16]
+            # The same number keeps its ID, so an edit does not escape earlier reports and nobody else inherits them.
+            # There are only a few numbers, so making a character anew does not shake reports off for long either.
+            identifier = hashlib.sha256(f'{owner_hash}:{number}'.encode()).hexdigest()[:16]
             rows.append((identifier, owner_hash, reader_name(name), one['look'], line, ' '.join(does), book, now, int(chosen in (None, index))))
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -737,14 +816,16 @@ class PublicLibrary:
         with closing(sqlite3.connect(self.path)) as db, db:
             return db.execute('DELETE FROM characters WHERE id = ? AND name = ? AND line = ?', (record['id'], record['name'], record['line'])).rowcount == 1
 
-    def community(self, identifier, visitor=''):
+    def community(self, identifier, visitor='', key=''):
+        try: writer = _comment_owner(key)
+        except ValueError: writer = ''
         with closing(sqlite3.connect(self.path)) as db:
             if not db.execute('SELECT 1 FROM books WHERE id = ?', (identifier,)).fetchone():
                 raise ValueError('找不到文章。')
             likes = db.execute('SELECT COUNT(*) FROM likes WHERE book_id = ?', (identifier,)).fetchone()[0]
             liked = bool(db.execute('SELECT 1 FROM likes WHERE book_id = ? AND visitor = ?', (identifier, visitor)).fetchone())
             def newest(parent, limit):
-                return db.execute('SELECT id, author, text, created, quote, look, parent FROM comments WHERE book_id = ? AND parent = ? ORDER BY created DESC LIMIT ?', (identifier, parent, limit)).fetchall()
+                return db.execute('SELECT id, author, text, created, quote, look, parent, owner_hash FROM comments WHERE book_id = ? AND parent = ? ORDER BY created DESC LIMIT ?', (identifier, parent, limit)).fetchall()
             rows = newest('', 100)
             # A long conversation keeps its newest replies, so a reader always sees their own arrive.
             room = 200  # replies in all, so one busy book cannot make a huge answer
@@ -761,7 +842,7 @@ class PublicLibrary:
             starts = db.execute('SELECT COUNT(*) FROM starts WHERE book_id = ?', (identifier,)).fetchone()[0]
             completions = db.execute("SELECT COUNT(DISTINCT visitor) FROM attempts WHERE book_id = ? AND visitor != ''", (identifier,)).fetchone()[0]
             has_cover = bool(db.execute('SELECT 1 FROM covers WHERE book_id = ?', (identifier,)).fetchone())
-        return {'likes':likes, 'liked':liked, 'comments':[{'id':r[0], 'author':r[1], 'text':r[2], 'createdAt':r[3], 'quote':r[4], 'look':r[5], 'parent':r[6], **reactions[r[0]]} for r in rows], 'practiceCount':count, 'ranking':[{'author':r[0], 'wpm':r[1], 'accuracy':r[2]} for r in ranking],
+        return {'likes':likes, 'liked':liked, 'comments':[{'id':r[0], 'author':r[1], 'text':r[2], 'createdAt':r[3], 'quote':r[4], 'look':r[5], 'parent':r[6], 'own':bool(writer) and r[7] == writer, **reactions[r[0]]} for r in rows], 'practiceCount':count, 'ranking':[{'author':r[0], 'wpm':r[1], 'accuracy':r[2]} for r in ranking],
                 'reads':reads, 'starts':starts, 'completions':completions, 'completionRate':completion_rate(starts, completions), 'hasCover':has_cover, 'readingNow':self.presence.readers(without=visitor)[identifier]}
 
     def record_attempt(self, identifier, author, wpm, accuracy, visitor='', attempt_id=None, completion_only=False):
@@ -770,16 +851,18 @@ class PublicLibrary:
         if type(completion_only) is not bool: raise ValueError('練習成績無效。')
         if not isinstance(author, str) or len(author) > 40 or any(type(value) not in (int, float) or not math.isfinite(value) for value in (wpm, accuracy)) or not 0 <= wpm <= MAX_WPM or not 0 <= accuracy <= 100:
             raise ValueError('練習成績無效。')
+        author = _author(author)
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN IMMEDIATE')
             if not db.execute('SELECT 1 FROM books WHERE id = ?', (identifier,)).fetchone(): raise ValueError('找不到文章。')
             if attempt_id:
                 previous = db.execute('SELECT book_id, visitor, author, wpm, accuracy, ranked FROM attempts WHERE id = ?', (attempt_id,)).fetchone()
                 if previous:
-                    if previous != (identifier, visitor, author.strip() or '匿名讀者', wpm, accuracy, int(not completion_only)): raise ValueError('練習成績無效。')
+                    # A name from before names were cleaned is cleaned here.
+                    if (*previous[:2], _author(previous[2]), *previous[3:]) != (identifier, visitor, author, wpm, accuracy, int(not completion_only)): raise ValueError('練習成績無效。')
                     return
             now = datetime.now(timezone.utc).isoformat()
-            attempt_id, author = attempt_id or uuid.uuid4().hex, author.strip() or '匿名讀者'
+            attempt_id = attempt_id or uuid.uuid4().hex
             start_needed = bool(visitor and not db.execute('SELECT 1 FROM starts WHERE book_id = ? AND visitor = ?', (identifier, visitor)).fetchone())
             extra = sum(map(_bytes, (attempt_id, identifier, author, now, visitor))) + 64
             if start_needed: extra += sum(map(_bytes, (identifier, visitor, now))) + 64
@@ -788,11 +871,14 @@ class PublicLibrary:
             # Finishing counts as having started, even when the start was not recorded (an older page, a lost request).
             if start_needed: db.execute('INSERT INTO starts (book_id, visitor, created) VALUES (?, ?, ?)', (identifier, visitor, now))
 
-    def remove_comment(self, identifier, comment_id, owner_key):
+    def remove_comment(self, identifier, comment_id, owner_key, key=''):
+        """Whoever shared the book may remove any comment on it, and a writer their own."""
         if not isinstance(owner_key, str) or len(owner_key) > 200: return False
         owner_hash = hashlib.sha256(owner_key.encode()).hexdigest()
+        try: writer = _comment_owner(key)
+        except ValueError: writer = ''
         with closing(sqlite3.connect(self.path)) as db, db:
-            cursor = db.execute('DELETE FROM comments WHERE id = ? AND book_id = ? AND EXISTS (SELECT 1 FROM books WHERE id = ? AND owner_hash = ?)', (comment_id, identifier, identifier, owner_hash))
+            cursor = db.execute('DELETE FROM comments WHERE id = ? AND book_id = ? AND (? AND owner_hash = ? OR EXISTS (SELECT 1 FROM books WHERE id = ? AND owner_hash = ?))', (comment_id, identifier, bool(writer), writer, identifier, owner_hash))
             return cursor.rowcount == 1
 
     def set_cover(self, identifier, owner_key, data, revision=None):

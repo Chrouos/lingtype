@@ -354,9 +354,9 @@ class HttpTests(HttpTestCase):
         self.assertFalse({'script', 'img'} & set(head.tags))
         self.assertEqual((head.meta['og:title'], head.meta['og:description']), (title, text))
 
-    def test_unknown_book_leads_to_the_public_shelf(self):
+    def test_unknown_book_leads_to_where_the_page_says_so(self):
         response, _ = self.request('GET', '/book/' + 'f' * 32)
-        self.assertEqual((response.status, response.headers['Location']), (302, '/#public'))
+        self.assertEqual((response.status, response.headers['Location']), (302, '/#book-' + 'f' * 32))
         self.assertEqual(self.request('GET', '/book/not-an-id')[0].status, 404)
 
     def test_share_page_uses_the_request_limit(self):

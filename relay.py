@@ -8,6 +8,8 @@ PIECES = 8
 LONGEST = 200
 # Whoever types no new letter for this long gives the turn to the next one, and is out the second time in a row.
 AWAY_SECONDS = 40
+# However steadily the letters come, a turn is over after this long.
+TURN_SECONDS = 300
 LOBBY_SECONDS = 300
 SHOWN_SECONDS = 90
 # What a keyboard types, once accents are left off, and the typographic marks the pages turn into keys (site/sentences.mjs).
@@ -48,7 +50,7 @@ def _typeable(sentence):
 
 
 def passage(book, spot, skip=0):
-    """The next sentences of a public book from a paragraph on, as the site counts sections and paragraphs."""
+    """The next sentences of a public book from a paragraph on, as the site counts sections and paragraphs, and how many were skipped before them."""
     lesson = book.get('lesson') or {}
     sections, (section, part) = lesson.get('sections') or [], spot.split(':')
     if sections:
@@ -57,14 +59,24 @@ def passage(book, spot, skip=0):
     else: text = lesson.get('text') or ''
     paragraphs = [one.strip() for one in re.split(r'\n\s*\n', text) if one.strip()]
     part = int(part) if int(part) < len(paragraphs) else 0
+    # A sentence with a formula or a foreign letter would stop whoever has to type it.
+    def turns(paragraph): return [piece for sentence in _sentences(paragraph) if _typeable(sentence) for piece in _short(sentence)]
     pieces = []
     for paragraph in paragraphs[part:]:
-        # A sentence with a formula or a foreign letter would stop whoever has to type it.
-        for sentence in _sentences(paragraph):
-            if _typeable(sentence): pieces += _short(sentence)
+        pieces += turns(paragraph)
         if len(pieces) >= skip + PIECES: break
-    # Past the end of the section one begins again.
-    return pieces[skip:skip + PIECES] if len(pieces) >= skip + 2 else pieces[:PIECES]
+    # At the last lines of a section too little is left for two: then one begins a paragraph or more before.
+    while len(pieces) < 2 and part > 0:
+        part -= 1
+        pieces = turns(paragraphs[part]) + pieces
+    # Past the end of the section one begins again, and the game after that goes on from there.
+    if len(pieces) < skip + 2: skip = 0
+    return pieces[skip:skip + PIECES], skip
+
+
+def _keys(piece):
+    """How many letters a sentence takes to type: the pages turn an ellipsis into three dots."""
+    return len(piece) + 2 * piece.count('…')
 
 
 class Relay:
@@ -77,7 +89,7 @@ class Relay:
         self.names = {}
         self.id, self.title, self.pieces, self.players, self.letters = secrets.token_hex(8), title, pieces, [host], {host:0}
         self.phase, self.who, self.turn, self.typed, self.version = 'lobby', 0, 0, 0, 0
-        self.touched = self.started = now
+        self.touched = self.started = self.begun = now
         self.seconds = 0
 
     def _changed(self, now):
@@ -95,19 +107,21 @@ class Relay:
 
     def quit(self, visitor, now):
         self.stay.discard(visitor)
+        # Whoever comes back starts afresh.
+        self.missed.discard(visitor)
         if visitor not in self.players or self.phase == 'done': return
         at = self.players.index(visitor)
         self.players.remove(visitor)
         # Whoever typed nothing leaves no trace.
         if not self.letters.get(visitor): self.letters.pop(visitor, None); self.names.pop(visitor, None)
         if at < self.who: self.who -= 1
-        elif at == self.who: self.typed = 0
+        elif at == self.who: self.typed, self.begun = 0, now
         if self.players: self.who %= len(self.players)
         self._changed(now)
 
     def start(self, visitor, now):
         if self.phase != 'lobby' or len(self.players) < 2 or self.players[0] != visitor: return False
-        self.phase, self.started = 'play', now
+        self.phase, self.started, self.begun = 'play', now, now
         self._changed(now)
         return True
 
@@ -117,10 +131,10 @@ class Relay:
         if done:
             self.missed.discard(visitor)
             self.letters[visitor] += len(self.pieces[self.turn])
-            self.turn, self.typed, self.who = self.turn + 1, 0, (self.who + 1) % len(self.players)
+            self.turn, self.typed, self.who, self.begun = self.turn + 1, 0, (self.who + 1) % len(self.players), now
             if self.turn == len(self.pieces): self.phase, self.seconds, self.stay = 'done', max(1, round(now - self.started)), set(self.players)
             self._changed(now)
-        elif typed > self.typed:
+        elif self.typed < typed <= _keys(self.pieces[self.turn]):
             self.typed = typed
             self.missed.discard(visitor)
             self._changed(now)
@@ -129,12 +143,15 @@ class Relay:
         quiet = self.players[self.who]
         if quiet in self.missed: return self.quit(quiet, now)
         self.missed.add(quiet)
-        self.typed, self.who = 0, (self.who + 1) % len(self.players)
+        self.typed, self.who, self.begun = 0, (self.who + 1) % len(self.players), now
         self._changed(now)
+
+    def _left(self, now):
+        return min(AWAY_SECONDS - (now - self.touched), TURN_SECONDS - (now - self.begun))
 
     def alive(self, now):
         """Moves the game on when somebody has gone quiet; False once there is nothing left to show."""
-        while self.phase == 'play' and self.players and now - self.touched >= AWAY_SECONDS: self._skip(now)
+        while self.phase == 'play' and self.players and self._left(now) <= 0: self._skip(now)
         return bool(self.players) and now - self.touched < {'lobby':LOBBY_SECONDS, 'play':AWAY_SECONDS, 'done':SHOWN_SECONDS}[self.phase]
 
     def state(self, visitor, person, now):
@@ -143,5 +160,5 @@ class Relay:
         seconds = self.seconds or (round(now - self.started) if self.phase == 'play' else 0)
         return {'id':self.id, 'version':self.version, 'title':self.title, 'phase':self.phase, 'pieces':self.pieces, 'turn':self.turn, 'typed':self.typed,
                 'who':self.who, 'me':self.players.index(visitor) if visitor in self.players else None, 'seconds':seconds,
-                'left':max(0, round(AWAY_SECONDS - (now - self.touched))) if self.phase == 'play' else None,
+                'left':max(0, round(self._left(now))) if self.phase == 'play' else None,
                 'players':[shown(who) for who in self.players], 'gone':[shown(who) for who, letters in self.letters.items() if letters and who not in self.players][-PLAYERS:]}

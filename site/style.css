@@ -2,7 +2,7 @@
 :root{
   color-scheme:light;
   --ground:#f4f5f7;--surface:#fff;--raised:#eceef1;--border:#e3e5e8;--rule:#eef0f2;--control:#cfd3d8;
-  --text:#0b0c0e;--muted:#5f6670;--faint:#9aa1aa;--ghost:#b9bec5;--accent:#141518;--on-accent:#fff;
+  --text:#0b0c0e;--muted:#5f6670;--faint:#6a717b;--ghost:#b9bec5;--accent:#141518;--on-accent:#fff;
   --hue:#1d5fbf;--on-hue:#fff;--hue-soft:#e6eefb;--negative:#c4242a;--negative-soft:#fdecea;--positive:#2e7d32;
   /* Chart marks: checked for lightness and contrast against each surface (dark mode has its own step). */
   --radius-card:8px;--radius-control:6px;--pad:24px;--gap:12px;
@@ -15,7 +15,7 @@
 @media (prefers-color-scheme:dark){:root{
   color-scheme:dark;
   --ground:#111214;--surface:#18191c;--raised:#222428;--border:#26282c;--rule:#202226;--control:#3a3d42;
-  --text:#ececee;--muted:#a3a8b0;--faint:#6c727b;--ghost:#4f545b;--accent:#ececee;--on-accent:#111214;
+  --text:#ececee;--muted:#a3a8b0;--faint:#7c828c;--ghost:#4f545b;--accent:#ececee;--on-accent:#111214;
   --hue:#6ea2ff;--on-hue:#111214;--hue-soft:#1b2a44;--negative:#ff7b7b;--negative-soft:#3a1d1f;--positive:#7fd18a;
 }}
 
@@ -132,7 +132,7 @@ body:has(.recall[open]) .beside{visibility:hidden}
 .figure-chip img{height:34px;width:52px;object-fit:contain;background:#fff;border-radius:4px}
 .figure-chip.current{border-color:var(--accent);color:var(--text);font-weight:600}
 .figure-content a{cursor:zoom-in}
-#figure-dialog{width:min(1200px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:16px 20px 20px}
+#figure-dialog{width:min(1200px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:16px 20px 20px}
 #figure-dialog::backdrop{background:rgb(0 0 0 / .6)}
 .figure-dialog-head{display:flex;align-items:center;gap:8px;margin:0 0 12px}
 .figure-dialog-head h2{margin:0 auto 0 0;font-size:16px}
@@ -156,7 +156,7 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .typing-stage>:is(.reader,.word-text),.practice :is(.article-translation,.translation){transition:opacity .2s}
 .typing-stage:not(:focus-within)>:is(.reader,.word-text),.practice:not(:focus-within) :is(.article-translation,.translation){opacity:.55}
 
-.toast{position:fixed;left:50%;top:20px;z-index:8;margin:0;padding:10px 18px;max-width:calc(100vw - 32px);transform:translateX(-50%);background:var(--hue);color:var(--on-hue);border-radius:var(--radius-control);box-shadow:0 8px 24px rgb(0 0 0/.18);font-size:14px;font-weight:500;text-align:center;overflow-wrap:anywhere;animation:toast-in .25s cubic-bezier(.2,.7,.2,1) both}
+.toast{position:fixed;left:50%;top:20px;z-index:8;pointer-events:none;margin:0;padding:10px 18px;max-width:calc(100vw - 32px);transform:translateX(-50%);background:var(--hue);color:var(--on-hue);border-radius:var(--radius-control);box-shadow:0 8px 24px rgb(0 0 0/.18);font-size:14px;font-weight:500;text-align:center;white-space:pre-line;overflow-wrap:anywhere;animation:toast-in .25s cubic-bezier(.2,.7,.2,1) both}
 @keyframes toast-in{from{opacity:0;transform:translate(-50%,-10px)}}
 
 /* Buttons */
@@ -273,7 +273,8 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .form{display:grid;gap:16px}
 .field{display:grid;gap:6px;font-weight:500;font-size:13px}
 .field input[type=file]{height:auto;padding:8px}
-.backup-import:focus-within{outline:2px solid var(--hue);outline-offset:2px}
+.panel .actions{flex-wrap:wrap}
+.backup-import:focus-within{outline:3px solid var(--hue);outline-offset:3px}
 .form-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .message{color:var(--muted);font-size:13px}
 .note{margin-top:16px}
@@ -289,7 +290,7 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .note-word span{color:var(--muted)}
 .note-word button{justify-self:start;margin-left:-8px}
 .translation-edit{margin:4px 0 0 -8px}
-#translation-dialog,#lesson-edit-dialog,#rename-dialog{width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:24px}
+#translation-dialog,#lesson-edit-dialog,#rename-dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:24px}
 #translation-dialog::backdrop,#lesson-edit-dialog::backdrop,#rename-dialog::backdrop{background:rgb(0 0 0 / .45)}
 #translation-dialog h2,#lesson-edit-dialog h2,#rename-dialog h2{margin:0 0 12px;font-size:20px}
 #lesson-edit-dialog{width:min(800px,calc(100% - 32px))}
@@ -320,7 +321,7 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .shelf-head h1{margin-bottom:6px}.shelf-head p{margin:0}
 /* Sharing a book with the library */
 .share-open{flex:none}
-#share-dialog{width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:24px}
+#share-dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:24px}
 #share-dialog::backdrop{background:rgb(0 0 0 / .45)}
 .dialog-head{display:flex;align-items:center;gap:8px}
 .dialog-head h2{margin:0 auto 0 0;font-size:20px}
@@ -573,7 +574,7 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .activity-list .quoted{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
 .week p{margin:0;color:var(--muted);font-size:13px}
 .now-reading{color:var(--positive)}.now-reading::before{content:"";display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:currentColor;vertical-align:2px}
-#quote-dialog{width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:24px}
+#quote-dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:24px}
 #quote-dialog::backdrop{background:rgb(0 0 0/.45)}
 #quote-dialog :is(h2,p){margin:0}#quote-dialog h2{font-size:20px}
 #quote-text{font-size:18px;margin:0}
@@ -582,7 +583,8 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
   :root[data-scene] .practice:not(:has(#result:not([hidden]))){min-height:max(240px,calc(100dvh - 380px))}
   /* A blurred row would hold the menu inside itself instead of the screen. */
   :root:not([data-scene="paper"]) .workspace-head{backdrop-filter:none;background:var(--ground)}
-  .menu-list.mood-list{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto;max-height:calc(100dvh - 32px);overflow:auto;z-index:9}
+  /* It ends above the strip of talk, and leaves the lamp that closes it in sight. */
+  .menu-list.mood-list{position:fixed;left:16px;right:16px;top:auto;bottom:calc(16px + var(--strip,0px));width:auto;max-height:calc(100dvh - 148px - var(--strip,0px));overflow:auto;z-index:9}
 }
 
 /* The reading train runs along the foot of the page; the sky above it is for the text. */
@@ -600,13 +602,13 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 /* The house read in at night stands beside the text; on a phone, under it. */
 :root[data-scene="house"]{--ground:#12142b;--surface:#1f2145;--raised:#2a2d59;--muted:#bcbfdf;--faint:#9499c4;--ghost:#7d83b0;--hue:#ffc776;--hue-soft:rgb(255 190 105/.18);--sky:linear-gradient(#0d0f26,#1b1c44 45%,#3a3168 78%,#5a4378)}
 :root[data-scene="house"] body{background:var(--sky) fixed}
-:root[data-scene="house"] .workspace-head{background:linear-gradient(#14163080,#14163000)}
+@media(min-width:721px){:root[data-scene="house"] .workspace-head{background:linear-gradient(#14163080,#14163000)}}
 #house{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
 :root:not([data-scene="house"]) :is(#house,#house-label){display:none}
 .house-label{position:fixed;z-index:3;transform:translate(-50%,-130%);padding:3px 10px;border-radius:var(--radius-control);background:var(--hue);color:#241a10;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none}
 .reader .target{color:var(--hue)}
 [data-value="house"] .swatch{background:linear-gradient(#ffc776 0 0) 50% 62%/22% 26% no-repeat,linear-gradient(#7a4a3a 0 0) 50% 78%/62% 52% no-repeat,linear-gradient(#12142b 0 78%,#3f7a5c 79%)}
-.recall{width:min(620px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;margin:auto;padding:24px 28px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text)}
+.recall{width:min(620px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:24px 28px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text)}
 .recall::backdrop{background:rgb(8 9 24/.38)}
 .recall h2{margin:0 0 14px;font-size:16px;font-weight:600}
 .recall p{margin:0}
@@ -620,6 +622,8 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
 .recall-slot #recall-answer{width:100%;margin-top:14px}
 .recall-note{min-height:1.6em;margin-top:12px!important;font-size:14px;color:var(--muted)}
 .recall-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+/* Only the middle scrolls, so the heading and the way out are always in sight. */
+.recall[open]{display:flex;overflow:hidden}.recall form{display:flex;flex:1;flex-direction:column;align-items:flex-start;min-width:0;min-height:0}.recall form>*{flex:none;max-width:100%}.recall #recall-body{flex:0 1 auto;align-self:stretch;min-height:0;overflow:auto}.recall :is(.recall-note,.recall-foot){align-self:stretch}
 .recall-foot .btn-quiet{margin-left:auto}
 .recall-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px 20px;margin:0;padding:0;list-style:none}
 .recall-list li{display:grid;opacity:.75}
@@ -636,7 +640,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
   /* The sky is quiet behind the text. */
   :root[data-place="reading"] #house{-webkit-mask:linear-gradient(90deg,transparent 46%,#000 58%);mask:linear-gradient(90deg,transparent 46%,#000 58%)}
   :root[data-scene="house"] #practice-content{max-width:none;margin:0;width:min(46vw,900px)}
-  :root[data-scene="house"] .recall{margin:auto auto 9vh max(24px,4vw)}
+  :root[data-scene="house"] .recall{max-height:calc(91dvh - 16px);margin:auto auto 9dvh max(24px,4vw)}
 }
 @media(max-width:900px){
   :root[data-place="reading"] #house{inset:auto 0 0;height:32vh;-webkit-mask:linear-gradient(transparent,#000 14%);mask:linear-gradient(transparent,#000 14%)}
@@ -692,7 +696,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 :root[data-plain] .world-things{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
 :root[data-plain] .thing{position:static;transform:none;opacity:1;padding:8px 16px;pointer-events:auto;font-size:15px}
 /* A thing gone up to is held in front of the world, which stays around it. */
-:root[data-place="world"] main>.view:not(.world){color-scheme:light;--ground:#f4ead6;--surface:#fdf7e9;--raised:#eadfc6;--border:#dccfb2;--rule:#e6dbc2;--control:#b8a684;--text:#2b2118;--muted:#6a5846;--faint:#85715c;--ghost:#a8967c;--accent:#2b2118;--on-accent:#fff;--hue:#a3461f;--on-hue:#fff;--hue-soft:#f3dcc4;--negative:#a8261f;--negative-soft:#f6d9d2;--positive:#2e6b32;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1000px,calc(100% - 32px));max-width:none;max-height:min(760px,calc(100dvh - 120px));margin:0;padding:24px 28px;overflow:auto;overscroll-behavior:contain;color:var(--text);background:var(--ground);border-radius:4px;box-shadow:0 0 0 4px #2b1d1a,0 14px 0 4px rgb(10 8 24/.45);animation:held .32s .12s both}
+:root[data-place="world"] main>.view:not(.world){color-scheme:light;--ground:#f4ead6;--surface:#fdf7e9;--raised:#eadfc6;--border:#dccfb2;--rule:#e6dbc2;--control:#b8a684;--text:#2b2118;--muted:#6a5846;--faint:#76634f;--ghost:#a8967c;--accent:#2b2118;--on-accent:#fff;--hue:#a3461f;--on-hue:#fff;--hue-soft:#f3dcc4;--negative:#a8261f;--negative-soft:#f6d9d2;--positive:#2e6b32;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1000px,calc(100% - 32px));max-width:none;max-height:min(760px,calc(100dvh - 120px));margin:0;padding:24px 28px;overflow:auto;overscroll-behavior:contain;color:var(--text);background:var(--ground);border-radius:4px;box-shadow:0 0 0 4px #2b1d1a,0 14px 0 4px rgb(10 8 24/.45);animation:held .32s .12s both}
 @keyframes held{from{opacity:0;scale:.94}}
 :root[data-place="world"] main>.view>.back,:root[data-place="world"] .book-page>.back,:root[data-place="world"] .public-detail>.back{display:none}
 :root[data-place="world"] h1{margin-top:0}
@@ -738,7 +742,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 :root[data-place="world"] main>#view-history{border:16px solid #7a4a3a;padding:0;background:#b98a5a}
 #view-history>h1{position:absolute;opacity:0;pointer-events:none}
 #view-history>.board{border:0;border-radius:0;box-shadow:none}
-#view-history>.panel{margin:0;padding:18px 24px;border:0;border-radius:0}
+#view-history>.panel{--muted:#2b2118;--hue:#2b2118;margin:0;padding:18px 24px;border:0;border-radius:0}
 @media(max-width:860px){:root[data-place="world"] main>:is(#view-practice,#view-public){background-image:none}}
 @media(max-width:700px){
   .bar-inner{flex-wrap:nowrap;height:56px}.nav{order:0;width:auto}
@@ -750,14 +754,16 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 }
 
 /* The records are notices pinned to a wooden board */
-.board{--surface:#fbf3de;--text:#2b2118;--muted:#6a5846;--faint:#85715c;--border:#dcc9a0;--rule:#e8dbbc;--control:#b79f77;--hue:#a3461f;--positive:#2e6b32;--negative:#a8261f;--accent:#2b2118;--on-accent:#fff;--raised:#f1e4c4;
-  color:var(--text);padding:22px;border:8px solid #5a3a2b;border-radius:6px;background:repeating-linear-gradient(#00000000 0 58px,#3b231a66 58px 60px),linear-gradient(90deg,#8f5f42,#9c6a4a 40%,#8a5a3e);box-shadow:inset 0 0 0 3px #3b231a}
+.board{--ring:#fff6e0;--surface:#fbf3de;--text:#2b2118;--muted:#6a5846;--faint:#76634f;--border:#dcc9a0;--rule:#e8dbbc;--control:#b79f77;--hue:#a3461f;--positive:#2e6b32;--negative:#a8261f;--accent:#2b2118;--on-accent:#fff;--raised:#f1e4c4;
+  color:var(--text);padding:22px;border:8px solid #5a3a2b;border-radius:6px;background:repeating-linear-gradient(#00000000 0 58px,#3b231a66 58px 60px),linear-gradient(90deg,#845639,#8a5a3e 40%,#7f5237);box-shadow:inset 0 0 0 3px #3b231a}
 .board .board-title{display:inline-block;margin:0 0 14px;padding:4px 14px;background:#3b231a;color:#f6e8c8;font-size:15px;font-weight:600;border-radius:3px}
 .stamp{padding:2px 12px;border:2px solid var(--positive);border-radius:3px;color:var(--positive);font-weight:700;transform:rotate(-4deg)}
 .board .message{color:#f6e8c8}
 
 /* Names in the world: they follow what they name */
 .thing{position:absolute;transform:translate(-50%,calc(-100% - 12px));max-width:min(280px,46vw);padding:2px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:rgb(18 16 40/.8);color:#fff1cf;font:inherit;font-size:13px;line-height:1.5;transition:opacity .25s;pointer-events:none}
+/* On the phone map a name of two letters is still wide enough for a finger. */
+@media(max-width:600px){.thing[data-thing^="ground:"]{min-width:52px;box-sizing:border-box;text-align:center;justify-content:center}}
 .thing.seat,.world-things[data-quiet] .thing:not(.person,.near,:focus-visible){opacity:0}
 .thing.person{display:grid;justify-items:center;max-width:170px;overflow:visible;font-size:12px;line-height:1.4;text-align:center}
 .thing.person>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -772,6 +778,9 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 .thing.self:not(:has(.tag-said,.tag-note,.tag-task)) .tag-name{display:none}
 /* The names of places in sight, like signs on the way. The pet goes without one, or it would seem to be the reader's. */
 .world-things[data-quiet] .thing.sign{opacity:1;background:rgb(43 29 26/.85);color:#ffe6b0}
+.world-things[data-quiet] .thing.always{opacity:1}
+.thing.always{color:#ffcf7a;font-weight:700;line-height:1.3;text-align:center}
+.thing small{display:block;color:#fff1cf;font-size:11px;font-weight:400}
 .world-things:has(.thing.self) .thing[data-thing="cat"]:not(.near,:focus-visible){opacity:0}
 .talk-log{position:fixed;left:20px;bottom:20px;z-index:4;display:grid;gap:4px;width:min(320px,calc(50vw - 260px));min-width:220px;margin:0;padding:0;list-style:none;pointer-events:none;color:#fff1cf;font-size:14px;line-height:1.45}
 .talk-log li{justify-self:start;max-width:100%;padding:4px 10px;background:rgb(18 16 40/.84);overflow-wrap:anywhere;white-space:pre-line}
@@ -789,18 +798,40 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 :root[data-place="reading"] .thing.person:not(.near) :is(.tag-book,.tag-page,.tag-note){display:none}
 @media(max-width:900px){
   .talk-log,:root[data-place="reading"] .talk-log{left:12px;right:12px;bottom:calc(128px + var(--keys,0px));width:auto;font-size:13px}
-  .talk-log:not(.whole) li:not(.past,:nth-last-child(-n+3)){display:none}
-  :root:has(#world-ring:not([hidden])) .talk-log{display:none}
-  .lead{top:146px;max-width:calc(100vw - 24px)}
+  .talk-log:not(.whole) li:not(.past,.asks,:nth-last-child(-n+3)){display:none}
+  .lead{top:146px;width:max-content;max-width:calc(100vw - 24px)}
   /* On a phone talk has a strip of its own under the text, once there is some, and never lies over the book. */
   :root[data-place="reading"]:has(#talk-log:not([hidden])){--strip:114px}
   :root[data-place="reading"]:has(#talk-log:not([hidden])) body::after{content:"";position:fixed;left:0;right:0;bottom:var(--keys,0px);z-index:3;height:var(--strip);background:#14102a;border-top:3px solid #3a3164}
-  :root[data-place="reading"]:has(#talk-log:not([hidden])) main{padding-bottom:var(--strip)}
+  :root[data-place="reading"]:has(#talk-log:not([hidden])) main{padding-bottom:114px}
   :root[data-place="reading"] .talk{left:12px;right:12px;bottom:calc(10px + var(--keys,0px));width:auto}
   :root[data-place="reading"] .talk input{font-size:16px}
   :root[data-place="reading"] .talk-log{bottom:calc(58px + var(--keys,0px))}
   :root[data-place="reading"] .talk-log li{padding:1px 6px;background:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  :root[data-place="reading"] .talk-log li:not(:nth-last-child(-n+2)),:root[data-place="reading"] .talk-log[hidden]+.talk{display:none}
+  /* A long name gives way to the button that answers. */
+  :root[data-place="reading"] .talk-log li.asks{display:flex;align-items:center;gap:6px}:root[data-place="reading"] .talk-log li.asks :is(span,button){flex:none}:root[data-place="reading"] .talk-log li.asks b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  /* The strip holds two lines: what was said last, and before it the last invitation still waiting for an answer. */
+  :root[data-place="reading"] .talk-log li:not(.asks,:nth-last-child(-n+2)),:root[data-place="reading"] .talk-log li.asks:has(~ li.asks):not(:nth-last-child(-n+2)),:root[data-place="reading"] .talk-log:has(li.asks:nth-last-child(n+3)) li:nth-last-child(2):not(.asks),:root[data-place="reading"] .talk-log[hidden]+.talk{display:none}
+}
+/* On a phone held sideways there is no room for both: the strip of talk makes way while a menu of the page is open. */
+@media(max-width:900px) and (max-height:520px){
+  :root[data-place="reading"]:has(.workspace-head .menu[open]):has(#talk-log:not([hidden])){--strip:0px}
+  :root[data-place="reading"]:has(.workspace-head .menu[open]):has(#talk-log:not([hidden])) body::after{display:none}
+  :root[data-place="reading"]:has(.workspace-head .menu[open]) :is(#talk,#talk-log){visibility:hidden}
+}
+/* Where the panel lies over the foot of the window, and not at its side, there is only room for what waits for an answer: over the place,
+   clear of the panel, the line to speak and a keyboard. */
+@media(max-width:900px),(max-aspect-ratio:999/1000){
+  :root:has(#world-ring:not([hidden])) .talk-tabs{display:none}
+  :root:has(#world-ring:not([hidden])) .talk-log{top:138px;bottom:auto;height:auto;max-height:none;padding:0;overflow:visible;pointer-events:none;background:none;box-shadow:none}
+  :root:has(#world-ring:not([hidden])) .talk-log li:not(.asks){display:none}
+  :root:has(#world-ring:not([hidden])) .talk-log li.asks{display:block;padding:4px 10px;background:rgb(18 16 40/.95);box-shadow:0 0 0 2px #3a3164}
+}
+@media(max-width:900px){
+  :root:has(#world-ring:not([hidden])):has(#lead:not([hidden])) .talk-log{top:222px}
+  /* The book in hand opens at the top, so there they stay at the foot. */
+  :root:has(#world-ring[data-thing="carried"]:not([hidden])) .talk-log{top:auto;bottom:calc(84px + var(--keys,0px))}
+  :root:has(#world-ring[data-thing="carried"]:not([hidden])) .lead{top:auto;bottom:calc(176px + var(--keys,0px))}
 }
 .world-things .thing.close{opacity:1;color:#ffd98a}
 .talk{position:fixed;left:50%;bottom:calc(20px + var(--keys,0px));z-index:4;display:flex;gap:8px;width:min(440px,calc(100vw - 140px));transform:translateX(-50%)}
@@ -840,9 +871,9 @@ body:has(.recall[open]) .focus-veil{display:none!important}
 @media(max-width:700px){:root:has(#relay:not([hidden])) #carried{display:none}.relay{bottom:calc(76px + var(--keys,0px));width:calc(100vw - 28px);padding:10px 12px;gap:6px}.relay-near:first-child{display:none}}
 
 /* What can be done from a seat, or beside someone */
-.world-ring{position:fixed;left:50%;bottom:30px;z-index:3;display:grid;gap:12px;width:min(620px,calc(100vw - 40px));padding:16px;transform:translateX(-50%);background:var(--night);color:#fff1cf;box-shadow:var(--frame);animation:rise .18s steps(3)}
+.world-ring{position:fixed;left:50%;bottom:30px;z-index:3;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:min(620px,calc(100vw - 40px));padding:16px;transform:translateX(-50%);background:var(--night);color:#fff1cf;box-shadow:var(--frame);animation:rise .18s steps(3)}
 .world-ring[hidden]{display:none}
-.world-ring[data-thing="carried"]{left:min(var(--left),calc(100vw - 394px));top:var(--top);bottom:auto!important;width:380px;padding:14px;transform:none;animation:none}
+.world-ring[data-thing="carried"]{left:max(14px,min(var(--left),calc(100vw - 394px)));top:var(--top);bottom:auto!important;width:min(380px,calc(100vw - 28px));padding:14px;transform:none;animation:none}
 .hand{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px}.hand .cover{align-self:start;padding:10px}.hand .cover-title{font-size:13px}.hand .cover-tag{font-size:8px}
 .hand>div:last-child{display:grid;align-content:start;gap:8px}.hand-title{font:600 19px/1.25 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
 .hand-far{display:grid;gap:4px}.hand-far small{color:#c9c4e8;font-size:12px}.hand-far progress{width:100%;height:8px;appearance:none;border:0;background:#0f0b20}.hand-far progress::-webkit-progress-bar{background:#0f0b20}.hand-far progress::-webkit-progress-value{background:#ffcf5c}.hand-far progress::-moz-progress-bar{background:#ffcf5c}
@@ -876,9 +907,16 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .tag-name .pixels{width:14px;margin-right:5px;vertical-align:-2px}
 .ring-line{font:18px/1.45 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
 .ring-from{color:#c9c4e8;font-size:13px}
+.world-ring .notice{display:grid;gap:4px;padding:14px 16px;background:#241d38;color:#fff1cf;box-shadow:inset 0 0 0 3px #d8a24e}
+.world-ring .notice h2{margin:0 0 4px;color:#ffe08a;font:700 21px/1.3 Georgia,serif}
+.world-ring .notice p{font:18px/1.45 Georgia,serif;overflow-wrap:anywhere}
+.world-ring details p{margin-top:4px;color:#e9e3ff;line-height:1.5}
+.ring-row p{align-self:center;margin-left:auto}
 .world-ring details{font-size:14px}.world-ring summary{cursor:pointer;color:#ffcf5c}
 
-.cat-says{position:fixed;z-index:4;right:24px;bottom:28px;margin:0;padding:5px 12px;background:#fdf7e9;color:#2b2118;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 3px 0 #2b1d1a}
+.cat-says{position:fixed;z-index:4;right:24px;bottom:68px;margin:0;padding:5px 12px;background:#fdf7e9;color:#2b2118;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 3px 0 #2b1d1a}
+/* On a phone the cat sits under the text, and what it says would cover the line or the button there. */
+@media(max-width:720px){:root:has(#view-practice:not([hidden])) .cat-says{display:none}}
 .cat-says[style*="left"]{right:auto;bottom:auto;transform:translate(-50%,calc(-100% - 16px))}
 .cat-says[style*="left"]::after{content:"";position:absolute;left:calc(50% - 6px);top:100%;width:12px;height:9px;background:#fdf7e9;clip-path:polygon(0 0,100% 0,100% 33%,75% 33%,75% 66%,50% 66%,50% 100%,25% 100%,25% 33%,0 33%)}
 .reading-friends{margin:0;color:var(--muted);font-size:12px}
@@ -913,7 +951,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .xp{display:block;width:100%;height:16px;border:0;appearance:none;background:#120c0a}
 .xp::-webkit-progress-bar{background:#120c0a}.xp::-webkit-progress-value{background:repeating-linear-gradient(90deg,#6fc26a 0 14px,#120c0a 14px 16px);transition:width .4s}.xp::-moz-progress-bar{background:repeating-linear-gradient(90deg,#6fc26a 0 14px,#120c0a 14px 16px)}
 .board-quests{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-.quest{position:relative;display:grid;justify-items:start;align-content:start;gap:8px;padding:16px;background:var(--surface);box-shadow:0 4px 0 rgb(43 25 18/.4)}
+.quest{--ring:var(--text);position:relative;display:grid;justify-items:start;align-content:start;gap:8px;padding:16px;background:var(--surface);box-shadow:0 4px 0 rgb(43 25 18/.4)}
 .quest::before{content:"";position:absolute;top:-4px;left:50%;width:10px;height:10px;margin-left:-5px;background:#c8452f;box-shadow:inset -3px -3px 0 #8f2a1c}
 .quest h3{margin:0;font-size:17px;font-weight:600}.quest p{margin:0;color:var(--muted);font-size:13px}
 .board-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -955,7 +993,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 :root[data-place="world"] .shelf-filters{gap:10px;padding:3px}
 :is(:root[data-place="world"] main>.view:not(.world),:root[data-place] dialog,:root[data-place] .turn-stage) :is(input:not([type=checkbox],[type=radio],[type=file],[type=range]),textarea){border:0;border-radius:0;background:var(--well);color:var(--text);box-shadow:inset 0 4px 0 var(--well-top),0 0 0 2px var(--edge-ink)}
 :is(:root[data-place="world"] main>.view:not(.world),:root[data-place] dialog,:root[data-place] .turn-stage) select{border:0;border-radius:0;background-color:var(--key);color:var(--key-ink);font-weight:600;box-shadow:inset 0 3px 0 var(--key-top),inset 0 -4px 0 var(--key-foot),0 0 0 2px var(--edge-ink)}
-:is(:root[data-place="world"] main>.view:not(.world),:root[data-place] dialog,:root[data-place] .turn-stage) :is(button,input,select,textarea,summary,a):focus-visible{outline:3px solid #ffcf5c;outline-offset:3px}
+:is(:root[data-place="world"] main>.view:not(.world),:root[data-place] dialog,:root[data-place] .turn-stage) :is(button,input,select,textarea,summary,a):focus-visible{outline:3px solid var(--ring,var(--text));outline-offset:3px}
 :root[data-place="world"] main>.view:not(.world) progress:not(.xp){height:12px;appearance:none;border:0;border-radius:0;background:var(--bar-empty);box-shadow:0 0 0 2px var(--edge-ink)}
 :root[data-place="world"] main>.view:not(.world) progress:not(.xp)::-webkit-progress-bar{background:var(--bar-empty)}
 :root[data-place="world"] main>.view:not(.world) progress:not(.xp)::-webkit-progress-value{background:repeating-linear-gradient(90deg,#e08a2c 0 8px,var(--bar-empty) 8px 10px)}
@@ -966,7 +1004,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 :root[data-place="world"] :is(#shelf-books,#public-books) .cover-button:hover .cover{transition-timing-function:steps(3)}
 :root[data-place="world"] .shelf-space{border-radius:0}
 :root[data-place="world"] :is(.shelf-group h2,.count,.board-title){border-radius:0}
-:root[data-place] dialog:not(.recall){color-scheme:light;--ground:#f4ead6;--surface:#fdf7e9;--raised:#eadfc6;--border:#dccfb2;--rule:#e6dbc2;--control:#b8a684;--text:#2b2118;--muted:#6a5846;--faint:#85715c;--accent:#2b2118;--on-accent:#fff;--hue:#a3461f;--negative:#a8261f;border:0;border-radius:0;background:#f4ead6;color:#2b2118;box-shadow:0 -4px 0 #2b1d1a,0 4px 0 #2b1d1a,-4px 0 0 #2b1d1a,4px 0 0 #2b1d1a}
+:root[data-place] dialog:not(.recall){color-scheme:light;--ground:#f4ead6;--surface:#fdf7e9;--raised:#eadfc6;--border:#dccfb2;--rule:#e6dbc2;--control:#b8a684;--text:#2b2118;--muted:#6a5846;--faint:#76634f;--accent:#2b2118;--on-accent:#fff;--hue:#a3461f;--negative:#a8261f;border:0;border-radius:0;background:#f4ead6;color:#2b2118;box-shadow:0 -4px 0 #2b1d1a,0 4px 0 #2b1d1a,-4px 0 0 #2b1d1a,4px 0 0 #2b1d1a}
 /* The bar beside a long page, in blocks */
 :root:not([data-scene="paper"]) ::-webkit-scrollbar{width:14px;height:14px}
 :root:not([data-scene="paper"]) ::-webkit-scrollbar-track{background:rgb(43 29 26/.22)}
@@ -1037,7 +1075,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .book-page{position:relative}
 .book-front{display:block;margin:0 auto;padding:0;border:0;background:none;cursor:pointer;transition:translate .15s steps(3)}
 .book-front:is(:hover,:focus-visible){translate:0 -8px}
-.book-front:focus-visible{outline:3px solid #ffcf5c;outline-offset:8px}
+.book-front:focus-visible{outline:3px solid var(--text);outline-offset:8px}
 .book-front .detail-cover{display:block;width:min(270px,64vw,calc((100dvh - 210px)*.75))}
 .book-front .cover.large .cover-title{font-size:24px}
 .leaf{position:relative;display:flex;flex-direction:column;height:min(440px,calc(100dvh - 340px));min-height:150px;padding:6px 4px 34px;overflow:auto;font:17px/1.75 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}
@@ -1075,7 +1113,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 @media(max-width:860px){#leaf-right{display:none}}
 @media(prefers-reduced-motion:reduce){.book-front{transition:none}}
 /* A book in motion: a copy that turns above the page. */
-.turn-stage{--text:#2b2118;--muted:#6a5846;--faint:#85715c;--rule:#e6dbc2;--hue:#a3461f;--hue-soft:#f3dcc4;--ground:#f4ead6;position:fixed;inset:0;z-index:20;overflow:hidden;pointer-events:none;color:var(--text);color-scheme:light}
+.turn-stage{--text:#2b2118;--muted:#6a5846;--faint:#76634f;--rule:#e6dbc2;--hue:#a3461f;--hue-soft:#f3dcc4;--ground:#f4ead6;position:fixed;inset:0;z-index:20;overflow:hidden;pointer-events:none;color:var(--text);color-scheme:light}
 .turn-book{position:absolute;transform-origin:0 0;perspective:1800px;perspective-origin:0 50%}
 .turn-leaf{position:absolute;inset:0;transform-origin:0 50%;transform-style:preserve-3d}
 .turn-face{position:absolute;inset:0;overflow:hidden;background:var(--ground);backface-visibility:hidden}
@@ -1126,8 +1164,8 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
   #exercise .btn-quiet{opacity:0;transition:opacity .15s}
   .practice:hover #exercise .btn-quiet,#exercise .btn-quiet:focus-visible{opacity:1}
 }
-@media(min-width:721px){.workspace-head .menu-list{top:calc(100% + 14px)}}
-.workspace-head .menu-list:not(.mood-list){top:calc(100% + 14px);min-width:210px;max-height:calc(100dvh - 120px);overflow:auto}
+@media(min-width:721px){.workspace-head .menu-list{top:calc(100% + 14px);max-height:calc(100dvh - 164px - var(--strip,0px));overflow:auto}}
+.workspace-head .menu-list:not(.mood-list){top:calc(100% + 14px);min-width:210px;max-height:calc(100dvh - 164px - var(--strip,0px));overflow:auto}
 .signs .menu-list{--text:#fff1cf;--muted:#c9c4e8;--border:#4a4080;--rule:#3a3164;--surface:#3a3164;--raised:#2a2350;color:var(--text);color-scheme:dark}
 .workspace-head .segmented{display:flex;margin-bottom:4px;border-radius:0}
 .signs .segmented button{flex:1;text-align:center}.signs .segmented .active{background:var(--surface)}
@@ -1148,7 +1186,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 @media(max-width:900px){
   :root:not([data-scene="paper"]) :is(.practice:not(:has(#result:not([hidden]))),#practice-content>.panel){margin-inline:-16px;padding-inline:16px;background:color-mix(in srgb,var(--ground) 82%,transparent)}
   :root[data-scene="house"] :is(.practice:not(:has(#result:not([hidden]))),#practice-content>.panel){background:none}
-  :root[data-scene="house"] #view-practice{isolation:isolate}:root[data-scene="house"] #view-practice::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgb(18 18 44/.86) 48%,transparent 74%);pointer-events:none}
+  :root[data-place="reading"][data-scene="house"] #view-practice{isolation:isolate}:root[data-place="reading"][data-scene="house"] #view-practice::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgb(18 18 44/.86) 48%,transparent 74%);pointer-events:none}
   :root:not([data-scene="paper"]) .result-first>:not(.result-down){width:fit-content;background:color-mix(in srgb,var(--ground) 82%,transparent)}
   :root[data-place="reading"] .thing{display:none}
 }
@@ -1205,10 +1243,12 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .thing:has(.tag-said,.tag-note):not(.near,:focus-visible) .tag-book{display:none}
 /* The book reached with the keyboard is framed by its cover, which already says its name. */
 :root[data-place="world"] :is(#shelf-books,#public-books) .shelf-book:not(:has(.cover img)) h3:has(:focus-visible){opacity:0}
-.shelf-book:has(:focus-visible) .cover{outline:3px solid #ffcf5c;outline-offset:2px}
+.shelf-book:has(:focus-visible) .cover{outline:3px solid var(--text);outline-offset:2px}
 #translation-progress button{border:1px solid var(--border);background:none;color:var(--accent);padding:3px 10px;border-radius:var(--radius-control)}
 /* On a phone only a finger opens the keyboard, so the first press is asked for where it is seen. */
 :root[data-ask-keys] .typing-stage .focus-veil{position:fixed;left:50%;bottom:calc(var(--strip,0px) + 28px);width:max-content;max-width:calc(100vw - 32px);margin:0;transform:translate(-50%,0);opacity:1;pointer-events:auto}
+/* The call to type is no use over an open menu. */
+:root:has(.workspace-head .menu[open]) .typing-stage .focus-veil{visibility:hidden}
 /* What can be pressed stays at the foot of the list, so that no later line pushes it away from under the pointer. */
 .talk-log:not(.whole) li:has([data-join]){order:1}
 
@@ -1254,6 +1294,50 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .recall-list q i{font-style:normal;white-space:nowrap;opacity:.6}.recall-list q b{white-space:nowrap}
 
 @media(max-width:700px){:root[data-scene="house"] #vocab-list>div>*{padding:1px 6px;margin-inline:-6px;background:rgb(18 16 40/.8)}}
+
+/* A translation still hidden keeps its place, with a quiet way to look at it. */
+.para .tr.veiled{position:relative}.tr.veiled .now{visibility:hidden}
+.peek{border:0;background:none;color:var(--muted);cursor:pointer}
+.tr .peek{position:absolute;inset:-8px 0;display:flex;align-items:flex-start;gap:8px;width:100%;min-height:44px;padding:8px 0;font:inherit;font-size:14px;line-height:28px;text-align:left}
+.peek>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(.peek,.peek-all) kbd{flex:none;align-self:flex-start;min-width:20px;margin-top:4px;padding:0 5px;border:1px solid var(--control);font:500 11px/18px var(--sans);text-align:center;opacity:.8}
+.peek:is(:hover,:focus-visible){color:var(--hue)}
+.peek-all{align-self:flex-start;margin-top:16px}.peek-all kbd{margin-left:8px}
+@media(hover:none){:is(.peek,.peek-all) kbd{display:none}.peek>span{text-decoration:underline dotted;text-underline-offset:5px}}
+.reader>.tr.past{margin:-6px 0 22px;font-size:clamp(15px,1.1vw,17px);line-height:1.75;color:var(--muted)}
+.result-last{display:grid;gap:2px;max-width:60ch;margin:10px 0 4px;color:var(--muted);font-size:15px;line-height:1.7}.result-last q{font-family:Georgia,"Noto Serif TC",serif;quotes:none;color:var(--text)}
+.relay-means.peek{position:relative;z-index:1;padding:4px 0;font-family:inherit;text-align:left}.relay-means.peek kbd{display:inline-block;margin-left:8px}
+
+/* A word asked about, and what it means beside it. */
+::highlight(looked-up){background-color:color-mix(in srgb,var(--hue) 30%,transparent)}
+.word-card{position:absolute;z-index:4;display:grid;gap:4px;box-sizing:border-box;width:max-content;min-width:180px;max-width:min(300px,100%);padding:10px 12px;border:1px solid var(--control);background:var(--surface);color:var(--text);box-shadow:0 8px 24px rgb(0 0 0/.35);cursor:default}
+.word-card[hidden]{display:none}.word-card-head{display:flex;align-items:center;gap:6px}.word-card-head b{font:600 18px/1.4 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}.word-card .hear{min-height:32px}.word-card .hear .pixels{width:18px}
+.word-card-meaning{margin:0;font-size:15px;line-height:1.6;overflow-wrap:anywhere}.word-card-meaning.faint{color:var(--muted)}
+.word-card-keep{display:flex;align-items:center;gap:8px;min-height:40px;margin:2px -12px -10px;padding:6px 12px;border:0;border-top:1px solid var(--control);background:none;color:var(--hue);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.word-card-keep[aria-disabled]{color:var(--muted);cursor:default}.word-card-keep kbd{padding:0 5px;border:1px solid var(--control);font:500 11px/18px var(--sans);opacity:.8}
+@media(hover:none){.word-card-keep{min-height:44px}.word-card-keep kbd{display:none}.word-card .hear{min-width:44px;min-height:44px}}
+
+/* A few words met again by their meaning, before speed and accuracy. */
+.meet{display:grid;gap:10px;box-sizing:border-box;max-width:640px;color:var(--text)}.meet[hidden]{display:none}.meet:focus{outline:none}
+.result-first>.meet{min-height:236px;align-content:start;margin:14px 0 4px}
+.meet-head{display:flex;align-items:baseline;gap:10px;font-size:14px;color:var(--hue)}.meet-head small{color:var(--muted);font-variant-numeric:tabular-nums}
+.meet .meet-line{display:flex;align-items:flex-start;gap:6px;margin:0;font:19px/1.65 Georgia,"Noto Serif TC",serif;overflow-wrap:anywhere}.meet-line b{color:var(--hue);border-bottom:2px solid}.meet-line .hear .pixels{width:18px}
+.meet-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.meet-choices button{display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 12px;border:1px solid var(--control);background:var(--surface);color:var(--text);font:inherit;font-size:16px;line-height:1.4;text-align:left;cursor:pointer}
+.meet-choices button:not([aria-disabled]):is(:hover,:focus-visible){border-color:var(--hue)}.meet-choices button[aria-disabled]{cursor:default;opacity:.55}
+.meet-choices [data-is="right"]{border-color:#7fc98f!important;box-shadow:inset 0 0 0 1px #7fc98f;opacity:1!important}.meet-choices [data-is="right"] span::after{content:" ✓"}.meet-choices [data-is="wrong"]{border-style:dashed;border-color:#ff8f7a;opacity:.85!important}
+.meet kbd{flex:none;min-width:20px;box-sizing:border-box;padding:0 5px;border:1px solid var(--control);font:500 11px/18px var(--sans);text-align:center;opacity:.8}
+.meet-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:40px;margin:0;font-size:14px}.meet-foot .btn-quiet{display:inline-flex;align-items:center;gap:8px}
+.meet-list{display:grid;gap:2px;margin:0;padding:0;list-style:none}.meet-list li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:40px}.meet-list b{font:600 18px/1.4 Georgia,serif}.meet-list small{color:var(--muted)}.meet-list [data-state="wrong"] b{color:#ff8f7a}
+.meet-float{position:fixed;left:50%;bottom:calc(var(--strip,0px) + var(--keys,0px) + 24px);z-index:40;width:min(600px,calc(100vw - 24px));max-height:min(calc(100dvh - 260px),calc(100dvh - var(--strip,0px) - var(--keys,0px) - 40px));overflow:auto;padding:16px 18px 10px;transform:translateX(-50%);border:1px solid var(--control);background:var(--surface);box-shadow:0 10px 34px rgb(0 0 0/.45)}
+.meet-list .btn-quiet{color:var(--hue);text-decoration:underline;text-underline-offset:4px}
+:root:has(:is(#view-practice[hidden],#mood-menu[open],#more-menu[open],#book-menu[open])) .meet-float{display:none}
+.meet-dialog .meet{flex:1;min-width:0;max-width:none;min-height:270px;align-content:start}
+.result-first.read .stats{gap:28px;margin:10px 0 2px}.result-first.read .stats :is(strong,strong.headline){font-size:20px}
+.note-known{min-height:28px;padding:2px 0;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.note-review[data-review-state="known"]{opacity:.7}
+@media(max-width:700px){.meet-choices{gap:6px}.meet-choices button{min-height:44px;font-size:15px}.meet .meet-line{font-size:17px}.result-first.read .stats{gap:18px}.result-first.read .stats :is(strong,strong.headline){font-size:18px}}
+@media(hover:none){.meet kbd{display:none}.meet-foot button,.note-known{min-height:44px}.meet-line .hear{min-width:44px;min-height:44px}}
+@media(max-width:700px){#session-toast{width:max-content;max-width:calc(100vw - 32px)}}
 
 /* A book of the library: the cover beside its name, and the text and buttons across the whole page. */
 :root[data-place="world"] .public-detail>.detail-top{display:block}
@@ -1303,12 +1387,12 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .map-list{display:none}
 .lead{text-align:center}.lead span{white-space:nowrap}
 @media(max-width:700px){
-  .map-list:not([hidden]){position:fixed;left:14px;right:14px;bottom:76px;z-index:3;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px;background:var(--night);box-shadow:var(--frame)}
+  .map-list:not([hidden]){position:fixed;left:14px;right:14px;bottom:76px;z-index:3;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px;background:var(--night);box-shadow:var(--frame)}
   .map-list button{display:grid;align-content:center;justify-items:center;min-width:0;min-height:44px;padding:2px 4px 4px;border:0;background:#3a3164;color:#fff1cf;font:inherit;font-size:13px;line-height:1.3;cursor:pointer;box-shadow:inset 0 3px 0 #5b4f92,inset 0 -5px 0 #241d45}
   .map-list button.main{background:#e08a2c;color:#23140c;font-weight:700;box-shadow:inset 0 3px 0 #ffc46b,inset 0 -5px 0 #9c4f16}
   .map-list span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.map-list small{font-size:11px}
   .map-list button:focus-visible{outline:3px solid #fff6e0;outline-offset:2px}
-  :root:has(#map-list:not([hidden])) #home-message{display:none}
+  :root:has(#map-list:not([hidden])) #home-message{display:none}:root:has(#map-list:not([hidden])) .tables-call{right:76px;bottom:20px}
   .ring-people li{flex-wrap:wrap}.ring-people div{flex:1 1 calc(100% - 60px)}.ring-people button{flex:1}
 }
 
@@ -1328,7 +1412,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
   .world-ring .ring-acts button{aspect-ratio:auto;height:44px}.world-ring .ring-acts .pixels{width:28px}
   .ring-tasks{display:grid;grid-template-columns:repeat(6,1fr)}.ring-tasks button{grid-column:span 2}.ring-tasks button:nth-child(n+4){grid-column:span 3}
   .ring-tabs:not(.ring-tasks){display:grid;grid-template-columns:repeat(3,1fr)}
-  .ring-people{max-height:calc(100dvh - 360px)}.ring-people li{flex-wrap:wrap}.ring-people div{flex:1 1 calc(100% - 60px)}.ring-people button{flex:1}
+  .ring-people{max-height:calc(100dvh - 360px)}.world-ring:has(>details[open]) .ring-people{max-height:max(90px,calc(100dvh - 520px))}.ring-people li{flex-wrap:wrap}.ring-people div{flex:1 1 calc(100% - 60px)}.ring-people button{flex:1}
   .ring-choices{max-height:max(112px,calc(100dvh - 480px))}
 }
 @keyframes beside{from{translate:12px 0;opacity:0}}
@@ -1372,14 +1456,57 @@ span.xp{display:block;height:8px;padding:2px;background:#0c0918}span.xp i{displa
 .talk-log.whole{left:20px;bottom:84px;width:380px;height:154px;max-height:none;padding:8px 10px;gap:2px;background:rgb(18 16 40/.88);box-shadow:none;scrollbar-width:thin;scrollbar-color:#5b4f92 transparent}
 .talk-log i{margin-right:5px;color:#ffb27a;font-size:12px;font-style:normal}.talk-log .to-world span{color:#ffd9bd}.talk-log .to-system :is(b,span,.talk-who){color:#8fe3c8}
 .talk-log .empty{color:#a79fcb;font-size:13px}
+/* An invitation stays at the foot of the window while others go on talking. */
+.talk-log.whole li.asks{position:sticky;bottom:-8px;z-index:1;justify-self:stretch;padding:3px 0;background:#1c1838}
 .talk-log .talk-who{min-height:0;margin:0;padding:0;background:none;color:#ffcf5c;font-weight:700}.talk-log .talk-who:hover{text-decoration:underline}
 @media(min-width:901px){
   :root[data-place="world"] .talk{left:20px;width:380px;transform:none}
+  /* The line to speak stands in the same corner, so what was said last stands above it. */
+  :root[data-place="world"]:has(#talk:not([hidden])) .talk-log:not(.whole){bottom:84px}
   :root[data-place="world"]:has(#talk:not([hidden])) #home-message{left:calc(50vw + 210px);bottom:24px;max-width:calc(100vw - 520px)}
 }
 @media(max-width:900px){
   .talk-tabs{left:12px;right:12px;bottom:calc(328px + var(--keys,0px));width:auto}
+  /* What is told keeps below the last words, so it takes the width there is before a third line. */
+  :root:has(#talk:not([hidden])) #home-message{bottom:76px;width:max-content}
   .talk-log.whole{left:12px;right:12px;bottom:calc(128px + var(--keys,0px));width:auto;height:200px}
-  :root:has(#world-ring:not([hidden])) .talk-tabs{display:none}
+}
+@media(max-width:900px) and (min-height:500px){
+  /* With a game waiting, its call stands above the line to speak, and what is told and said above the call. */
+  :root[data-place="world"]:has(#talk:not([hidden])):has(#tables-call:not([hidden])) #home-message{bottom:122px}
+  :root[data-place="world"]:has(#talk:not([hidden])):has(#tables-call:not([hidden])):has(#world-ring[hidden]) .talk-log{bottom:calc(174px + var(--keys,0px))}
+  :root:has(#tables-call:not([hidden])) .talk-tabs{bottom:calc(374px + var(--keys,0px))}
 }
 @media(max-width:700px){:root[data-place="world"] .talk{left:14px;right:76px;width:auto;transform:none}.talk .talk-channel{padding:0 8px}.talk button{padding:0 14px}}
+/* A panel on a low phone reaches up to the row under the head of the page, so the book in hand and the clock make way, and what waits for an answer takes their place. */
+@media(max-width:700px) and (max-height:760px){
+  :root:has(#world-ring:not([hidden],[data-thing="carried"])) :is(#carried,#focus-clock){display:none}
+  :root:has(#world-ring:not([hidden],[data-thing="carried"])) .lead,:root:has(#world-ring:not([hidden],[data-thing="carried"])) .talk-log:has(li.asks){top:66px}
+  :root:has(#world-ring:not([hidden],[data-thing="carried"])):has(#lead:not([hidden])) .talk-log:has(li.asks){top:116px}
+  .world-ring:not([data-thing="carried"]){gap:9px}.world-ring .ring-head{display:none}
+  /* With the rules open the list gives way, so that the button to close it all stays below the head of the page. */
+  .world-ring:has(>details[open]) .ring-people{max-height:max(90px,calc(100dvh - 520px))}
+}
+/* What waits at a board is told beside the sound, and what the world has to say above it. */
+@media(min-width:901px) and (max-width:1400px){:root[data-place="world"]:has(#talk:not([hidden])):has(#tables-call:not([hidden])) #home-message{bottom:80px}}
+/* A phone on its side: the panel ends under the head of the page and scrolls, with the button to close it in sight. */
+@media(max-height:520px){
+  :root:has(#world-ring:not([hidden],[data-thing="carried"])) :is(#carried,#focus-clock){display:none}
+  .world-ring:not([data-thing="carried"]){top:auto;max-height:calc(100dvh - 156px);gap:9px;padding-right:62px;overflow:hidden auto;overscroll-behavior:contain}
+  .world-ring:not([data-thing="carried"]) .ring-head{display:none}
+  .world-ring:not([data-thing="carried"]) .ring-name{position:static;justify-self:start;max-width:100%}
+  .world-ring:not([data-thing="carried"]) .ring-shut{position:sticky;top:0;right:auto;bottom:auto;order:-1;justify-self:end;margin:0 -48px -41px 0}
+}
+/* The open log fills what there is between the head of the page and what is told, and is closed by its own button. */
+@media(max-width:900px) and (max-height:499px){
+  :root:has(#talk-tabs:not([hidden])) :is(#carried,#focus-clock,#lead){display:none}
+  .talk-tabs{bottom:calc(100dvh - 94px)}:root:has(#tables-call:not([hidden])) .talk-tabs{bottom:calc(100dvh - 94px)}
+  .talk-log.whole{height:calc(100dvh - 222px - var(--keys,0px))}
+}
+/* The places on the map stand five in a row, beside the sound, so that the book in hand does not lie over the first. */
+@media(max-width:700px) and (max-height:520px){
+  .map-list:not([hidden]){right:76px;bottom:14px;grid-template-columns:repeat(5,1fr)}
+  :root:has(#map-list:not([hidden])) .tables-call{right:14px;bottom:200px}
+}
+/* In the yard of a phone, too, a waiting game calls below what is told, not over it. */
+@media(max-width:820px) and (min-height:521px){:root:has(#talk[hidden]):has(#tables-call:not([hidden])) #home-message{bottom:122px}}

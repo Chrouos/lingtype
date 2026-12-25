@@ -49,6 +49,9 @@ try {
   await place('say', { visitor:friend.visitor, room:'', kind:'say', text:'Done soon!', after:0 }); await pause(5500);
   assert.doesNotMatch(await text('#world-things'), /Done soon/); assert.doesNotMatch(await text('#talk-log'), /Done soon/);
   assert.match(await page.eval(() => document.getElementById('talk-text').placeholder), /專注中/);
+  // An invitation is for the reader alone and would be over by the break, so it is told at once, in every tab, and nobody else's words with it.
+  await place('sync', { ...friend, status:'invite', to:seen.id, invite:'home:abcd2345' }); await wait(() => /Bea/.test(document.querySelector('#talk-log .asks')?.textContent) && document.querySelector('#talk-log [data-join]')?.checkVisibility(), 'the invitation in the round'); assert.doesNotMatch(await text('#talk-log'), /Done soon/);
+  if (await page.eval(() => document.querySelector('[data-tab="world"]')?.checkVisibility())) { await click('[data-tab="world"]'); assert.ok(await page.eval(() => document.querySelector('#talk-log [data-join]')?.checkVisibility()), 'in the tab of the world as well'); await click('[data-tab="all"]'); }
   await place('sync', friend); await page.eval(() => roundTo(24.96)); await wait(() => /休息/.test(document.getElementById('focus-clock').textContent), 'the break');
   await wait(() => /收到 1 個鼓勵.*休息 5 分鐘/.test(document.getElementById('home-message').textContent), 'said once, with what was given'); assert.match(await text('#talk-log'), /Done soon/, 'now it is heard'); await pause(900); await shot('rest');
   assert.equal(await text('#purse b'), '10', 'the round is paid for');
@@ -63,10 +66,28 @@ try {
   // On a phone everything has room, and getting up puts the task down.
   await page.setViewport({ width:390, height:844 }); await pause(900); await shot('phone');
   assert.equal(await page.eval(() => { const a = document.getElementById('focus-clock').getBoundingClientRect(), b = document.getElementById('carried').getBoundingClientRect(); return a.width > 0 && b.right <= a.left && a.right <= innerWidth; }), true, 'the clock stands beside the book in hand');
+  // What the break brings is said clear of the last words, and of the button to answer them.
+  await page.setViewport({ width:375, height:667 }); await page.eval(() => roundTo(24.9)); const host = mine(await place('sync', { ...friend, status:'heart', to:mine(await place('sync', friend)).id })); await place('sync', { ...friend, status:'invite', to:host.id, invite:'home:abcd2345' });
+  await wait(() => document.querySelector('#talk-log .asks [data-join]') && /收到 1 個鼓勵.*休息 5 分鐘/.test(document.getElementById('home-message').textContent), 'the break, and an invitation'); await shot('phone-rest');
+  { const [message, rows] = await page.eval(() => [document.getElementById('home-message'), document.querySelectorAll('#talk-log li')].map((one, i) => i ? [...one].filter(node => node.getClientRects().length).map(node => node.getBoundingClientRect().bottom) : one.getBoundingClientRect().top)); assert.ok(Math.max(...rows) <= message, `${rows} above ${message}`); }
+  await place('sync', friend); await page.setViewport({ width:390, height:844 });
   await page.eval(() => document.querySelector('.thing.person:not(.resident) .tag-task') && [...document.querySelectorAll('.thing.person')].find(node => /工作/.test(node.textContent)).click()); await pause(700); await shot('phone-panel');
   const box = await page.eval(() => { const { top, bottom, left, right } = document.getElementById('world-ring').getBoundingClientRect(); return { top, bottom, left, right, wide:document.getElementById('world-ring').scrollWidth - document.getElementById('world-ring').clientWidth }; });
   assert.ok(box.top > 0 && box.bottom <= 844 && box.left >= 0 && box.right <= 390 && box.wide <= 0, JSON.stringify(box));
   await click('[data-task="work"]'); await pause(700); assert.equal(mine(await place('sync', friend)).task, '', 'a second press takes it back');
+  // On its side the phone has no height for all of the panel: it scrolls under the head of the page, and closes.
+  await page.setViewport({ width:667, height:375, mobile:true }); await pause(500); await shot('phone-side');
+  assert.deepEqual(await page.eval(() => ['[data-task="work"]', '[data-status]', '[data-away]'].map(selector => { const node = [...document.querySelectorAll(`#world-ring :is(${selector})`)].at(-1); if (selector !== '[data-away]') node.scrollIntoView({ block:'nearest' }); const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)); })), [true, true, true], 'the first, the last and the way out can be pressed');
+  // The open log keeps under the head of the page as well, with its tabs and the button to close it.
+  await click('[data-away]'); await wait(() => !document.getElementById('talk-tabs').hidden, 'the log, still open from before'); await shot('phone-side-log');
+  assert.deepEqual(await page.eval(() => [...document.querySelectorAll('#talk-tabs button')].map(node => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)); })), Array(5).fill(true), 'every tab and the way out');
+  await click('.talk-less');
+  // With many at work and the rules open the clock can still be closed on a low phone.
+  const many = [2, 3, 4, 5].map(seat => ({ ...friend, visitor:String(seat).repeat(32), seat, name:`Many ${seat}` })); await Promise.all(many.map(one => place('sync', one)));
+  await page.setViewport({ width:375, height:667, mobile:true }); await click('#focus-clock'); await wait(() => document.querySelectorAll('.ring-people li').length >= 5, 'all at work'); await click('#world-ring summary'); await pause(300); await shot('phone-rules');
+  assert.ok(await page.eval(() => { const node = document.querySelector('.ring-shut'), box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)); }), 'the button to close it');
+  await click('[data-away]'); await Promise.all(many.map(({ visitor }) => place('leave', { visitor, room:'' })));
+  await page.setViewport({ width:390, height:844 });
   assert.deepEqual(page.consoleErrors, []);
 
   // A full room on a phone: no name lies over another. The map lists what does not fit, and a link leads straight here.
@@ -78,7 +99,10 @@ try {
   await lateWait(() => document.querySelectorAll('.thing.person:not(.resident)').length >= 7, 'everyone, by the link'); await pause(3500);
   const covered = await late.eval(() => { const shown = [...document.querySelectorAll('.thing')].filter(node => Number(getComputedStyle(node).opacity) > .4 && getComputedStyle(node).visibility === 'visible').map(node => node.getBoundingClientRect()); return [shown.length, shown.flatMap((a, i) => shown.slice(i + 1).filter(b => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2)).length]; });
   assert.ok(covered[0] >= 4, `${covered[0]} names`); assert.equal(covered[1], 0, 'none over another');
-  await fill(); await late.eval(() => document.getElementById('nav-world').click()); await lateWait(() => /9 人|8 人/.test(document.querySelector('#map-list .main')?.textContent) && document.querySelectorAll('#map-list button').length === 11, 'the liveliest place first');
+  await fill(); await late.eval(() => document.getElementById('nav-world').click()); await lateWait(() => /9 人|8 人/.test(document.querySelector('#map-list .main')?.textContent) && document.querySelectorAll('#map-list button').length === 14, 'the liveliest place first');
+  // On its side as well, the book in hand lies over none of the places.
+  await late.setViewport({ width:667, height:375, mobile:true }); await pause(400); await shot('phone-side-map');
+  assert.ok(await late.eval(() => document.getElementById('carried').getBoundingClientRect().bottom <= document.getElementById('map-list').getBoundingClientRect().top), 'the list below the book in hand'); await late.setViewport({ width:390, height:844 });
   await late.eval(() => document.querySelector('[data-goto="cafe"]').click()); await lateWait(() => document.getElementById('map-list').hidden, 'on the way'); assert.deepEqual(late.consoleErrors, []);
   console.log('Tasks, moods and the shared clock work in the classroom.');
 } finally { await browser.close(); }

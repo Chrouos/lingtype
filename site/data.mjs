@@ -12,6 +12,14 @@ export const lessons = [
 ];
 lessons.forEach(lesson => { lesson.source ??= '原創教材'; lesson.license = 'Shared by the author'; });
 
+// Some values are kept with a book or a comment in Chinese. They stay as they are, since books already saved and shared
+// carry them; the page shows the text of this key in their place.
+const storedKeys = new Map([['分享教材', 'public.cat.shared'], ['原創教材', 'source.original'], [lessons.find(lesson => lesson.id === 'inner-voice').source, 'source.innerVoice'], ['請參考原文的授權標示', 'source.license'], ['匿名讀者', 'public.namePlaceholder']]);
+export const storedKey = value => storedKeys.get(value) || null;
+
+// Spaces and tabs in a row are shown as one space, so pasted text keeps one. Line breaks, and with them the paragraphs, stay.
+export const tidyPasted = text => text.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
+
 // Long imported passages are bounded even when the source has no paragraph breaks.
 // Keep every character, preferring paragraph, sentence, then word boundaries.
 function splitLongText(text, size = 6000, figures = []) {
@@ -94,7 +102,24 @@ function fallbackSentences(text, language) {
   return result;
 }
 
+// A title ends no sentence, and neither does a mark after which the sentence goes on: “Let them!” he answered.
+// Only so far, or a text without capitals would be a single sentence. sentence_spans() in importers.py cuts in the same places.
+const TITLE = /(?:^|[^\p{L}\p{N}])(?:M(?:rs?|s|essrs|me|lle)|Dr|St|Prof|Capt|Col|Gen|Lt|Sgt|Rev|Hon|vs|cf|e\.g|i\.e)\.[^\S\n]+$/u, GOES_ON = /^["'‘-‟([{]*\p{Ll}/u, FAR = 400;
+// Nor do the initials of a name, or the short word before its number: K. K. K., No. 31.
+const INITIAL = /(?:^|[^\p{L}\p{N}])[A-Z]\.[^\S\n]+$/u, ANOTHER = /^[A-Z]\.(?![\p{L}\p{N}])/u, NUMBER = /(?:^|[^\p{L}\p{N}])(?:No|Eq|Fig|Sec)s?\.[^\S\n]+$/u;
+const together = (last, piece) => TITLE.test(last) || INITIAL.test(last) && ANOTHER.test(piece) || NUMBER.test(last) && /^\d/.test(piece);
 export function splitSentences(text, language = 'en') {
+  const pieces = sentencePieces(text, language); if (!/^en/i.test(language)) return pieces;
+  const result = [];
+  for (const piece of pieces) {
+    const last = result.at(-1);
+    if (last && !/[\n\r]\s*$/.test(last) && (together(last, piece) || GOES_ON.test(piece) && last.length + piece.length <= FAR)) result[result.length - 1] += piece; else result.push(piece);
+  }
+  return result;
+}
+
+// Where the browser itself would cut. Translations kept from when these were the sentences are found by them.
+export function sentencePieces(text, language = 'en') {
   if (!text) return [];
   if (typeof globalThis.Intl?.Segmenter !== 'function') return fallbackSentences(text, language);
   const result = [];

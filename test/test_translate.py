@@ -55,10 +55,10 @@ class TranslateTests(unittest.TestCase):
         calls = []
         def fallback(sentences, language): calls.append(sentences); return ['圖書館']
         with fake_googletrans(lambda sentence: sentence):
-            translate_sentences(['library'], 'zh', services=(google_translate, fallback))
+            translate_sentences(['the quiet library'], 'zh', services=(google_translate, fallback))
         translate._remembered.clear()
         with fake_googletrans(lambda sentence: '不該使用'):
-            self.assertEqual(translate_sentences(['library'], 'zh', services=(google_translate, fallback)), ['圖書館'])
+            self.assertEqual(translate_sentences(['the quiet library'], 'zh', services=(google_translate, fallback)), ['圖書館'])
         self.assertEqual(len(calls), 2)
 
     def test_mymemory_reads_translations_and_reports_quota(self):
@@ -87,7 +87,7 @@ class TranslateTests(unittest.TestCase):
 
     def test_a_name_left_in_english_does_not_stop_the_service(self):
         service = lambda sentences, language: ['一。' if sentence == 'One.' else sentence for sentence in sentences]
-        with self.assertRaises(RuntimeError): translate_sentences(['Alice'], 'zh', (service,))
+        self.assertEqual(translate_sentences(['Alice'], 'zh', (service,)), [''])
         self.assertEqual(translate_sentences(['One.'], 'zh', (service,)), ['一。'])
 
     def test_a_translated_sentence_is_not_asked_for_again(self):
@@ -105,7 +105,45 @@ class TranslateTests(unittest.TestCase):
         self.assertEqual(google_web_translate(sentences, 'zh', opener), ['譯a', '譯b', '譯c', ''])
         self.assertEqual(sent, [2, 1])
 
+    def test_text_that_stays_as_it_is_does_not_stop_a_service(self):
+        asked = []
+        def service(sentences, language):
+            asked.extend(sentences)
+            return ['中文。' if translate.is_prose(sentence) else sentence for sentence in sentences]
+        for text in ('1914.', '* * *', '\ue000', '1914 — 18'):
+            self.assertEqual(translate_sentences([text], 'zh', (service,)), [text])
+        self.assertEqual(asked, [])
+        for text in ('IV.', 'WPM', 'Alice Liddell', 'wpm'):
+            self.assertEqual(translate_sentences([text], 'zh', (service,)), [''])
+        self.assertEqual(translate._paused_until, {})
+        self.assertEqual(translate_sentences(['1914.', 'She was born then.', 'IV.'], 'zh', (service,)), ['1914.', '中文。', ''])
+
+    def test_numbers_do_not_hide_that_no_service_answers(self):
+        with self.assertRaises(RuntimeError): translate_sentences(['1914.', 'She was born then.'], 'zh', (lambda s, l: list(s),))
+        self.assertEqual(len(translate._paused_until), 1)
+        def broken(sentences, language): raise OSError('offline')
+        with self.assertRaises(RuntimeError): translate_sentences(['WPM'], 'zh', (broken,))
+        self.assertEqual(len(translate._paused_until), 2)
+
+    def test_a_sentence_too_long_for_a_service_is_not_sent_and_does_not_stop_it(self):
+        with patch.dict(translate.LONGEST, {no_fallback: 500}):
+            with self.assertRaises(RuntimeError): translate_sentences(['The quiet hills. ' * 40], 'zh', (no_fallback,))
+        self.assertEqual(translate._paused_until, {})
+
+    def test_half_a_surrogate_pair_does_not_look_like_a_broken_service(self):
+        def service(sentences, language):
+            for sentence in sentences: sentence.encode()
+            return ['中文。' for _ in sentences]
+        self.assertEqual(translate_sentences(['The quiet hills \ud83d'], 'zh', (service,)), ['中文。'])
+
+    def test_one_request_holds_a_limited_number_of_sentences(self):
+        echo = lambda sentences, language: ['句' for _ in sentences]
+        most = [f'Sentence {i}.' for i in range(translate.MAX_SENTENCES)]
+        self.assertEqual(len(translate_sentences(most, 'zh', (echo,))), translate.MAX_SENTENCES)
+        with self.assertRaises(ValueError): translate_sentences(most + ['One more.'], 'zh', (no_fallback,))
+
     def test_rejects_unknown_language_and_empty_input(self):
+        with self.assertRaises(ValueError): translate_sentences(['Hello'], [])
         with self.assertRaises(ValueError): translate_sentences(['Hello'], 'zz')
         with self.assertRaises(ValueError): translate_sentences([], 'zh')
 

@@ -12,3 +12,6 @@ export function daylight(now = Date.now()) {
 }
 // What is only seen in the dark stays away by day.
 export const under = (weather, day) => day > .4 && ['fireflies', 'meteors'].includes(weather) ? 'clear' : weather;
+// The middle of the dark, where one day of the world ends and the next begins. The days are numbered from the clock too.
+const MIDNIGHT = (DARK + RISE) / 2 * 60000;
+export function nightOf(now = Date.now()) { const since = now - MIDNIGHT; return { number:Math.floor(since / DAY), left:DAY - (since % DAY + DAY) % DAY }; }

@@ -24,6 +24,8 @@ async function askServer(sentences, language, { fetcher = globalThis.fetch, time
         method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({ language, sentences }), ...(controller ? {signal:controller.signal} : {}),
       });
+      // Too many requests is no failure: the same sentences can be asked for again after this many seconds.
+      if (response.status === 429) throw Object.assign(new Error('Too many requests'), { retryAfter:Math.min(300, Math.max(1, Number(response.headers?.get('Retry-After')) || 20)) });
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.translations) || data.translations.length !== sentences.length) throw new Error(data.error || 'translate');
       return data.translations;

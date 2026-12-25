@@ -6,8 +6,13 @@
 <meta name="theme-color" content="#f4f5f7">
 <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
 <title>Lingtype</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/geist/wght.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tables.css">
+<link rel="stylesheet" href="margin.css">
+<link rel="stylesheet" href="together.css">
+<link rel="stylesheet" href="bridge.css">
 <script type="importmap">{ "imports": { "motion": "./vendor/motion/index.mjs" } }</script>
 </head>
 <body>
@@ -39,7 +44,7 @@
 <div id="world-things" class="world-things" data-i18n-aria="world.title" role="group" aria-label="我的小屋"></div>
 <div id="talk-tabs" class="talk-tabs" role="group" data-i18n-aria="talk.channels" aria-label="頻道" hidden></div>
 <ol id="talk-log" class="talk-log" aria-live="polite" data-i18n-aria="talk.log" aria-label="附近的對話" hidden></ol>
-<form id="talk" class="talk" hidden><button id="talk-channel" class="talk-channel" type="button"></button><input id="talk-text" maxlength="120" autocomplete="off" enterkeyhint="send" data-i18n-placeholder="talk.hint" placeholder="說話，附近的人聽得到" data-i18n-aria="talk.hint" aria-label="說話"><button data-i18n="talk.send">說</button></form>
+<form id="talk" class="talk" hidden><button id="talk-channel" class="talk-channel" type="button"></button><input id="talk-text" maxlength="120" autocomplete="off" enterkeyhint="send" data-i18n-placeholder="talk.hint" placeholder="對附近的人說話" data-i18n-aria="talk.hint" aria-label="說話"><button data-i18n="talk.send">說</button></form>
 <main id="main-content" tabindex="-1">
   <p id="lock-warning" class="notice" role="status" hidden></p>
   <div id="view-practice" class="view" hidden>
@@ -119,6 +124,8 @@
                 <h2 data-i18n="mood.scene">場景</h2>
                 <div class="mood-scenes" role="group" data-i18n-aria="mood.scene" aria-label="場景"><button type="button" data-mood="scene" data-value="house" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.house">夜讀小屋</span></button><button type="button" data-mood="scene" data-value="train" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.train">讀書列車</span></button><button type="button" data-mood="scene" data-value="paper" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span data-i18n="mood.scene.paper">素紙</span></button></div>
                 <label class="mood-volume"><span data-i18n="mood.sceneVolume">環境音量</span><input type="range" min="0" max="100" step="5" data-volume="sceneVolume"></label>
+                <h2 data-i18n="mood.meaning">譯文</h2>
+                <div class="mood-keys" role="group" data-i18n-aria="mood.meaning" aria-label="譯文"><button type="button" data-mood="meaning" data-value="always" aria-pressed="false" data-i18n="mood.meaning.always">一直顯示</button><button type="button" data-mood="meaning" data-value="after" aria-pressed="false" data-i18n="mood.meaning.after">打完再看</button><button type="button" data-mood="meaning" data-value="ask" aria-pressed="false" data-i18n="mood.meaning.ask">想看才看</button></div>
                 <h2 data-i18n="mood.keys">打字音</h2>
                 <div class="mood-keys" role="group" data-i18n-aria="mood.keys" aria-label="打字音"><button type="button" data-mood="keys" data-value="soft" aria-pressed="false"><span data-i18n="mood.keys.soft">柔軸鍵盤</span></button><button type="button" data-mood="keys" data-value="typewriter" aria-pressed="false"><span data-i18n="mood.keys.typewriter">打字機</span></button><button type="button" data-mood="keys" data-value="bubble" aria-pressed="false"><span data-i18n="mood.keys.bubble">泡泡</span></button><button type="button" data-mood="keys" data-value="music" aria-pressed="false"><span data-i18n="mood.keys.music">音樂盒</span></button><button type="button" data-mood="keys" data-value="off" aria-pressed="false"><span data-i18n="mood.keys.off">關閉</span></button></div>
                 <label class="mood-volume"><span data-i18n="mood.keyVolume">打字音量</span><input type="range" min="0" max="100" step="5" data-volume="keyVolume"></label>
@@ -155,7 +162,8 @@
           </div>
         </div>
       </div>
-      <div class="practice" id="practice"><div id="exercise"></div><div id="result" hidden></div>
+      <div class="practice" id="practice"><div id="exercise"></div><section id="margin" class="margin" data-i18n-aria="margin.title" aria-label="頁邊記號" hidden></section><div id="result" hidden></div>
+        <p id="reader-said" class="sr-only" role="status"></p>
         <p id="reading-friends" class="reading-friends" role="status" hidden></p>
       </div>
     </section>
@@ -194,12 +202,18 @@
     <p id="home-message" class="message" role="status"></p>
     <p id="world-waiting" class="world-waiting"><span data-picture="hut" aria-hidden="true"></span><span data-i18n="world.waiting">正在點亮小屋…</span></p>
     <button id="lead" class="lead" type="button" hidden></button>
+    <button id="tables-call" class="tables-call" type="button" hidden></button>
     <div id="map-list" class="map-list" role="group" data-i18n-aria="map.list" aria-label="去哪裡" hidden></div>
     <button id="focus-clock" class="focus-clock" type="button" hidden><b></b><span></span><small></small></button>
     <section id="relay" class="relay" data-i18n-aria="relay.title" aria-label="打字接力" hidden>
       <p id="relay-head" class="relay-head"></p><ol id="relay-players" class="relay-players"></ol>
       <div class="relay-text"><div id="relay-line"></div><input id="relay-text" data-i18n-aria="relay.field" aria-label="接力打字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
       <p id="relay-state" class="relay-state" role="status"></p><div id="relay-acts" class="relay-acts"></div>
+    </section>
+    <section id="together" class="round" tabindex="-1" data-i18n-aria="round.group" aria-label="一起玩、一起讀" hidden>
+      <p class="round-head" data-is="head"></p><ul class="round-players" data-is="players"></ul><p class="round-state" data-is="state" role="status"></p>
+      <div class="round-body" data-is="body"></div><input id="together-text" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <p class="sr-only" data-is="said" aria-live="polite" lang="en"></p><ol class="round-talk" data-is="talk"></ol><div class="round-acts" data-is="acts"></div>
     </section>
     <div id="world-ring" class="world-ring" role="group" data-i18n-aria="place.ring" aria-label="你想做什麼" hidden></div>
     <div id="wardrobe" class="dressing" hidden><div id="cast-tabs" class="cast-tabs" role="group" data-i18n-aria="cast.tabs" aria-label="選擇人物"></div><label id="look-own"><span class="sr-only" data-i18n="look.name">名字</span><input id="look-name" maxlength="40" autocomplete="off" data-i18n-placeholder="look.name" placeholder="名字"></label><ul id="wardrobe-parts"></ul><form id="cast-form" class="cast-form" hidden></form></div>
@@ -213,6 +227,7 @@
       <div><h1 id="shelf-heading"><span data-i18n="shelf.title">我的書櫃</span><span class="count" id="shelf-count"></span></h1><p class="muted" data-i18n="shelf.lead">從圖書館加入的書和你自己匯入的文章都放在這裡，隨時拿出來接著讀。</p></div>
     </div>
     <div id="shelf-continue" class="continue-card" hidden></div>
+    <p id="shelf-check" class="check-line" data-check-line></p>
     <ul id="shelf-books" class="books my-books"></ul>
   </section>
 
@@ -238,7 +253,7 @@
       <label class="field"><span data-i18n="import.translation">翻譯（選填）</span><textarea id="import-translation" rows="3" data-i18n-placeholder="import.translationPh" placeholder="貼上全文翻譯"></textarea></label>
       <div class="form-foot"><button class="btn primary" type="submit" data-i18n="import.save">儲存並開始</button><span id="import-message" class="message" role="status"></span></div>
     </form>
-    <p class="muted small note" data-i18n="import.note">教材只存在這個瀏覽器；翻譯時文字會送到 Google 翻譯。</p>
+    <p class="muted small note" data-i18n="import.note">教材只存在這個瀏覽器；翻譯時文字會送到 Google 翻譯或 MyMemory。</p>
   </section>
 
   <section id="view-notebook" class="view" hidden aria-labelledby="notebook-heading">
@@ -254,6 +269,7 @@
     <p id="notebook-message" class="message" role="status"></p>
     <button id="notebook-undo" class="btn-quiet" type="button" hidden data-i18n="notebook.undo">復原移除</button>
     <ul id="notebook-list" class="notebook-list"></ul>
+    <section id="margin-hard" class="margin-hard" hidden></section>
   </section>
 
   <section id="view-public" class="view" hidden aria-labelledby="public-heading">
@@ -262,6 +278,7 @@
       <button id="public-share" class="btn share-open" type="button"><span class="icon" data-icon="upload" aria-hidden="true"></span><span data-i18n="public.share">上傳書本</span></button>
     </div>
     <div id="public-detail" class="public-detail" hidden></div>
+    <p id="week-line" class="week-line" hidden></p>
     <div id="public-shelf" class="shelf">
       <div class="shelf-main">
         <div class="shelf-tools">
@@ -269,12 +286,13 @@
           <label class="chip-select"><span class="sr-only" data-i18n="public.sort">排序</span><select id="public-sort"><option value="likes" data-i18n="public.sort.likes">最多人喜歡</option><option value="reads" data-i18n="public.sort.reads">最多人閱讀</option><option value="completion" data-i18n="public.sort.completion">完成率最高</option><option value="new" data-i18n="public.sort.new">最新分享</option></select></label>
         </div>
         <div id="public-filters" class="shelf-filters" role="group" data-i18n-aria="public.category"></div>
+        <section id="public-way" class="way" aria-labelledby="public-way-heading" hidden></section>
         <p id="public-message" class="message" role="status"></p>
         <ul id="public-books" class="books"></ul>
         <nav id="public-pagination" class="form-foot" data-i18n-aria="public.pagination" aria-label="書架分頁" hidden><button id="public-prev" class="btn" type="button" data-i18n="public.prev">上一頁</button><span id="public-page" role="status"></span><button id="public-next" class="btn" type="button" data-i18n="public.next">下一頁</button></nav>
       </div>
       <details class="panel news"><summary data-i18n="public.news">館內消息</summary><aside class="shelf-rail">
-        <section id="public-week" class="week" aria-labelledby="public-week-heading"><h2 id="public-week-heading" data-i18n="week.title">這週的圖書館</h2><p id="public-week-text"></p></section>
+        <section id="public-week" class="week" aria-labelledby="public-week-heading"><h2 id="public-week-heading" data-i18n="week.library">這週的圖書館</h2><p id="public-week-text"></p></section>
         <section><h2 data-i18n="feed.title">大家在讀什麼</h2><ul id="public-activity" class="activity-list"></ul></section>
         <section><h2 data-i18n="public.ranking">打字排行</h2><ol id="public-ranking" class="rank-list"></ol></section>
         <section><h2 data-i18n="public.recent">最近留言</h2><ul id="public-comments" class="activity-list"></ul></section>
@@ -314,6 +332,8 @@
     <div class="recall-foot"><button id="recall-submit" class="btn primary" type="submit"><span data-i18n="night.check">確認</span><kbd>Enter</kbd></button><button id="recall-hint" class="btn" type="button"><span data-i18n="night.hint">給點提示</span><kbd>Tab</kbd></button><button id="recall-skip" class="btn-quiet" type="button"></button></div>
   </form>
 </dialog>
+<section id="meet-float" class="meet meet-float" hidden></section>
+<dialog id="meet-dialog" class="recall meet-dialog" data-i18n-aria="meet.title" aria-label="這個字是什麼意思？"><section id="meet-review" class="meet" tabindex="-1"></section><p id="meet-said" class="sr-only" role="status"></p></dialog>
 <p id="session-toast" class="toast" role="status" hidden></p>
 <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-heading" aria-describedby="share-lead">
   <form id="public-share-form" class="form">
@@ -361,6 +381,13 @@
   <div class="figure-dialog-head"><h2 id="figure-dialog-title"></h2><a id="figure-original" class="btn-quiet" target="_blank" rel="noopener noreferrer" data-i18n="figure.original">開啟原圖</a><button id="figure-close" class="btn" type="button" autofocus data-i18n="figure.close">關閉</button></div>
   <div id="figure-dialog-body" class="figure-dialog-body"></div>
 </dialog>
+<dialog id="word-check" class="recall check" aria-labelledby="check-title" aria-describedby="check-note">
+  <h2 id="check-title"></h2>
+  <p id="check-note" class="muted small"></p>
+  <div id="check-body"></div>
+  <div id="check-foot" class="recall-foot"></div>
+</dialog>
+<dialog id="tables-dialog" class="tables" aria-labelledby="tables-title"><div id="tables-body"></div></dialog>
 <dialog id="ask-dialog" class="ask" role="alertdialog" aria-labelledby="ask-text">
   <p id="ask-text"></p>
   <div class="ask-row"><button id="ask-yes" class="main" type="button" autofocus></button><button id="ask-no" type="button" data-i18n="ask.no">取消</button></div>

@@ -64,3 +64,15 @@ test('a thing stands only where it is put, once, and only when it is owned', () 
   // A globe bought when only the window had room is still there.
   delete saved.room.place; saved.room.corner = 'corner-globe'; assert.ok(validPurse(saved)); assert.equal(createPurse({ storage:memory({ 'lingtype-purse':JSON.stringify(saved) }), today:() => '', place:'012345' }).room.place, '612345');
 });
+test('what cannot be kept is neither bought nor changed, and letters typed meanwhile are counted later', () => {
+  let full = false; const storage = memory(), keep = storage.setItem; storage.setItem = function (key, value) { if (full) throw new Error('quota'); keep.call(this, key, value); };
+  const purse = open(storage, 10000), before = storage.data['lingtype-purse']; assert.equal(purse.coins, 500); full = true;
+  assert.equal(purse.buy('shiba'), false); assert.equal(purse.owns('shiba'), false); assert.equal(purse.reward('share', 'x'), 0); assert.equal(purse.use('cat'), false); assert.equal(purse.arrange('111111'), false); assert.equal(purse.paint('5120'), false); assert.equal(purse.typed(50), 0);
+  assert.equal(purse.coins, 500); assert.equal(storage.data['lingtype-purse'], before); full = false;
+  assert.equal(purse.typed(10), 3); assert.equal(purse.coins, 503); assert.equal(purse.reward('share', 'x'), 50); assert.equal(purse.buy('shiba'), true); assert.equal(purse.use('shiba'), true); assert.equal(JSON.parse(storage.data['lingtype-purse']).pet, 'shiba');
+});
+
+test('a purse kept by the first published version opens unchanged', () => {
+  const kept = '{"coins":250,"rest":0,"owned":["shiba","corner-globe"],"paid":["share:x@2026-12-01"],"pet":"shiba","room":{"chairs":"chairs","rug":"rug","wall":"wall","paint":"0000","place":"123456"}}';
+  const purse = createPurse({ storage:memory({ 'lingtype-purse':kept }), chars:10000, today:() => '2026-12-02' }); assert.equal(purse.coins, 250); assert.equal(purse.pet, 'shiba'); assert.ok(purse.owns('corner-globe')); assert.equal(purse.room.place, '123456');
+});

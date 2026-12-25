@@ -10,8 +10,9 @@ export function outline(root) {
   for (const shell of shells) shell.position.copy(shell.userData.away).applyQuaternion(shell.parent.getWorldQuaternion(turn).invert());
 }
 // The weather as it lies on whatever stands in the open: snow that settles, rain that wets and gathers in puddles, fallen petals.
-// `dry` boxes, seen from above, are rooms.
-const DRY = 6, sky = { lying:{ value:new THREE.Vector3() }, beat:{ value:0 }, dry:{ value:new Float32Array(DRY * 4) } };
+// `dry` boxes, seen from above, are rooms. The shader has room for this many.
+export const DRY = 8;
+const sky = { lying:{ value:new THREE.Vector3() }, beat:{ value:0 }, dry:{ value:new Float32Array(DRY * 4) } };
 export const climate = {
   dry(boxes) { sky.dry.value.set(boxes.slice(0, DRY).flat()); },
   lie(snow, wet, petals, time) { sky.lying.value.set(snow, wet, petals); sky.beat.value = time % 1000; },
@@ -45,20 +46,23 @@ export function stack(chance) {
     // What stands between two heights, as points seen from above.
     solid(low, high) { const seen = new Map(); for (const [x, y, z] of cells.values()) if (y >= low && y <= high) seen.set(x * 4096 + z, [x, z]); return [...seen.values()]; },
     // `fixed` things never turn, so sides that face away from the camera for good are left out.
-    build(shadow = true, away = null, fixed = false) {
+    // `glow` tells how much lamplight is painted on a cube, by where it is.
+    build(shadow = true, away = null, fixed = false, glow = null) {
       const seen = [], near = fixed ? [1048576, 1024, 1] : [1048576, 1024, 1, -1048576, -1024, -1]; for (const [at, cell] of cells) if (near.some(step => !cells.has(at + step))) seen.push(cell);
       const group = new THREE.Group(), matrix = new THREE.Matrix4(), color = new THREE.Color();
       for (const lit of [false, true]) {
         const list = seen.filter(cell => cell[4] === lit); if (!list.length) continue;
         const mesh = new THREE.InstancedMesh(cube, lit ? new THREE.MeshBasicMaterial({ fog:false }) : fixed ? weathered(new THREE.MeshLambertMaterial()) : new THREE.MeshLambertMaterial(), list.length);
         // A little unevenness from cube to cube keeps large surfaces from looking like plastic.
-        list.forEach(([x, y, z, hex], i) => { mesh.setMatrixAt(i, matrix.makeTranslation(x, y, z)); mesh.setColorAt(i, color.set(hex).multiplyScalar(lit ? 1 : .93 + chance() * .14)); });
+        list.forEach(([x, y, z, hex], i) => { mesh.setMatrixAt(i, matrix.makeTranslation(x, y, z)); color.set(hex).multiplyScalar(lit ? 1 : .93 + chance() * .14); mesh.setColorAt(i, glow && !lit ? glow(color, x, z) : color); });
         mesh.castShadow = mesh.receiveShadow = !lit && shadow; group.add(mesh);
       }
       // A slightly larger dark copy, moved straight away from the camera, shows as an edge around every form.
       if (away) {
-        const shell = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ color:'#17122b' }), seen.length);
-        seen.forEach(([x, y, z], i) => shell.setMatrixAt(i, matrix.makeScale(1.8, 1.8, 1.8).setPosition(x, y, z)));
+        // In the middle of a flat side the cubes round it cover it whole, seen from where the camera of a fixed thing always is.
+        const flat = ([x, y, z]) => { const at = key(x, y, z); return [[1048576, 1024], [1024, 1], [1048576, 1]].some(([a, b]) => cells.has(at + a) && cells.has(at - a) && cells.has(at + b) && cells.has(at - b) && cells.has(at + a + b) && cells.has(at + a - b) && cells.has(at - a + b) && cells.has(at - a - b)); };
+        const edge = fixed ? seen.filter(cell => !flat(cell)) : seen, shell = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ color:'#17122b' }), edge.length);
+        edge.forEach(([x, y, z], i) => shell.setMatrixAt(i, matrix.makeScale(1.8, 1.8, 1.8).setPosition(x, y, z)));
         shell.position.set(...away); shell.userData.away = new THREE.Vector3(...away); group.add(shell);
       }
       return group;

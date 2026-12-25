@@ -1,5 +1,5 @@
 import { articleWords } from './vocabulary.mjs';
-import { splitSentences, MAX_WORKBOOK_SECTIONS } from './data.mjs';
+import { sentencePieces, splitSentences, MAX_WORKBOOK_SECTIONS } from './data.mjs';
 import { typeable } from './sentences.mjs';
 import { cleanFigures, cleanFormulas } from './paper.mjs';
 import { safeSourceUrl } from './source-url.mjs';
@@ -55,6 +55,12 @@ export function readWorkbook(json) {
         if (!sentences.has(sentence)) continue;
         (sentenceTranslations[language] ??= {})[sentence] = value;
       }
+      // From when a sentence with speech in it counted as two.
+      const kept = new Map(Object.entries(entries).map(([key, value]) => [typeable(key).trim(), value]));
+      for (const sentence of sentences) {
+        if (kept.has(sentence)) continue; const parts = sentencePieces(sentence).map(part => part.trim()).filter(Boolean);
+        if (parts.length > 1 && parts.every(part => kept.get(part)?.trim())) (sentenceTranslations[language] ??= {})[sentence] = parts.map(part => kept.get(part)).join(language === 'ko' ? ' ' : '');
+      }
     }
   }
   let sections;
@@ -70,7 +76,7 @@ export function readWorkbook(json) {
   const authors = Array.isArray(source.authors) ? source.authors.filter(author => typeof author === 'string' && author.trim() && [...author].length <= 200).slice(0, 5000).map(author => author.trim()) : [];
   const sourceUrl = safeSourceUrl(source.sourceUrl);
   const arxivSource = /^https:\/\/arxiv\.org\/html\/\d{4}\.\d{4,5}(?:v\d+)?$/.test(sourceUrl);
-  return { custom:true, title:source.title.trim(), language:'en', category:source.category === 'arxiv' && arxivSource && source.edited !== true ? 'arxiv' : source.category === 'novel' && source.edited !== true ? 'novel' : '分享教材', ...(source.edited === true ? {edited:true} : {}), text:source.text, translations, words:source.words.map(word => [...word]), ...(Object.keys(sentenceTranslations).length ? {sentenceTranslations} : {}), ...(sections?.length ? {sections} : {}), ...(formulas?.length ? {formulas} : {}), ...(figures?.length ? {figures} : {}), ...(sourceUrl ? {sourceUrl} : {}), ...(authors.length ? {authors} : {}), ...(optionalText(source.source) ? {source:source.source} : {}), ...(optionalText(source.license) ? {license:source.license} : {}) };
+  return { custom:true, title:source.title.trim(), language:'en', category:source.category === 'arxiv' && arxivSource && source.edited !== true ? 'arxiv' : ['novel', 'tales'].includes(source.category) && source.edited !== true ? source.category : '分享教材', ...(source.edited === true ? {edited:true} : {}), text:source.text, translations, words:source.words.map(word => [...word]), ...(Object.keys(sentenceTranslations).length ? {sentenceTranslations} : {}), ...(sections?.length ? {sections} : {}), ...(formulas?.length ? {formulas} : {}), ...(figures?.length ? {figures} : {}), ...(sourceUrl ? {sourceUrl} : {}), ...(authors.length ? {authors} : {}), ...(optionalText(source.source) ? {source:source.source} : {}), ...(optionalText(source.license) ? {license:source.license} : {}) };
 }
 
 export function selectedArticleWords(article, selection) {

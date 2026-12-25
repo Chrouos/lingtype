@@ -10,6 +10,7 @@ const until = async (page, check, what) => { for (let i = 0; i < 150; i++) { if 
 try {
   const page = await open(`const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return /webgl/.test(kind) ? null : get.call(this, kind, ...more); };`);
   await until(page, () => document.documentElement.dataset.plain === 'true', 'the plain list');
+  await until(page, () => /從清單/.test(document.getElementById('home-message').textContent), 'a welcome that does not speak of walking');
   const press = id => page.eval(id => document.querySelector(`[data-thing="${id}"]`).click(), id);
   await press('balloon'); await until(page, () => document.querySelector('[data-thing="ground:cafe"]'), 'the places'); await press('ground:cafe'); await until(page, () => document.querySelector('.thing.seat[data-thing^="seat:cafe"]'), 'the seats'); const seat = await page.eval(() => { const node = document.querySelector('.thing.seat[data-thing^="seat:cafe"]'); node.click(); return Number(node.dataset.thing.split(':')[2]); }); await until(page, () => !document.getElementById('talk').hidden, 'seated, with a line to speak'); await pause(500);
   // Somebody walking by sees the reader, hears them, and is heard.
@@ -29,5 +30,10 @@ try {
     await Promise.all(crowd.map(seat => fetch(`${base}api/places/cafe/leave`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor:String(seat).repeat(32) }) }))); await until(world, () => ![...document.querySelectorAll('.thing.person')].some(node => /Crowd/.test(node.textContent)), 'gone again'); await pause(700); held.push(await world.eval(() => held));
   }
   console.log('buffers held after each round', held.join(' ')); /* A leak of figures adds about a hundred every round. */ assert.ok(held.at(-1) - held[0] <= 20, `buffers grow: ${held}`);
+  // The door of the living room is hung anew each time it is opened or shut, and the old one is let go.
+  await world.goto(`${base}?door`, { settleMs:800 }); await until(world, () => document.documentElement.dataset.built, 'the world again'); await tap('balloon'); await until(world, () => document.querySelector('[data-thing="ground:parlour"]'), 'the map again'); await tap('ground:parlour'); await until(world, () => document.querySelector('[data-thing="door2"]'), 'the living room');
+  const press2 = selector => world.eval(selector => document.querySelector(selector).click(), selector), doors = [];
+  for (let round = 0; round < 4; round++) { await tap('door2'); await press2('[data-invite]'); await until(world, () => JSON.parse(localStorage.getItem('lingtype-home') || '{}').code, 'open'); await pause(700); await tap('door2'); await press2('[data-shut]'); await until(world, () => !JSON.parse(localStorage.getItem('lingtype-home')).code, 'shut'); await pause(700); doors.push(await world.eval(() => held)); }
+  console.log('buffers held with the door shut again', doors.join(' ')); assert.ok(doors.at(-1) - doors[0] <= 6, `doors pile up: ${doors}`);
   console.log('flat checks passed');
 } finally { await Promise.all(browsers.map(browser => browser.close())); }

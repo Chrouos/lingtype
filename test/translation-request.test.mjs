@@ -48,6 +48,14 @@ test('the browser translates what the server could not', async () => {
   await assert.rejects(requestTranslation(['One.'], 'zh', {fetcher:offline, onDevice:async () => null}), /offline/);
 });
 
+test('too many requests says how long to wait, and is no failure to a whole text', async () => {
+  const limited = header => async () => ({ ok:false, status:429, headers:new Headers(header === undefined ? {} : { 'Retry-After':header }), json:async () => { throw new Error('a proxy answers in HTML'); } });
+  for (const [header, seconds] of [['7', 7], ['0', 20], ['9999', 300], ['Wed, 21 Oct 2026 07:28:00 GMT', 20], [undefined, 20]]) {
+    await assert.rejects(requestTranslation(['One.'], 'zh', { fetcher:limited(header), onDevice:async () => null }), error => error.retryAfter === seconds);
+  }
+  assert.deepEqual(await requestTranslation(['One.'], 'zh', { fetcher:limited('7'), onDevice:async () => ['裝置'] }), ['裝置']);
+});
+
 test('translating on the device waits for nothing but a ready translator', async () => {
   const api = state => ({ availability:async () => state, create:async pair => ({ translate:async text => `${pair.targetLanguage} ${text}` }) });
   assert.equal(await translateOnDevice(['One.'], 'zh', undefined), null);

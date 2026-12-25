@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { createBackup, createBackupWithPdfs, readBackup, verifyBackup, hasUnverifiedPdfs, restoreBackup, stageBackupRestore, applyStagedBackup } from '../site/backup.mjs';
 import { readCustomLessons } from '../site/library.mjs';
 import { readSnapshot, snapshotKey } from '../site/practice.mjs';
+import { sign } from '../site/village.mjs';
+import { createPurse } from '../site/purse.mjs';
+import { recordActivity } from '../site/activity.mjs';
 
 function memory(initial = {}) {
   const values = {...initial};
@@ -15,6 +18,20 @@ test('backup and restore include lessons, translations, notebook and progress', 
   const destination = memory({'lingtype-notebook':'[{"word":"old"}]'});
   await restoreBackup(destination, data);
   for (const [key, value] of Object.entries(source.values)) assert.equal(destination.getItem(key), value);
+});
+
+test('what the site itself keeps, signatures among it, can be exported and restored', async () => {
+  const source = memory(), destination = memory();
+  assert.equal(sign(source, 'alice'), true); recordActivity(source, { ms:60000, chars:300 }); createPurse({ storage:source, chars:9000, today:() => '2026-12-25' }).arrange('100000');
+  await restoreBackup(destination, readBackup(JSON.stringify(createBackup(source))));
+  assert.equal(destination.getItem('lingtype-signed'), '["alice"]'); assert.deepEqual(Object.keys(destination.values).sort(), ['lingtype-activity', 'lingtype-purse', 'lingtype-signed']); assert.deepEqual(createBackup(destination).data, createBackup(source).data);
+  for (const wrong of ['{}', '["nobody"]', '["alice","alice"]']) assert.throws(() => readBackup(JSON.stringify({ format:'lingtype-backup', version:1, data:{ 'lingtype-signed':wrong } })));
+});
+
+test('a game against the town is kept only if it can be gone on with', async () => {
+  const source = memory(), destination = memory(), game = { kind:'gomoku', level:'easy', side:0, moves:['h8', 'h9'] }; source.setItem('lingtype-solo', JSON.stringify(game));
+  await restoreBackup(destination, readBackup(JSON.stringify(createBackup(source)))); assert.deepEqual(JSON.parse(destination.getItem('lingtype-solo')), game);
+  for (const wrong of [{ kind:'go' }, { level:'hard' }, { level:'toString' }, { side:2 }, { moves:['h8', 'h8'] }, { moves:'h8' }, { moves:[8] }]) assert.throws(() => readBackup(JSON.stringify({ format:'lingtype-backup', version:1, data:{ 'lingtype-solo':JSON.stringify({ ...game, ...wrong }) } })), JSON.stringify(wrong));
 });
 
 test('reading positions are backed up and malformed ones are rejected', async () => {
@@ -287,4 +304,5 @@ test('a backup carries the companion and the mood, and refuses damaged ones', ()
   assert.ok(readBackup(file({ 'lingtype-companion':companion, 'lingtype-mood':mood })));
   assert.throws(() => readBackup(file({ 'lingtype-companion':JSON.stringify({ chars:1, worn:'crown', goal:20 }) })));
   assert.throws(() => readBackup(file({ 'lingtype-mood':JSON.stringify({ scene:'moon' }) })));
+  assert.ok(readBackup(file({ 'lingtype-together':'read' }))); assert.throws(() => readBackup(file({ 'lingtype-together':'fast' })));
 });

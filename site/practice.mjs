@@ -20,6 +20,16 @@ export function lastArticleScope(storage, lessonId) {
   }
   return null;
 }
+// Where the text begins in which a paragraph of a section is typed in part: reading may have begun some paragraphs before it.
+export function draftStart(storage, lessonId, section, index, source, offsets) {
+  for (const [id, value] of Object.entries(readAll(storage) || {}).reverse()) {
+    let parts; try { parts = JSON.parse(id); } catch { continue; }
+    if (!Array.isArray(parts) || parts[0] !== lessonId || parts[1] !== 'article' || parts[2] !== section || !(parts[3] === 'full' && parts.length === 4 || parts[3] === 'from' && /^from:\d+$/.test(parts[4]))) continue;
+    const start = parts[3] === 'full' ? 0 : Number(parts[4].slice(5)), base = offsets[start]?.start, end = base + value?.input?.length;
+    if (start <= index && end > offsets[index]?.start && end < offsets[index].end && typeof value.articleText === 'string' && source.startsWith(value.articleText, base)) return start;
+  }
+  return null;
+}
 export function randomPassageSnapshots(storage, lessonId, section) {
   return Object.entries(readAll(storage) || {}).flatMap(([id, value]) => {
     try {
@@ -39,6 +49,14 @@ export function clearModeSnapshots(storage, lessonId, mode) {
   for (const id of Object.keys(data)) {
     try { const parts = JSON.parse(id); if (parts[0] === lessonId && parts[1] === mode) delete data[id]; } catch { /* ignore unrelated keys */ }
   }
+  try { storage?.setItem(key, JSON.stringify(data)); return true; } catch { return false; }
+}
+// A deleted book takes every place kept in it along: each mode, section, passage and round of words.
+export function clearLessonSnapshots(storage, lessonId) {
+  const data = readAll(storage); if (!data) return false;
+  const own = Object.keys(data).filter(id => { try { const parts = JSON.parse(id); return Array.isArray(parts) && parts[0] === lessonId; } catch { return false; } });
+  if (!own.length) return true;
+  for (const id of own) delete data[id];
   try { storage?.setItem(key, JSON.stringify(data)); return true; } catch { return false; }
 }
 export function hasModeSnapshots(storage, lessonId, mode) {
