@@ -3203,7 +3203,9 @@ function continueReading(index) {
   // A book only loaded as one whole text, with nothing typed yet, keeps no bookmark: it starts at its next paragraph instead.
   // So does one opened again at a page that has been read to its end.
   const entry = readReading(storage)[item.id], untouched = mode === 'article' && !input && (!readingTracked || entry?.read[activeSettings?.section]?.includes(readerPart()) && nextUnread(item, entry));
-  if (activeSettings?.id === item.id && !finished && !untouched) { lessonPreview?.close(); return true; }
+  // And the button stands under the reader's own page, so a page opened aside (a part of the week, a friend's) makes way for it.
+  const aside = guestOf?.id === item.id && nextUnread(item, entry);
+  if (activeSettings?.id === item.id && !finished && !untouched && !aside) { lessonPreview?.close(); return true; }
   const place = entry && placeInBook(item) || nextUnread(item, entry); if (place) return startReading(index, place.section, place.index, true, place.passage);
   return startReading(index, readingSections(item)[0].value, 0, false);
 }
