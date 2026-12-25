@@ -75,12 +75,12 @@ export function createMeet({ t, say = () => {}, hear = () => {}, answered = () =
       if (run.modal) box.innerHTML += `<div class="meet-foot"><button type="button" class="btn primary" data-meet="next">${escapeHtml(t(run.more ? 'meet.spell' : 'night.back'))}<kbd>Enter</kbd></button></div>`;
     } else {
       const [before, after] = gap(one.sentence, one.word) || ['', ''], word = one.sentence.slice(before.length, before.length + one.word.length) || one.word;
-      box.innerHTML = `<div class="meet-head"><span>${escapeHtml(t('meet.title'))}</span><small>${at + 1}／${questions.length}</small></div><p class="meet-line" lang="en"><span>${escapeHtml(before)}<b>${escapeHtml(word)}</b>${escapeHtml(after)}</span><button type="button" class="hear needs-voice" data-meet="hear" aria-label="${escapeHtml(t('hear.word', { word:one.word }))}">${picture('hear')}</button></p><div class="meet-choices" role="group" aria-label="${escapeHtml(t('meet.title'))}">${one.choices.map((choice, i) => `<button type="button" data-meet-choice="${i}"${told === null ? '' : ` aria-disabled="true" data-is="${i === one.answer ? 'right' : i === told ? 'wrong' : ''}"`}><kbd>${i + 1}</kbd><span>${escapeHtml(choice)}</span></button>`).join('')}</div><div class="meet-foot">${told === null ? `<button type="button" class="btn-quiet" data-meet="known">${escapeHtml(t('meet.known'))}<kbd>0</kbd></button>${run.skip ? `<button type="button" class="btn-quiet" data-meet="skip">${escapeHtml(t('night.skip'))}<kbd>Esc</kbd></button>` : ''}` : `<span class="meet-note">${escapeHtml(t(told === one.answer ? 'meet.right' : 'meet.wrong'))}</span>${told === one.answer ? '' : `<button type="button" class="btn-quiet" data-meet="next">${escapeHtml(t('meet.next'))}<kbd>${escapeHtml(t('meet.space'))}</kbd></button>`}`}</div>`;
+      box.innerHTML = `<div class="meet-head"><span>${escapeHtml(t('meet.title'))}</span><small>${at + 1}／${questions.length}</small></div><p class="meet-line" lang="en"><span>${escapeHtml(before)}<b>${escapeHtml(word)}</b>${escapeHtml(after)}</span><button type="button" class="hear needs-voice" data-meet="hear" aria-label="${escapeHtml(t('hear.word', { word:one.word }))}">${picture('hear')}</button></p><div class="meet-choices" role="group" aria-label="${escapeHtml(t('meet.title'))}">${one.choices.map((choice, i) => `<button type="button" data-meet-choice="${i}"${told === null ? '' : ` aria-disabled="true" data-is="${i === one.answer ? 'right' : i === told ? 'wrong' : ''}"`}>${run.digits ? `<kbd>${i + 1}</kbd>` : ''}<span>${escapeHtml(choice)}</span></button>`).join('')}</div><div class="meet-foot">${told === null ? `<button type="button" class="btn-quiet" data-meet="known">${escapeHtml(t('meet.known'))}${run.digits ? '<kbd>0</kbd>' : ''}</button>${run.skip ? `<button type="button" class="btn-quiet" data-meet="skip">${escapeHtml(t('night.skip'))}<kbd>Esc</kbd></button>` : ''}` : `<span class="meet-note">${escapeHtml(t(told === one.answer ? 'meet.right' : 'meet.wrong'))}</span>${told === one.answer ? '' : `<button type="button" class="btn-quiet" data-meet="next">${escapeHtml(t('meet.next'))}<kbd>${escapeHtml(t('meet.space'))}</kbd></button>`}`}</div>`;
     }
     if (run.modal || focused) (box.querySelector(told === null ? '[data-meet-choice],[data-meet="next"]' : '[data-meet="next"]') || box).focus?.({ preventScroll:true });
   }
   function ask() {
-    const one = question(); run.told = null; paint(); run.box.hidden = false;
+    const one = question(); run.told = null; paint(); run.box.hidden = false; run.asked();
     if (one) run.say(`${t('meet.title')} ${one.word}. ${one.sentence} ${one.choices.map((choice, i) => `${i + 1} ${choice}`).join('; ')}`); else run.done();
   }
   function next() { clearTimeout(timer); if (!run) return; if (!question()) { const { finished } = run; close(); finished?.(); return; } run.at++; ask(); }
@@ -104,7 +104,7 @@ export function createMeet({ t, say = () => {}, hear = () => {}, answered = () =
   doc?.addEventListener?.('keydown', event => {
     if (!run || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || !run.box.checkVisibility?.()) return;
     const dialog = doc.querySelector('dialog[open]'); if (dialog && !dialog.contains(run.box) || !run.floats && doc.activeElement?.matches?.('input,textarea,select')) return;
-    const digit = /^[0-4]$/.test(event.key) ? Number(event.key) : -1; let used = true;
+    const digit = run.digits && /^[0-4]$/.test(event.key) ? Number(event.key) : -1; let used = true;
     if (question() && digit > 0 && digit <= question().choices.length) { if (!event.repeat) choose(digit - 1); } else if (question() && !digit) { if (!event.repeat) put(); }
     else if (event.key === 'Escape' && run.skip) leave();
     else if (run.told !== null && question() && run.told !== question().answer && (event.key === ' ' || event.key === 'Enter' && run.skip)) { if (!event.repeat) next(); }
@@ -112,8 +112,9 @@ export function createMeet({ t, say = () => {}, hear = () => {}, answered = () =
     if (used) { event.preventDefault(); event.stopImmediatePropagation(); }
   }, true);
   return {
-    // `floats` over a text being typed, `modal` in a window of its own, or else a part of the page it is on.
-    start(box, questions, { floats = false, modal = false, skip = floats || modal, more = false, foot = '', finished = null, done = () => {}, speak = say } = {}) { close(); run = { box, questions, at:0, told:null, floats, modal, skip, more, foot, finished, done, say:speak }; ask(); },
+    // `floats` over a text being typed, `modal` in a window of its own, or else a part of the page it is on. Without `digits` the figures
+    // belong to that text, which begins with one.
+    start(box, questions, { floats = false, modal = false, skip = floats || modal, more = false, digits = true, foot = '', finished = null, done = () => {}, asked = () => {}, speak = say } = {}) { close(); run = { box, questions, at:0, told:null, floats, modal, skip, more, digits, foot, finished, done, asked, say:speak }; ask(); },
     // The same questions where the page has been drawn again.
     move(box) { if (!run) return; run.box = box; box.hidden = false; paint(); },
     close, get open() { return Boolean(run); }, get questions() { return run?.questions || []; },

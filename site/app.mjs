@@ -253,9 +253,10 @@ function prepareMeeting() {
   prepared = articleText; const missing = toMeet(readSince + articleText).filter(({ word }) => !wordMeaning(word)).map(({ word }) => word); if (missing.length) translationService.translate(missing, language.value).catch(() => []);
 }
 // Between two chapters it stands over the new one, whose first letter puts it away.
+let between = '';
 async function meetBetween(text) {
-  const run = loadRun, questions = await questionsFor(toMeet(text));
-  if (run === loadRun && questions.length && !input.length && !finished && !paused && currentView === 'practice' && $('meet-float') && !document.querySelector?.('dialog[open]')) meet.start($('meet-float'), questions, { floats:true });
+  between = text; const run = loadRun, questions = await questionsFor(toMeet(text));
+  if (run === loadRun && questions.length && !input.length && !finished && !paused && currentView === 'practice' && $('meet-float') && !document.querySelector?.('dialog[open]')) { night.hush(); meet.start($('meet-float'), questions, { floats:true, digits:!/^\d/.test(articleText), asked:keepCaretInView }); }
 }
 // On the result it is part of the page. Going on is never held up by it.
 let resultMeeting = null;
@@ -265,7 +266,7 @@ async function meetAtEnd(words) {
   const mine = resultMeeting = { words, code:language.value }; meet.close(); if (!words.length) return;
   if (words.some(({ word }) => !wordMeaning(word))) { box.hidden = false; box.innerHTML = `<p class="muted small">${escapeHtml(t('meet.wait'))}</p>`; }
   const questions = await questionsFor(words); if (resultMeeting !== mine || !finished) return;
-  if (questions.length) meet.start($('result-meet'), questions); else $('result-meet').hidden = true;
+  if (questions.length) { night.hush(); meet.start($('result-meet'), questions); } else $('result-meet').hidden = true;
 }
 const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), notebook:() => notebook, language:() => language.value, meaning:wordMeaning, keep:keepRecall, away:putAway,
   // Nothing is asked over a result, a pause, another page or another dialog.
@@ -1022,7 +1023,9 @@ function keepCaretInView() {
   const headerHeight = document.querySelector('.workspace-head')?.getBoundingClientRect().height || 0;
   // On a phone what is said nearby has a strip of its own at the foot of the window.
   const strip = $('talk')?.hidden === false ? parseFloat(globalThis.getComputedStyle?.(document.documentElement).getPropertyValue('--strip')) || 0 : 0;
-  const offset = caretScrollOffset(box, { offsetTop:viewport.offsetTop, height:viewport.height - strip }, headerHeight);
+  // The cards over a new chapter leave its first line to be read.
+  const cards = meet.open && !finished && $('meet-float')?.checkVisibility?.() ? viewport.offsetTop + viewport.height - $('meet-float').getBoundingClientRect().top : 0, covered = viewport.height - cards > headerHeight + 80 ? Math.max(strip, cards) : strip;
+  const offset = caretScrollOffset(box, { offsetTop:viewport.offsetTop, height:viewport.height - covered }, headerHeight);
   if (!offset) return;
   const smooth = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   globalThis.scrollBy?.({ top:offset, behavior:smooth ? 'smooth' : 'auto' });
@@ -1442,6 +1445,7 @@ language.addEventListener('change', () => {
   if (currentView === 'public' && $('public-detail')?.hidden) loadPublicBooks();
   atmosphere.friends(); margin.words();
   if (finished) { paintResult?.(); if (hintKey) setHint(...hintKey); return; }
+  if (meet.open) { meet.close(); void meetBetween(between); }
   ++translationRun; sentenceTranslations = passageWithEdits(lesson());
   if (unprepared?.lessonId === lesson().id && unprepared.code === language.value) prepareFullTranslation(unprepared.sentences, unprepared.code, unprepared.lessonId);
   render(); updatePause(); if (paused) setHint('hint.paused');
