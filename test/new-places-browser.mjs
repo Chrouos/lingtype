@@ -44,12 +44,12 @@ try {
   await page.eval(() => { minute = 5; turn += 3; }); await wait(() => /Next stop/.test(document.querySelector('[data-thing="departures"]')?.innerText), 'the next ride'); await page.eval(() => { minute = 19 - (Date.now() % 1200000 / 60000 - minute); }); await wait(() => /到站了，1 分鐘後/.test(document.getElementById('home-message').textContent), 'how long it still stands');
   assert.deepEqual(page.consoleErrors, []);
 
-  // On a phone the names of the signs keep clear of each other.
+  // On a phone the names of the signs keep clear of each other. A name without room is there, but not seen until its sign is pointed at.
   const phone = await open('', { width:375, height:667, mobile:true }); await phone.wait(() => document.documentElement.dataset.built, 'the world on a phone'); await pause(1500); await phone.press('balloon'); await phone.press('ground:market'); await phone.wait(() => document.querySelector('[data-thing="notice:0"]'), 'the market'); await pause(2500);
   // Whatever the signs say, whoever sits there and in every language: the hours are set, and one who comes alone always stands in the same spot.
   for (const night of [0, 6, 12]) for (const slot of [0, 1, 2]) for (const lang of ['ja', 'ko', 'zh']) {
     await phone.page.eval((ahead, lang) => { globalThis.first ??= turn; turn = first + ahead; const select = document.getElementById('language'); select.value = lang; select.dispatchEvent(new Event('change', { bubbles:true })); }, night + slot, lang); await pause(250);
-    const boxes = await phone.page.eval(() => [...document.querySelectorAll('[data-thing^="notice:"]')].filter(node => getComputedStyle(node).visibility !== 'hidden').map(node => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { left, right, top, bottom }; }));
+    const boxes = await phone.page.eval(() => [...document.querySelectorAll('[data-thing^="notice:"]:not(.out)')].filter(node => getComputedStyle(node).visibility !== 'hidden').map(node => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { left, right, top, bottom }; }));
     assert.ok(boxes.length >= 3, `${boxes.length} signs are named, ${night + slot} slots on in ${lang}`); boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => assert.ok(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1, 'names lie over each other')));
   }
   await phone.shot('market-phone');

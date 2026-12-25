@@ -1451,6 +1451,8 @@ span.xp{display:block;height:8px;padding:2px;background:#0c0918}span.xp i{displa
 .talk-log .talk-who{min-height:0;margin:0;padding:0;background:none;color:#ffcf5c;font-weight:700}.talk-log .talk-who:hover{text-decoration:underline}
 @media(min-width:901px){
   :root[data-place="world"] .talk{left:20px;width:380px;transform:none}
+  /* The line to speak stands in the same corner, so what was said last stands above it. */
+  :root[data-place="world"]:has(#talk:not([hidden])) .talk-log:not(.whole){bottom:84px}
   :root[data-place="world"]:has(#talk:not([hidden])) #home-message{left:calc(50vw + 210px);bottom:24px;max-width:calc(100vw - 520px)}
 }
 @media(max-width:900px){
@@ -1458,10 +1460,11 @@ span.xp{display:block;height:8px;padding:2px;background:#0c0918}span.xp i{displa
   .talk-log.whole{left:12px;right:12px;bottom:calc(128px + var(--keys,0px));width:auto;height:200px}
 }
 @media(max-width:700px){:root[data-place="world"] .talk{left:14px;right:76px;width:auto;transform:none}.talk .talk-channel{padding:0 8px}.talk button{padding:0 14px}}
-/* A panel on a low phone reaches up to the row under the head of the page, so what stands there makes way, and an invitation takes its place. */
+/* A panel on a low phone reaches up to the row under the head of the page, so the book in hand and the clock make way, and what waits for an answer takes their place. */
 @media(max-width:700px) and (max-height:760px){
-  :root:has(#world-ring:not([hidden],[data-thing="carried"])) :is(#carried,#focus-clock,#lead){display:none}
-  :root:has(#world-ring:not([hidden],[data-thing="carried"])) .talk-log:has(li.asks){top:66px}
+  :root:has(#world-ring:not([hidden],[data-thing="carried"])) :is(#carried,#focus-clock){display:none}
+  :root:has(#world-ring:not([hidden],[data-thing="carried"])) .lead,:root:has(#world-ring:not([hidden],[data-thing="carried"])) .talk-log:has(li.asks){top:66px}
+  :root:has(#world-ring:not([hidden],[data-thing="carried"])):has(#lead:not([hidden])) .talk-log:has(li.asks){top:116px}
   .world-ring:not([data-thing="carried"]){gap:9px}.world-ring .ring-head{display:none}
 }
 /* What waits at a board is told beside the sound, and what the world has to say above it. */

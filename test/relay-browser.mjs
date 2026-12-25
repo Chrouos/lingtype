@@ -76,7 +76,7 @@ try {
   // Typing in turns counted as reading, and one press asks somebody home.
   assert.ok(await ann.page.eval(() => Object.values(JSON.parse(localStorage.getItem('lingtype-activity'))).some(day => day.ms > 1000 && day.chars > 0)), 'counted for today');
   await press(ben, '#nav-world'); await pause(500); await use(ann, at); assert.match(await ann.page.eval(() => document.querySelector('#world-ring .ring-from').textContent), /1／3/, 'how far he is is told'); await press(ann, '#world-ring [data-ask-home]'); await ben.wait(() => /客廳/.test([...document.querySelectorAll('[data-join]')].at(-1)?.closest('li').textContent), 'is asked home');
-  const mine = await ben.page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => node.querySelector('.tag-name')?.textContent.trim() === '我').dataset.thing);
+  const mine = await ben.page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => node.querySelector('.tag-name')?.textContent.trim().replace(/Lv \d+$/, '') === '我').dataset.thing);
   const keyboard = height => ben.page.eval(height => { if (height) Object.defineProperty(visualViewport, 'height', { configurable:true, get:() => height }); else delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize')); }, height), join = '#talk-log [data-join^="' + await ben.page.eval(() => [...document.querySelectorAll('[data-join]')].at(-1).dataset.join) + '"]';
   await use(ben, mine); await ben.wait(() => document.querySelector('#world-ring [data-note]'), 'his own panel');
   for (const [width, height] of [[1024, 768], [1280, 800], [390, 844], [375, 667]]) {

@@ -55,11 +55,11 @@ try {
   await wait(() => /現在在/.test(document.getElementById('cast-status').textContent), 'where it is is told after a visit begins anew as well');
   await press('[data-cast="0"]'); await press('[data-cast-back]'); await wait(() => !document.querySelector('[data-cast-back]'), 'called back');
   assert.deepEqual(await out(), []); assert.equal(await page.eval(() => document.querySelector('#cast-form [name="name"]').value), one.name);
-  // The numbers are those of whoever is shown, also before anything is pressed.
+  // The numbers are those of whoever is shown, also before anything is pressed. Hats and hair say their names instead of a number.
   await page.eval(() => { const kept = JSON.parse(localStorage.getItem('lingtype-cast')); kept.list[0].look = '000000'; localStorage.setItem('lingtype-cast', JSON.stringify(kept)); localStorage.setItem('lingtype-look', '123321'); });
   await page.goto(`${base}?cast=count`, { settleMs:1500 }); await wait(() => document.querySelector('[data-thing="me"]'), 'the house once more'); await go('me'); await wait(() => document.querySelector('[data-cast="0"]'), 'both of them');
-  const counts = () => page.eval(() => [...document.querySelectorAll('[data-of]')].map(node => parseInt(node.textContent, 10)).join()), mine = await counts(); assert.equal(mine, '2,3,4,2,4,3');
-  await press('[data-cast="0"]'); assert.equal(await counts(), '1,1,1,1,1,1', 'the numbers of the character'); await press('[data-cast="-1"]'); assert.equal(await counts(), mine, 'and of the reader again');
+  const counts = () => page.eval(() => [...document.querySelectorAll('[data-of]')].map(node => /^\d/.test(node.textContent) ? parseInt(node.textContent, 10) : node.textContent).join()), mine = await counts(); assert.equal(mine, '紅色小帽,齊耳短髮,4,2,4,3');
+  await press('[data-cast="0"]'); assert.equal(await counts(), '不戴,光頭,1,1,1,1', 'the numbers of the character'); await press('[data-cast="-1"]'); assert.equal(await counts(), mine, 'and of the reader again');
   // Deleting asks first, by name. No, by the button or by Escape, changes nothing; yes takes it out of the world too.
   await press('[data-cast="0"]'); await press('[data-cast-send]'); await wait(() => document.querySelector('[data-cast-back]'), 'out once more'); const saved = () => page.eval(() => localStorage.getItem('lingtype-cast')), before = await saved(), question = () => page.eval(() => document.getElementById('ask-dialog').open && document.getElementById('ask-text').textContent);
   await press('[data-cast-remove]'); assert.match(await question(), /<b>Mr\. Fog<\/b>.*無法復原.*也會跟著離開/s); assert.equal(await page.eval(() => document.getElementById('ask-yes').textContent), '刪除'); await pause(300); await shot('c4-delete'); await press('#ask-no'); await pause(200);
