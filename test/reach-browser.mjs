@@ -134,7 +134,13 @@ try {
   // Reading at the table once something has been said: on a phone the talk has a strip along the foot, and no menu ends under it.
   await sit(); await press('#world-ring [data-read]'); await wait(() => location.hash === '#practice', 'a book at the table'); await pause(600); if (await is('#preview-start')) await press('#preview-start'); await wait(() => document.getElementById('typing')?.getClientRects().length, 'the text at the table'); await pause(600);
   await page.eval(() => { document.getElementById('talk-text').value = 'Good evening!'; document.getElementById('talk').requestSubmit(); }); await has('#talk-log li');
-  for (const menu of ['mood', 'more']) { await press(`#${menu}-menu summary`); await panel(`reading in company: ${menu}`, `#${menu}-menu .menu-list`, [`#${menu}-menu summary`]); }
+  for (const menu of ['mood', 'more']) { await press(`#${menu}-menu summary`); await panel(`reading in company: ${menu}`, `#${menu}-menu .menu-list`, [`#${menu}-menu summary`]);
+    // With the page at its top, where it is mostly opened: whole in the window, clear of the talk and of the button that closes it.
+    for (const [width, height, mobile] of SIZES) {
+      await page.setViewport({ width, height, mobile }); await page.eval(() => scrollTo(0, 0)); await pause(200); await press(`#${menu}-menu summary`); await pause(150);
+      const wrong = await page.eval(menu => { const list = document.querySelector(`#${menu}-menu .menu-list`).getBoundingClientRect(), knob = document.querySelector(`#${menu}-menu summary`), at = knob.getBoundingClientRect(), log = document.getElementById('talk-log'), strip = log.checkVisibility({ visibilityProperty:true }) && innerWidth <= 900 ? innerHeight - 114 : innerHeight; return [!knob.contains(document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)) && 'its button is covered', list.bottom > strip + 1 && `it ends at ${Math.round(list.bottom)}, past ${strip}`, document.querySelector('.focus-veil')?.checkVisibility({ visibilityProperty:true }) && 'the call to type lies over it', list.height < 180 && `only ${Math.round(list.height)} high`].filter(Boolean); }, menu);
+      found.push(...wrong.map(one => `reading in company: ${menu} at the top at ${width}x${height}: ${one}`)); await press(`#${menu}-menu summary`); }
+    await wide(); }
 
   // ---- with a book
   const day = 86400000, open = async () => { await page.goto(`${base}?${Math.random()}#practice`, { settleMs:300 }); await has('#lesson-chooser'); };

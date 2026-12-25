@@ -584,7 +584,7 @@ body:has(#typing:focus) :is(.bar,.scope-settings,.workspace-head,.panel,.notice)
   /* A blurred row would hold the menu inside itself instead of the screen. */
   :root:not([data-scene="paper"]) .workspace-head{backdrop-filter:none;background:var(--ground)}
   /* It ends above the strip of talk, and leaves the lamp that closes it in sight. */
-  .menu-list.mood-list{position:fixed;left:16px;right:16px;top:auto;bottom:calc(16px + var(--strip,0px));width:auto;max-height:max(160px,calc(100dvh - 148px - var(--strip,0px)));overflow:auto;z-index:9}
+  .menu-list.mood-list{position:fixed;left:16px;right:16px;top:auto;bottom:calc(16px + var(--strip,0px));width:auto;max-height:calc(100dvh - 148px - var(--strip,0px));overflow:auto;z-index:9}
 }
 
 /* The reading train runs along the foot of the page; the sky above it is for the text. */
@@ -803,7 +803,7 @@ body:has(.recall[open]) .focus-veil{display:none!important}
   /* On a phone talk has a strip of its own under the text, once there is some, and never lies over the book. */
   :root[data-place="reading"]:has(#talk-log:not([hidden])){--strip:114px}
   :root[data-place="reading"]:has(#talk-log:not([hidden])) body::after{content:"";position:fixed;left:0;right:0;bottom:var(--keys,0px);z-index:3;height:var(--strip);background:#14102a;border-top:3px solid #3a3164}
-  :root[data-place="reading"]:has(#talk-log:not([hidden])) main{padding-bottom:var(--strip)}
+  :root[data-place="reading"]:has(#talk-log:not([hidden])) main{padding-bottom:114px}
   :root[data-place="reading"] .talk{left:12px;right:12px;bottom:calc(10px + var(--keys,0px));width:auto}
   :root[data-place="reading"] .talk input{font-size:16px}
   :root[data-place="reading"] .talk-log{bottom:calc(58px + var(--keys,0px))}
@@ -812,6 +812,12 @@ body:has(.recall[open]) .focus-veil{display:none!important}
   :root[data-place="reading"] .talk-log li.asks{display:flex;align-items:center;gap:6px}:root[data-place="reading"] .talk-log li.asks :is(span,button){flex:none}:root[data-place="reading"] .talk-log li.asks b{min-width:0;overflow:hidden;text-overflow:ellipsis}
   /* The strip holds two lines: what was said last, and before it the last invitation still waiting for an answer. */
   :root[data-place="reading"] .talk-log li:not(.asks,:nth-last-child(-n+2)),:root[data-place="reading"] .talk-log li.asks:has(~ li.asks):not(:nth-last-child(-n+2)),:root[data-place="reading"] .talk-log:has(li.asks:nth-last-child(n+3)) li:nth-last-child(2):not(.asks),:root[data-place="reading"] .talk-log[hidden]+.talk{display:none}
+}
+/* On a phone held sideways there is no room for both: the strip of talk makes way while a menu of the page is open. */
+@media(max-width:900px) and (max-height:520px){
+  :root[data-place="reading"]:has(.workspace-head .menu[open]):has(#talk-log:not([hidden])){--strip:0px}
+  :root[data-place="reading"]:has(.workspace-head .menu[open]):has(#talk-log:not([hidden])) body::after{display:none}
+  :root[data-place="reading"]:has(.workspace-head .menu[open]) :is(#talk,#talk-log){visibility:hidden}
 }
 /* Where the panel lies over the foot of the window, and not at its side, there is only room for what waits for an answer: over the place,
    clear of the panel, the line to speak and a keyboard. */
@@ -1158,8 +1164,8 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
   #exercise .btn-quiet{opacity:0;transition:opacity .15s}
   .practice:hover #exercise .btn-quiet,#exercise .btn-quiet:focus-visible{opacity:1}
 }
-@media(min-width:721px){.workspace-head .menu-list{top:calc(100% + 14px);max-height:calc(100dvh - 90px - var(--strip,0px));overflow:auto}}
-.workspace-head .menu-list:not(.mood-list){top:calc(100% + 14px);min-width:210px;max-height:calc(100dvh - 120px - var(--strip,0px));overflow:auto}
+@media(min-width:721px){.workspace-head .menu-list{top:calc(100% + 14px);max-height:calc(100dvh - 164px - var(--strip,0px));overflow:auto}}
+.workspace-head .menu-list:not(.mood-list){top:calc(100% + 14px);min-width:210px;max-height:calc(100dvh - 164px - var(--strip,0px));overflow:auto}
 .signs .menu-list{--text:#fff1cf;--muted:#c9c4e8;--border:#4a4080;--rule:#3a3164;--surface:#3a3164;--raised:#2a2350;color:var(--text);color-scheme:dark}
 .workspace-head .segmented{display:flex;margin-bottom:4px;border-radius:0}
 .signs .segmented button{flex:1;text-align:center}.signs .segmented .active{background:var(--surface)}
@@ -1241,6 +1247,8 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 #translation-progress button{border:1px solid var(--border);background:none;color:var(--accent);padding:3px 10px;border-radius:var(--radius-control)}
 /* On a phone only a finger opens the keyboard, so the first press is asked for where it is seen. */
 :root[data-ask-keys] .typing-stage .focus-veil{position:fixed;left:50%;bottom:calc(var(--strip,0px) + 28px);width:max-content;max-width:calc(100vw - 32px);margin:0;transform:translate(-50%,0);opacity:1;pointer-events:auto}
+/* The call to type is no use over an open menu. */
+:root:has(.workspace-head .menu[open]) .typing-stage .focus-veil{visibility:hidden}
 /* What can be pressed stays at the foot of the list, so that no later line pushes it away from under the pointer. */
 .talk-log:not(.whole) li:has([data-join]){order:1}
 
