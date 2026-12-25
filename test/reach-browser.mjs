@@ -131,6 +131,10 @@ try {
     if (kind === 'mend') { for (let i = 0; i < 9 && await is('#together [data-do="give"]'); i++) { await press('#together [data-do="give"]'); await pause(120); } await panel('together: mend whole', '#together', outs, ''); }
     await over(kind);
   }
+  // Reading at the table once something has been said: on a phone the talk has a strip along the foot, and no menu ends under it.
+  await sit(); await press('#world-ring [data-read]'); await wait(() => location.hash === '#practice', 'a book at the table'); await pause(600); if (await is('#preview-start')) await press('#preview-start'); await wait(() => document.getElementById('typing')?.getClientRects().length, 'the text at the table'); await pause(600);
+  await page.eval(() => { document.getElementById('talk-text').value = 'Good evening!'; document.getElementById('talk').requestSubmit(); }); await has('#talk-log li');
+  for (const menu of ['mood', 'more']) { await press(`#${menu}-menu summary`); await panel(`reading in company: ${menu}`, `#${menu}-menu .menu-list`, [`#${menu}-menu summary`]); }
 
   // ---- with a book
   const day = 86400000, open = async () => { await page.goto(`${base}?${Math.random()}#practice`, { settleMs:300 }); await has('#lesson-chooser'); };
