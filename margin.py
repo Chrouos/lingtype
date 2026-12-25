@@ -243,7 +243,7 @@ class Margin:
         with self._connect() as db:
             # Looking into every book takes a while, so it is done once a week, or when the chosen one has been taken down.
             if self._chosen and self._chosen['week'] == week and self._exists(db, self._chosen['bookId']): return self._chosen
-            books = db.execute("SELECT id, title FROM books WHERE owner_hash IS NULL AND json_extract(payload, '$.lesson.license') LIKE 'Public domain%' ORDER BY title, id").fetchall()
+            books = db.execute("SELECT id, title FROM books WHERE owner_hash IS NULL AND json_extract(payload, '$.lesson.license') LIKE 'Public domain%' AND COALESCE(category, '') != 'tales' ORDER BY title, id").fetchall()
         if not books: return None
         book, title = books[week % len(books)]
         lesson = (self.library.get(book) or {}).get('lesson', {})

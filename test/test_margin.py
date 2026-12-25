@@ -254,7 +254,7 @@ class WeekTests(LibraryTestCase):
     def test_five_parts_of_whole_paragraphs_from_the_books_here(self):
         for path in sorted((ROOT / 'library').glob('*.json')):
             lesson = json.loads(path.read_text(encoding='utf-8'))['lesson']
-            if not lesson['license'].startswith('Public domain'): continue
+            if not lesson['license'].startswith('Public domain') or lesson['category'] == 'tales': continue
             for turn in range(40):
                 chapter, parts = week_parts(lesson['sections'], turn)
                 with self.subTest(book=lesson['title'], chapter=chapter):

@@ -15,7 +15,10 @@ from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 
+from measure import VERSION, measure
 
+# From the short stories to the first whole book: the bundled books in the order a new reader is led through them.
+PATH = ('first-tales', 'tales-from-many-lands', 'people-worth-knowing', 'short-fables', 'wizard-of-oz')
 MAX_WORKBOOK_SECTIONS = 4000
 
 
@@ -140,6 +143,17 @@ def summarize(lesson):
     excerpt = printable(' '.join(text.split())[:240])
     category = lesson.get('category') if isinstance(lesson, dict) and isinstance(lesson.get('category'), str) else ''
     return excerpt, category.strip()[:40], len(re.findall(r"[A-Za-z]+(?:['’][A-Za-z]+)*", text))
+
+
+def difficulty(lesson):
+    """How hard the English is (measure.py), as the shelf keeps it, with what it was counted by."""
+    text = lesson.get('text', '') if isinstance(lesson, dict) else ''
+    return json.dumps({**measure(text), 'by':VERSION}, separators=(',', ':'))
+
+
+def told(kept):
+    found = json.loads(kept or '{}')
+    return {name:found[name] for name in ('sentence', 'new')} if found.get('words') else None
 
 
 def completion_rate(starts, completions):
@@ -315,7 +329,7 @@ class PublicLibrary:
             # Match the ranking's reader grouping so SQLite can group in index
             # order; unranked completion-only records need not occupy this index.
             db.execute("CREATE INDEX IF NOT EXISTS attempts_ranked_reader ON attempts (book_id, (CASE WHEN visitor != '' THEN visitor ELSE id END), wpm DESC, created ASC) WHERE ranked = 1")
-            for column, kind in (('summary', 'TEXT'), ('category', 'TEXT'), ('words', 'INTEGER'), ('authors', 'TEXT')):
+            for column, kind in (('summary', 'TEXT'), ('category', 'TEXT'), ('words', 'INTEGER'), ('authors', 'TEXT'), ('measure', 'TEXT')):
                 if column not in columns: db.execute(f'ALTER TABLE books ADD COLUMN {column} {kind}')
             for identifier, payload in db.execute('SELECT id, payload FROM books WHERE summary IS NULL').fetchall():
                 db.execute('UPDATE books SET summary = ?, category = ?, words = ? WHERE id = ?', (*summarize(json.loads(payload).get('lesson', {})), identifier))
@@ -324,6 +338,8 @@ class PublicLibrary:
                 if not isinstance(authors, list): authors = []
                 authors = [author.strip() for author in authors if isinstance(author, str) and 0 < len(author.strip()) <= 200][:4]
                 db.execute('UPDATE books SET authors = ? WHERE id = ?', (json.dumps(authors, ensure_ascii=False), identifier))
+            for identifier, payload in db.execute('SELECT id, payload FROM books WHERE measure IS NULL OR substr(measure, -11) != ?', (f'"{VERSION}"}}',)).fetchall():
+                db.execute('UPDATE books SET measure = ? WHERE id = ?', (difficulty(json.loads(payload).get('lesson', {})), identifier))
             db.execute('CREATE INDEX IF NOT EXISTS books_shared ON books (created DESC) WHERE owner_hash IS NOT NULL')
             # Triggers keep accounting correct across inserts, updates, deletions,
             # retries and multiple server processes, without scanning every table
@@ -364,7 +380,7 @@ class PublicLibrary:
         elif not isinstance(identifier, str) or not VISITOR.fullmatch(identifier) or not isinstance(owner_key, str) or not re.fullmatch(r'[0-9a-f]{64}', owner_key):
             raise ValueError('公開練習冊識別資料無效。')
         owner_hash = hashlib.sha256(owner_key.encode()).hexdigest()
-        created = datetime.now(timezone.utc).isoformat()
+        created, hard = datetime.now(timezone.utc).isoformat(), difficulty(workbook['lesson'])
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN IMMEDIATE')
             if db.execute('SELECT 1 FROM retired_books WHERE id = ?', (identifier,)).fetchone():
@@ -375,7 +391,7 @@ class PublicLibrary:
                 return identifier, owner_key
             _check_capacity(db, self.max_bytes, _bytes(raw))
             authors = [author.strip() for author in workbook['lesson'].get('authors', []) if author.strip()][:4]
-            db.execute('INSERT INTO books (id, title, created, payload, owner_hash, summary, category, words, authors) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', (identifier, workbook['lesson']['title'].strip(), created, raw, owner_hash, *summarize(workbook['lesson']), json.dumps(authors, ensure_ascii=False)))
+            db.execute('INSERT INTO books (id, title, created, payload, owner_hash, summary, category, words, authors, measure) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', (identifier, workbook['lesson']['title'].strip(), created, raw, owner_hash, *summarize(workbook['lesson']), json.dumps(authors, ensure_ascii=False), hard))
         return identifier, owner_key
 
     def seed(self, directory):
@@ -401,9 +417,9 @@ class PublicLibrary:
                 if not existing or existing[0] != raw:
                     _check_capacity(db, self.max_bytes, _bytes(raw) - (_bytes(existing[0]) if existing else 0))
                 if not existing:
-                    db.execute('INSERT INTO books (id, title, created, payload, owner_hash, summary, category, words, authors) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)', (identifier, lesson['title'].strip(), datetime.now(timezone.utc).isoformat(), raw, *summarize(lesson), authors))
+                    db.execute('INSERT INTO books (id, title, created, payload, owner_hash, summary, category, words, authors, measure) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)', (identifier, lesson['title'].strip(), datetime.now(timezone.utc).isoformat(), raw, *summarize(lesson), authors, difficulty(lesson)))
                 elif existing[0] != raw:
-                    db.execute('UPDATE books SET title = ?, payload = ?, summary = ?, category = ?, words = ?, authors = ? WHERE id = ?', (lesson['title'].strip(), raw, *summarize(lesson), authors, identifier))
+                    db.execute('UPDATE books SET title = ?, payload = ?, summary = ?, category = ?, words = ?, authors = ?, measure = ? WHERE id = ?', (lesson['title'].strip(), raw, *summarize(lesson), authors, difficulty(lesson), identifier))
             published.append(identifier)
         return published
 
@@ -447,11 +463,11 @@ class PublicLibrary:
                 (SELECT COUNT(DISTINCT visitor) FROM attempts WHERE book_id = b.id AND visitor != '') AS completions,
                 (SELECT COUNT(*) FROM attempts WHERE book_id = b.id) AS practice_count,
                 (SELECT COUNT(*) FROM comments WHERE book_id = b.id) AS comments,
-                EXISTS (SELECT 1 FROM covers WHERE book_id = b.id) AS has_cover, b.authors
+                EXISTS (SELECT 1 FROM covers WHERE book_id = b.id) AS has_cover, b.authors, b.measure
                 FROM books b""" + where + """), rated AS (SELECT *, completion_rate(starts, completions) AS rate FROM stats)
                 SELECT * FROM rated ORDER BY """ + order + ' LIMIT ? OFFSET ?', [*args, page_size, (page - 1) * page_size]).fetchall()
         reading = self.presence.readers(without=visitor)
-        books = [{'id':r[0], 'title':r[1], 'createdAt':r[2], 'summary':r[3] or '', 'category':r[4] or '', 'words':r[5] or 0, 'likes':r[6], 'reads':r[7], 'starts':r[8], 'completions':r[9], 'practiceCount':r[10], 'comments':r[11], 'hasCover':bool(r[12]), 'authors':json.loads(r[13] or '[]'), 'completionRate':r[14], 'readingNow':reading[r[0]]} for r in rows]
+        books = [{'id':r[0], 'title':r[1], 'createdAt':r[2], 'summary':r[3] or '', 'category':r[4] or '', 'words':r[5] or 0, 'likes':r[6], 'reads':r[7], 'starts':r[8], 'completions':r[9], 'practiceCount':r[10], 'comments':r[11], 'hasCover':bool(r[12]), 'authors':json.loads(r[13] or '[]'), 'measure':told(r[14]), 'completionRate':r[15], 'readingNow':reading[r[0]]} for r in rows]
         return books, total, all_categories
 
     def list_books(self):
@@ -476,10 +492,17 @@ class PublicLibrary:
         activity = [{'kind':'finished', 'author':r[0], 'bookId':r[1], 'title':r[2], 'createdAt':r[3]} for r in latest_finished]
         activity += [{'kind':'shared', 'bookId':r[0], 'title':r[1], 'createdAt':r[2]} for r in latest_shared]
         activity.sort(key=lambda event: event['createdAt'], reverse=True)
-        return {'books':books, 'total':total, 'page':page, 'pageSize':24, 'categories':all_categories,
+        return {'books':books, 'path':self.path_books(), 'total':total, 'page':page, 'pageSize':24, 'categories':all_categories,
                 'ranking':[{'author':r[0], 'wpm':r[1], 'accuracy':r[2], 'bookId':r[3], 'title':r[4]} for r in ranking],
                 'comments':[{'author':r[0], 'text':r[1], 'createdAt':r[2], 'bookId':r[3], 'title':r[4], 'quote':r[5], 'look':r[6]} for r in comments],
                 'week':{'readers':readers, 'finished':finished, 'comments':commented}, 'activity':activity[:8]}
+
+    def path_books(self):
+        """The books that lead a new reader on, easiest first, whatever the shelf shows. One that was taken down is left out."""
+        wanted = [seed_id(stem) for stem in PATH]
+        with closing(sqlite3.connect(self.path)) as db:
+            found = {row[0]:row for row in db.execute(f"SELECT id, title, measure FROM books WHERE id IN ({', '.join('?' * len(wanted))})", wanted)}
+        return [{'id':found[one][0], 'title':found[one][1], 'measure':told(found[one][2])} for one in wanted if one in found]
 
     def touch_presence(self, identifier, visitor):
         """Note that a reader has this book open; returns how many others do."""

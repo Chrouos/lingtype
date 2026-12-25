@@ -56,7 +56,7 @@ class PublicLibraryTests(unittest.TestCase):
             self.assertEqual(lesson['text'], '\n\n'.join(section['text'] for section in lesson['sections']), path.name)
             self.assertTrue(all(len(section['text']) <= 12000 for section in lesson['sections']), path.name)
             if lesson['category'] == 'arxiv': self.assertRegex(lesson['license'], r'\bCC (BY|0)\b', path.name)
-        self.assertEqual(categories, {'novel', 'arxiv'})
+        self.assertEqual(categories, {'novel', 'tales', 'arxiv'})
 
     def test_shared_author_metadata_is_bounded_and_visible_on_shelf(self):
         with tempfile.TemporaryDirectory() as folder:
