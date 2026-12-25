@@ -92,9 +92,13 @@ try {
     assert.equal(places.length, 14);
     for (const [i, { id, seen, whole, box:a }] of places.entries()) {
       assert.ok(seen && whole && a[0] >= 0 && a[2] <= width && a[1] >= 0 && a[3] <= height, `${id} says its name at ${width}: ${a}`); for (const { box:b } of places.slice(i + 1)) assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], `${id} is clear of the others at ${width}`);
-      // A finger has the name and the island under it, some 36 pixels high.
-      for (const y of [a[1] + 1, a[3] + 16]) { await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x:(a[0] + a[2]) / 2, y }); assert.equal(await page.eval(() => document.querySelector('.thing.near')?.dataset.thing), id, `${id} is found at its name at ${width}`); }
+      // A finger on the name finds the place, at its upper and its lower edge.
+      for (const y of [a[1] + 1, a[3] - 2]) { await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x:(a[0] + a[2]) / 2, y }); assert.equal(await page.eval(() => document.querySelector('.thing.near')?.dataset.thing), id, `${id} is found at its name at ${width}`); }
     }
+    // Names move out of each other's way, so one may stand over a neighbour. Swept over in steps of 14 pixels, every place still has room for a finger.
+    const room = {}, low = Math.min(...places.map(one => one.box[1])), high = Math.max(...places.map(one => one.box[3])) + 60;
+    for (let y = low; y < high; y += 14) for (let x = 4; x < width; x += 14) { await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x, y }); const id = await page.eval(() => document.querySelector('.thing.near')?.dataset.thing); if (id) room[id] = (room[id] || 0) + 1; }
+    for (const { id } of places) assert.ok(room[id] >= 8, `${id} has room for a finger at ${width}: ${room[id]} of ${JSON.stringify(room)}`);
   }
   { const [x, y] = await page.eval(() => { const box = document.querySelector('[data-thing="ground:parlour"]').getBoundingClientRect(); return [box.left + box.width / 2, box.bottom + 16]; }); await page.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{ x, y }] }); await page.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] }); await wait(() => document.querySelector('[data-thing="door2"]'), 'one touch goes to the living room at the edge'); }
   for (const view of ['public', 'shelf', 'history', 'notebook', 'cat', 'import']) { await page.goto(`${base}?${view}#${view}`, { settleMs:500 }); assert.equal(await page.eval(() => document.documentElement.scrollWidth <= 390), true, `${view} fits a phone`); }
