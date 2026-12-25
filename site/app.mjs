@@ -229,7 +229,7 @@ const home = createHome({ get:$, t:homeText, language:() => language.value, atmo
   seen:title => atmosphere.meaning(levelNamed(title, lessons, publicShelf.shelf.books, publicShelf.shelf.path)), meaning:async text => (await translationService.translate([text], language.value))[0] || '', // Typing in turns is reading too: the time of the game and one's own letters count for today.
   // A page opened again is shown the same finished game, which has been counted already.
   relayed(id, letters, seconds) { try { if (storage?.getItem('lingtype-relay') === id) return; storage?.setItem('lingtype-relay', id); } catch { /* storage is off */ } const before = readCompanion(storage), ms = seconds * 1000; recordActivity(storage, { ms, chars:letters }); rewardTyping(before, letters, ms); reward('relay', id); },
-  copy:text => copyText(text), tables:() => tables.open(), table:code => tables.open(code), play:game => tables.sit(game), settle:game => tables.settle(game), owns:code => tables.own(code), tablesName:() => tables.label(), turns:() => tables.waits,
+  copy:text => copyText(text), tables:() => tables.open(), table:code => tables.open(code), play:game => tables.sit(game), foe:() => tables.foe, settle:game => tables.settle(game), owns:code => tables.own(code), tablesName:() => tables.label(), turns:() => tables.waits,
   page:name => $(`nav-${name}`)?.click(), book:id => { const story = id.startsWith('story-') ? lessons.findIndex(item => item.id === id.slice(6)) : -1; if (story < 0) openPublicBook(id); else openBook(story); }, read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
   library() { $('nav-public').click(); }, store() { wantShop = true; $('nav-public').click(); },
@@ -2890,7 +2890,7 @@ if ($('lesson-chooser')) {
   lessonPreview.open(Number(lessonSelect.value), false, false);
 }
 // The scene and its sound follow the reader itself, however it is opened or left.
-function syncReading() { if ($('view-practice')?.hidden !== false) atmosphere.dawn(); atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); if (atmosphere.reading()) { night.enter(); tellMeaning(); } else { atmosphere.hush(); home.light(); } home.changed(); }
+function syncReading() { if ($('view-practice')?.hidden !== false) atmosphere.dawn(); atmosphere.setReading($('view-practice')?.hidden === false && $('lesson-chooser')?.hidden !== false); if (atmosphere.reading()) { home.sitDown(); night.enter(); tellMeaning(); } else { atmosphere.hush(); home.light(); } home.changed(); }
 if (globalThis.MutationObserver) {
   const observer = new MutationObserver(syncReading);
   for (const id of ['view-practice', 'lesson-chooser']) if ($(id)) observer.observe($(id), { attributes:true, attributeFilter:['hidden'] });

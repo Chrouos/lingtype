@@ -1,0 +1,36 @@
+// Out at the board tables: a book chosen there is read there, whoever one plays against sits across, and a seat asks no more than it must.
+import assert from 'node:assert/strict';
+import { Browser } from './helpers/browser.mjs';
+const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8765/', pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const browser = await Browser.launch();
+try {
+  const page = await browser.newPage(); await page.setViewport({ width:1280, height:800 });
+  const wait = async (check, what, ...more) => { for (let i = 0; i < 150; i++) { if (await page.eval(check, ...more)) return; await pause(100); } assert.fail(what); };
+  const press = async selector => { await wait(selector => document.querySelector(selector), selector, selector); await page.eval(selector => document.querySelector(selector).click(), selector); };
+  const seats = () => page.eval(() => [...document.querySelectorAll('.thing.person')].map(node => [node.dataset.thing, node.textContent]));
+  await page.goto(base, { settleMs:1200 }); await wait(() => document.documentElement.dataset.built, 'the world');
+  await press('[data-thing="balloon"]'); await wait(() => document.querySelector('[data-thing="ground:pavilion"]'), 'the map'); await pause(1200); await press('[data-thing="ground:pavilion"]'); await wait(() => document.querySelector('.thing[data-thing="table:2"]') && document.querySelector('[data-thing="self"]'), 'on foot at the tables'); await pause(800);
+
+  // On foot: the shelf, a book, its first line, and up again, all without leaving the place.
+  await press('#carried'); await press('[data-swap]'); await press('#shelf-books .book'); await wait(() => !document.getElementById('lesson-chooser').hidden, 'the book'); await press('#preview-start');
+  await wait(() => document.documentElement.dataset.place === 'reading' && document.querySelector('.thing.person[data-thing^="seat:pavilion:"]'), 'reads on a seat there'); assert.equal(await page.eval(() => document.getElementById('world-ring').hidden), true, 'nothing lies over the text');
+  await press('#nav-world'); await wait(() => document.querySelector('.thing[data-thing="table:2"]'), 'still at the tables'); await press('#nav-world'); await wait(() => document.querySelector('[data-thing="self"]') && document.querySelector('.thing[data-thing="table:2"]'), 'on foot there again');
+
+  // At a table the game comes first; the rest is one press away, one thing at a time.
+  await press('[data-thing="table:2"]'); await wait(() => document.querySelector('#tables-dialog[open] [data-rival="easy"]'), 'who to play with'); await page.eval(() => document.getElementById('tables-dialog').close()); await wait(() => document.querySelector('#world-ring [data-tables]'), 'what to do on the seat');
+  const seen = () => page.eval(() => [...document.querySelectorAll('#world-ring :is(button,input):not(.ring-shut)')].filter(node => node.checkVisibility()).length);
+  assert.ok(await seen() <= 3, `${await seen()} things to press at once`); assert.ok(await page.eval(() => document.querySelector('#world-ring [data-tables]').matches('.main:first-child')), 'the game first');
+  await press('[data-fold="task"] summary'); await press('[data-mood="happy"]'); await pause(200); assert.ok(await page.eval(() => document.querySelector('[data-fold="task"]').open && document.querySelector('[data-fold="task"] summary .pixels')), 'stays open, and tells how one feels');
+  await press('[data-fold="acts"] summary'); await pause(100); assert.deepEqual(await page.eval(() => [...document.querySelectorAll('#world-ring details[open]')].map(node => node.dataset.fold)), ['acts']);
+
+  await press('#world-ring [data-rounds]'); await wait(() => document.querySelector('#world-ring [data-round-open]') && document.querySelector('#world-ring [data-tables]')?.checkVisibility(), 'the board games are among what is played together'); await press('.ring-shut'); await page.eval(() => [...document.querySelectorAll('.thing.person')].find(node => /我/.test(node.textContent)).click());
+
+  // The baker sits down across from the reader, once, and gets up when the game is given up.
+  const own = Number((await seats()).find(([, text]) => /我/.test(text))[0].split(':')[2]), facing = `seat:pavilion:${own ^ 1}`, baker = async () => (await seats()).filter(([, text]) => /麵包師傅/.test(text)).map(([id]) => id); assert.deepEqual(await baker(), []);
+  await press('#world-ring [data-tables]'); await press('[data-rival="easy"]'); await wait(() => document.querySelector('#tables-dialog[open] .tables-board'), 'the board'); await page.eval(() => document.getElementById('tables-dialog').close()); await wait(id => /麵包師傅/.test(document.querySelector(`.thing.person[data-thing="${id}"]`)?.textContent), 'the baker across', facing);
+  assert.deepEqual(await baker(), [facing]); const all = (await seats()).map(([id]) => id); assert.equal(new Set(all).size, all.length, 'one to a seat');
+  await press(`[data-thing="${facing}"]`); await wait(() => document.querySelector('#tables-dialog[open] .tables-board'), 'pressing them leads to the game');
+  await page.eval(() => { window.confirm = () => true; }); await press('[data-resign]'); await pause(300); if (await page.eval(() => document.getElementById('ask-dialog')?.open)) await page.eval(() => document.querySelector('#ask-dialog button.primary, #ask-dialog button:last-child').click());
+  await wait(() => document.querySelector('#tables-dialog[open] [data-rival]'), 'given up'); await page.eval(() => document.getElementById('tables-dialog').close()); await pause(500); assert.deepEqual(await baker(), [], 'nobody sits on at a table without a game');
+  assert.deepEqual(page.consoleErrors.filter(text => !/WebGL/.test(text)), []);
+} finally { await browser.close(); }

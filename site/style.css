@@ -1366,6 +1366,11 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .world-ring .ring-moods button{display:grid;place-items:center;min-width:0;height:44px;padding:0 0 3px;background:#1a1433;box-shadow:inset 3px 3px 0 #0c0918,inset -3px -3px 0 #3a3164}
 .world-ring .ring-moods button[aria-pressed="true"]{background:#5a4a1c;box-shadow:inset 0 0 0 3px #ffcf5c}
 .ring-moods .pixels{width:32px}
+.ring-fold{border-top:2px solid #3a3164}
+.world-ring .ring-fold summary{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 0 0;color:#c9c4e8;list-style:none}.ring-fold summary::-webkit-details-marker{display:none}
+.ring-fold summary::after{content:"";flex:none;width:12px;height:8px;margin:0 4px 0 6px;background:currentColor;clip-path:polygon(0 0,17% 0,17% 25%,33% 25%,33% 50%,67% 50%,67% 25%,83% 25%,83% 0,100% 0,100% 50%,83% 50%,83% 75%,67% 75%,67% 100%,33% 100%,33% 75%,17% 75%,17% 50%,0 50%)}.ring-fold[open] summary::after{rotate:180deg}
+.ring-fold summary:hover{color:#fff1cf}.ring-fold summary span{flex:1;min-width:0}.ring-fold summary b{color:#ffcf5c}.ring-fold summary .pixels{width:22px}
+.ring-fold>div{display:grid;gap:10px;padding:6px 0 4px}
 @media(max-width:700px){.focus-clock{top:74px;left:auto;right:14px;display:grid;gap:0;align-content:center;height:40px;padding:2px 12px;line-height:1.25;text-align:left;transform:none}.focus-clock b{font-size:13px}.focus-clock span{font-size:12px}.focus-clock small{display:none}:root[data-place="world"]:has(#focus-clock:not([hidden])) .carried:not([hidden]){max-width:calc(100vw - 180px)}.world-ring .ring-tasks{display:flex}.ring-tasks button{padding:0 8px}}
 
 /* Many people at once: short names, and one or two in turn with all they have to tell. */
