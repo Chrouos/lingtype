@@ -150,6 +150,9 @@ function tidied() { clearTimeout(tidying); if (parlour.code) tidying = setTimeou
 function redecorated() { atmosphere.keep({ pet:purse.pet, room:purse.room }); tidied(); }
 // The book in the reader's hands and how far into it they are, for those sitting with them.
 let carried = { bookId:null, at:0, of:0 }, chosen = null, recentBook = null;
+// The one chosen on purpose, at a book's own page, is not put down for a look into another.
+let packed = null;
+const takenAlong = () => chosen !== null && chosen === packed;
 // The bookstore shows what is new on its own shelves; the library shows everything.
 let shop = false, wantShop = false;
 function carrying() {
@@ -823,8 +826,8 @@ function startTimer() {
   lastKeyAt = now;
   if (started !== null) return;
   started = lastKeyAt;
-  // Whoever types in another book has put down the one taken along or offered next, so the chair and the corner go on with this one.
-  if (chosen && mode === 'article' && !lesson().notebook && chosen !== lesson().id) chosen = null;
+  // Whoever types in another book has put down the one that was only offered next, so the chair and the corner go on with this one.
+  if (chosen && !takenAlong() && mode === 'article' && !lesson().notebook && chosen !== lesson().id) chosen = null;
   notePublicStart(); notePresence();
   timer = setInterval(() => { if (performance.now() - lastKeyAt > IDLE_MS) holdClock(lastKeyAt); else { updateMetrics(); notePresence(); } }, 1000);
 }
@@ -1185,6 +1188,8 @@ function finish(early = false, carryOn = null) {
     // A book read to its end is put down, so the chair goes on to the next one. One taken along to be read again is kept until its last page.
     const atEnd = readingTracked && activeSettings.section === readingSections(lesson()).at(-1).value && articleBase + articleText.length >= (articleOffsets.at(-1)?.end ?? 0);
     if (chosen === lesson().id && (bookUnread || atEnd) && !nextUnread(lesson(), readReading(storage)[chosen])) chosen = null;
+    // One taken along makes way for another once a page of that is read to its end, but not for a page opened aside.
+    else if (takenAlong() && mode === 'article' && !lesson().notebook && chosen !== lesson().id && guestOf?.id !== lesson().id) chosen = null;
   }
   const previous = comparison(readHistory(storage), record);
   const best = Math.max(bestResult(storage, record) ?? 0, record.wpm);
@@ -1800,8 +1805,8 @@ function rereadHard(mark) {
 }
 function readAside(index, section, part) {
   if (!saveProgress()) return false;
-  chosen = lessons[index].id; const own = readReading(storage)[chosen]; if (!startReading(index, section, part)) return false;
-  if (own) { guestOf = { ...own, id:chosen }; noteCurrentReading(); } return true;
+  const { id } = lessons[index], own = readReading(storage)[id]; if (!takenAlong()) chosen = id; if (!startReading(index, section, part)) return false;
+  if (own) { guestOf = { ...own, id }; noteCurrentReading(); } return true;
 }
 // The next part of the week's reading, from its first paragraph not read yet.
 async function readWeek() {
@@ -1814,7 +1819,7 @@ function paintWeek() { const line = $('week-line'); if (line) { line.innerHTML =
 $('week-line')?.addEventListener('click', event => { if (event.target.closest?.('[data-week]')) readWeek(); });
 function takeAlong(index) {
   const item = lessons[index]; if (!item) return;
-  chosen = item.id; carried = carriedFrom(item);
+  chosen = packed = item.id; carried = carriedFrom(item);
   goWorld(); if (!home.away()) home.out(); else company.sync();
 }
 $('look-name')?.addEventListener('change', event => { try { storage?.setItem('lingtype-reader-name', event.target.value.trim().slice(0, 40)); } catch { notKept(); event.target.value = readerName(); } });

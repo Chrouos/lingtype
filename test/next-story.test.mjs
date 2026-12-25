@@ -81,6 +81,16 @@ test('a book taken along to be read again is kept until its last chapter', async
   delete elements.get('section-mode').options; lessons.splice(index, 1);
 });
 
+test('a book taken along is kept through a look into another, until a page of that is read to its end', async () => {
+  const texts = ['One is here now.', 'Two is here now.'], book = (id, title) => ({ id, custom:true, title, category:'custom', text:texts.join('\n\n'), sections:texts.map((text, i) => ({ title:`Chapter ${i + 1}`, text })), words:[], translations:{} });
+  const index = lessons.push(book('custom-taken', 'Taken Book'), book('custom-other', 'Other Book')) - 2; Object.defineProperty(elements.get('section-mode'), 'options', { configurable:true, get:() => ['0', '1'].map(value => ({ value })) });
+  const open = async (at, n) => { const row = { dataset:{ section:String(n), index:'0' } }, event = new Event('click'); Object.defineProperty(event, 'target', { value:{ closest:query => query === '[data-index]' ? row : null } }); elements.get('preview-lesson').value = String(at); elements.get('lesson-preview').dispatchEvent(event); await tick(); };
+  elements.get('preview-lesson').value = String(index); elements.get('preview-out').click(); await tick();
+  await open(index + 1, 0); type('One'); await tick(); await home(); assert.match(hand(), /Taken Book/, 'a few letters elsewhere');
+  await open(index + 1, 0); type(texts[0]); await tick(); await home(); assert.match(hand(), /Other Book/, 'a page read to its end');
+  delete elements.get('section-mode').options; lessons.splice(index, 2);
+});
+
 test('news told together keeps to its own lines', async () => {
   const toast = elements.get('session-toast'); toast.hidden = true; toast.textContent = '';
   // A present for the letters typed, and then coins for sharing the story.

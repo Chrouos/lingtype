@@ -39,6 +39,10 @@ try {
   // The same page after the words that went wrong were asked once more.
   await press('#word-mode'); await type('x'); await type('river '); await wait(() => document.getElementById('retry-errors'), 'the round of missed words'); await press('#retry-errors'); await type('river '); await wait(() => !document.getElementById('retry-errors') && document.getElementById('next-action'), 'the end of the round'); await press('#next-action'); await pause(200);
   assert.equal(await page.eval(() => document.querySelector('.current-sentence').textContent.trim()), 'The fox ran down to the river.', 'the page after the missed words');
+  // A book taken along is still in hand after a few letters of the part of the week.
+  await press('#nav-shelf'); await page.eval(() => [...document.querySelectorAll('#shelf-books [data-lesson]')].find(node => node.textContent.includes('Small')).click()); await press('#preview-out'); await pause(300);
+  await press('#nav-public'); await goWeek(); await type(source[offsets[part.index].start + there.length] || ' '); await press('#nav-world'); await wait(() => document.getElementById('carried').textContent.trim(), 'the book in hand'); assert.match(await page.eval(() => document.getElementById('carried').textContent), /Small/);
+  await at(2);
   // A text put on the shelf begins at its beginning, also when single passages were read before.
   await page.eval(() => { const select = document.getElementById('passage-mode'); select.value = 'random'; select.dispatchEvent(new Event('change', { bubbles:true })); });
   await page.eval(text => { document.getElementById('import-title').value = 'Fresh'; document.getElementById('import-text').value = text; document.getElementById('import-form').requestSubmit(); }, Array.from({ length:40 }, (_, i) => para(`dog number ${i}`)).join('\n\n'));
