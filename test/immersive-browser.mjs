@@ -86,6 +86,9 @@ try {
   // Scenes and sounds are chosen in the reader and typing carries on afterwards.
   await click('#mood-menu > summary');
   await shot('menu');
+  // On its side a phone has no height for the whole menu, which scrolls to its last button.
+  { const [width, height] = await page.eval(() => [innerWidth, innerHeight]); await page.setViewport({ width:844, height:390 }); await sleep(300); await shot('menu-side');
+    assert.ok(await page.eval(() => { const node = [...document.querySelectorAll('.mood-list button')].filter(one => one.checkVisibility()).at(-1); node.scrollIntoView({ block:'nearest' }); const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)); }), 'the last of the menu'); await page.setViewport({ width, height }); }
   for (const name of ['train', 'paper', 'house']) {
     await click(`[data-mood="scene"][data-value="${name}"]`);
     assert.equal(await scene(), name);
