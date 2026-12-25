@@ -24,7 +24,8 @@ test('a hidden translation keeps its place, and is seen when the sentence is don
 test('the sentence just finished keeps its translation while the next one is typed', () => {
   assert.match(veil('after').past('前一句', 0), /past.*前一句/); assert.equal(veil('always').past('前一句', 0), ''); assert.equal(veil('after').past(undefined, -1), '');
   const ask = veil('ask'); assert.equal(ask.past('前一句', 0), ''); ask.peek(0); assert.match(ask.past('前一句', 0), /前一句/);
-  const after = veil('after'); after.part('The end.', '結束。'); assert.deepEqual(after.parting(), { text:'The end.', translation:'結束。' });
+  const after = veil('after'); after.part('The end.', '結束。'); assert.equal(after.parting().text, 'The end.'); assert.match(after.past('結束。', -1), /結束/);
+  ask.part('The end.', '結束。'); assert.match(ask.past('結束。', -1), /結束/, 'asked for in the chapter before');
   after.clear(); assert.equal(after.parting(), null);
 });
 test('a translation of the whole text is behind one press, too', () => {

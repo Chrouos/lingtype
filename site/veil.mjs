@@ -16,7 +16,7 @@ export function createVeil({ t, mode, rich = escapeHtml }) {
     // Shows what is hidden, or hides it again. False where there is nothing to look behind.
     peek(index, done = false) { if (mode() === 'always' || mode() === 'after' && done) return false; if (!peeked.delete(index)) peeked.add(index); return true; },
     show(index) { peeked.add(index); },
-    part(text, translation) { parting = translation ? { text, translation } : null; }, parting:() => parting,
+    part(text, translation) { parting = translation ? { text, translation, asked:mode() === 'ask' } : null; }, parting:() => parting,
     // A translation that fits no single sentence is one piece for the whole text.
     whole:() => mode() === 'always' || whole, peekWhole() { if (mode() === 'always') return false; whole = !whole; return true; },
     now(translation, index, done) {
@@ -26,7 +26,7 @@ export function createVeil({ t, mode, rich = escapeHtml }) {
     },
     // Under the sentence just finished, for as long as the next one is typed.
     past(translation, index, named = false) {
-      if (mode() === 'always' || !translation || mode() === 'ask' && index >= 0 && !peeked.has(index)) return '';
+      if (mode() === 'always' || !translation || mode() === 'ask' && !(index < 0 ? parting?.asked : peeked.has(index))) return '';
       return `<p class="tr past"><span${named ? '' : ' class="sr-only"'}>${escapeHtml(t('meaning.past'))}</span>${rich(translation)}</p>`;
     },
   };

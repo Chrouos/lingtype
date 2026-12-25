@@ -1323,9 +1323,10 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .meet-list{display:grid;gap:2px;margin:0;padding:0;list-style:none}.meet-list li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:40px}.meet-list b{font:600 18px/1.4 Georgia,serif}.meet-list small{color:var(--muted)}.meet-list [data-state="wrong"] b{color:#ff8f7a}
 .meet-float{position:fixed;left:50%;bottom:calc(var(--strip,0px) + var(--keys,0px) + 24px);z-index:40;width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 260px);overflow:auto;padding:16px 18px 10px;transform:translateX(-50%);border:1px solid var(--control);background:var(--surface);box-shadow:0 10px 34px rgb(0 0 0/.45)}
 .meet-list .btn-quiet{color:var(--hue);text-decoration:underline;text-underline-offset:4px}
-:root:has(#view-practice[hidden]) .meet-float{display:none}
+:root:has(:is(#view-practice[hidden],#mood-menu[open],#more-menu[open],#book-menu[open])) .meet-float{display:none}
 .meet-dialog .meet{flex:1;min-width:0;max-width:none;min-height:270px;align-content:start}
 .result-first.read .stats{gap:28px;margin:10px 0 2px}.result-first.read .stats :is(strong,strong.headline){font-size:20px}
 .note-known{min-height:28px;padding:2px 0;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.note-review[data-review-state="known"]{opacity:.7}
 @media(max-width:700px){.meet-choices{gap:6px}.meet-choices button{min-height:44px;font-size:15px}.meet .meet-line{font-size:17px}.result-first.read .stats{gap:18px}.result-first.read .stats :is(strong,strong.headline){font-size:18px}}
 @media(hover:none){.meet kbd{display:none}.meet-foot button,.note-known{min-height:44px}.meet-line .hear{min-width:44px;min-height:44px}}
+@media(max-width:700px){#session-toast{width:max-content;max-width:calc(100vw - 32px)}}

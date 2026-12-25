@@ -12,7 +12,7 @@ try {
   const state = () => page.eval(() => { const now = document.querySelector('.para .tr .now'); return { now:now && getComputedStyle(now).visibility === 'visible' ? now.textContent : '', veiled:Boolean(document.querySelector('.tr.veiled')), past:document.querySelector('.tr.past')?.innerText || '', top:document.querySelector('.beside.after')?.getBoundingClientRect().top }; });
   await open(); await page.eval(() => { const section = document.getElementById('section-mode'); section.value = '0'; section.dispatchEvent(new Event('change')); document.getElementById('typing').focus(); });
   await wait(() => document.querySelector('.tr.veiled'), 'a translation that is hidden');
-  assert.match(await text('#session-toast'), /先讀英文/, 'said once where it is set'); await shot('a1-veiled');
+  assert.match(await text('#session-toast'), /打完一句才會出現譯文/, 'said once where it is set'); await shot('a1-veiled');
   // One key looks at it and hides it again, and nothing moves.
   const before = await state(); assert.equal(before.now, ''); await type('The f'); await press('ArrowDown');
   let now = await state(); assert.match(now.now, /^譯文/); assert.equal(now.top, before.top, 'nothing moves'); assert.equal(await text('#reader-said') !== '', true, 'and it is read out'); await shot('a2-peek');

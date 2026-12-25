@@ -37,7 +37,7 @@ const LETTERS = { zh:/\p{Script=Han}/u, ja:/[\p{Script=Han}\p{Script=Hiragana}\p
 const usable = (text, language) => typeof text === 'string' && LETTERS[language].test(text) && !/[a-z]/i.test(text) && bare(text).length <= 14;
 
 // What sort of word it is, as far as its endings tell: a noun among adjectives would give itself away.
-const sort = (word, meaning) => `${/ly$/.test(word) ? 'ly' : /(?:ed|ing)$/.test(word) ? 'ed' : ''}${/(?:的|地|い|な|に|く|た|する|다|한|적인|게|히)$/.exec(bare(meaning))?.[0] || ''}`;
+const sort = (word, meaning) => `${/ly$/.test(word) ? 'ly' : /(?:ed|ing)$/.test(word) ? 'ed' : ''}${/(?:的|地|い|な|に|く|た|の|る|う|다|한|적인|게|히)$/.exec(bare(meaning))?.[0] || ''}`;
 
 // Meanings to choose from, the right one among them. `known` is all the word is known to mean, and `pool` what other words do.
 // Null when there are not enough that are surely wrong.
