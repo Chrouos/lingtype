@@ -21,7 +21,7 @@ export class Browser {
     if (!executable) throw new Error('Chrome or Chromium not found. Set CHROME_PATH to its executable.');
     if (typeof WebSocket === 'undefined') throw new Error('Browser checks require Node.js 22 or later.');
     const profile = await mkdtemp(join(tmpdir(), 'lingtype-chrome-'));
-    const child = spawn(executable, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-dev-shm-usage', ...(no3d ? ['--disable-3d-apis'] : []), '--remote-debugging-port=0', ...(buttons ? ['--remote-debugging-pipe', '--enable-unsafe-extension-debugging'] : []), `--user-data-dir=${profile}`, 'about:blank'], { stdio:buttons ? ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] : 'ignore' });
+    const child = spawn(executable, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-dev-shm-usage', '--mute-audio', ...(no3d ? ['--disable-3d-apis'] : []), '--remote-debugging-port=0', ...(buttons ? ['--remote-debugging-pipe', '--enable-unsafe-extension-debugging'] : []), `--user-data-dir=${profile}`, 'about:blank'], { stdio:buttons ? ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] : 'ignore' });
     const browser = new Browser(child, profile);
     try {
       let port;
