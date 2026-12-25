@@ -95,6 +95,9 @@ try {
   const covered = await late.eval(() => { const shown = [...document.querySelectorAll('.thing')].filter(node => Number(getComputedStyle(node).opacity) > .4 && getComputedStyle(node).visibility === 'visible').map(node => node.getBoundingClientRect()); return [shown.length, shown.flatMap((a, i) => shown.slice(i + 1).filter(b => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2)).length]; });
   assert.ok(covered[0] >= 4, `${covered[0]} names`); assert.equal(covered[1], 0, 'none over another');
   await fill(); await late.eval(() => document.getElementById('nav-world').click()); await lateWait(() => /9 人|8 人/.test(document.querySelector('#map-list .main')?.textContent) && document.querySelectorAll('#map-list button').length === 14, 'the liveliest place first');
+  // On its side as well, the book in hand lies over none of the places.
+  await late.setViewport({ width:667, height:375, mobile:true }); await pause(400); await shot('phone-side-map');
+  assert.ok(await late.eval(() => document.getElementById('carried').getBoundingClientRect().bottom <= document.getElementById('map-list').getBoundingClientRect().top), 'the list below the book in hand'); await late.setViewport({ width:390, height:844 });
   await late.eval(() => document.querySelector('[data-goto="cafe"]').click()); await lateWait(() => document.getElementById('map-list').hidden, 'on the way'); assert.deepEqual(late.consoleErrors, []);
   console.log('Tasks, moods and the shared clock work in the classroom.');
 } finally { await browser.close(); }
