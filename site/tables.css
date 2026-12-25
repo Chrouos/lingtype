@@ -78,3 +78,10 @@
   .tables-game[data-kind="gomoku"] .tables-ask{display:flex;min-height:44px}.tables-note:empty{display:none}
   .tables-call{right:14px;bottom:62px}
 }
+/* A phone held sideways: the board beside the rest again, as high as the window. */
+@media(max-height:480px) and (min-width:560px) and (orientation:landscape){
+  .tables,:root:has(#talk:not([hidden])) .tables[open]{inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:10px 12px 14px;z-index:7}
+  .tables-head{top:-10px;margin:-10px -12px 0;padding:6px 12px}
+  .tables-game,:root:has(#talk:not([hidden])) .tables-game{--board:min(calc(100dvh - 76px),55vw);grid-template-columns:var(--board) minmax(0,1fr);grid-template-rows:repeat(6,auto) 1fr;gap:8px 18px}
+  .tables-game>.tables-board{grid-column:1;grid-row:1/8;margin:4px}.tables-game>:not(.tables-board){grid-column:2}
+}

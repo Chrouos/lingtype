@@ -9,7 +9,7 @@ import { picture } from './pixels.mjs';
 import { RIVALS, ponder, think } from './rivals.mjs';
 import { folk } from './village.mjs';
 
-const AWAY = 60, DAY = 86400, SOLO = 'lingtype-solo', KINDS = Object.keys(GAMES), LINK = /^table-([a-z0-9]{8})$/;
+const AWAY = 60, DAY = 86400, SOLO = 'lingtype-solo', SEATED = 'lingtype-tables', KINDS = Object.keys(GAMES), LINK = /^table-([a-z0-9]{8})$/;
 // What can be said at a table. It is said in English, and what it means stands under it.
 export const PHRASES = { hello:'Nice to meet you!', turn:'Your move.', nice:'Nice move!', think:'Let me think.', oops:'Oops!', later:"Let's finish this later.", good:'Good game!' };
 export const tableOf = hash => LINK.exec(hash)?.[1] || null;
@@ -22,12 +22,19 @@ export function validSolo(value) {
 export function createTables({ get, t, language, visitor, name, storage, ask, atmosphere, copy, notice = () => true, changed = () => {} }) {
   const box = get('tables-dialog'), body = get('tables-body'), call = get('tables-call'), able = typeof box?.show === 'function';
   // `at` is what the window shows: the list, a table by its code, or the game against somebody of the town.
-  let at = 'list', lists = { mine:[], open:[], playing:[] }, known = false, table = null, solo = readSolo(), kind = 'gomoku', sent = null, lost = false, problem = '', chosen = null, ghost = null, rising = null, thinking = 0, timer = null, busy = false, from = null, drawn = '', heard = '', ends = '';
+  let at = 'list', lists = { mine:[], open:[], playing:[] }, known = false, table = null, solo = readSolo(), kind = 'gomoku', sent = null, lost = false, problem = '', chosen = null, ghost = null, rising = null, thinking = 0, timer = null, busy = null, doing = '', from = null, drawn = '', heard = '', ends = '';
   let shown = 0;
   const told = new Set(), phases = new Map(), hidden = new Set();
   const say = (key, values) => escapeHtml(t(key, values)), index = () => Math.max(0, LANGUAGES.indexOf(language())), rival = level => folk[RIVALS[level].folk].name[index()];
   function readSolo() { try { const saved = JSON.parse(storage?.getItem(SOLO)); return validSolo(saved) ? saved : null; } catch { return null; } }
   function keepSolo() { try { if (solo && !replay(solo.kind, solo.moves).over) storage?.setItem(SOLO, JSON.stringify({ kind:solo.kind, level:solo.level, side:solo.side, moves:solo.moves })); else storage?.removeItem(SOLO); } catch { /* storage is off; the game goes on as long as the page is open */ } }
+
+  const unfinished = () => solo && !replay(solo.kind, solo.moves).over;
+  // Only one game against the town is kept, so a new one is not begun over it without asking.
+  const mayBegin = async () => !unfinished() || solo.moves.length < 2 || ask(t('table.replaceAsk', { name:rival(solo.level) }), t('table.new'));
+  // Whoever has no table need not ask the server about them at every arrival in the world.
+  function seated(on) { try { if (on) storage?.setItem(SEATED, '1'); else storage?.removeItem(SEATED); } catch { /* storage is off; it holds for this page */ } }
+  function wasSeated() { try { return Boolean(storage?.getItem(SEATED)); } catch { return false; } }
 
   // ---- the server
   // The answer, or the status that says why there is none; null when nobody answered at all.
@@ -37,51 +44,57 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
   const mine = () => table?.me ?? null, waiting = () => lists.mine.find(one => one.phase === 'open'), turns = () => lists.mine.filter(one => one.phase === 'play' && one.turn === one.me);
   // News comes by two ways, the answer to what was done and the next look, and the older one of them is no news.
   function take(next) {
-    if (!next?.code || at !== next.code || table?.code === next.code && next.news < table.news) return; const was = table; table = next;
+    if (!next?.code || at !== next.code || table?.code === next.code && next.news < table.news) return; const was = table; table = next; if (next.me !== null) seated(true);
     if (sent && (next.version !== sent.version || next.round !== sent.round)) sent = null;
     if (!was || was.code !== next.code || was.round !== next.round || was.version !== next.version) { chosen = ghost = rising = null; problem = ''; }
     if (was?.code === next.code) for (const [who, one] of next.words.entries()) if (one && who !== next.me && one[1] !== was.words[who]?.[1] && atmosphere.aloud()) atmosphere.hear(PHRASES[one[0]] || '');
   }
   async function look() {
-    if (busy || at === 'list' || at === 'solo') return; busy = true; const code = at;
+    if (busy === at || at === 'list' || at === 'solo') return; const code = busy = at;
     try {
       const answer = sent ? await post('move', { code, version:sent.version, move:sent.move }) : await post('look', { code, news:table?.code === code ? table.news : 0 });
       if (at !== code) return; lost = answer === null || answer.status === 429 || answer.status >= 500;
       if (answer?.same) Object.assign(table, answer); else if (answer?.status === 404) { lists.mine = lists.mine.filter(one => one.code !== code); show('list'); problem = 'table.gone'; } else if (answer?.status && !lost) { sent = null; problem = 'table.sorry'; } else if (answer) take(answer);
-    } finally { busy = false; } paint(); soon();
+    } finally { if (busy === code) busy = null; } paint(); soon();
   }
   async function glance() {
     clearTimeout(timer); if (!able) return; const answer = await post('list'); if (at === 'list') lost = answer === null;
-    if (answer?.mine) { lists = answer; known = true; for (const one of lists.mine) { if (phases.get(one.code) === 'open' && one.phase === 'play' && at !== one.code) { atmosphere.chime('sentence'); if (at !== 'solo' || !box.open) notice(t('table.came', { name:against(one) })); } phases.set(one.code, one.phase); } remind(); }
+    if (answer?.mine) { lists = answer; known = true; seated(lists.mine.length); for (const one of lists.mine) if (arrived(one)) phases.set(one.code, one.phase); remind(); }
     paint(); soon(); if (turns().length !== shown) { shown = turns().length; changed(); }
+  }
+  // Somebody has sat down at a table that waited. Where it cannot be told now, such as over a book, it is told later.
+  function arrived(one) {
+    if (phases.get(one.code) !== 'open' || one.phase !== 'play' || at === one.code) return true;
+    if (!(at === 'solo' && box.open)) { if (!notice(t('table.came', { name:against(one) }))) return false; if (!one.moves) told.add(`${one.code}:${one.version}`); } atmosphere.chime('sentence'); return true;
   }
   // Said once for each turn, and only where it disturbs nobody; the label over the table in the yard stays.
   function remind() {
     const fresh = turns().filter(one => !told.has(`${one.code}:${one.version}`) && !(box?.open && at === one.code)); if (!fresh.length) return;
-    if (box?.open || notice(fresh.length === 1 ? t('table.turnWith', { name:against(fresh[0]), game:t(`table.${fresh[0].game}`) }) : t('table.turnMany', { n:fresh.length }))) for (const one of fresh) told.add(`${one.code}:${one.version}`);
+    if (box?.open || notice(fresh.length === 1 ? t(fresh[0].moves ? 'table.turnWith' : 'table.came', { name:against(fresh[0]), game:t(`table.${fresh[0].game}`) }) : t('table.turnMany', { n:fresh.length }))) for (const one of fresh) told.add(`${one.code}:${one.version}`);
   }
   function soon() {
     clearTimeout(timer); if (!able || globalThis.document?.hidden) return;
     const open = box.open && at !== 'list' && at !== 'solo', other = open && mine() !== null ? table.away?.[mine() ^ 1] < AWAY : true;
-    const wait = open ? !table ? 2500 : lost ? 2000 : table.phase === 'play' ? !other ? 6000 : table.turn === mine() ? 3000 : 1500 : table.phase === 'open' ? 2500 : 4000 : box.open ? at === 'list' ? 5000 : waiting() ? 4000 : 0 : lists.mine.some(one => one.phase !== 'done') ? 10000 : 0;
+    const wait = open ? !table ? 2500 : lost ? 2000 : sent ? 50 : table.phase === 'play' ? !other ? 6000 : table.turn === mine() ? 3000 : 1500 : table.phase === 'open' ? 2500 : 4000 : box.open ? at === 'list' ? 5000 : waiting() ? 4000 : 0 : lists.mine.some(one => one.phase !== 'done') ? 10000 : 0;
     if (wait) timer = setTimeout(open ? look : glance, wait);
   }
   // Whatever is done is told to the server with the state it was done to; if that has changed meanwhile, nothing happens and the new one is shown.
   async function act(action, more = {}) {
-    const code = at, answer = await post(action, { code, version:table?.version || 0, ...more }); if (at !== code) return answer; lost = answer === null;
+    if (doing === action && action !== 'say') return null; const code = at; doing = action; let answer; try { answer = await post(action, { code, version:table?.version || 0, ...more }); } finally { doing = ''; } if (at !== code) return answer; lost = answer === null;
     if (answer?.left === true) { show('list'); return answer; } if (answer?.status) problem = answer.status === 404 ? 'table.gone' : answer.status === 429 ? 'talk.fast' : action === 'join' ? answer.status === 409 ? 'table.taken' : 'table.sorry' : action === 'draw' ? 'table.asked' : 'table.sorry'; else if (answer) { take(answer); problem = answer.stale ? 'table.stale' : ''; }
     if (action === 'join' && answer?.status === 409) { table = null; const kept = problem; await look(); problem = kept; } paint(); soon(); return answer;
   }
 
   // ---- what is on the board, in the same words for both kinds of game
-  const against = one => { const other = one.me === null ? 0 : one.me ^ 1; return one.names[other] || ''; };
+  const nameAt = (one, who) => hidden.has(`${one.code}:${who}`) ? '—' : one.names[who];
+  const against = one => { const other = one.me === null ? 0 : one.me ^ 1; return nameAt(one, other) || ''; };
   let last = { key:'', game:null };
   function played(which, moves) { const key = `${which}:${moves.join(' ')}`; if (last.key !== key) last = { key, game:replay(which, moves) }; return last.game; }
   function scene() {
     if (at === 'solo') { const game = played(solo.kind, solo.moves); return { kind:solo.kind, moves:solo.moves, game, side:solo.side, on:!game.over, over:game.over, who:[0, 1].map(side => side === solo.side ? { mine:true, name:t('world.me') } : { name:rival(solo.level), face:faceHtml(RIVALS[solo.level].look), town:true, word:solo.word }) }; }
     const ahead = sent && table.version === sent.version && table.round === sent.round, moves = ahead ? [...table.moves, sent.move] : table.moves, game = played(table.game, moves), { result, me } = table;
     return { kind:table.game, moves, game, side:me === null ? null : me ^ table.first, on:table.phase === 'play' && !game.over, over:table.phase === 'done' ? { ...game.over, winner:result.winner === null ? null : result.winner ^ table.first, why:result.why } : null,
-      who:[0, 1].map(side => { const who = side ^ table.first, one = table.players[who]; return one ? { id:one.id, mine:who === me, name:who === me ? t('world.me') : hidden.has(one.id) ? '—' : one.name, left:one.left, gone:one.left || table.phase === 'play' && table.away[who] >= AWAY, word:!hidden.has(one.id) && table.words[who]?.[0] } : null; }) };
+      who:[0, 1].map(side => { const who = side ^ table.first, one = table.players[who]; return one ? { id:one.id, hidden:hidden.has(`${table.code}:${who}`), mine:who === me, name:who === me ? t('world.me') : hidden.has(`${table.code}:${who}`) ? '—' : one.name, left:one.left, gone:one.left || table.phase === 'play' && table.away[who] >= AWAY, word:!hidden.has(`${table.code}:${who}`) && table.words[who]?.[0] } : null; }) };
   }
   const myTurn = now => now.on && now.side !== null && now.game.turn === now.side;
   function begin(which, level, side = Math.random() < .5 ? 0 : 1, moves = []) { solo = { kind:which, level, side, moves, word:moves.length ? null : 'hello' }; show('solo'); keepSolo(); reply(); }
@@ -117,9 +130,9 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
     const state = one.phase === 'open' ? t('table.waiting') : one.phase === 'done' ? outcome(one.me, one.result.winner, one.result.why) : one.turn === one.me ? t('table.yours') : t('table.theirs'), soonOver = one.phase === 'play' && one.left < DAY;
     return `<li><button type="button" class="tables-row${one.phase === 'play' && one.turn === one.me ? ' mine' : ''}" data-go="${one.code}">${picture(one.game)}<span><b>${one.phase === 'open' ? say(`table.${one.game}`) : say('table.with', { name:against(one) })}</b><small>${say(`table.${one.game}`)}${one.phase === 'play' && one.here[one.me ^ 1] ? ` · ${say('table.here')}` : ''}${soonOver ? ` · ${say('table.hours', { n:Math.max(1, Math.ceil(one.left / 3600)) })}` : ''}</small></span><em>${escapeHtml(state)}</em></button></li>`;
   }
-  const guest = (one, watch) => `<li><button type="button" class="tables-row" data-${watch ? 'go' : 'join'}="${one.code}">${picture(one.game)}<span><b>${escapeHtml(one.names.join(' · '))}</b><small>${say(`table.${one.game}`)}${watch ? ` · ${say('table.moves', { n:one.moves })}` : one.here[0] ? ` · ${say('table.here')}` : ''}</small></span><em>${say(watch ? 'table.watch' : 'table.join')}</em></button></li>`;
+  const guest = (one, watch) => `<li><button type="button" class="tables-row" data-${watch ? 'go' : 'join'}="${one.code}">${picture(one.game)}<span><b>${escapeHtml(one.names.map((_, who) => nameAt(one, who)).join(' · '))}</b><small>${say(`table.${one.game}`)}${watch ? ` · ${say('table.moves', { n:one.moves })}` : one.here[0] ? ` · ${say('table.here')}` : ''}</small></span><em>${say(watch ? 'table.watch' : 'table.join')}</em></button></li>`;
   function listHtml() {
-    const own = [...lists.mine].sort((a, b) => Number(b.phase === 'play' && b.turn === b.me) - Number(a.phase === 'play' && a.turn === a.me) || Number(a.phase === 'done') - Number(b.phase === 'done')), left = solo && !replay(solo.kind, solo.moves).over;
+    const own = [...lists.mine].sort((a, b) => Number(b.phase === 'play' && b.turn === b.me) - Number(a.phase === 'play' && a.turn === a.me) || Number(a.phase === 'done') - Number(b.phase === 'done')), left = unfinished();
     const alone = left ? `<li><button type="button" class="tables-row" data-go="solo">${picture(solo.kind)}<span><b>${say('table.with', { name:rival(solo.level) })}</b><small>${say(`table.${solo.kind}`)} · ${say('table.town')}</small></span><em>${say('table.goOn')}</em></button></li>` : '';
     return `${head(say('table.title'))}<div class="tables-list"><section class="tables-new"><h3>${say('table.new')}</h3><div class="tables-kinds" role="group" aria-label="${say('table.kind')}">${KINDS.map(one => `<button type="button" data-pick="${one}" aria-pressed="${kind === one}">${picture(one)}<b>${say(`table.${one}`)}</b></button>`).join('')}</div><p>${say(`table.rules.${kind}`)}</p>
       <h4>${say('table.now')}</h4><div class="tables-acts">${Object.keys(RIVALS).map(level => `<button type="button" class="btn primary tables-rival" data-rival="${level}">${faceHtml(RIVALS[level].look)}<span>${escapeHtml(rival(level))}<small>${say(`table.${level}`)}</small></span></button>`).join('')}</div>
@@ -157,8 +170,8 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
       if (quit) acts.push(button('data-act="leave"', t('table.leave')));
     }
     if (now.on && me !== null) { if (quit && now.game.claim && myTurn(now)) more.push(button('data-act="claim"', t(`table.claim.${now.game.claim}`))); if (quit && table.offer === null) more.push(button('data-act="draw"', t('table.draw'))); more.push(button('data-resign', t(at === 'solo' ? 'table.giveUp' : 'table.resign'))); }
-    if (at !== 'solo' && foe?.id && !hidden.has(foe.id)) more.push(button(`data-report="${foe.id}"`, t('table.report')));
-    return { head:head(say(`table.${now.kind}`), true), top:player(now, top), foot:player(now, top ^ 1), state:escapeHtml(problem ? t(problem) : stateText(now)), ask:acts.join(''), words:quit ? wordsHtml() : '', more:more.join(''),
+    if (at !== 'solo') for (const one of now.who) if (one && !one.mine && !one.hidden) more.push(button(`data-report="${one.id}"`, me === null ? `${t('table.report')}（${one.name}）` : t('table.report')));
+    return { head:head(say(`table.${now.kind}`), true), top:player(now, top), foot:player(now, top ^ 1), state:escapeHtml([problem && t(problem), stateText(now)].filter(Boolean).join(' ')), ask:acts.join(''), words:quit ? wordsHtml() : '', more:more.join(''),
       note:`${at !== 'solo' && table.watching ? `<p>${say('table.watching', { n:table.watching })}</p>` : ''}${quit && now.on ? `<p>${say('table.days')}</p>` : ''}${me === null ? `<p>${say('table.looksOn')}</p>` : ''}` };
   }
   const FRAME = '<div data-part="head"></div><div class="tables-game"><div data-part="top"></div><div class="tables-board"></div><div data-part="foot"></div><p class="tables-state" data-part="state" role="status"></p><div class="tables-ask" data-part="ask"></div><div data-part="words"></div><div class="tables-more" data-part="more"></div><div class="tables-note" data-part="note"></div></div>';
@@ -166,7 +179,7 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
   const wide = () => globalThis.innerWidth > 820;
   function waitHtml() {
     const own = mine() !== null, name = table.players[0]?.name;
-    return `${head(say(`table.${table.game}`), true)}<div class="tables-wait">${picture(table.game)}<p><b>${say(own ? table.listed ? 'table.waitOpen' : 'table.waitFriend' : 'table.waits', { name })}</b></p>${own ? `<p>${say('table.waitNote')}</p><div class="tables-acts">${button('data-copy', t('table.copy'), !table.listed)}${button('data-meanwhile', t('table.meanwhile', { name:rival('easy') }), table.listed)}${button('data-act="leave"', t('table.putAway'))}</div>` : `<p>${say(`table.rules.${table.game}`)}</p><div class="tables-acts">${button('data-act="join"', t('table.sit'), true)}</div>`}</div><p class="tables-state" role="status">${problem ? say(problem) : lost ? say('relay.lost') : ''}</p>`;
+    return `${head(say(`table.${table.game}`), true)}<div class="tables-wait">${picture(table.game)}<p><b>${say(own ? table.listed ? 'table.waitOpen' : 'table.waitFriend' : 'table.waits', { name })}</b></p>${own ? `<p>${say('table.waitNote')}</p><div class="tables-acts">${button('data-copy', t('table.copy'), !table.listed)}${button('data-meanwhile', t('table.meanwhile', { name:rival(unfinished() ? solo.level : 'easy') }), table.listed)}${button('data-act="leave"', t('table.putAway'))}</div>` : `<p>${say(`table.rules.${table.game}`)}</p><div class="tables-acts">${button('data-act="join"', t('table.sit'), true)}</div>`}</div><p class="tables-state" role="status">${problem ? say(problem) : lost ? say('relay.lost') : ''}</p>`;
   }
   const cells = board({ press, t });
   function put(node, html) {
@@ -195,28 +208,36 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
     if (!able) return; if (!box.open) { from = document.activeElement; still(true); box.show(); } show(next);
     if (next === 'solo') reply(); else if (next !== 'list') look(); glance();
   }
-  async function seat(listed) { const answer = await post('open', { game:kind, listed, name:name() }); if (answer?.code) { at = answer.code; table = null; show(answer.code); take(answer); phases.set(answer.code, 'open'); } else { lost = answer === null; problem = !answer ? 'relay.lost' : answer.status === 409 ? 'table.many' : 'table.sorry'; } paint(); glance(); }
+  async function seat(listed) {
+    if (doing === 'open') return; doing = 'open'; const answer = await post('open', { game:kind, listed, name:name() }); doing = '';
+    // Put away before the answer came: the table waits all the same.
+    if (answer?.code && !box.open) { seated(true); return glance(); }
+    if (answer?.code) { at = answer.code; table = null; show(answer.code); take(answer); phases.set(answer.code, 'open'); } else { lost = answer === null; problem = !answer ? 'relay.lost' : answer.status === 409 ? 'table.many' : 'table.sorry'; } paint(); glance();
+  }
 
+  // The second half of a double click is only for the button the first half was on, not for what has come up in its place. A piece taken so stays taken.
+  let first = null; const pressed = target => { const node = target.closest('button,summary'); return node ? [...node.attributes].find(one => one.name.startsWith('data-'))?.nodeValue ?? node.tagName : null; };
+  body?.addEventListener('click', event => { const now = pressed(event.target); if (event.detail < 2) first = now; else if (now !== first || chosen !== null && event.target.closest('.cell')) { event.preventDefault(); event.stopPropagation(); } }, true);
   body?.addEventListener('click', async event => {
     const on = key => event.target.closest(`[data-${key}]`)?.dataset[key];
     if (on('close') !== undefined) return box.close();
     if (on('go')) { const next = on('go'); show(next); return next === 'list' ? glance() : next === 'solo' ? reply() : look(); }
     if (on('pick')) { kind = on('pick'); return paint(); }
-    if (on('rival')) return begin(kind, on('rival'));
+    if (on('rival')) { const level = on('rival'); if (await mayBegin()) begin(kind, level); return; }
     if (on('open')) return seat(on('open') === 'true');
     if (on('join')) { show(on('join')); await act('join', { name:name() }); return glance(); }
-    if (on('rise')) return play(rising + on('rise'));
+    if (on('rise')) { play(rising + on('rise')); if (!event.detail) cells.node.querySelector('[tabindex="0"]').focus({ preventScroll:true }); return; }
     if (on('sure') !== undefined) return ghost !== null && play(scene().game.name(ghost));
     if (on('word')) return act('say', { word:on('word') });
-    if (on('meanwhile') !== undefined) return solo && !replay(solo.kind, solo.moves).over && solo.kind === table.game ? (show('solo'), reply()) : begin(table.game, 'easy');
+    if (on('meanwhile') !== undefined) return unfinished() ? (show('solo'), reply()) : begin(table.game, 'easy');
     if (on('copy') !== undefined) { const link = `${location.origin}/#table-${table.code}`; problem = ''; const done = await copy(link); if (!done) await ask(t('share.copyFail', { url:link }), t('ask.ok')); else notice(t('table.copied')); return; }
     if (on('keep') !== undefined) { show('list'); return glance(); }
-    if (on('takeover') !== undefined) { const { game, moves, first } = table, side = mine() ^ first, answer = await act('end'); if (answer?.result?.why === 'away') begin(game, 'medium', side, moves); return glance(); }
+    if (on('takeover') !== undefined) { if (!await mayBegin() || !table) return; const { game, moves, first } = table, side = mine() ^ first, answer = await act('end'); if (answer?.result?.why === 'away') begin(game, 'medium', side, moves); return glance(); }
     if (on('end') !== undefined) { if (await ask(t('table.finishAsk'), t('table.finish'))) act('end'); return; }
     if (on('resign') !== undefined) { if (!await ask(t(at === 'solo' ? 'table.giveUpAsk' : 'table.resignAsk'), t(at === 'solo' ? 'table.giveUp' : 'table.resign'))) return; // Given up is the game, not one state of it: a move that came meanwhile changes nothing.
       if (at !== 'solo') { const { round } = table, answer = await act('resign'); if (answer?.stale && answer.round === round && answer.phase === 'play') await act('resign'); return; } thinking++; solo = null; keepSolo(); return show('list'); }
     if (on('again') !== undefined) { const { over } = replay(solo.kind, solo.moves), first = solo.kind === 'gomoku' && over?.winner !== null && over ? over.winner ^ 1 : null; return begin(solo.kind, solo.level, first === null ? solo.side ^ 1 : solo.side === first ? 0 : 1); }
-    if (on('report')) { const person = on('report'); if (!await ask(t('table.reportAsk'), t('person.report'))) return; hidden.add(person); const answer = await post('report', { code:at, person }); problem = answer?.reported ? 'person.reported' : 'person.reportFail'; return paint(); }
+    if (on('report')) { const person = on('report'), who = table.players.findIndex(one => one.id === person); if (!await ask(t('table.reportAsk'), t('person.report'))) return; hidden.add(`${at}:${who}`); const answer = await post('report', { code:at, person }); problem = answer?.reported ? 'person.reported' : 'person.reportFail'; return paint(); }
     if (on('act')) { const what = on('act'); await act(what, what === 'join' ? { name:name() } : {}); if (['join', 'leave'].includes(what)) glance(); }
   });
   call?.addEventListener('click', () => { const own = turns(); open(own.length === 1 ? own[0].code : 'list'); });
@@ -227,5 +248,5 @@ export function createTables({ get, t, language, visitor, name, storage, ask, at
     event.preventDefault(); event.stopImmediatePropagation(); if (chosen !== null || ghost !== null) { chosen = ghost = rising = null; paint(); } else box.close();
   }, true);
   if (able) document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else if (box.open && at !== 'list' && at !== 'solo') look(); else if (box.open || known && lists.mine.length) glance(); });
-  return { open, visit:code => open(code), arrive:glance, remind, repaint() { drawn = ''; paint(); }, get waits() { return turns().length; }, label:() => turns().length ? t('table.yourTurnN', { n:turns().length }) : t('table.title') };
+  return { open, visit:code => open(code), arrive() { if (lists.mine.length || wasSeated()) glance(); }, remind, repaint() { drawn = ''; paint(); }, get waits() { return turns().length; }, label:() => turns().length ? t('table.yourTurnN', { n:turns().length }) : t('table.title') };
 }
