@@ -27,16 +27,16 @@ export function remembered(entries, now = Date.now(), limit = 14) {
 }
 
 // Words of a sentence worth bringing back, best first: words the house can show or the book explains, then those met often enough to be met
-// again. In a book the counting was done in, a word that is not counted is too rare to be asked for; elsewhere it comes last.
+// again, a middling length first. In a book the counting was done in, a word that is not counted is too rare to be asked for; elsewhere it comes last.
 export function targetWords(sentence, { skip = new Set(), title = '' } = {}) {
   const capital = word => new RegExp(`(?:^|[^A-Za-z])${word[0].toUpperCase()}${word.slice(1)}(?![A-Za-z])`).test(sentence) && !new RegExp(`(?:^|[^A-Za-z])${word}(?![A-Za-z])`).test(sentence);
   // One form of a word is enough for a night: accept and accepted are asked as one.
   const stems = new Set([...skip].map(word => word.slice(0, 5)));
   return suggestWords(sentence, 200)
     .filter(word => /^[a-z]+$/.test(word) && (word.length > 3 || thingFor(word, title)) && word.length < 16 && !plain.has(word) && !stems.has(word.slice(0, 5)) && !capital(word) && askable(sentence, word))
-    .map((word, order) => ({ word, order, worth:glossed(title, word, 'zh') ? 6 + (thingFor(word, title) ? 6 : 0) : thingFor(word, title) ? 5 : usefulness(word) }))
+    .map((word, order) => { const thing = thingFor(word, title), use = usefulness(word); return { word, order, worth:glossed(title, word, 'zh') ? 6 + (thing ? 6 : 0) + (use < 0 ? -3 : 0) : thing ? 5 : use }; })
     .filter(entry => entry.worth > 0 || entry.worth === 0 && entry.word.length > 4 && !isCounted(title))
-    .sort((a, b) => b.worth - a.worth || a.order - b.order).map(entry => entry.word);
+    .sort((a, b) => b.worth - a.worth || Math.abs(a.word.length - 8) - Math.abs(b.word.length - 8) || a.order - b.order).map(entry => entry.word);
 }
 
 export function gap(sentence, word) {
