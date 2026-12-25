@@ -26,6 +26,7 @@ from importers import extract_file, fetch_article, youtube_id, youtube_transcrip
 from margin import STORIES, Margin
 from places import PLACES, PUBLIC, PlaceError, Places
 from public_library import SLOT_SECONDS, check_publishable, PublicLibrary, StorageFullError, CommentRemovedError, CoverConflictError
+from tables import ACTIONS, Tables
 sys.path.insert(0, str(Path(__file__).resolve().parent / '.deps'))
 from translate import translate_sentences
 
@@ -331,6 +332,19 @@ class Handler(SimpleHTTPRequestHandler):
         return vars(server).get('places') or vars(server).setdefault('places', Places(
             lambda book: (server.library.heading(book) or (None,))[0], homes=lambda code: server.library.has_home(code), books=server.library.get))
 
+    def tables(self):
+        server = self.server
+        return vars(server).get('tables') or vars(server).setdefault('tables', Tables(server.library.path.with_name('tables.db'), hidden=lambda visitor: self.places().hides(visitor)))
+
+    def post_table(self, action, payload):
+        visitor, code = payload.get('visitor'), payload.get('code')
+        if action == 'list': return self.tables().list(visitor)
+        if action == 'open': return self.tables().open(visitor, payload.get('game'), payload.get('name', ''), payload.get('listed', True), self.client())
+        if action == 'report':
+            self.server.library.report('table', *self.tables().report(visitor, code, payload.get('person'), self.client()))
+            return {'reported':True}
+        return self.tables().act(action, visitor, code, payload.get('version', 0), payload.get('move', ''), payload.get('word', ''), payload.get('name', ''), payload.get('news', 0))
+
     def margin(self):
         server = self.server
         return vars(server).get('margin') or vars(server).setdefault('margin', Margin(server.library))
@@ -389,14 +403,15 @@ class Handler(SimpleHTTPRequestHandler):
         cover = re.fullmatch(r'/api/workbooks/([0-9a-f]{32})/cover', path)
         margin = re.fullmatch(rf'/api/margins/({MARGIN_BOOK})/(mark|note|thank|report)', path)
         place = re.fullmatch(rf'/api/places/({"|".join(PLACES)})/(sync|say|leave|report|relay)', path)
-        if path not in ('/api/translate', '/api/workbooks', '/api/extract', '/api/homes', '/api/homes/close', '/api/characters', '/api/characters/report', '/api/week') and not community and not cover and not place and not margin:
+        table = re.fullmatch(rf'/api/tables/(list|open|report|{"|".join(ACTIONS)})', path)
+        if path not in ('/api/translate', '/api/workbooks', '/api/extract', '/api/homes', '/api/homes/close', '/api/characters', '/api/characters/report', '/api/week') and not community and not cover and not place and not margin and not table:
             self.send_error(404)
             return
         if not self.same_origin():
             self.send_error(403)
             return
         # Reports are kept, so they are not as frequent as the news of who sits where.
-        if not self.allowed_request(places_limiter if place and place[2] != 'report' else translate_limiter if path == '/api/translate' else mark_limiter if path == '/api/week' or margin and margin[2] != 'report' else None): return
+        if not self.allowed_request(places_limiter if place and place[2] != 'report' or table and table[1] not in ('open', 'report') else translate_limiter if path == '/api/translate' else mark_limiter if path == '/api/week' or margin and margin[2] != 'report' else None): return
         if margin and margin[2] != 'report' and not self.allowed_request(mark_day_limiter): return
         try:
             if margin:
@@ -408,6 +423,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             if place:
                 self.send_json(self.post_place(*place.groups(), self.read_json(length, 10_000)))
+                return
+            if table:
+                self.send_json(self.post_table(table[1], self.read_json(length, 10_000)))
                 return
             if path == '/api/homes':
                 home = self.read_json(length, 100_000)

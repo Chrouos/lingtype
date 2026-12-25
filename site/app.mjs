@@ -33,6 +33,7 @@ import { createVeil } from './veil.mjs';
 import { createLookup } from './lookup.mjs';
 import { choicesFor, createMeet, MOST, wordsToMeet } from './meet.mjs';
 import { createHome } from './home.mjs';
+import { createTables, tableOf } from './tables.mjs';
 import { createLeaves } from './leaves.mjs';
 import { arrive, place } from './turning.mjs';
 import { createAsk } from './ask.mjs';
@@ -172,6 +173,10 @@ const cast = createCast({ get:$, t, ask, storage:local, look, visitor, changed:(
 } });
 // Where the world cannot be drawn there are no roads to walk, only a list of places.
 const welcomes = ['world.welcome', 'world.welcomeTap'], homeText = (key, vars) => t(welcomes.includes(key) && document.documentElement?.dataset?.plain ? 'world.welcomePlain' : key, vars);
+const copyText = text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false);
+// Boards for two. What is new there is told in the world only, never over a book.
+const tables = createTables({ get:$, t, language:() => language.value, visitor, name:readerName, storage:local, ask, atmosphere, copy:text => copyText(text), changed:() => home.changed(),
+  notice(text) { if (currentView !== 'world' || globalThis.document?.hidden) return false; announce(text, 6000); return true; } });
 const home = createHome({ get:$, t:homeText, language:() => language.value, atmosphere, company, cast, parlour, acts:{
   petName, choices:purse.choices, trying:() => shopkeeper.look(), shopSpot:() => shopkeeper.spot(),
   room:() => purse.room, owned:() => WARES.filter(({ id, kind }) => [...ROOM, 'piece'].includes(kind) && purse.owns(id)), arrange(place) { kept(purse.arrange(place)); redecorated(); },
@@ -186,7 +191,7 @@ const home = createHome({ get:$, t:homeText, language:() => language.value, atmo
   seen:title => atmosphere.meaning(levelOf({ title })), meaning:async text => (await translationService.translate([text], language.value))[0] || '', // Typing in turns is reading too: the time of the game and one's own letters count for today.
   // A page opened again is shown the same finished game, which has been counted already.
   relayed(id, letters, seconds) { try { if (storage?.getItem('lingtype-relay') === id) return; storage?.setItem('lingtype-relay', id); } catch { /* storage is off */ } const before = readCompanion(storage), ms = seconds * 1000; recordActivity(storage, { ms, chars:letters }); rewardTyping(before, letters, ms); reward('relay', id); },
-  copy:text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false),
+  copy:text => copyText(text), tables:() => tables.open(), tablesName:() => tables.label(), turns:() => tables.waits,
   page:name => $(`nav-${name}`)?.click(), book:id => { const story = id.startsWith('story-') ? lessons.findIndex(item => item.id === id.slice(6)) : -1; if (story < 0) openPublicBook(id); else openBook(story); }, read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
   library() { $('nav-public').click(); }, store() { wantShop = true; $('nav-public').click(); },
@@ -257,9 +262,10 @@ function prepareMeeting() {
   prepared = articleText; const missing = toMeet(readSince + articleText).filter(({ word }) => !wordMeaning(word)).map(({ word }) => word); if (missing.length) translationService.translate(missing, language.value).catch(() => []);
 }
 // Between two chapters it stands over the new one, whose first letter puts it away.
+let between = '';
 async function meetBetween(text) {
-  const run = loadRun, questions = await questionsFor(toMeet(text));
-  if (run === loadRun && questions.length && !input.length && !finished && !paused && currentView === 'practice' && $('meet-float') && !document.querySelector?.('dialog[open]')) meet.start($('meet-float'), questions, { floats:true });
+  between = text; const run = loadRun, questions = await questionsFor(toMeet(text));
+  if (run === loadRun && questions.length && !input.length && !finished && !paused && currentView === 'practice' && $('meet-float') && !document.querySelector?.('dialog[open]')) { night.hush(); meet.start($('meet-float'), questions, { floats:true, digits:!/^\d/.test(articleText), asked:keepCaretInView }); }
 }
 // On the result it is part of the page. Going on is never held up by it.
 let resultMeeting = null;
@@ -269,7 +275,7 @@ async function meetAtEnd(words) {
   const mine = resultMeeting = { words, code:language.value }; meet.close(); if (!words.length) return;
   if (words.some(({ word }) => !wordMeaning(word))) { box.hidden = false; box.innerHTML = `<p class="muted small">${escapeHtml(t('meet.wait'))}</p>`; }
   const questions = await questionsFor(words); if (resultMeeting !== mine || !finished) return;
-  if (questions.length) meet.start($('result-meet'), questions); else $('result-meet').hidden = true;
+  if (questions.length) { night.hush(); meet.start($('result-meet'), questions); } else $('result-meet').hidden = true;
 }
 const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), notebook:() => notebook, language:() => language.value, meaning:wordMeaning, keep:keepRecall, away:putAway,
   // Nothing is asked over a result, a pause, another page or another dialog.
@@ -279,7 +285,7 @@ const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), noteboo
 atmosphere.dress(readCompanion(storage).worn); atmosphere.keep({ pet:purse.pet, room:purse.room }); tidied();
 // A visit opens in the world; pages open over it. A book being read opens from the shelf.
 const initialHash = globalThis.location?.hash.slice(1) || 'world';
-const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : /^home-[a-z0-9]{8}$/.test(initialHash) ? 'world' : initialHash;
+const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : /^home-[a-z0-9]{8}$/.test(initialHash) || tableOf(initialHash) ? 'world' : initialHash;
 let currentView = initialView;
 function keepShop() {
   if ($('view-public')?.dataset) $('view-public').dataset.shop = String(shop);
@@ -316,6 +322,7 @@ function enterView(name) {
   if (name === 'shelf' || name === 'world') renderMyShelf();
   if (name === 'cat') renderCompanionCard();
   if (name === 'shop') shopkeeper.open(); else shopkeeper.close();
+  if (name === 'world') tables.arrive();
   // Back from a book: what this sitting came to, in one line.
   if (name === 'world') {
     const read = sitting.ms >= 10000 && sitting.chars >= 25 && t('session.sum', { chars:sitting.chars, wpm:Math.round(sitting.chars / 5 / (sitting.ms / 60000)) }), coins = earned && t('coins.typed', { n:earned });
@@ -1026,7 +1033,9 @@ function keepCaretInView() {
   const headerHeight = document.querySelector('.workspace-head')?.getBoundingClientRect().height || 0;
   // On a phone what is said nearby has a strip of its own at the foot of the window.
   const strip = $('talk')?.hidden === false ? parseFloat(globalThis.getComputedStyle?.(document.documentElement).getPropertyValue('--strip')) || 0 : 0;
-  const offset = caretScrollOffset(box, { offsetTop:viewport.offsetTop, height:viewport.height - strip }, headerHeight);
+  // The cards over a new chapter leave its first line to be read.
+  const cards = meet.open && !finished && $('meet-float')?.checkVisibility?.() ? viewport.offsetTop + viewport.height - $('meet-float').getBoundingClientRect().top : 0, covered = viewport.height - cards > headerHeight + 80 ? Math.max(strip, cards) : strip;
+  const offset = caretScrollOffset(box, { offsetTop:viewport.offsetTop, height:viewport.height - covered }, headerHeight);
   if (!offset) return;
   const smooth = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   globalThis.scrollBy?.({ top:offset, behavior:smooth ? 'smooth' : 'auto' });
@@ -1439,7 +1448,7 @@ lessonSelect.addEventListener('change', () => {
 });
 language.addEventListener('change', () => {
   try { storage?.setItem('lingtype-language', language.value); } catch { /* the choice lasts for this visit */ }
-  applyStatic(globalThis.document, language.value);
+  applyStatic(globalThis.document, language.value); tables.repaint();
   const section = $('section-mode').value; updateSections(); $('section-mode').value = section;
   // News of a translation into another language says nothing about this one.
   if (preparing && preparing.code !== language.value) { unprepared = preparing; preparing = null; ++prefetchRun; if ($('translation-progress')) $('translation-progress').hidden = true; }
@@ -1448,6 +1457,7 @@ language.addEventListener('change', () => {
   if (currentView === 'public' && $('public-detail')?.hidden) loadPublicBooks();
   atmosphere.friends(); margin.words();
   if (finished) { paintResult?.(); if (hintKey) setHint(...hintKey); return; }
+  if (meet.open) { meet.close(); void meetBetween(between); }
   ++translationRun; sentenceTranslations = passageWithEdits(lesson());
   if (unprepared?.lessonId === lesson().id && unprepared.code === language.value) prepareFullTranslation(unprepared.sentences, unprepared.code, unprepared.lessonId);
   render(); updatePause(); if (paused) setHint('hint.paused');
@@ -3234,6 +3244,7 @@ function openAddress(hash) {
   const friend = /^home-([a-z0-9]{8})$/.exec(hash);
   if (match) openPublicBook(match[1]);
   else if (friend) { goWorld(); home.call(friend[1]); }
+  else if (tableOf(hash)) { goWorld(); trail.to('world'); tables.visit(tableOf(hash)); }
   else if (['world', 'cat', 'shop', 'public', 'shelf', 'notebook', 'history', 'practice', 'import'].includes(hash) && hash !== currentView) { showView(hash); enterView(hash); }
 }
 // To jump to the page is no step away from the house.
@@ -3373,5 +3384,6 @@ if (initialView === 'public') {
 }
 // The way on from a story is known before its last sentence.
 if (['shelf', 'practice'].includes(initialView)) loadPublicBooks();
-trail.start(initialHash);
+if (initialView === 'world') tables.arrive();
+trail.start(tableOf(initialHash) ? 'world' : initialHash);
 speaks = true; if (storageError || refused) warnOnce();

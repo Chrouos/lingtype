@@ -64,7 +64,7 @@ try {
   await back(); assert.deepEqual(await windows(), ['lesson-edit-dialog']); assert.match(await page.eval(() => document.getElementById('lesson-edit-text').value), /讀者打了很久/); await shows('practice', 2, 'the editor'); await back(); assert.deepEqual(await windows(), []); await shows('practice', 1, 'the book');
 
   // A window that is sending is closed as well; the sending goes on, and how it ended is told where the reader is.
-  await page.eval(() => { const real = window.fetch; window.fetch = async (url, options) => { if (options?.method === 'POST' && window.hold) await new Promise(resolve => { window.release = resolve; }); return real(url, options); }; });
+  await page.eval(() => { const real = window.fetch; window.fetch = async (url, options) => { if (options?.method === 'POST' && window.hold && !url.startsWith('/api/tables/')) await new Promise(resolve => { window.release = resolve; }); return real(url, options); }; });
   const share = async () => { await press('#publish-workbook'); await page.eval(() => { window.hold = true; window.release = null; document.getElementById('public-share-license').value = 'Public domain'; document.getElementById('public-share-rights').checked = true; }); await press('#public-share-submit'); await wait(() => window.release, 'on its way'); };
   await share(); await back(); assert.deepEqual(await windows(), []); await shows('practice', 1, 'the book again');
   await press('#publish-workbook'); assert.deepEqual(await windows(), ['share-dialog']); assert.equal(await page.eval(() => document.getElementById('public-share-submit').disabled), true, 'the same one, still sending'); await back(); await back(); await shows('world', 0, 'home while it is sent');

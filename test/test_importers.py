@@ -651,7 +651,7 @@ class WebAndYoutubeTests(unittest.TestCase):
         # As Intl.Segmenter, and so splitSentences() in site/data.mjs, cuts them.
         for sentences in (['It grew 3.5 percent in the U.S. last year. ', 'Visit example.com at 5 p.m. today. ', 'Ok.'], ['Wait! what? no. "and then" he. ', '"And" so'],
                           ['See No. 5 is. ', '5 Men. (and) x. ', '(And) y'], ['He said "go." and left. ', 'He said "go." ', 'And left.'], ['Dr. Smith met Mr. Jones. e.g. this. ', '“Oh, Mr. Darling!” said she. ', '"No." ', 'He left.'],
-                          ['Yes?! no. ... ', 'And. ...and'], ['Hi. ; And. - C. , D'], ['“Go.” ', '“And” he. ', '[T]he. [t]he'],
+                          ['Yes?! no. ... ', 'And. ...and'], ['Hi. ; And. - C. , D'], ['“Go.” ', '“And” he. ', '[T]he. [t]he'], ['It is K. K. K.! ', 'At No. 31 Lyon Place. ', 'So do I. ', 'No. ', 'He went. ', 'See Appendix D. ', 'By Eq. 2. ', 'We are done.'],
                           ['Well...', 'I am not sure. ', 'Really?', 'You said yes. ', 'So...', 'Tom left early.'], ['U.S.A and 3.5 example.com p.m. ', 'Node.js a.B End.Next'],
                           ['No...5 So..5 a?', '5 5.', 'Foo 5...', 'Foo x.)', 'Foo x."', 'Foo x.)5 x.)foo x.-Foo x.,Foo'], ['What?you ok?-B ok?,B ok?"', 'B x.', '中 A.B...', 'C']):
             text = ''.join(sentences)

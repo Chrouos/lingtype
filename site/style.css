@@ -910,7 +910,9 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .ring-from{color:#c9c4e8;font-size:13px}
 .world-ring details{font-size:14px}.world-ring summary{cursor:pointer;color:#ffcf5c}
 
-.cat-says{position:fixed;z-index:4;right:24px;bottom:28px;margin:0;padding:5px 12px;background:#fdf7e9;color:#2b2118;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 3px 0 #2b1d1a}
+.cat-says{position:fixed;z-index:4;right:24px;bottom:68px;margin:0;padding:5px 12px;background:#fdf7e9;color:#2b2118;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 3px 0 #2b1d1a}
+/* On a phone the cat sits under the text, and what it says would cover the line or the button there. */
+@media(max-width:720px){:root:has(#view-practice:not([hidden])) .cat-says{display:none}}
 .cat-says[style*="left"]{right:auto;bottom:auto;transform:translate(-50%,calc(-100% - 16px))}
 .cat-says[style*="left"]::after{content:"";position:absolute;left:calc(50% - 6px);top:100%;width:12px;height:9px;background:#fdf7e9;clip-path:polygon(0 0,100% 0,100% 33%,75% 33%,75% 66%,50% 66%,50% 100%,25% 100%,25% 33%,0 33%)}
 .reading-friends{margin:0;color:var(--muted);font-size:12px}
@@ -1321,7 +1323,7 @@ main:has(:is(#world-ring,#relay):not([hidden])){position:relative;z-index:3}
 .meet kbd{flex:none;min-width:20px;box-sizing:border-box;padding:0 5px;border:1px solid var(--control);font:500 11px/18px var(--sans);text-align:center;opacity:.8}
 .meet-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:40px;margin:0;font-size:14px}.meet-foot .btn-quiet{display:inline-flex;align-items:center;gap:8px}
 .meet-list{display:grid;gap:2px;margin:0;padding:0;list-style:none}.meet-list li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:40px}.meet-list b{font:600 18px/1.4 Georgia,serif}.meet-list small{color:var(--muted)}.meet-list [data-state="wrong"] b{color:#ff8f7a}
-.meet-float{position:fixed;left:50%;bottom:calc(var(--strip,0px) + var(--keys,0px) + 24px);z-index:40;width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 260px);overflow:auto;padding:16px 18px 10px;transform:translateX(-50%);border:1px solid var(--control);background:var(--surface);box-shadow:0 10px 34px rgb(0 0 0/.45)}
+.meet-float{position:fixed;left:50%;bottom:calc(var(--strip,0px) + var(--keys,0px) + 24px);z-index:40;width:min(600px,calc(100vw - 24px));max-height:min(calc(100dvh - 260px),calc(100dvh - var(--strip,0px) - var(--keys,0px) - 40px));overflow:auto;padding:16px 18px 10px;transform:translateX(-50%);border:1px solid var(--control);background:var(--surface);box-shadow:0 10px 34px rgb(0 0 0/.45)}
 .meet-list .btn-quiet{color:var(--hue);text-decoration:underline;text-underline-offset:4px}
 :root:has(:is(#view-practice[hidden],#mood-menu[open],#more-menu[open],#book-menu[open])) .meet-float{display:none}
 .meet-dialog .meet{flex:1;min-width:0;max-width:none;min-height:270px;align-content:start}

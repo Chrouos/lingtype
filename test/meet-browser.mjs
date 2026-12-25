@@ -17,6 +17,9 @@ try {
   const chapter = async () => { await page.eval(() => { const section = document.getElementById('section-mode'); section.value = '0'; section.dispatchEvent(new Event('change')); document.getElementById('typing').focus(); }); await wait(() => /farmer/.test(document.querySelector('.current-sentence')?.textContent), 'chapter one'); };
   // Between two chapters: the word the reader kept first, its meaning among others, and the text left alone.
   await open(); await chapter(); await type(one); await wait(() => document.querySelector('#meet-float .meet-line b'), 'a word over the new chapter'); await shot('c1-between'); const paid = await coins();
+  // What the cat says stands clear of the sound button, and on a phone, where the cat is under the text, it is not said over it.
+  const cat = () => page.eval(() => { const said = document.getElementById('cat-says').cloneNode(); said.hidden = false; said.removeAttribute('style'); said.textContent = '連續 60 鍵沒打錯！'; document.body.append(said); const box = said.getBoundingClientRect(), sound = document.querySelector('.sound-toggle').getBoundingClientRect(), seen = said.checkVisibility(); said.remove(); return { seen, clear:!sound.width || box.bottom <= sound.top }; });
+  assert.deepEqual(await cat(), { seen:true, clear:true });
   let now = await card('#meet-float'); assert.equal(now.word, 'prairie'); assert.ok(now.choices.length >= 3 && now.choices.includes('大草原')); assert.equal(await focus(), 'typing');
   await press(String(await right('#meet-float'))); let entry = (await notes())[0]; assert.equal(entry.recognised, 1); assert.equal(entry.reviewIntervalDays, undefined, 'spelling is kept apart'); assert.equal(await typed(), ''); await shot('c2-right');
   // A wrong one shows the right meaning, waits to be read, and is kept for a review.
@@ -49,6 +52,19 @@ try {
   assert.ok(await page.eval(() => { const box = document.getElementById('meet-float').getBoundingClientRect(), line = document.querySelector('.current-sentence').getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight && box.top > line.bottom; }), 'under the first sentence');
   await tap(...await centre(`#meet-float .meet-choices button:nth-child(${await right('#meet-float')})`)); await wait(() => /2／/.test(document.querySelector('#meet-float .meet-head small')?.textContent), 'by a tap'); assert.equal(await focus(), 'typing');
   await tap(...await centre('#meet-float [data-meet="skip"]')); assert.equal(await card('#meet-float'), null); await type(two); await wait(() => document.querySelector('#result-meet .meet-line b')?.checkVisibility(), 'the result on a phone'); await shot('c9-phone-result');
+  // A long last sentence, a night that lights its words, and a new chapter that begins with a figure: the figures are for the text, its
+  // first line can be read above the cards, and no light tells the answer.
+  const long = `The farmer crossed the prairie. ${'Far away the wind went over the hills and '.repeat(4)}the kitten slept beside the chimney.`, figure = `1 lantern burned in the harbour. ${'The road went on between the hills. '.repeat(6)}`.trim();
+  await page.goto(new URL('style.css', base).href);
+  await page.eval(async (one, two) => { await new Promise((done, fail) => { const gone = indexedDB.deleteDatabase('lingtype-data'); gone.onsuccess = done; gone.onerror = fail; }); const own = { id:'own', custom:true, title:'The prairie', translations:{}, words:[] }; own.text = `${one}\n\n${two}`; own.sections = [{ title:'One', text:one }, { title:'Two', text:two }]; localStorage.setItem('lingtype-custom-lessons', JSON.stringify([own])); localStorage.setItem('lingtype-last-practice', JSON.stringify({ id:'own', mode:'article', section:'0', passage:'full' }));
+    for (const key of ['progress', 'known', 'notebook', 'reading']) localStorage.removeItem(`lingtype-${key}`); localStorage.setItem('lingtype-mood', JSON.stringify({ ...JSON.parse(localStorage.getItem('lingtype-mood')), recall:true })); }, long, figure);
+  await open(); await chapter(); await wait(() => document.querySelector('.current-sentence .target'), 'a word to light'); await type(long); await wait(() => document.querySelector('#meet-float .meet-line b'), 'cards over a figure'); await shot('c10-figure');
+  assert.equal((await cat()).seen, false);
+  assert.equal(await page.eval(() => document.getElementById('house-label').checkVisibility()), false, 'the light keeps quiet'); assert.equal(await page.eval(() => document.querySelectorAll('#meet-float .meet-choices kbd').length), 0);
+  await wait(() => { const caret = document.querySelector('.current-sentence .cursor').getBoundingClientRect(); return caret.top > 0 && caret.bottom < document.getElementById('meet-float').getBoundingClientRect().top; }, 'the first line above the cards');
+  const language = async code => page.eval(code => { const select = document.getElementById('language'); select.value = code; select.dispatchEvent(new Event('change', { bubbles:true })); document.getElementById('typing').focus({ preventScroll:true }); }, code);
+  await language('ja'); await wait(() => /単語/.test(document.querySelector('#meet-float .meet-head')?.textContent), 'in the language of the page'); await language('zh'); await wait(() => /這個字/.test(document.querySelector('#meet-float .meet-head')?.textContent), 'and back');
+  await type('1 lan'); assert.equal(await typed(), '1 lan'); assert.equal(await wrong(), 0); assert.equal(await card('#meet-float'), null);
   assert.ok(await page.eval(() => document.documentElement.scrollWidth <= 375)); assert.deepEqual(page.consoleErrors, []);
   console.log('meet-browser: ok');
 } finally { await browser.close(); }
