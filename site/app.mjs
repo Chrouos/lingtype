@@ -30,6 +30,7 @@ import { mountIcons } from './icons.mjs';
 import { setupAtmosphere } from './atmosphere.mjs';
 import { createNight } from './night.mjs';
 import { createHome } from './home.mjs';
+import { createTables, tableOf } from './tables.mjs';
 import { createLeaves } from './leaves.mjs';
 import { arrive, place } from './turning.mjs';
 import { createAsk } from './ask.mjs';
@@ -164,6 +165,10 @@ const cast = createCast({ get:$, t, ask, storage:local, look, visitor, changed:(
 } });
 // Where the world cannot be drawn there are no roads to walk, only a list of places.
 const welcomes = ['world.welcome', 'world.welcomeTap'], homeText = (key, vars) => t(welcomes.includes(key) && document.documentElement?.dataset?.plain ? 'world.welcomePlain' : key, vars);
+const copyText = text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false);
+// Boards for two. What is new there is told in the world only, never over a book.
+const tables = createTables({ get:$, t, language:() => language.value, visitor, name:readerName, storage:local, ask, atmosphere, copy:text => copyText(text), changed:() => home.changed(),
+  notice(text) { if (currentView !== 'world' || globalThis.document?.hidden) return false; announce(text, 6000); return true; } });
 const home = createHome({ get:$, t:homeText, language:() => language.value, atmosphere, company, cast, parlour, acts:{
   petName, choices:purse.choices, trying:() => shopkeeper.look(), shopSpot:() => shopkeeper.spot(),
   room:() => purse.room, owned:() => WARES.filter(({ id, kind }) => [...ROOM, 'piece'].includes(kind) && purse.owns(id)), arrange(place) { kept(purse.arrange(place)); redecorated(); },
@@ -178,7 +183,7 @@ const home = createHome({ get:$, t:homeText, language:() => language.value, atmo
   meaning:async text => (await translationService.translate([text], language.value))[0] || '', // Typing in turns is reading too: the time of the game and one's own letters count for today.
   // A page opened again is shown the same finished game, which has been counted already.
   relayed(id, letters, seconds) { try { if (storage?.getItem('lingtype-relay') === id) return; storage?.setItem('lingtype-relay', id); } catch { /* storage is off */ } const before = readCompanion(storage), ms = seconds * 1000; recordActivity(storage, { ms, chars:letters }); rewardTyping(before, letters, ms); reward('relay', id); },
-  copy:text => globalThis.navigator.clipboard.writeText(text).then(() => true, () => false),
+  copy:text => copyText(text), tables:() => tables.open(), tablesName:() => tables.label(), turns:() => tables.waits,
   page:name => $(`nav-${name}`)?.click(), book:id => openPublicBook(id), read:readOn,
   review:() => reviewDue($('view-world'), 'home-message', renderMyShelf),
   library() { $('nav-public').click(); }, store() { wantShop = true; $('nav-public').click(); },
@@ -192,7 +197,7 @@ const night = createNight({ get:$, t, atmosphere, lesson:() => lesson(), noteboo
 atmosphere.dress(readCompanion(storage).worn); atmosphere.keep({ pet:purse.pet, room:purse.room }); tidied();
 // A visit opens in the world; pages open over it. A book being read opens from the shelf.
 const initialHash = globalThis.location?.hash.slice(1) || 'world';
-const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : /^home-[a-z0-9]{8}$/.test(initialHash) ? 'world' : initialHash;
+const initialView = /^book-[0-9a-f]{32}$/.test(initialHash) ? 'public' : /^home-[a-z0-9]{8}$/.test(initialHash) || tableOf(initialHash) ? 'world' : initialHash;
 let currentView = initialView;
 function keepShop() {
   if ($('view-public')?.dataset) $('view-public').dataset.shop = String(shop);
@@ -228,6 +233,7 @@ function enterView(name) {
   if (name === 'shelf' || name === 'world') renderMyShelf();
   if (name === 'cat') renderCompanionCard();
   if (name === 'shop') shopkeeper.open(); else shopkeeper.close();
+  if (name === 'world') tables.arrive();
   // Back from a book: what this sitting came to, in one line.
   if (name === 'world') {
     const read = sitting.ms >= 10000 && sitting.chars >= 25 && t('session.sum', { chars:sitting.chars, wpm:Math.round(sitting.chars / 5 / (sitting.ms / 60000)) }), coins = earned && t('coins.typed', { n:earned });
@@ -1318,7 +1324,7 @@ lessonSelect.addEventListener('change', () => {
 });
 language.addEventListener('change', () => {
   try { storage?.setItem('lingtype-language', language.value); } catch { /* the choice lasts for this visit */ }
-  applyStatic(globalThis.document, language.value);
+  applyStatic(globalThis.document, language.value); tables.repaint();
   const section = $('section-mode').value; updateSections(); $('section-mode').value = section;
   syncNotebookLesson(); renderNotebook(); renderHistory(); renderMyShelf(); updatePause(); updateMetrics();
   if (lessonPreview?.isOpen()) lessonPreview.render();
@@ -3063,6 +3069,7 @@ function openAddress(hash) {
   const friend = /^home-([a-z0-9]{8})$/.exec(hash);
   if (match) openPublicBook(match[1]);
   else if (friend) { goWorld(); home.call(friend[1]); }
+  else if (tableOf(hash)) { goWorld(); trail.to('world'); tables.visit(tableOf(hash)); }
   else if (['world', 'cat', 'shop', 'public', 'shelf', 'notebook', 'history', 'practice', 'import'].includes(hash) && hash !== currentView) { showView(hash); enterView(hash); }
 }
 // To jump to the page is no step away from the house.
@@ -3197,5 +3204,6 @@ if (initialView === 'public') {
   const match = /^book-([0-9a-f]{32})$/.exec(initialHash);
   if (match) openPublicBook(match[1]); else loadPublicBooks();
 }
-trail.start(initialHash);
+if (initialView === 'world') tables.arrive();
+trail.start(tableOf(initialHash) ? 'world' : initialHash);
 speaks = true; if (storageError || refused) warnOnce();

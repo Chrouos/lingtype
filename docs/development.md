@@ -45,6 +45,8 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `public_library.py` | 公開的書、留言、排行和客廳的 SQLite 儲存 |
 | `places.py` | 座位、散步的人、位置和說的話，只存在記憶體 |
 | `relay.py` | 打字接力：從書裡取句子、輪到誰、誰離開 |
+| `boards.py` | 五子棋、黑白棋和西洋棋的規則，不讀寫任何東西 |
+| `tables.py` | 棋桌：誰坐下、輪到誰、期限和觀戰，存在 `tables.db` |
 | `importers.py`、`arxiv_import.py` | 把檔案、網頁、字幕和論文轉成文字 |
 | `translate.py` | 免費翻譯服務的備援順序 |
 | `site/app.mjs` | 頁面進入點，連接其他模組 |
@@ -53,6 +55,9 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/footing.mjs` | 哪裡可以走，以及繞過東西的路 |
 | `site/company.mjs` | 和伺服器同步附近的人、位置和說的話 |
 | `site/relay.mjs` | 打字接力的面板和輸入 |
+| `site/boards.mjs` | 和 `boards.py` 相同的規則，用來標出能下的位置和單人下棋 |
+| `site/tables.mjs`、`site/boardview.mjs`、`site/tables.css` | 棋桌的視窗，以及能用滑鼠、手指和鍵盤操作的棋盤 |
+| `site/rivals.mjs` | 會下棋的鎮民。分成很多小步思考，不讓頁面停住 |
 | `site/purse.mjs`、`site/shop.mjs` | 錢幣、商品價格和商城 |
 | `site/pixels.mjs` | 選單和名牌上的像素圖示 |
 | `site/village.mjs` | 鎮民說的話、書中人物的簽名，以及和書中人物的單人接力 |
@@ -68,6 +73,8 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 
 不容易從單一檔案看出的規則：
 
+- 棋的規則有 Python 和 JavaScript 兩份。改一份就要改另一份，`test/test_boards.py` 會用隨機棋局比對。設定 `LINGTYPE_PERFT=1` 會多算幾層西洋棋的走法數。
+- 伺服器只存棋步，每次都從頭重算棋盤。每個動作要附上看到的 `version`，過期的動作不會改變任何東西。
 - 不能打的公式在文字中是一個私用區字元 `U+E000+n`，對應 `lesson.formulas[n]`。游標會跳過它，不計分。
 - 一般鍵盤打不出的字元（例如 `£`、`æ`）也會跳過，不計分；有重音的字母打原本的字母就算對。文字本身不改，因為進度、翻譯和排行都靠原文對應。規則在 `site/sentences.mjs` 的 `keyFor`。
 - 匯入的 PDF 原檔存在 IndexedDB，顯示到某一頁時才用 pdf.js 繪製。練習冊和公開分享不包含 PDF 頁面。

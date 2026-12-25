@@ -4,8 +4,9 @@ import { validCompanion } from './companion.mjs';
 import { validMood } from './mood.mjs';
 import { LOOK, validPurse } from './purse.mjs';
 import { validSigned } from './village.mjs';
+import { validSolo } from './tables.mjs';
 
-export const BACKUP_KEYS = ['lingtype-custom-lessons','lingtype-custom-lesson','lingtype-translations','lingtype-notebook','lingtype-builtin-words','lingtype-progress','lingtype-practice-history','lingtype-best-results','lingtype-last-practice','lingtype-language','lingtype-published-keys','lingtype-public-progress','lingtype-visitor','lingtype-comment-key','lingtype-reader-name','lingtype-pending-comments','lingtype-reading','lingtype-activity','lingtype-companion','lingtype-mood','lingtype-look','lingtype-purse','lingtype-signed'];
+export const BACKUP_KEYS = ['lingtype-custom-lessons','lingtype-custom-lesson','lingtype-translations','lingtype-notebook','lingtype-builtin-words','lingtype-progress','lingtype-practice-history','lingtype-best-results','lingtype-last-practice','lingtype-language','lingtype-published-keys','lingtype-public-progress','lingtype-visitor','lingtype-comment-key','lingtype-reader-name','lingtype-pending-comments','lingtype-reading','lingtype-activity','lingtype-companion','lingtype-mood','lingtype-look','lingtype-purse','lingtype-signed','lingtype-solo'];
 const arrays = new Set(['lingtype-custom-lessons','lingtype-notebook','lingtype-practice-history','lingtype-signed']);
 const legacyOptional = new Set(['lingtype-visitor', 'lingtype-comment-key', 'lingtype-reader-name', 'lingtype-pending-comments']);
 export const MAX_BACKUP_BYTES = 200_000_000;
@@ -70,6 +71,7 @@ export function readBackup(json) {
     if (key === 'lingtype-companion' && !validCompanion(parsed)) throw new Error('Invalid backup');
     if (key === 'lingtype-purse' && !validPurse(parsed)) throw new Error('Invalid backup');
     if (key === 'lingtype-signed' && !validSigned(parsed)) throw new Error('Invalid backup');
+    if (key === 'lingtype-solo' && !validSolo(parsed)) throw new Error('Invalid backup');
     if (key === 'lingtype-mood' && !validMood(parsed)) throw new Error('Invalid backup');
     if (key === 'lingtype-notebook' && parsed.some(item => !item || typeof item.word !== 'string' || !Array.isArray(item.sentences) || !item.translations || typeof item.translations !== 'object')) throw new Error('Invalid backup');
   }

@@ -179,7 +179,7 @@ class Tables:
         if table['phase'] != 'done' or not table['host'] or not table['guest']: raise PlaceError('對方已經離開了。', 409)
         if table['again'] != me ^ 1: table['again'] = me
         else:
-            winner = table['result']['winner']
+            winner, table['words'] = table['result']['winner'], [None, None]
             # Whoever lost at gomoku begins; else the two take turns.
             self._begin(table, winner ^ 1 if table['game'] == 'gomoku' and winner is not None else table['first'] ^ 1, now)
 

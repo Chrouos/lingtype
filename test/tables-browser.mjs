@@ -1,0 +1,70 @@
+// Two readers at a game table: opened from the yard, joined by the list, played by clicks to the end, watched by a third, gone on with
+// after a reload, and played again. Then a game against somebody of the town on a phone, by finger and by keys.
+import assert from 'node:assert/strict';
+import { Browser } from './helpers/browser.mjs';
+import { reader } from './helpers/reader.mjs';
+const base = process.env.LINGTYPE_URL || 'http://127.0.0.1:8791/', pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const browsers = await Promise.all([Browser.launch(), Browser.launch()]);
+try {
+  const [ann, ben] = await Promise.all([reader(browsers[0], 'Ann', 'shiba'), reader(browsers[1], 'Ben', 'cat')]);
+  const press = (who, selector) => who.page.eval(selector => { const node = document.querySelector(selector); if (!node) throw new Error(`no ${selector}`); node.click(); }, selector), text = (who, selector) => who.page.eval(selector => document.querySelector(selector)?.innerText || '', selector);
+  const middle = (who, selector) => who.page.eval(selector => { const node = document.querySelector(selector); node.scrollIntoView({ block:'nearest' }); const box = node.getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; }, selector);
+  const click = async (who, selector) => who.click(...await middle(who, selector)), put = (who, cell) => click(who, `.cell[data-name="${cell}"]`);
+  const mine = who => who.page.eval(() => document.querySelector('.tables-board')?.dataset.free === 'true'), state = who => text(who, '.tables-state');
+  const stones = who => who.page.eval(() => document.querySelectorAll('.cell>.pixels').length), code = who => who.page.eval(() => fetch('/api/tables/list', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ visitor:localStorage.getItem('lingtype-visitor') }) }).then(answer => answer.json()).then(({ mine }) => mine[0]?.code));
+
+  // The table stands in the yard. A game against the town can begin before anybody comes.
+  await press(ann, '[data-thing="games"]'); await ann.wait(() => document.getElementById('tables-dialog').open, 'the window'); await ann.wait(() => /現在沒有人在等/.test(document.getElementById('tables-body').innerText), 'nobody waits yet'); await ann.shot('t1-list');
+  assert.equal(await ann.page.eval(() => document.getElementById('main-content').inert && document.querySelector('header.bar').inert), true, 'the world waits behind it');
+  await press(ann, '[data-open="true"]'); await ann.wait(() => document.querySelector('[data-meanwhile]'), 'the table waits'); await ann.shot('t2-waiting'); await press(ann, '[data-meanwhile]');
+  await ann.wait(() => document.querySelector('.tables-board')?.dataset.free === 'true', 'her turn against the town'); assert.match(await text(ann, '.tables-player'), /鎮民/, 'nobody takes him for a reader'); await put(ann, 'c3'); await ann.wait(() => document.querySelectorAll('.cell>.pixels').length >= 2, 'the answer'); await ann.shot('t3-meanwhile');
+  // Ben finds it in the list. Ann is told while she plays the other game.
+  await press(ben, '[data-thing="games"]'); await ben.wait(() => document.querySelector('[data-join]'), 'the table in the list'); assert.match(await text(ben, '[data-join]'), /Ann/); await ben.shot('t4-list'); await click(ben, '[data-join]'); await ben.wait(() => document.querySelector('.tables-board'), 'he sits down');
+  await ann.wait(() => /Ben來和你下棋了/.test(document.querySelector('.tables-ask')?.innerText), 'she is told'); await press(ann, '.tables-ask [data-go]'); await ann.wait(() => /Ben/.test(document.querySelector('.tables-player')?.innerText), 'at the table'); const table = await code(ann);
+
+  // Five in a row by clicks. What is clicked out of turn, or twice, does nothing.
+  let [first, second] = await mine(ann) ? [ann, ben] : [ben, ann]; await first.wait(() => document.querySelector('.tables-board').dataset.free === 'true', 'one of them begins');
+  await put(second, 'a1'); assert.equal(await stones(second), 0, 'not out of turn');
+  const turn = async (who, cell, n) => { await who.wait(() => document.querySelector('.tables-board')?.dataset.free === 'true', `the turn for ${cell}`); await put(who, cell); await who.wait(n => document.querySelectorAll('.cell>.pixels').length === n, `${cell} is there`, n); };
+  await turn(first, 'h8', 1); await put(first, 'h9'); await pause(300); assert.equal(await stones(first), 1, 'one stone a turn'); await turn(second, 'h9', 2); await turn(first, 'i8', 3);
+  // A third one looks on, by the link. The other name of this computer makes it another reader.
+  const eve = await browsers[1].newPage(); await eve.setViewport({ width:1100, height:800 }); await eve.goto(`${base.replace('127.0.0.1', 'localhost')}#table-${table}`, { settleMs:1500 }); const looker = { page:eve, wait:async (check, what) => { for (let i = 0; i < 120; i++) { if (await eve.eval(check)) return; await pause(100); } assert.fail(`Eve: ${what}`); } };
+  await looker.wait(() => document.querySelectorAll('.cell>.pixels').length === 3, 'sees the board'); assert.equal(await mine(looker), false); await pause(300); await ben.page.send('Page.bringToFront'); assert.match(await text(looker, '.tables-note'), /你在旁邊看/); await first.wait(() => /1 人在旁邊看/.test(document.querySelector('.tables-note').innerText), 'the players know of it');
+  assert.equal(await eve.eval(() => document.querySelector('[data-word],[data-resign]')), null, 'and only looks');
+  // English across the board, with what it means.
+  await click(second, '[data-word="nice"]'); await first.wait(() => /Nice move!/.test(document.querySelector('.tables-player .tables-word')?.innerText) && /這步下得好/.test(document.querySelector('.tables-word').innerText), 'reads it'); await first.shot('t5-playing');
+  // Loaded again in the middle: the turn is told in the yard, and one press leads back.
+  await turn(second, 'i9', 4); await second.page.goto('about:blank'); await turn(first, 'j8', 5); await second.page.goto(`${base}?later`, { settleMs:500 }); await second.wait(() => document.documentElement.dataset.built && !document.getElementById('tables-call').hidden, 'is told whose turn it is'); await second.shot('t6-told'); assert.match(await text(second, '[data-thing="games"]'), /輪到你/);
+  await press(second, '#tables-call'); await second.wait(() => document.querySelectorAll('.cell>.pixels').length === 5, 'the board as it was');
+  // The connection breaks in the middle of a move: it is said, and the move goes in by itself later.
+  const network = offline => second.page.send('Network.emulateNetworkConditions', { offline, latency:0, downloadThroughput:-1, uploadThroughput:-1 }); await second.page.send('Network.enable'); await network(true); await put(second, 'j9'); await second.wait(() => /連線中斷/.test(document.querySelector('.tables-state').innerText), 'the lost connection is said'); await network(false);
+  await first.wait(() => document.querySelectorAll('.cell>.pixels').length === 6, 'and the move comes'); await turn(first, 'k8', 7); await turn(second, 'k9', 8); await turn(first, 'l8', 9);
+  await second.wait(() => /對方贏了/.test(document.querySelector('.tables-state').innerText), 'the end'); assert.match(await state(first), /你贏了/); assert.equal(await first.page.eval(() => document.querySelectorAll('.cell[data-look~="won"]').length), 5); await first.shot('t7-won');
+  // Again, and now the loser begins.
+  await click(first, '[data-act="rematch"]'); await second.wait(() => /想再下一盤/.test(document.querySelector('.tables-ask').innerText), 'is asked'); await click(second, '[data-act="rematch"]'); await second.wait(() => document.querySelector('.tables-board').dataset.free === 'true' && !document.querySelector('.cell>.pixels'), 'the loser begins'); await first.wait(() => !document.querySelector('.cell>.pixels'), 'an empty board');
+  // Her tab was behind the other one; it looks again as soon as it is seen.
+  await eve.send('Page.bringToFront'); await looker.wait(() => !document.querySelector('.cell>.pixels'), 'for whoever looks on as well'); await eve.eval(() => location.replace('about:blank')).catch(() => {}); await eve.close(); await ben.page.send('Page.bringToFront');
+  // Back closes the window and nothing else, and the game stays.
+  await turn(second, 'h8', 1); await second.page.eval(() => history.back()); await second.wait(() => !document.getElementById('tables-dialog').open, 'closed by Back'); assert.equal(await second.page.eval(() => document.getElementById('main-content').inert), false);
+  await second.page.eval(() => { window.confirm = () => true; }); await first.page.eval(() => { window.confirm = () => true; }); await click(first, '[data-resign]'); await first.wait(() => /對方贏了/.test(document.querySelector('.tables-state').innerText), 'given up');
+  await click(first, '[data-close]'); await first.wait(() => !document.getElementById('tables-dialog').open, 'closed'); await browsers[first === ann ? 1 : 0].close();
+
+  // On a phone: a finger shows first where it would go, and a second press puts the stone.
+  const phone = first; await phone.page.setViewport({ width:375, height:667, mobile:true }); await phone.page.send('Emulation.setTouchEmulationEnabled', { enabled:true }); await pause(500);
+  const tap = async selector => { const [x, y] = await middle(phone, selector); await phone.page.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{ x, y }] }); await phone.page.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] }); await pause(120); };
+  const begin = async (kind, level) => { await press(phone, `[data-pick="${kind}"]`); await press(phone, `[data-rival="${level}"]`); await phone.wait(kind => document.querySelector('.tables-game')?.dataset.kind === kind && document.querySelector('.tables-board').dataset.free === 'true', `${kind} alone`, kind); };
+  const fits = async what => { const over = await phone.page.eval(() => { const box = document.getElementById('tables-dialog'); return [box.scrollWidth - box.clientWidth, ...[...box.querySelectorAll('button,p,h2')].filter(node => node.checkVisibility()).map(node => node.getBoundingClientRect()).filter(at => at.left < -1 || at.right > innerWidth + 1).map(at => at.right)]; }); assert.deepEqual(over, [0], `${what} fits`); };
+  await press(phone, '[data-thing="games"]'); await phone.wait(() => document.querySelector('[data-rival]'), 'the list'); await phone.shot('p1-list'); await fits('the list'); await begin('gomoku', 'easy'); const before = await stones(phone);
+  await tap('.cell[data-name="d4"]'); assert.equal(await phone.page.eval(() => document.querySelector('.cell[data-look~="ghost"]')?.dataset.name), 'd4', 'shown first'); await tap('.cell[data-name="e5"]'); await phone.shot('p2-ghost'); assert.match(await text(phone, '[data-sure]'), /E5/); await fits('the board');
+  const sure = await middle(phone, '[data-sure]'); assert.ok(sure[1] < 667, 'the button to put it is in sight'); await tap('[data-sure]'); await phone.wait(before => document.querySelectorAll('.cell>.pixels').length >= before + 2, 'played and answered', before); await phone.shot('p3-gomoku');
+  await press(phone, '[data-resign]'); await phone.wait(() => document.querySelector('[data-rival]'), 'the list again'); await begin('reversi', 'medium'); await phone.shot('p4-reversi'); await fits('reversi'); await tap('.cell[data-look~="can"]'); await phone.wait(() => document.querySelectorAll('.cell>.pixels').length >= 6, 'reversi is answered');
+  await press(phone, '[data-resign]'); await phone.wait(() => document.querySelector('[data-rival]'), 'the list again'); await begin('chess', 'medium');
+  // By keys: the arrows go from cell to cell, each says its name, Enter takes and puts.
+  await phone.page.eval(() => document.querySelector('.cell[tabindex="0"]').focus()); const at = () => phone.page.eval(() => document.activeElement.getAttribute('aria-label')), key = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await phone.page.send('Input.dispatchKeyEvent', { type, key, code:key, windowsVirtualKeyCode:code, ...(key === 'Enter' && type === 'keyDown' ? { text:'\r' } : {}) }); await pause(60); };
+  assert.match(await at(), /^[DE][27], [白黑]方 兵/); await key('Enter', 13); assert.match(await at(), /已選/); await key('ArrowUp', 38); await key('ArrowUp', 38); assert.match(await at(), /空的, 可以下/); await phone.shot('p5-chess'); await fits('chess'); await key('Enter', 13); await phone.wait(() => document.querySelector('.tables-board').dataset.free === 'true' && document.querySelectorAll('.cell[data-look~="went"]').length === 2, 'chess is answered');
+  // A game against the town is still there after a reload, and Escape puts the window away.
+  const men = await phone.page.eval(() => [...document.querySelectorAll('.cell')].map(node => node.getAttribute('aria-label')).join()); await phone.page.goto(`${base}?again`, { settleMs:500 }); await phone.wait(() => document.documentElement.dataset.built && document.querySelector('[data-thing="games"]'), 'back in the yard'); await press(phone, '[data-thing="games"]'); await phone.wait(() => document.querySelector('[data-go="solo"]'), 'the game is kept'); await press(phone, '[data-go="solo"]'); await phone.wait(() => document.querySelectorAll('.cell[data-look~="went"]').length === 2, 'as it was'); assert.equal(await phone.page.eval(() => [...document.querySelectorAll('.cell')].map(node => node.getAttribute('aria-label')).join()), men);
+  await key('Escape', 27); assert.equal(await phone.page.eval(() => document.getElementById('tables-dialog').open), false); assert.equal(await phone.page.eval(() => document.documentElement.dataset.place), 'world');
+  assert.deepEqual([...ann.page.consoleErrors, ...ben.page.consoleErrors].filter(error => !/Failed to load|ERR_/.test(error)), []);
+  console.log('Game tables OK: a game of two by clicks, watched, broken off, gone on with and played again, and the three games alone on a phone.');
+} finally { await Promise.all(browsers.map(browser => browser.close().catch(() => {}))); }

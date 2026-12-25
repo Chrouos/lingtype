@@ -1,6 +1,5 @@
 // Two people of the town who play the board games on this page alone, so that nobody has to wait for a reader.
 // They think in small steps: whoever drives them lets the page breathe in between.
-import { Chess } from './boards.mjs';
 
 // Which of the townsfolk (site/village.mjs) plays how well, and the look of their face.
 export const RIVALS = { easy:{ folk:0, look:'011604' }, medium:{ folk:3, look:'135204' } };
@@ -99,7 +98,7 @@ function* chess(game, level, roll) {
 
 const PLAYS = { gomoku, reversi, chess };
 // One move for whoever is on turn, as steps. The game itself is left as it was.
-export const think = (kind, game, level, roll = Math.random) => PLAYS[kind](kind === 'chess' ? Object.assign(new Chess(), game.copy()) : game.copy(), level, roll);
+export const think = (kind, game, level, roll = Math.random) => PLAYS[kind](game.copy(), level, roll);
 // Goes through the steps for a few milliseconds at a time. `stop` ends it early, and then there is no move.
 export async function ponder(steps, { slice = 12, stop = () => false, now = () => performance.now(), rest = () => new Promise(resolve => setTimeout(resolve)) } = {}) {
   for (;;) { const began = now(); do { const { done, value } = steps.next(); if (done) return value; } while (now() - began < slice); await rest(); if (stop()) return null; }
