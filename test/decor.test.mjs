@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIXTURES, HOUSE_SPOTS, PAINT, PARLOUR_SPOTS, PARTS, PLACE, PLAIN_SET, SET, choiceOf, codeOf, colours, firstPaint, firstPlace, fixed, fixtureLook, forGuests, furniture, mixedSet, optionsOf, painted, pieceOf, refit, roomOf, swatch } from '../site/decor.mjs';
+import { DEN, EXTRAS, LARGE, LARGE_COLOURS, LARGE_SPOTS, PLAIN_DEN, extra, extraLook, largeCodes, largeLook, largeOf, largeThings, mixedDen, putExtra, putLarge, restOf, FIXTURES, HOUSE_SPOTS, PAINT, PARLOUR_SPOTS, PARTS, PLACE, PLAIN_SET, SET, choiceOf, codeOf, colours, firstPaint, firstPlace, fixed, fixtureLook, forGuests, furniture, mixedSet, optionsOf, painted, pieceOf, refit, roomOf, swatch } from '../site/decor.mjs';
 import { ROOM, WARES } from '../site/purse.mjs';
 
 test('houses differ from the start, and the same reader always finds the same one', () => {
@@ -37,4 +37,20 @@ test('the furniture of the house is put away or coloured piece by piece, and the
   }
   assert.ok(!optionsOf('own').includes(0)); assert.doesNotMatch(refit(PLAIN_SET, 'own', 0), SET); assert.equal(roomOf({ set:'x' }).set, PLAIN_SET);
   for (let i = 0; i < 50; i++) assert.match(mixedSet(), SET); assert.equal(forGuests('00100001'), '11111001'); assert.equal(forGuests('23423404'), '23423404');
+});
+
+test('the far end of the house holds large things, each within its place and in three colours', () => {
+  assert.match(PLAIN_DEN, DEN); assert.deepEqual([...PLAIN_DEN.slice(0, 3)].map(code => largeOf(code).kind), ['desk', 'bed', 'table']); assert.equal(largeCodes().length, LARGE.length * LARGE_COLOURS + 1); assert.equal(largeOf('0'), null);
+  const drawn = new Set();
+  for (const code of largeCodes()) LARGE_SPOTS.forEach(([cx, cz], i) => {
+    const cells = [], s = { set(x, y, z, color) { if (color) cells.push([x, y, z, color]); return s; }, fill(x0, x1, y0, y1, z0, z1, color) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) s.set(x, y, z, typeof color === 'function' ? color(x, y, z) : color); return s; } };
+    const den = putLarge('00011', i, code); assert.match(den, DEN); largeThings(s, den); assert.equal(cells.length > 0, code !== '0'); if (code === '0') return;
+    for (const [x, y, z, color] of cells) { assert.ok(Math.abs(x - cx) <= 13 && Math.abs(z - cz) <= 9 && y >= 0 && y < 46, `${code} at ${i}: ${x},${y},${z}`); assert.match(color, /^#[0-9a-f]{6}$/); }
+    if (!i) { drawn.add(largeLook(code)); assert.match(largeLook(code), /^<svg/); assert.doesNotMatch(largeLook(code), /undefined/); }
+    assert.equal(Boolean(restOf(den, i)), largeOf(code).kind !== 'wardrobe');
+  });
+  assert.equal(drawn.size, largeCodes().length - 1, 'each looks different on its button');
+  for (const part of EXTRAS) { const away = putExtra(PLAIN_DEN, part, 0); assert.match(away, DEN); assert.equal(extra(away, part), 0); assert.equal(extra(PLAIN_DEN, part), 1); assert.equal(away.slice(0, 3), PLAIN_DEN.slice(0, 3)); assert.doesNotMatch(extraLook(part), /undefined/); }
+  for (let i = 0; i < 50; i++) { const mixed = mixedDen('00001'); assert.match(mixed, DEN); assert.equal(mixed.slice(3), '01'); assert.equal(new Set([...mixed.slice(0, 3)].map(code => largeOf(code).kind)).size, 3); }
+  assert.equal(roomOf({ den:'zzz' }).den, PLAIN_DEN); assert.equal(roomOf({ den:'00000' }).den, '00000');
 });

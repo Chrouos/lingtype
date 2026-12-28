@@ -76,3 +76,9 @@ test('a purse kept by the first published version opens unchanged', () => {
   const kept = '{"coins":250,"rest":0,"owned":["shiba","corner-globe"],"paid":["share:x@2026-12-01"],"pet":"shiba","room":{"chairs":"chairs","rug":"rug","wall":"wall","paint":"0000","place":"123456"}}';
   const purse = createPurse({ storage:memory({ 'lingtype-purse':kept }), chars:10000, today:() => '2026-12-02' }); assert.equal(purse.coins, 250); assert.equal(purse.pet, 'shiba'); assert.ok(purse.owns('corner-globe')); assert.equal(purse.room.place, '123456');
 });
+
+test('a purse from before there was a bed gets one, and what was put away stays away', () => {
+  const storage = memory(), purse = open(storage, 1e6); assert.equal(purse.fill('00000'), true); assert.equal(purse.fill('d0000'), false); assert.equal(open(storage).room.den, '00000');
+  const saved = JSON.parse(storage.data['lingtype-purse']); assert.equal(validPurse({ ...saved, room:{ ...saved.room, den:'0' } }), false); delete saved.room.den; assert.ok(validPurse(saved));
+  assert.equal(open(memory({ 'lingtype-purse':JSON.stringify(saved) })).room.den, '41a11');
+});

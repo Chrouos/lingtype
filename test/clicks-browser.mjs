@@ -33,9 +33,9 @@ try {
   // A finger: while names show one tap is enough; later the first tap names a thing and the second goes to it.
   await page.setViewport({ width:390, height:844, mobile:true }); await page.send('Emulation.setTouchEmulationEnabled', { enabled:true });
   const tap = async (x, y) => { await page.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{ x, y }] }); await page.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] }); await pause(600); };
-  await start('finger'); await wait(() => document.getElementById('world-things').dataset.quiet, 'the names fade');
-  const slate = await under('slate'); await tap(slate[0], slate[1] - 14); assert.equal(await near(), 'slate', 'named'); assert.notEqual(await hash(), '#notebook');
-  await tap(slate[0], slate[1] - 14); assert.equal(await hash(), '#notebook', 'the second tap goes there');
+  await start('finger'); await wait(() => document.getElementById('world-things').dataset.quiet, 'the names fade'); await pause(400);
+  const slate = await under('slate'); await tap(...slate); assert.equal(await near(), 'slate', 'named'); assert.notEqual(await hash(), '#notebook');
+  await tap(...slate); assert.equal(await hash(), '#notebook', 'the second tap goes there');
   await start('names'); const cat = await page.eval(() => { const box = document.querySelector('[data-thing="cat"]').getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; });
   assert.equal(await page.eval(() => document.getElementById('world-things').dataset.quiet || ''), '', 'names still show'); await tap(...cat); assert.equal(await hash(), '#cat', 'a name can be tapped');
   assert.deepEqual(page.consoleErrors, []); console.log('click checks passed');

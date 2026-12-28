@@ -1,9 +1,10 @@
 // Where one can walk: the ground of every island, the bridges between them, and whatever stands in the way.
 // One grid for the whole world, so walking, finding a way round and later games all agree on it.
+import { HOUSE } from './decor.mjs';
 import { GROUNDS, arrival, floorOf, streetAt } from './grounds.mjs';
 
 export const EDGE = 540, CELL = 4;
-const N = EDGE * 2 / CELL, BODY = 2, HOUSE = [-3, 113, -3, 65], TOWN = [0, 15, 247, 188], BRIDGE = 6;
+const N = EDGE * 2 / CELL, BODY = 2, TOWN = [0, 15, 247, 188], BRIDGE = 6;
 const cell = value => Math.floor((value + EDGE) / CELL), middle = i => (i + .5) * CELL - EDGE;
 const within = ([x0, x1, z0, z1], x, z, room = 0) => x >= x0 - room && x <= x1 + room && z >= z0 - room && z <= z1 + room;
 const rooms = Object.keys(GROUNDS).map(floorOf).filter(Boolean);

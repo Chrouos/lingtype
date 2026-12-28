@@ -15,7 +15,7 @@ import { arrange, spread, turns } from './tags.mjs';
 import { faceHtml } from './faces.mjs';
 import { MOODS, ROUND, TASKS, clockFace, didRound, poseOf, roundAt } from './studying.mjs';
 import { createDuel, echo, folk } from './village.mjs';
-import { FIXTURES, FREE, PARTS as PAINTED, SPOTS, choiceOf, codeOf, fixed, fixtureLook, mixedSet, optionsOf, pieceOf, refit, put, painted as paintedWith, swatch } from './decor.mjs';
+import { EXTRAS, FIXTURES, FREE, LARGE_SPOTS, PARTS as PAINTED, SPOTS, choiceOf, codeOf, extra, extraLook, largeCodes, largeLook, largeOf, mixedDen, putExtra, putLarge, fixed, fixtureLook, mixedSet, optionsOf, pieceOf, refit, put, painted as paintedWith, swatch } from './decor.mjs';
 
 export const PLACES = ['library', 'classroom', 'cafe', 'bookstore', 'beach', 'camp', 'stars', 'greenhouse', 'aquarium', 'pavilion', 'train', 'market'];
 // Where each place lies, for a reader whose window cannot draw the world but who sits in it all the same.
@@ -345,6 +345,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     // A book's own page counts as the reader too, but lies over the place.
     if (page !== 'world') return page === 'practice' && atmosphere.reading() && inPlace() ? people().filter(({ person }) => !person.onFoot || world?.far(`ground:${spot()}`, person) < 4) : [];
     if (walking()) return world?.at() ? street() : [];
+    if (arranging() && doing === 'large') return LARGE_SPOTS.map((_, i) => ({ id:`large:${i}`, name:t(`large.${i}`), act() { chosenLarge = i; decorate(); } }));
     if (arranging()) return Array.from({ length:SPOTS }, (_, i) => ({ id:`spot:${i}`, name:t(`spot.${i}`), act() { chosenSpot = i; decorate(); } }));
     if (spot() === 'map') return [{ id:'ground:home', name:t('world.title'), act:() => travel('home') }, ...PLACES.map(name => ({ id:`ground:${name}`, name:[t(`place.${name}`), counts[name] ? t('place.count', { n:counts[name] }) : '', name === lively().name && globalThis.innerWidth > 600 ? t(lively().key) : '', name === tomorrow(PLACES).name && globalThis.innerWidth > 600 ? t('place.tomorrow', { n:tomorrow(PLACES).minutes }) : ''].filter(Boolean).join(' · '), under:name === lively().name && globalThis.innerWidth <= 600 ? t(lively().key) : '', act:() => travel(name) })), { id:'ground:parlour', name:t(parlour.code ? 'parlour.mineOpen' : 'parlour.mine'), act:() => travel('parlour') }];
     if (inPlace()) {
@@ -359,33 +360,51 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     // From the house neither the library nor the street is in sight.
     const indoorsOnly = world && spot() === 'home';
     return [
-      ...(state.title ? [{ id:'chair', name:t(state.first ? 'home.first' : 'home.continue', { title:state.title }), act:acts.read }] : []),
+      ...(state.title ? [{ id:'chair', name:t(state.first ? 'home.first' : 'home.continue', { title:state.title }), act() { world?.rest(null); acts.read(); } }] : []),
       { id:'shelf', name:t('home.books', { n:state.books }), act:() => acts.page('shelf') }, { id:'slate', name:t('nav.notebook'), act:() => acts.page('notebook') },
       { id:'fire', name:state.due ? t('home.due', { n:state.due }) : t(state.active && !state.minutes ? 'world.fireLit' : 'world.fire', { n:state.minutes }), act:state.due ? acts.review : poke },
+      ...(spot() === 'room' ? [] : largeOnes()),
       { id:'cat', name:acts.petName(), act:() => { atmosphere.pet(); acts.page('cat'); } },
       spot() === 'room' && open ? { id:'room', name:t('decor.title'), act:decorate } : { id:'room', name:t('decor.enter'), act:() => go('room') },
       ...(spot() === 'room' && open ? [] : [{ id:'board', name:t('home.board'), act:() => acts.page('history') }, { id:'me', name:t('world.me'), act:() => go('me') }, { id:'stall', name:t('shop.title'), act:() => acts.page('shop') }, { id:'games', name:acts.tablesName(), calls:acts.turns() > 0, act:acts.tables }, ...(indoorsOnly ? [] : [{ id:'library', name:t('public.title'), act:() => travel('library') }]), { id:'road', name:t('world.road'), way:true, act:() => world ? leaveHome() : go('map') }, { id:'balloon', name:t('world.balloon'), way:true, act:() => go('map') }, ...(indoorsOnly ? [] : world?.cottages || []).map((id, i) => ({ id, name:t('world.cottage'), seat:true, aside:true, act:() => tell(`cottage.${i % 4}`) }))]),
     ];
   }
+  // The bed is for lying down, the desk for reading at, the wardrobe for changing and the table for tea. Used again, one gets up.
+  function largeOnes() {
+    return LARGE_SPOTS.flatMap((_, i) => {
+      const kind = largeOf(acts.room().den[i])?.kind, up = world?.resting === i && kind !== 'desk'; if (!kind || !world && ['bed', 'table'].includes(kind)) return [];
+      const act = { bed:() => settleOn(i, 'large.lying'), table:() => settleOn(i, 'large.tea'), desk() { world?.rest(i); if (state.title) acts.read(); else acts.page('shelf'); }, wardrobe() { path = ['home', 'me']; arrive(); } }[kind];
+      return [{ id:`large:${i}`, name:t(up ? 'large.up' : `large.use.${kind}`), act:up ? () => { world.rest(null); paint(); } : act }];
+    });
+  }
+  // How to get up is no longer said to whoever has got up, by whatever way.
+  let resting = null;
+  function risen() { if (resting === null || world?.resting === resting) return false; resting = null; clearTimeout(tellTimer); told = ''; return true; }
+  function settleOn(i, words) { world.rest(i); tell(words); resting = i; }
   function parlourThings() {
     const host = parlour.host;
     if (host) return [{ id:'case', name:host.books.length ? t('parlour.books', { name:host.name, n:host.books.length }) : t('parlour.shelf', { name:host.name }), act:() => ring({ thing:'case', html:shelfHtml(host) }) }, ...(host.room?.pet ? [{ id:'friend', name:t(`ware.${host.room.pet}`), act:() => tell('parlour.petted', { name:t(`ware.${host.room.pet}`) }) }] : [])];
     return [{ id:'case', name:t('home.books', { n:state.books }), act:() => acts.page('shelf') }, { id:'door2', name:t(parlour.code ? 'parlour.doorOpen' : 'parlour.doorShut'), act:() => ring({ thing:'door2', html:doorHtml() }) }];
   }
   // Inside the house: paint for the walls, the boards and the floor, a picture, and whatever was bought.
-  const arranging = () => open?.thing === 'room' && doing === 'place' && page === 'world';
+  const arranging = () => open?.thing === 'room' && ['place', 'large'].includes(doing) && page === 'world', arranged = () => doing === 'large' ? `large:${chosenLarge}` : `spot:${chosenSpot}`; let chosenLarge = 0;
   const pieceName = code => t(pieceOf(code) ? `ware.${pieceOf(code)}` : `piece.${code}`);
-  function decorate() { ring({ thing:'room', html:decorHtml() }); paint(); point(null); }
+  function decorate() { ring({ thing:'room', html:decorHtml() }); chosenInSight(); paint(); point(null); }
+  // The list is written anew each time, so it is moved back to what is chosen in it.
+  function chosenInSight() { const list = panel?.querySelector?.('.ring-choices'), one = list?.querySelector?.('[aria-pressed="true"]'); if (!one?.getBoundingClientRect) return; const a = list.getBoundingClientRect(), b = one.getBoundingClientRect(); if (b.right > a.right) list.scrollLeft += b.right - a.right + 24; if (b.bottom > a.bottom) list.scrollTop += b.bottom - a.bottom + 3; }
   // The furniture of the house, one piece after another, and last whatever was bought to cover it.
-  const FITTED = [...Object.keys(FIXTURES), 'covers']; let fitting = 0;
+  const FITTED = [...Object.keys(FIXTURES), ...EXTRAS, 'covers']; let fitting = 0;
+  const largeName = code => { const one = largeOf(code); return one ? `${t(`large.kind.${one.kind}`)} · ${t('set.style', { n:one.colour + 1 })}` : t('piece.0'); };
   function decorHtml() {
-    const room = acts.room(), part = FITTED[fitting], fitName = (part, i) => t(i ? 'set.style' : 'set.none', { n:i }), tabs = [...Object.keys(PAINTED), 'furniture', 'place'], own = acts.owned();
+    const room = acts.room(), part = FITTED[fitting], fitName = (part, i) => t(i ? 'set.style' : 'set.none', { n:i }), isExtra = EXTRAS.includes(part), standing = isExtra ? extra(room.den, part) : part === 'covers' ? 0 : fixed(room.set, part), tabs = [...Object.keys(PAINTED), 'large', 'furniture', 'place'], own = acts.owned();
     const choice = (data, pressed, label, look) => `<button type="button" ${data} aria-pressed="${pressed}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${look}</button>`;
     const choices = doing === 'place' ? [...Array.from({ length:FREE }, (_, i) => String(i)), ...own.filter(({ kind }) => kind === 'piece').map(({ id }) => codeOf(id))].map(code => choice(`data-piece="${code}"`, room.place[chosenSpot] === code, pieceName(code), picture(pieceOf(code) || `piece-${code}`)))
+      : doing === 'large' ? largeCodes().map(code => choice(`data-large="${code}"`, room.den[chosenLarge] === code, largeName(code), code === '0' ? picture('piece-0') : largeLook(code)))
+      : doing === 'furniture' && isExtra ? [0, 1].map(i => choice(`data-fit="${i}"`, standing === i, t(i ? 'set.out' : 'set.none'), i ? extraLook(part) : picture('piece-0')))
       : doing === 'furniture' && part !== 'covers' ? optionsOf(part).map(i => choice(`data-fit="${i}"`, fixed(room.set, part) === i, fitName(part, i), i ? fixtureLook(part, i, room) : picture('piece-0')))
       : doing === 'furniture' ? own.filter(({ kind }) => kind !== 'piece').map(({ id, kind }) => choice(`data-use="${id}"`, room[kind] === id, t(`ware.${id}`), picture(id)))
       : PAINTED[doing].map((_, i) => choice(`data-paint="${i}"`, choiceOf(room.paint, doing) === i && !(doing === 'wall' && room.wall !== 'wall'), `${t(`decor.${doing}`)} ${i + 1}`, swatch(doing, i)));
-    return `<p class="ring-name">${say('decor.title')}</p><div class="ring-tabs" role="group" aria-label="${say('decor.title')}">${tabs.map(name => `<button type="button" data-doing="${name}" aria-pressed="${doing === name}">${say(`decor.${name}`)}</button>`).join('')}</div>${doing === 'place' ? `<div class="ring-spot"><button type="button" data-spot="-1" aria-label="${say('spot.back')}">◀</button><p role="status"><b>${say(`spot.${chosenSpot}`)}</b> · ${escapeHtml(pieceName(room.place[chosenSpot]))}</p><button type="button" data-spot="1" aria-label="${say('spot.next')}">▶</button></div>` : doing === 'furniture' ? `<div class="ring-spot"><button type="button" data-fitting="-1" aria-label="${say('set.back.go')}">◀</button><p role="status"><b>${say(`set.${part}`)}</b>${part === 'covers' ? '' : ` · ${escapeHtml(fitName(part, fixed(room.set, part)))}`}</p><button type="button" data-fitting="1" aria-label="${say('set.next.go')}">▶</button></div>` : ''}<div class="ring-choices">${choices.join('')}</div><div class="ring-row"><button type="button" data-mix>${say('decor.mix')}</button>${doing === 'place' || doing === 'furniture' ? `<button type="button" data-clear>${say('decor.clear')}</button>` : ''}<button type="button" data-furnish>${say('decor.shop')}</button></div>`;
+    return `<p class="ring-name">${say('decor.title')}</p><div class="ring-tabs" role="group" aria-label="${say('decor.title')}">${tabs.map(name => `<button type="button" data-doing="${name}" aria-pressed="${doing === name}">${say(`decor.${name}`)}</button>`).join('')}</div>${doing === 'place' ? `<div class="ring-spot"><button type="button" data-spot="-1" aria-label="${say('spot.back')}">◀</button><p role="status"><b>${say(`spot.${chosenSpot}`)}</b> · ${escapeHtml(pieceName(room.place[chosenSpot]))}</p><button type="button" data-spot="1" aria-label="${say('spot.next')}">▶</button></div>` : doing === 'large' ? `<div class="ring-spot"><button type="button" data-large-spot="-1" aria-label="${say('spot.back')}">◀</button><p role="status"><b>${say(`large.${chosenLarge}`)}</b> · ${escapeHtml(largeName(room.den[chosenLarge]))}</p><button type="button" data-large-spot="1" aria-label="${say('spot.next')}">▶</button></div>` : doing === 'furniture' ? `<div class="ring-spot"><button type="button" data-fitting="-1" aria-label="${say('set.back.go')}">◀</button><p role="status"><b>${say(`set.${part}`)}</b>${part === 'covers' ? '' : ` · ${escapeHtml(isExtra && standing ? t('set.out') : fitName(part, standing))}`}</p><button type="button" data-fitting="1" aria-label="${say('set.next.go')}">▶</button></div>` : ''}<div class="ring-choices">${choices.join('')}</div><div class="ring-row"><button type="button" data-mix>${say('decor.mix')}</button>${['place', 'large', 'furniture'].includes(doing) ? `<button type="button" data-clear>${say('decor.clear')}</button>` : ''}<button type="button" data-furnish>${say('decor.shop')}</button></div>`;
   }
   function again(selector) { const text = panel.querySelector('[data-note] input')?.value, shown = panel.querySelector('details[open]')?.dataset.fold; ring(open); for (const one of panel.querySelectorAll('details[data-fold]')) one.open = one.dataset.fold === shown; const input = panel.querySelector('[data-note] input'); if (input && text !== undefined) input.value = text; panel.querySelector(selector)?.focus({ preventScroll:true }); paint(); }
   function redo(selector) { decorate(); panel.querySelector(selector)?.focus({ preventScroll:true }); }
@@ -414,7 +433,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   }
   async function shut() { ring(null); try { await parlour.close(); } catch { return tell('parlour.fail'); } company.enter('home', ''); settle(); tell('parlour.closed'); }
   // Said for a while, whatever else changes meanwhile.
-  function tell(key, values) { told = t(key, values); clearTimeout(tellTimer); tellTimer = setTimeout(() => { told = ''; paint(); }, 7000); paint(); }
+  function tell(key, values) { resting = null; told = t(key, values); clearTimeout(tellTimer); tellTimer = setTimeout(() => { told = ''; paint(); }, 7000); paint(); }
   const bookOf = person => person.title || (person.of ? t('place.ownBook') : '');
   const rank = person => person.level && !person.resident ? `<small class="tag-level">${say('level.short', { n:person.level })}</small>` : '';
   function tag({ person, name, under }) {
@@ -595,6 +614,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   // Names stay with their things while the view moves.
   function follow() {
     cancelAnimationFrame(following); if (world) box.classList.toggle('waiting', world.gliding);
+    if (risen()) paint();
     if (walking() && page === 'world') lookAbout();
     if (!world || !targets.length) return;
     // What stands along the top, which no name goes under.
@@ -623,7 +643,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   // ---- beside a person: what can be done with them, or as oneself
   const shutter = () => `<button type="button" class="ring-shut" data-away aria-label="${say('share.close')}" title="${say('share.close')}"></button>`;
   function ring(person) {
-    const arranged = arranging(); open = person; if (arranged && !person) { paint(); point(null); }
+    const chose = arranging(); open = person; if (chose && !person) { paint(); point(null); }
     if (!panel) return; panel.hidden = !person; panel.dataset.thing = person?.thing || ''; raise(); if (!person) { panel.innerHTML = ''; return; }
     if (person.thing) { panel.innerHTML = person.html + (person.thing === 'carried' ? '' : shutter()); return; }
     const button = (data, label, main) => `<button type="button" ${data}${main ? ' class="main"' : ''}>${escapeHtml(label)}</button>`, title = person.title, head = key => `<p class="ring-head" aria-hidden="true">${say(key)}</p>`;
@@ -710,7 +730,7 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
   function repoint() { if (world && !(dragged && held.size)) point(mouse ? named(...mouse) || world.pick(...mouse) || beneath(...mouse) : null); }
   // A name that shows can be pressed like the thing it names. Where each stands is known from the last picture.
   const named = (x, y, more = 0) => [...labels].sort((a, b) => b.node.classList.contains('near') - a.node.classList.contains('near')).find(({ node, left, half, foot, high }) => Math.abs(x - left) <= half && y >= foot - 12 - high - more && y <= foot - 12 + more / 2 && node.isConnected && getComputedStyle(node).opacity >= .5)?.node.dataset.thing || null;
-  function point(id) { pointed = id || null; world?.hover((targets.find(target => target.id === id)?.sign ? null : id) || (arranging() ? `spot:${chosenSpot}` : null)); view.style.cursor = id ? 'pointer' : world && page === 'world' ? 'grab' : ''; for (const node of box.children) node.classList.toggle('near', node.dataset.thing === id); }
+  function point(id) { pointed = id || null; world?.hover((targets.find(target => target.id === id)?.sign ? null : id) || (arranging() ? arranged() : null)); view.style.cursor = id ? 'pointer' : world && page === 'world' ? 'grab' : ''; for (const node of box.children) node.classList.toggle('near', node.dataset.thing === id); }
 
   // The wheel, or two fingers, brings the view nearer to what is under them; dragging moves it about.
   const held = new Map(); let dragged = false;
@@ -758,11 +778,14 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (on('paint')) { const i = Number(on('paint').dataset.paint); acts.paint(paintedWith(acts.room().paint, doing, i), doing === 'wall'); return redo(`[data-paint="${i}"]`); }
     if (on('use')) { const { use } = on('use').dataset; acts.use(use); return redo(`[data-use="${use}"]`); }
     if (on('spot')) { const { spot:step } = on('spot').dataset; chosenSpot = (chosenSpot + Number(step) + SPOTS) % SPOTS; return redo(`[data-spot="${step}"]`); }
+    if (on('large-spot')) { const step = on('large-spot').dataset.largeSpot; chosenLarge = (chosenLarge + Number(step) + LARGE_SPOTS.length) % LARGE_SPOTS.length; return redo(`[data-large-spot="${step}"]`); }
+    if (on('large')) { const { large } = on('large').dataset; acts.fill(putLarge(acts.room().den, chosenLarge, large)); return redo(`[data-large="${large}"]`); }
     if (on('piece')) { const { piece } = on('piece').dataset; acts.arrange(put(acts.room().place, piece, chosenSpot)); return redo(`[data-piece="${piece}"]`); }
     if (on('fitting')) { const { fitting:step } = on('fitting').dataset; fitting = (fitting + Number(step) + FITTED.length) % FITTED.length; return redo(`[data-fitting="${step}"]`); }
-    if (on('fit')) { const { fit } = on('fit').dataset; acts.fit(refit(acts.room().set, FITTED[fitting], fit)); return redo(`[data-fit="${fit}"]`); }
-    // Put away means everything that can be; the window keeps its curtains.
-    if (on('clear')) { if (doing === 'place') acts.arrange('0'.repeat(SPOTS)); else { const { set } = acts.room(); acts.fit(`00${set[2]}0000${set[7]}`); } return redo('[data-clear]'); }
+    if (on('fit')) { const { fit } = on('fit').dataset, part = FITTED[fitting]; if (EXTRAS.includes(part)) acts.fill(putExtra(acts.room().den, part, fit)); else acts.fit(refit(acts.room().set, part, fit)); return redo(`[data-fit="${fit}"]`); }
+    // Put away means everything that can be; only the reader's own chair stays, to be read in.
+    if (on('clear')) { const { set, den } = acts.room(); if (doing === 'place') acts.arrange('0'.repeat(SPOTS)); else if (doing === 'large') acts.fill('0'.repeat(LARGE_SPOTS.length) + den.slice(LARGE_SPOTS.length)); else { acts.fit(`00${set[2]}00000`); acts.fill(EXTRAS.reduce((all, part) => putExtra(all, part, 0), den)); } return redo('[data-clear]'); }
+    if (on('mix') && doing === 'large') { acts.fill(mixedDen(acts.room().den)); return redo('[data-mix]'); }
     if (on('mix') && doing === 'furniture') { acts.fit(mixedSet()); return redo('[data-mix]'); }
     if (on('mix') && doing === 'place') {
       const bought = acts.owned().filter(({ kind }) => kind === 'piece').map(({ id }) => codeOf(id));
@@ -812,11 +835,11 @@ export function createHome({ get, t, language, atmosphere, company, acts, cast, 
     if (event.target !== view || event.detail > 1 && !touch) return;
     if (dragged) { dragged = false; return; }
     if (travelling) return world?.walk();
-    const id = named(event.clientX, event.clientY, touch ? 8 : 0) || world?.pick(event.clientX, event.clientY) || beneath(event.clientX, event.clientY), next = targets.find(target => target.id === id);
+    const id = arranging() && world?.pick(event.clientX, event.clientY) || named(event.clientX, event.clientY, touch ? 8 : 0) || world?.pick(event.clientX, event.clientY) || beneath(event.clientX, event.clientY), next = targets.find(target => target.id === id);
     // A finger cannot point first: the first touch says what a thing is, the second goes to it.
-    if (touch && !walking() && next && !next.id.startsWith('spot:') && box?.dataset.quiet && pointed !== id) { ring(null); tell('walk.again', { name:next.person ? next.person.name : next.name }); return point(id); }
+    if (touch && !walking() && next && !arranging() && box?.dataset.quiet && pointed !== id) { ring(null); tell('walk.again', { name:next.person ? next.person.name : next.name }); return point(id); }
     if (touch) point(null);
-    if (!next?.id.startsWith('spot:')) { const shut = Boolean(open); ring(null); if (!next && shut) { if (spot() === 'room') { path = ['home']; paint(); } return; } }
+    if (!(next && arranging())) { const shut = Boolean(open); ring(null); if (!next && shut) { if (spot() === 'room') { path = ['home']; paint(); } return; } }
     // Bare ground is for walking on. Out there a thing far off is walked to first, and used when it is near.
     // From the house one goes out by the road or the keys, and nobody is made to get up by a stray click.
     if (!next && (walking() || inPlace() && company.seat === null)) return stroll(world?.ground(event.clientX, event.clientY));

@@ -82,7 +82,7 @@ LINGTYPE_URL=http://127.0.0.1:8765/ node test/night-browser.mjs
 | `site/atmosphere.mjs`、`site/sound.mjs`、`site/voice.mjs` | 氛圍面板、音效和英文朗讀 |
 | `site/moment.mjs`、`site/cast.mjs` | 書中人物、讀者的 NPC 和現在的天氣 |
 | `site/weather.mjs`、`site/cubes.mjs` | 空中的天氣，以及地面的積雪、積水和落花 |
-| `site/decor.mjs` | 油漆、掛畫、每件家具的收放和配色，以及每個位置的擺設 |
+| `site/decor.mjs` | 油漆、掛畫、每件家具的收放和配色、每個位置的擺設，以及小屋的範圍（`HOUSE`、`GARDEN`）和大家具。大家具存在 `room.den`，只留在瀏覽器，不送到伺服器 |
 | `site/night.mjs`、`site/recall.mjs` | 夜讀和靠記憶複習 |
 | `site/veil.mjs` | 譯文什麼時候出現 |
 | `site/lookup.mjs` | 閱讀時查單字和片語的小卡 |

@@ -88,6 +88,8 @@ const DOING = {
   dance:t => ({ lift:Math.abs(Math.sin(t * 5)) * 1.8, sway:Math.sin(t * 2.5) * 1.6, body:{ y:Math.sin(t * 2.5) * .7, z:Math.sin(t * 5) * .1 }, left:{ x:-1.9 + Math.sin(t * 5) * .6 }, right:{ x:-1.9 - Math.sin(t * 5) * .6 }, head:{ z:Math.sin(t * 5) * .16 } }),
   stretch:t => { const up = .5 + .5 * Math.sin(t * .9); return { left:{ x:-2.6 * up, z:-.2 * up }, right:{ x:-2.6 * up, z:.2 * up }, body:{ x:-.14 * up }, head:{ x:-.25 * up }, lift:up }; },
   cheer:t => ({ lift:Math.abs(Math.sin(t * 6)) * 3, left:{ x:-2.4, z:-.4 + Math.sin(t * 12) * .15 }, right:{ x:-2.4, z:.4 - Math.sin(t * 12) * .15 }, head:{ x:-.2 } }),
+  // Flat on the back, breathing.
+  lie:t => ({ body:{ x:Math.sin(t * 1.3) * .02 }, head:{ y:Math.sin(t * .3) * .2 }, left:{ x:.35 }, right:{ x:.35 } }),
   stand:t => ({ body:{ x:0 }, head:{ y:Math.sin(t * .8) * .25 }, lift:Math.max(0, Math.sin(t * 1.6)) * .3 }),
   walk:t => ({ lift:Math.abs(Math.sin(t * 9)) * 1.4, left:{ x:Math.sin(t * 9) * .7 }, body:{ z:Math.sin(t * 9) * .05 } }),
 };
@@ -126,7 +128,7 @@ export function buildReader(look, book, away, { floor = false } = {}) {
   const beat = [...look].reduce((sum, digit) => sum * 3 + parseInt(digit, 36), 0) % 40;
   let doing = null, now = null;
   function animate(status, time, instant) {
-    const t = time + beat, up = status === 'dance' || status === 'walk' || status === 'stand', next = { ...still, ...(DOING[status] || DOING.book)(t) };
+    const t = time + beat, up = status === 'dance' || status === 'walk' || status === 'stand' || status === 'lie', next = { ...still, ...(DOING[status] || DOING.book)(t) };
     if (doing !== status) {
       doing = status; sitting.visible = !up; for (const one of standing) one.visible = up; if (hem) hem.visible = up;
       for (const [name, prop] of Object.entries(all)) if (prop !== all.dance) prop.visible = name === status || (name === 'book' && ['book', 'typing', 'walk', 'stand', 'think', 'sleep'].includes(status));

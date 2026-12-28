@@ -31,7 +31,7 @@ export const placeOf = (room, rest) => PLACE.test(room?.place || '') ? room.plac
 // A room as it was sent, with the plain one in place of anything unknown.
 export function roomOf(value) {
   const known = { chairs:Object.keys(CHAIRS), rug:Object.keys(RUGS), wall:['wall', ...Object.keys(PAPERS)] };
-  return { ...Object.fromEntries(Object.keys(known).map(kind => [kind, known[kind].includes(value?.[kind]) ? value[kind] : PLAIN[kind]])), paint:PAINT.test(value?.paint || '') ? value.paint : PLAIN.paint, place:placeOf(value), set:SET.test(value?.set || '') ? value.set : PLAIN_SET };
+  return { ...Object.fromEntries(Object.keys(known).map(kind => [kind, known[kind].includes(value?.[kind]) ? value[kind] : PLAIN[kind]])), paint:PAINT.test(value?.paint || '') ? value.paint : PLAIN.paint, den:DEN.test(value?.den || '') ? value.den : PLAIN_DEN, place:placeOf(value), set:SET.test(value?.set || '') ? value.set : PLAIN_SET };
 }
 // `seats` are the chairs at the back, in front and the reader's own; one that is put away is null.
 export const colours = room => ({ seats:['back', 'front', 'own'].map(part => fixed(room.set, part) ? seatOf(room, fixed(room.set, part)) : null), table:TABLES[Math.max(0, fixed(room.set, 'table') - 1)], lamp:LAMPS[Math.max(0, fixed(room.set, 'lamp') - 1)], curtain:CURTAINS[Math.max(0, fixed(room.set, 'curtain') - 1)],
@@ -83,6 +83,22 @@ export function put(place, code, spot = place.includes(code) ? place.indexOf(cod
 }
 // Where the places are, from the middle of each: in the house, and in the living room friends come to.
 export const HOUSE_SPOTS = [[88, 7], [18, 7], [12, 56], [30, 20], [72, 28], [104, 55]], PARLOUR_SPOTS = [[46, -34], [-49, -30], [-51, 37], [52, 23], [-4, -14], [52, 40]];
+// ---- the house itself, and the garden round it
+// The floor from corner to corner, the ground it stands on as an oval, and where the balloon is tied up.
+export const HOUSE = [-3, 161, -3, 65], GARDEN = { x:74, z:40, rx:120, rz:76 }, BERTH = [152, -52];
+// Beyond the window there is room for large things: three places, a digit for each, 0 for nothing. Every kind comes in three colours.
+// After them stand the paint pot and the lantern, which can only be there or not. Friends never come in here, so none of this leaves the browser.
+export const LARGE = ['bed', 'desk', 'wardrobe', 'table'], LARGE_COLOURS = 3, LARGE_SPOTS = [[119, 11], [146, 11], [133, 49]], EXTRAS = ['pot', 'lantern'];
+export const DEN = /^[0-9a-c]{3}[01]{2}$/, PLAIN_DEN = '41a11';
+export const largeCodes = () => Array.from({ length:LARGE.length * LARGE_COLOURS + 1 }, (_, i) => i.toString(16));
+export const largeOf = code => { const i = parseInt(code, 16) - 1; return i < 0 ? null : { kind:LARGE[Math.floor(i / LARGE_COLOURS)], colour:i % LARGE_COLOURS }; };
+export const putLarge = (den, spot, code) => [...den].map((old, i) => i === spot ? code : old).join('');
+export const extra = (den, part) => Number(den[LARGE_SPOTS.length + EXTRAS.indexOf(part)]);
+export const putExtra = (den, part, i) => putLarge(den, LARGE_SPOTS.length + EXTRAS.indexOf(part), String(i));
+export const mixedDen = den => { const kinds = [...LARGE]; return LARGE_SPOTS.map(() => (LARGE.indexOf(kinds.splice(Math.floor(Math.random() * kinds.length), 1)[0]) * LARGE_COLOURS + 1 + Math.floor(Math.random() * LARGE_COLOURS)).toString(16)).join('') + den.slice(LARGE_SPOTS.length); };
+// How one rests on a thing: where, turned which way, and doing what. A wardrobe is only opened.
+const RESTS = { bed:{ at:[10, 8, 0], turn:Math.PI / 2, doing:'lie' }, desk:{ at:[0, 6, -6], turn:0, doing:'book', reads:true }, table:{ at:[-11, 6, 0], turn:Math.PI / 2, doing:'tea' } };
+export function restOf(den, i) { const rest = RESTS[largeOf(den[i])?.kind], [x, z] = LARGE_SPOTS[i]; return rest ? { ...rest, i, at:[x + rest.at[0], rest.at[1], z + rest.at[2]] } : null; }
 // Each is drawn around the middle of its place, at most seven to either side and five to the back and front.
 const WOOD = '#7a4a3a', OAK = '#a8683c', COPPER = '#d0804f', IRON = '#3c3a52', DARK = '#29283d', CREAM = '#efe4cf', GOLD = '#e9b44f', GREENS = ['#4f9a5f', '#3f8458', '#6bb06a', '#2f6e50'];
 const speck = (x, y, z) => Math.abs(Math.sin(x * 12.9 + y * 78.2 + z * 37.7) * 43758.5) % 1;
@@ -104,9 +120,42 @@ const PIECES = [
   s => { for (let i = 0; i <= 12; i++) { const k = 1 - i / 12; for (const [x, z] of [[-5, 3], [5, 3], [0, -5]]) s.set(Math.round(x * k), i, Math.round(z * k), OAK); } for (let i = -6; i <= 6; i++) { const wide = i > 2 ? 2 : 1; s.fill(i, i, 15 + Math.round(i * .7) - wide, 15 + Math.round(i * .7) + wide, -wide, wide, i === 6 ? '#9fd0f0' : i % 4 === 3 ? GOLD : '#3f5490'); } },
   s => { s.fill(-7, 7, 0, 4, -5, 5, (x, y, z) => { const far = Math.hypot(x / 7.4, z / 5.4); return far > 1 ? null : far > .72 ? y > 3 ? '#c98f5c' : OAK : y < 2 ? '#f0dcb4' : null; }).fill(-3, 1, 2, 3, -1, 2, '#e9695c'); },
 ];
-export function furniture(s, place, spots) {
-  spots.forEach(([dx, dz], i) => {
-    const at = { set(x, y, z, ...rest) { s.set(x + dx, y, z + dz, ...rest); return at; }, fill(x0, x1, y0, y1, z0, z1, color, lit) { s.fill(x0 + dx, x1 + dx, y0, y1, z0 + dz, z1 + dz, typeof color === 'function' ? (x, y, z) => color(x - dx, y, z - dz) : color, lit); return at; } };
-    PIECES[parseInt(place[i], 16)](at);
-  });
-}
+// Something to draw on whose middle is somewhere else.
+const moved = (s, dx, dz) => { const at = { set(x, y, z, ...rest) { s.set(x + dx, y, z + dz, ...rest); return at; }, fill(x0, x1, y0, y1, z0, z1, color, lit) { s.fill(x0 + dx, x1 + dx, y0, y1, z0 + dz, z1 + dz, typeof color === 'function' ? (x, y, z) => color(x - dx, y, z - dz) : color, lit); return at; } }; return at; };
+export function furniture(s, place, spots) { spots.forEach(([x, z], i) => PIECES[parseInt(place[i], 16)](moved(s, x, z))); }
+// The large ones reach at most thirteen to either side and nine to the back and front. The wood, its dark side, and the cloth.
+const LARGE_LOOKS = { bed:[[OAK, WOOD, '#5b86c4', '#7ea2d8'], ['#efe4cf', '#c4b596', '#c97f8e', '#e0a3ac'], ['#5c4238', '#3f2c26', '#4a8f68', '#6bb088']], desk:[[OAK, WOOD, '#3f7a5c'], ['#efe4cf', '#c4b596', '#5b86c4'], ['#5c4238', '#3f2c26', '#a8484a']],
+  wardrobe:[[OAK, WOOD, '#c98f5c'], ['#efe4cf', '#c4b596', '#fff6e2'], ['#5f8fa8', '#44708a', '#7fb0c8']], table:[[OAK, WOOD, '#a8484a'], ['#efe4cf', '#c4b596', '#5b86c4'], ['#5c4238', '#3f2c26', '#e9b44f']] };
+const LARGE_PIECES = {
+  bed(s, [wood, dark, cloth, light]) {
+    s.fill(-13, -12, 0, 14, -8, 8, (x, y, z) => y === 14 && Math.abs(z) > 6 ? null : y === 13 || Math.abs(z) > 6 ? dark : wood).fill(12, 12, 0, 8, -8, 8, dark).fill(-11, 11, 2, 3, -8, 8, wood);
+    for (const z of [-8, 8]) for (const x of [-11, 11]) s.fill(x, x, 0, 1, z, z, dark);
+    s.fill(-11, 11, 4, 6, -7, 7, CREAM).fill(-10, -6, 7, 7, -5, 5, '#fff6e2').fill(-3, 11, 4, 7, -8, 8, (x, y, z) => x < -1 ? CREAM : (x + z + 40) % 6 === 0 ? light : cloth);
+  },
+  desk(s, [wood, dark, cloth]) {
+    s.fill(-12, 12, 10, 11, 0, 8, (x, y) => y === 11 ? wood : dark); for (const x of [-12, 12]) for (const z of [0, 8]) s.fill(x, x, 0, 9, z, z, dark);
+    s.fill(6, 11, 3, 9, 1, 8, wood).fill(7, 10, 8, 8, 8, 8, dark).fill(7, 10, 5, 5, 8, 8, dark);
+    s.fill(-3, 3, 5, 5, -9, -3, wood).fill(-3, 3, 6, 15, -9, -9, (x, y) => y > 8 && y < 14 && Math.abs(x) < 3 ? cloth : dark); for (const x of [-3, 3]) for (const z of [-9, -3]) s.fill(x, x, 0, 4, z, z, dark);
+    s.fill(-10, -8, 12, 12, 3, 5, IRON).fill(-9, -9, 13, 17, 4, 4, IRON).fill(-11, -7, 18, 19, 2, 6, cloth).fill(-9, -9, 17, 17, 4, 4, '#ffe7b8', true);
+    s.fill(7, 11, 12, 12, 2, 6, '#d9604f').fill(6, 10, 13, 13, 2, 6, '#5b86c4').fill(-3, 1, 12, 12, 4, 7, CREAM).set(3, 12, 5, GOLD);
+  },
+  wardrobe(s, [wood, dark, panel]) {
+    s.fill(-9, 9, 0, 1, -7, 1, dark).fill(-9, 9, 2, 26, -7, 1, wood).fill(-10, 10, 27, 28, -8, 2, dark);
+    s.fill(-8, -1, 8, 25, 2, 2, (x, y) => x === -8 || x === -1 || y === 8 || y === 25 ? dark : panel).fill(1, 8, 8, 25, 2, 2, (x, y) => x === 1 || x === 8 || y === 8 || y === 25 ? dark : panel).fill(-8, 8, 3, 6, 2, 2, panel);
+    for (const x of [-2, 2]) s.fill(x, x, 15, 17, 3, 3, GOLD); s.fill(-4, -3, 5, 5, 3, 3, GOLD).fill(3, 4, 5, 5, 3, 3, GOLD);
+  },
+  table(s, [wood, dark, cloth]) {
+    s.fill(-6, 6, 9, 10, -8, 8, (x, y, z) => y === 9 ? dark : Math.abs(x) < 3 ? cloth : wood); for (const x of [-5, 5]) for (const z of [-7, 7]) s.fill(x, x, 0, 8, z, z, dark);
+    for (const x of [-11, 11]) { s.fill(x - 2, x + 2, 5, 5, -2, 2, wood); for (const a of [-2, 2]) for (const z of [-2, 2]) s.fill(x + a, x + a, 0, 4, z, z, dark); }
+    s.fill(-2, 2, 11, 11, -2, 2, CREAM).fill(-1, 1, 12, 12, -1, 1, '#d9604f').set(0, 13, 0, GOLD); for (const x of [-4, 4]) s.fill(x, x + 1, 11, 12, 3, 4, '#fff6e2');
+  },
+};
+export function largeThings(s, den) { LARGE_SPOTS.forEach(([x, z], i) => { const one = largeOf(den[i]); if (one) LARGE_PIECES[one.kind](moved(s, x, z), LARGE_LOOKS[one.kind][one.colour]); }); }
+const LARGE_ICONS = {
+  bed:['...........', 'd..........', 'd..........', 'dwwffffff..', 'dwwfffffffd', 'aaaaaaaaaaa', 'd.........d'], desk:['.f.........', 'fff........', '.d....rrr..', 'aaaaaaaaaaa', 'd.....aaaad', 'd.....addad', 'd.....aaaad'],
+  wardrobe:['.ddddddddd.', '.afffafffa.', '.afffafffa.', '.affyayffa.', '.afffafffa.', '.aaaaaaaaa.', '.ddddddddd.'], table:['.....r.....', '....www....', '.aafffffaa.', '.ddddddddd.', 'aad.....daa', 'd.d.....d.d', 'd.d.....d.d'],
+};
+const dots = (rows, ink) => `<svg class="pixels" viewBox="0 0 11 7" aria-hidden="true" shape-rendering="crispEdges">${rows.flatMap((row, y) => [...row].map((dot, x) => dot === '.' ? '' : `<path fill="${ink[dot]}" d="M${x} ${y}h1v1h-1z"/>`)).join('')}</svg>`;
+export function largeLook(code) { const { kind, colour } = largeOf(code), [a, d, f] = LARGE_LOOKS[kind][colour]; return dots(LARGE_ICONS[kind], { a, d, f, w:'#fff6e2', r:'#d9604f', y:GOLD }); }
+const EXTRA_ICONS = { pot:['.....a.....', '.....a.....', '..fffafff..', '..ddfffdd..', '..ddfdddd..', '..ddddddd..', '...ddddd...'], lantern:['.....d.....', '...ddddd...', '...dyyyd...', '...dyyyd...', '...dyyyd...', '...dyyyd...', '...ddddd...'] };
+export const extraLook = part => dots(EXTRA_ICONS[part], part === 'pot' ? { a:OAK, f:'#55838f', d:'#c9c6dc' } : { d:'#57546e', y:'#ffd98a' });
