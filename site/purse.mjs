@@ -1,5 +1,5 @@
 // Coins earned by reading, sharing and writing, and what they have bought. Kept in this browser, like the reading record.
-import { FREE, PAINT, PLACE, PLAIN_SET, SET, codeOf, pieceOf, placeOf, put } from './decor.mjs';
+import { FREE, DEN, PAINT, PLACE, PLAIN_DEN, PLAIN_SET, SET, codeOf, pieceOf, placeOf, put } from './decor.mjs';
 
 export const LOOK = /^[0-7][0-9a-k][0-9a-f]{3}[0-9a-i]$/;
 const KEY = 'lingtype-purse', CHARS_PER_COIN = 20, PAID_KEPT = 500;
@@ -31,9 +31,9 @@ export function validPurse(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || !whole(value.coins) || !whole(value.rest) || value.rest >= CHARS_PER_COIN) return false;
   if (![value.owned, value.paid].every(list => Array.isArray(list) && list.length <= PAID_KEPT && list.every(id => typeof id === 'string' && id.length < 200)) || !value.owned.every(id => wareOf(id))) return false;
   const has = id => wareOf(id)?.price === 0 || value.owned.includes(id);
-  return isKind(value.pet, 'pet') && has(value.pet) && Boolean(value.room) && typeof value.room === 'object' && ROOM.every(kind => isKind(value.room[kind], kind) && has(value.room[kind])) && (value.room.paint === undefined || PAINT.test(value.room.paint)) && (value.room.place === undefined || PLACE.test(value.room.place) && stands(value.room.place, has)) && (value.room.set === undefined || SET.test(value.room.set));
+  return isKind(value.pet, 'pet') && has(value.pet) && Boolean(value.room) && typeof value.room === 'object' && ROOM.every(kind => isKind(value.room[kind], kind) && has(value.room[kind])) && (value.room.paint === undefined || PAINT.test(value.room.paint)) && (value.room.place === undefined || PLACE.test(value.room.place) && stands(value.room.place, has)) && (value.room.set === undefined || SET.test(value.room.set)) && (value.room.den === undefined || DEN.test(value.room.den));
 }
-const pick = ({ coins, rest, owned, paid, pet, room }, paint, place) => ({ coins, rest, owned:[...owned], paid:[...paid], pet, room:{ ...Object.fromEntries(ROOM.map(kind => [kind, room[kind]])), paint:room.paint || paint, place:placeOf(room, place), set:room.set || PLAIN_SET } });
+const pick = ({ coins, rest, owned, paid, pet, room }, paint, place) => ({ coins, rest, owned:[...owned], paid:[...paid], pet, room:{ ...Object.fromEntries(ROOM.map(kind => [kind, room[kind]])), paint:room.paint || paint, place:placeOf(room, place), set:room.set || PLAIN_SET, den:room.den || PLAIN_DEN } });
 
 // Whoever read before there were coins starts with some for what they have typed.
 export function createPurse({ storage, chars = 0, today, paint = '0000', place = '000000' }) {
@@ -77,6 +77,8 @@ export function createPurse({ storage, chars = 0, today, paint = '0000', place =
     arrange(place) { return PLACE.test(place) && stands(place, owns) && save({ ...state, room:{ ...state.room, place } }); },
     // The furniture of the house itself: put away, brought out, or in another colour.
     fit(set) { return SET.test(set) && save({ ...state, room:{ ...state.room, set } }); },
+    // The large things at the far end, and the pot and the lantern.
+    fill(den) { return DEN.test(den) && save({ ...state, room:{ ...state.room, den } }); },
     // Paint costs nothing. It goes over a wallpaper, which stays owned.
     paint(value, wall = false) { return PAINT.test(value) && save({ ...state, room:{ ...state.room, paint:value, ...(wall ? { wall:'wall' } : {}) } }); },
     // What a part of the reader's look can be: what is free, and then what was bought.

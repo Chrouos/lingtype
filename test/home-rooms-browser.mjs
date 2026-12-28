@@ -22,7 +22,7 @@ try {
   await press('[data-mix]'); assert.match((await room()).place, /^[0-5]{6}$/); await press('[data-clear]'); assert.equal((await room()).place, '000000');
   // The furniture of the house can be put away and coloured, piece by piece or all at once.
   await press('[data-doing="furniture"]'); await press('[data-fit="4"]'); assert.equal((await room()).set[0], '4'); await press('[data-fitting="1"]'); await press('[data-fit="0"]'); assert.equal((await room()).set.slice(0, 2), '40'); await pause(800); await shot('h5b-fit');
-  await press('[data-clear]'); assert.equal((await room()).set, '00100001'); await pause(800); await shot('h5b-clear'); await press('[data-doing="floor"]'); assert.ok(await name('shelf'), 'the room is as it was');
+  await press('[data-clear]'); assert.equal((await room()).set, '00100000'); await pause(800); await shot('h5b-clear'); await press('[data-doing="floor"]'); assert.ok(await name('shelf'), 'the room is as it was');
   await page.eval(() => document.querySelector('[data-furnish]').click()); await wait(() => document.querySelector('[data-counter="furniture"][aria-pressed="true"]'), 'furniture for sale'); await escape(); await pause(300);
   assert.ok(await page.eval(() => document.querySelector('[data-thing="room"]') !== null && !document.querySelector('[data-thing="me"]')), 'back inside'); await escape(); await pause(300); assert.ok(await name('me'), 'outside again');
 
@@ -83,8 +83,8 @@ try {
   const boxes = await page.eval(() => [...document.querySelectorAll('.thing:not(.seat)')].map(node => { const box = node.getBoundingClientRect(); return [box.left, box.top, box.right, box.bottom]; }));
   for (const [i, a] of boxes.entries()) { assert.ok(a[0] >= 0 && a[2] <= 390 && a[1] >= 0 && a[3] <= 844, `name ${i} is on the screen`); for (const b of boxes.slice(i + 1)) assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], `name ${i} is clear`); }
   { const [left, top, right, bottom] = await page.eval(() => { const box = document.querySelector('[data-thing="balloon"]').getBoundingClientRect(); return [box.left, box.top, box.right, box.bottom]; }); assert.ok(left > 40 && right < 380 && top > 40, `the balloon is in the picture: ${[left, top, right, bottom]}`); }
-  // Two fingers moving apart bring the view nearer.
-  const touch = (type, points) => page.send('Input.dispatchTouchEvent', { type, touchPoints:points.map((x, id) => ({ x, y:420, id })) }), wide = at => Math.hypot(at.shelf[0] - at.fire[0], at.shelf[1] - at.fire[1]), before2 = wide(await spots());
+  // Two fingers moving apart bring the view nearer. The shelf is at the edge of the window, where its name would be held back.
+  const touch = (type, points) => page.send('Input.dispatchTouchEvent', { type, touchPoints:points.map((x, id) => ({ x, y:420, id })) }), wide = at => Math.hypot(at.board[0] - at.fire[0], at.board[1] - at.fire[1]), before2 = wide(await spots());
   await touch('touchStart', [180]); await touch('touchStart', [180, 220]); for (const by of [5, 10, 15, 20]) await touch('touchMove', [180 - by, 220 + by]); await touch('touchEnd', []); await pause(900);
   const after2 = wide(await spots()); assert.ok(after2 > before2 * 1.3, `two fingers: ${before2} to ${after2}`);
   // From the balloon to the living room; test/map-names-browser.mjs looks at all the names.

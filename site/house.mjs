@@ -9,7 +9,7 @@ import { EDGE, HOME, clearOf, createFooting, front, heightAt, placeAt, roomFor }
 import { FIGURE, bookColor, buildReader } from './people.mjs';
 import { createCat } from './cat.mjs';
 import { createWeather } from './weather.mjs';
-import { HOUSE_SPOTS, colours, fixed, forGuests, furniture, roomOf } from './decor.mjs';
+import { BERTH, GARDEN, HOUSE, HOUSE_SPOTS, LARGE_SPOTS, colours, extra, fixed, forGuests, furniture, largeThings, putExtra, restOf, roomOf } from './decor.mjs';
 
 
 let roll = scatter(11);
@@ -29,7 +29,7 @@ function lily(s, x, y, z, color, lit) {
   s.set(x, y, z, color, lit).fill(x - 1, x + 1, y + 1, y + 2, z - 1, z + 1, color, lit);
   for (const [a, c] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) s.fill(x + a, x + a, y + 2, y + 4, z + c, z + c, color, lit);
 }
-const LILIES = [[16, 29, 3], [68, 29, 3], [97, 33, 20], [100, 37, 20], [103, 33, 20]];
+const LILIES = [[16, 29, 3], [68, 29, 3], [106, 29, 3], [97, 33, 20], [100, 37, 20], [103, 33, 20]];
 
 
 const CHAIRS_AT = [[9, 14], [9, 35], [40, 46]];
@@ -53,16 +53,18 @@ function room(style) {
   // The same books stand on the shelf however often the room is done up.
   const before = roll; roll = scatter(11);
   const s = stack(), { seats, table:[top, leg], lamp:metal, curtain, rug:[edge, line, dots, woven], wall:[spots, paper], trim:[board, gap, ledge], floor:planks, picture } = colours(style), has = part => fixed(style.set, part) > 0, laid = has('rug');
-  s.fill(0, 111, -2, -1, 0, 63, (x, y, z) => {
+  s.fill(0, 159, -2, -1, 0, 63, (x, y, z) => {
     if (laid && y === -1 && x >= 28 && x <= 86 && z >= 24 && z <= 61) return x < 30 || x > 84 || z < 26 || z > 59 ? edge : x === 33 || x === 81 || z === 29 || z === 56 ? line : (style.rug === 'rug-stars' && fixed(style.set, 'rug') === 1 ? (x * 7 + z * 11) % 53 === 0 : (x + z) % 14 === 0) ? dots : woven;
     return planks[(Math.floor(z / 4) + (x % 29 === 0 ? 1 : 0)) % 4];
   });
-  s.fill(-3, 113, -6, -3, -3, 65, (x, y, z) => (x * 7 + y * 3 + z * 5) % 11 < 2 ? '#7d7793' : '#6d6785');
+  s.fill(-3, 161, -6, -3, -3, 65, (x, y, z) => (x * 7 + y * 3 + z * 5) % 11 < 2 ? '#7d7793' : '#6d6785');
   const wall = (a, y) => y >= 46 ? CREAM : y === 12 ? ledge : y < 12 ? (a % 10 === 0 ? gap : board) : a % 8 === 4 && y % 8 === 4 ? spots : paper;
-  s.fill(-2, 111, 0, 47, -2, -1, (x, y) => wall(x + 2, y)).fill(-2, -1, 0, 47, 0, 63, (x, y, z) => wall(z + 3, y));
-  // The window, and the night behind it.
-  s.fill(77, 99, 15, 37, -2, -1, CREAM).fill(78, 98, 16, 36, -2, -1, null).fill(88, 88, 16, 36, -1, -1, CREAM).fill(78, 98, 26, 26, -1, -1, CREAM);
-  if (has('curtain')) s.fill(74, 76, 10, 40, 0, 1, curtain).fill(100, 102, 10, 40, 0, 1, curtain).fill(73, 103, 40, 41, 0, 2, COPPER);
+  s.fill(-2, 159, 0, 47, -2, -1, (x, y) => wall(x + 2, y)).fill(-2, -1, 0, 47, 0, 63, (x, y, z) => wall(z + 3, y));
+  // The windows, and the night behind them: a large one by the fire, and a smaller one where one sleeps.
+  for (const [x0, x1, low, hem] of [[77, 99, 15, 10], [123, 143, 19, 16]]) {
+    const mid = (x0 + x1) / 2; s.fill(x0, x1, low, 37, -2, -1, CREAM).fill(x0 + 1, x1 - 1, low + 1, 36, -2, -1, null).fill(mid, mid, low + 1, 36, -1, -1, CREAM).fill(x0 + 1, x1 - 1, Math.round(low / 2 + 18.5), Math.round(low / 2 + 18.5), -1, -1, CREAM);
+    if (has('curtain')) s.fill(x0 - 3, x0 - 1, hem, 40, 0, 1, curtain).fill(x1 + 1, x1 + 3, hem, 40, 0, 1, curtain).fill(x0 - 4, x1 + 4, 40, 41, 0, 2, COPPER);
+  }
   // The chimney breast and the hearth.
   s.fill(28, 60, 0, 47, 0, 3, (x, y) => y >= 46 ? CREAM : y < 22 ? ((x * 5 + y * 3) % 7 === 0 ? '#7d7793' : STONE) : (x + y) % 9 === 0 ? '#63607f' : SLATE);
   s.fill(36, 52, 0, 13, 0, 3, null).fill(36, 52, 0, 13, -1, -1, '#241f2c').fill(35, 53, 14, 14, 0, 4, '#a59bb5');
@@ -70,8 +72,8 @@ function room(style) {
   s.fill(42, 46, 24, 30, 2, 4, WOOD).fill(43, 45, 26, 28, 4, 4, '#f1dfb8').set(44, 27, 4, DARK).fill(43, 45, 31, 31, 2, 4, COPPER);
   s.fill(35, 53, 33, 44, 4, 4, COPPER).fill(36, 52, 34, 43, 4, 4, (x, y) => picture((x - 35.5) / 17, (y - 33.5) / 10));
   for (const x of [30, 58]) s.fill(x - 1, x + 1, 24, 24, 2, 4, SILVER).fill(x, x, 25, 25, 3, 3, SILVER).fill(x, x, 26, 28, 3, 3, '#efe6d0');
-  // Lilies of silver: two on the wall, three on a standing lamp.
-  for (const x of [16, 68]) s.fill(x, x, 25, 26, 0, 3, SILVER).fill(x, x, 27, 28, 3, 3, SILVER).fill(x - 1, x + 1, 24, 24, 0, 0, SILVER);
+  // Lilies of silver: three on the wall, three on a standing lamp.
+  for (const x of [16, 68, 106]) s.fill(x, x, 25, 26, 0, 3, SILVER).fill(x, x, 27, 28, 3, 3, SILVER).fill(x - 1, x + 1, 24, 24, 0, 0, SILVER);
   if (has('lamp')) s.fill(98, 102, 0, 0, 18, 22, metal).fill(100, 100, 1, 36, 20, 20, metal).fill(97, 103, 30, 30, 20, 20, metal).fill(97, 97, 31, 32, 20, 20, metal).fill(103, 103, 31, 32, 20, 20, metal);
   // Books along the left wall.
   s.fill(0, 4, 0, 41, 3, 33, WOOD).fill(1, 4, 1, 40, 4, 32, null);
@@ -86,17 +88,16 @@ function room(style) {
   }
   // Chairs that embrace. Two guests on the left, and the reader's own chair on the rug, its open side where the reader is seen.
   CHAIRS_AT.forEach(([x, z], i) => { if (seats[i]) armchair(s, x, z, seats[i]); });
-  furniture(s, style.place, HOUSE_SPOTS);
+  furniture(s, style.place, HOUSE_SPOTS); largeThings(s, style.den);
   // The paint last used, with its brush.
-  s.fill(90, 94, 0, 5, 54, 58, SILVER).fill(91, 93, 5, 5, 55, 57, paper).set(94, 4, 58, paper).set(94, 3, 58, paper).fill(92, 92, 6, 9, 56, 56, OAK).fill(91, 93, 6, 6, 56, 56, paper);
+  if (extra(style.den, 'pot')) s.fill(90, 94, 0, 5, 54, 58, SILVER).fill(91, 93, 5, 5, 55, 57, paper).set(94, 4, 58, paper).set(94, 3, 58, paper).fill(92, 92, 6, 9, 56, 56, OAK).fill(91, 93, 6, 6, 56, 56, paper);
   // Vines over the walls, and books that found no room on the shelf.
-  for (let x = 88; x <= 111; x++) s.fill(x, x, 47 - Math.floor(chance() * (x - 82) * .55), 48, 0, 0, () => chance() > .2 ? pick(LEAVES) : null);
+  for (let x = 136; x <= 159; x++) s.fill(x, x, 47 - Math.floor(chance() * (x - 130) * .4), 48, 0, 0, () => chance() > .2 ? pick(LEAVES) : null);
   for (let z = 36; z <= 63; z++) s.fill(0, 0, 47 - Math.floor(chance() * 8), 48, z, z, () => chance() > .25 ? pick(LEAVES) : null);
   if (has('books')) for (const [x, z, high] of [[24, 30, 3], [70, 46, 5]]) for (let i = 0; i < high; i++) s.fill(x + i % 2, x + 5 + i % 2, i, i, z, z + 3, pick(BOOKS));
   s.fill(48, 50, 24, 26, 3, 5, '#e9b44f').set(51, 25, 4, '#e9b44f').fill(33, 37, 24, 24, 2, 5, '#5b86c4').fill(33, 37, 25, 25, 2, 5, '#d9604f');
   // The lantern the reader carried in.
-  s.fill(63, 65, 0, 0, 55, 57, IRON).fill(63, 65, 5, 5, 55, 57, IRON).set(64, 6, 56, IRON);
-  for (const [x, z] of [[63, 55], [65, 55], [63, 57], [65, 57]]) s.fill(x, x, 1, 4, z, z, IRON);
+  if (extra(style.den, 'lantern')) { s.fill(63, 65, 0, 0, 55, 57, IRON).fill(63, 65, 5, 5, 55, 57, IRON).set(64, 6, 56, IRON); for (const [x, z] of [[63, 55], [65, 55], [63, 57], [65, 57]]) s.fill(x, x, 1, 4, z, z, IRON); }
   const built = s.build(true, AWAY); built.userData.solid = s.solid(1, 6); roll = before; return built;
 }
 // The Time Traveller by his fire, and two of his guests.
@@ -113,7 +114,7 @@ function company() {
 
 // The hilltop the room stands on, with nothing around it but sky.
 // Two islands: the house, and the public library a short bridge away.
-export const shore = (x, z) => Math.min(((x - 56) / 106) ** 2 + ((z - 34) / 80) ** 2, ((x + 114) / 56) ** 2 + ((z + 18) / 56) ** 2);
+export const shore = (x, z) => Math.min(((x - GARDEN.x) / (GARDEN.rx + 2)) ** 2 + ((z - 34) / 80) ** 2, ((x + 114) / 56) ** 2 + ((z + 18) / 56) ** 2);
 // The library everyone shares: steps, columns, tall windows with light behind them, and a book over the door.
 function library(s) {
   const wall = '#d9cfc0', shade = '#b9ad9f', roof = '#3f6d78', lit = '#ffd98a';
@@ -144,7 +145,7 @@ const SIGHTS = { cafe:[-50, 26, 20], classroom:[0, -36, 30], aquarium:[0, 24, 28
 // What can be gone up to, as boxes from corner to corner.
 const WAYS = {
   room:[[88, 0, 52], [96, 10, 60]], shelf:[[0, 0, 3], [7, 43, 34]], slate:[[0, 13, 40], [3, 34, 57]], chair:[[39, 0, 45], [53, 20, 58]], fire:[[31, 0, 0], [57, 31, 9]], board:[[115, -4, 76], [137, 17, 81]],
-  me:[[25, -4, 84], [37, 19, 99]], library:[[-141, -4, -46], [-87, 38, -5]], door:[[-141, -4, -46], [-87, 38, -5]], road:[[70, -4, 88], [88, 22, 94]], stall:[[96, -4, 92], [114, 20, 107]], games:[[39, -4, 88], [59, 6, 97]], 'ground:home':[[-20, -8, -14], [120, 44, 90]],
+  me:[[25, -4, 84], [37, 19, 99]], library:[[-141, -4, -46], [-87, 38, -5]], door:[[-141, -4, -46], [-87, 38, -5]], road:[[70, -4, 88], [88, 22, 94]], stall:[[96, -4, 92], [114, 20, 107]], games:[[39, -4, 88], [59, 6, 97]], 'ground:home':[[-20, -8, -14], [168, 44, 90]],
   case:[[GROUNDS.parlour.at[0] - 58, 0, GROUNDS.parlour.at[1] - 40], [GROUNDS.parlour.at[0] - 9, 41, GROUNDS.parlour.at[1] - 35]], door2:[[GROUNDS.parlour.at[0] - 61, 0, GROUNDS.parlour.at[1] + 3], [GROUNDS.parlour.at[0] - 50, 33, GROUNDS.parlour.at[1] + 25]],
   shelves:[[GROUNDS.bookstore.at[0] - 58, 0, GROUNDS.bookstore.at[1] - 40], [GROUNDS.bookstore.at[0] + 58, 43, GROUNDS.bookstore.at[1] - 34]],
 };
@@ -152,14 +153,15 @@ WAYS.well = [[-101, -4, 87], [-83, 12, 105]];
 for (const [name, [x, z, high]] of Object.entries(SIGHTS)) { const [gx, gz] = GROUNDS[name].at; WAYS[`sight:${name}`] = [[gx + x - 7, -4, gz + z - 6], [gx + x + 7, high, gz + z + 6]]; }
 for (const [name, stands] of Object.entries(STANDS)) for (const [id, box] of Object.entries(stands)) { const [gx, gz] = GROUNDS[name].at; WAYS[id] = box.map(([x, y, z]) => [gx + x, y, gz + z]); }
 for (const [name, { at:[x, z] }] of Object.entries(GROUNDS)) WAYS[`ground:${name}`] = [[x - 62, -8, z - 42], [x + 62, 46, z + 48]];
+LARGE_SPOTS.forEach(([x, z], i) => { WAYS[`large:${i}`] = [[x - 13, 0, z - 9], [x + 13, 14, z + 9]]; });
 HOUSE_SPOTS.forEach(([x, z], i) => { WAYS[`spot:${i}`] = [[x - 7, 0, z - 5], [x + 7, 12, z + 5]]; });
 for (const [name, seats] of Object.entries(SEATS)) seats.forEach((_, i) => { const [x, y, z] = seatAt(name, i); WAYS[`seat:${name}:${i}`] = [[x - 6, y - 6, z - 4], [x + 6, y + 15, z + 9]]; });
 // What belongs to the house: seen from the start, while the land around it comes with going out.
-const garden = (x, z) => ((x - 56) / 104) ** 2 + ((z - 42) / 74) ** 2;
+const garden = (x, z) => ((x - GARDEN.x) / GARDEN.rx) ** 2 + ((z - GARDEN.z) / GARDEN.rz) ** 2;
 function hill() {
   const group = new THREE.Group(), away = new THREE.Group(), matrix = new THREE.Matrix4(), color = new THREE.Color(), sides = [{ grass:[], rock:[], group }, { grass:[], rock:[], group:away }];
   const top = () => -4;
-  for (let x = -172; x <= 172; x += 4) for (let z = -76; z <= 120; z += 4) {
+  for (let x = -172; x <= 200; x += 4) for (let z = -76; z <= 120; z += 4) {
     const d = shore(x, z) + chance() * .05; if (d > 1) continue;
     const g = garden(x, z) + (x * 7 + z * 13 & 7) * .012, near = g < 1, deep = 6 + (near ? (1 - g) ** .7 * 34 : (1 - d) ** .8 * 40) * (.75 + chance() * .4), { grass, rock } = sides[near ? 0 : 1];
     grass.push([x, -5.5, z, 3, pick(['#3f7a5c', '#397253', '#46845f', '#356b52'])]); rock.push([x, -7 - deep / 2, z, deep, pick(['#4a4468', '#544d75', '#413b5e'])]);
@@ -171,8 +173,8 @@ function hill() {
   }
   const s = stack(), far = stack(), on = (x, z) => garden(x, z) < .88 ? s : far;
   const pine = (x, y, z, h) => { const s = on(x, z); s.fill(x, x + 1, y, y + 3, z, z + 1, '#6d4738'); for (let i = 0; i < h; i++) { const r = Math.round((h - i) / h * 5.5 - (i % 4) * .55); s.fill(x - r, x + 1 + r, y + 3 + i, y + 3 + i, z - r, z + 1 + r, (a, b, c) => Math.abs(a - x - .5) + Math.abs(c - z - .5) > r * 1.5 + 1 ? null : i > h - 3 ? '#4f9a7a' : pick(['#2a6454', '#327058', '#255c4d'])); } };
-  for (const [x, z, h] of [[-26, 0, 19], [-36, 28, 13], [-6, -26, 14], [134, -6, 17], [146, 20, 12]]) pine(x, top(), z, h);
-  for (let i = 0; i < 70; i++) { const x = -60 + Math.floor(chance() * 230), z = -40 + Math.floor(chance() * 150); if (x > -6 && x < 116 && z > -6 && z < 68) continue; if (shore(x, z) > .82) continue; const s = on(x, z); s.fill(x, x, -4, -3 + Math.floor(chance() * 2), z, z, '#5aa172'); if (i % 3 === 0) s.set(x, -1, z, pick(['#ff9fb4', '#ffd36e', '#fff1dc', '#b9a2f2'])); }
+  for (const [x, z, h] of [[-22, 4, 19], [-36, 28, 13], [-6, -26, 14], [170, 8, 17], [178, 28, 12]]) pine(x, top(), z, h);
+  for (let i = 0; i < 80; i++) { const x = -60 + Math.floor(chance() * 260), z = -40 + Math.floor(chance() * 150); if (x > -6 && x < 164 && z > -6 && z < 68) continue; if (shore(x, z) > .82) continue; const s = on(x, z); s.fill(x, x, -4, -3 + Math.floor(chance() * 2), z, z, '#5aa172'); if (i % 3 === 0) s.set(x, -1, z, pick(['#ff9fb4', '#ffd36e', '#fff1dc', '#b9a2f2'])); }
   // A board by the path, where the nights are written up.
   s.fill(118, 118, -4, 12, 78, 78, WOOD).fill(134, 134, -4, 12, 78, 78, WOOD).fill(117, 135, 4, 14, 79, 79, OAK).fill(116, 136, 15, 15, 78, 80, WOOD);
   for (const [x, y] of [[120, 9], [125, 7], [130, 10], [122, 5]]) s.fill(x, x + 2, y, y + 3, 80, 80, '#f1e8d8');
@@ -203,7 +205,7 @@ function hill() {
   for (const [x, z, color] of [[46, 90, '#fff6e0'], [47, 93, '#fff6e0'], [51, 91, '#2f2540'], [50, 94, '#2f2540'], [52, 95, '#2f2540']]) s.fill(x, x, 2, 3, z, z, color);
   library(far); group.add(s.build(true, AWAY, true)); away.add(far.build(true, AWAY, true)); group.userData.solid = [...s.solid(0, 3), ...far.solid(0, 3)]; group.userData.away = away; return group;
 }
-export const solidHill = () => hill().userData.solid, solidRoom = () => room(roomOf(null)).userData.solid;
+export const solidHill = () => hill().userData.solid, solidRoom = den => room(roomOf({ den })).userData.solid;
 
 export function createHouse(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:false });
@@ -221,12 +223,12 @@ export function createHouse(canvas) {
   const right = [Math.cos(yaw), 0, -Math.sin(yaw)], up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
   const along = (base, u, v, back = 0) => [0, 1, 2].map(i => base[i] + right[i] * u + up[i] * v - dir[i] * back);
   // The text has the left of a wide page, so the house stands to the right; on a phone it stands under the text.
-  const VIEWS = { room:{ wide:296, narrow:176, at:[56, 18, 30], rise:.5 }, far:{ wide:470, narrow:250, at:[56, 30, 30], rise:.56 } };
+  const VIEWS = { room:{ wide:360, narrow:216, at:[78, 18, 30], rise:.5 }, far:{ wide:520, narrow:290, at:[78, 30, 30], rise:.56 } };
 
   // Where the camera can go. `size` is how much of the world must fit, across and down.
   const SPOTS = {
-    home:{ at:[56, 20, 40], size:[250, 172], tall:160, near:[50, 12, 44] }, map:{ at:[2, 10, -14], size:[872, 580], tall:915, near:[12, 10, 4] }, road:{ at:[0, 10, 0], size:[300, 190], tall:210 },
-    shelf:{ at:[6, 24, 18], size:[96, 60] }, notebook:{ at:[2, 26, 48], size:[80, 50] }, board:{ at:[126, 8, 78], size:[80, 50] }, room:{ at:[56, 22, 30], size:[150, 165], tall:170 }, cat:{ at:[29, -6, 42], size:[78, 48] }, me:{ at:[31, 7, 92], size:[74, 46], tall:62 },
+    home:{ at:[74, 20, 40], size:[270, 180], tall:178, near:[85, 14, 44] }, map:{ at:[2, 10, -14], size:[872, 580], tall:915, near:[12, 10, 4] }, road:{ at:[0, 10, 0], size:[300, 190], tall:210 },
+    shelf:{ at:[6, 24, 18], size:[96, 60] }, notebook:{ at:[2, 26, 48], size:[80, 50] }, board:{ at:[126, 8, 78], size:[80, 50] }, room:{ at:[78, 22, 30], size:[196, 165], tall:212 }, cat:{ at:[29, -6, 42], size:[78, 48] }, me:{ at:[31, 7, 92], size:[74, 46], tall:62 },
   };
   for (const [name, { at:[x, z] }] of Object.entries(GROUNDS)) SPOTS[name] = { at:[x, 13, z + 3], size:[172, 114], tall:150 };
   // Out walking the view goes along with the reader.
@@ -285,7 +287,7 @@ export function createHouse(canvas) {
   const glowing = build => { const s = stack(); build(s); const group = s.build(false); scene.add(group); return group; };
   function thing(id, at, { glow, lights = [], dim = .18, seat, each }) { things[id] = { id, at, glow, lights, dim:dim ** 2.2, seat:seat || [at[0], 0, at[2] + 6], each, level:0, goal:0, met:false }; }
 
-  thing('lantern', [64, 9, 56], { glow:glowing(s => s.fill(64, 64, 1, 4, 56, 56, '#ffd98a', true)), lights:[lamp('#ffb55e', 64, 7, 58, 340, 90)], dim:.4 });
+  thing('lantern', [64, 9, 56], { glow:glowingUpon([['lantern', s => s.fill(64, 64, 1, 4, 56, 56, '#ffd98a', true)]]), lights:[lamp('#ffb55e', 64, 7, 58, 340, 90)], dim:.4 });
   thing('traveller', [66, 27, 11], { lights:[lamp('#ffd9a8', 67, 27, 22, 150, 46)] });
   thing('eyes', [66, 20, 13], { glow:glowing(s => s.set(65, 19, 12, '#e6efff', true).set(67, 19, 12, '#e6efff', true)), lights:[lamp('#dfe9ff', 65, 19, 17, 26, 22)], dim:.22, seat:[70, 0, 20] });
   // The face is its own piece so it can colour. Its cubes are white; the material carries the skin.
@@ -299,7 +301,7 @@ export function createHouse(canvas) {
     embers.children[0].material.color.setScalar(.012 + level * .988);
     for (const flame of flames) { const { x, z, beat } = flame.userData, tall = Math.min(level, 1.15) * (2 + 5.5 * Math.abs(Math.sin(Math.floor(time * 9 + beat * 7) * 1.7 + beat)) * (1 - Math.abs(x - 44) / 9)); flame.visible = tall > .6; flame.scale.set(1, tall, 1); flame.position.set(x + lean, 2.5 + tall / 2, z); }
   } });
-  thing('lamps', [68, 34, 3], { glow:glowingUpon([['', LILIES.slice(0, 2)], ['lamp', LILIES.slice(2)]].map(([part, some]) => [part, s => { for (const [x, y, z] of some) lily(s, x, y, z, '#fff1c9', true); }])), lights:[lamp('#ffe7b8', 16, 31, 10, 430, 96), lamp('#ffe7b8', 68, 31, 10, 430, 96), lamp('#ffe7b8', 100, 36, 26, 400, 96)], dim:.3, seat:[98, 0, 28] });
+  thing('lamps', [68, 34, 3], { glow:glowingUpon([['', LILIES.slice(0, 3)], ['lamp', LILIES.slice(3)]].map(([part, some]) => [part, s => { for (const [x, y, z] of some) lily(s, x, y, z, '#fff1c9', true); }])), lights:[lamp('#ffe7b8', 16, 31, 10, 430, 96), lamp('#ffe7b8', 68, 31, 10, 430, 96), lamp('#ffe7b8', 100, 36, 26, 400, 96), lamp('#ffe7b8', 126, 30, 20, 520, 110)], dim:.3, seat:[98, 0, 28] });
   const bubbles = Array.from({ length:9 }, (_, i) => { const mesh = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color:'#eafcff', fog:false })); mesh.scale.setScalar(.7); mesh.userData = { x:[85.5, 94.5, 88.5][i % 3], z:[37.5, 42.5, 44.5][i % 3], beat:i * .37 }; scene.add(mesh); return mesh; });
   thing('bubbles', [90, 15, 40], { lights:[lamp('#cfefff', 90, 15, 41, 130, 34)], seat:[78, 0, 44], each:(level, time) => { for (const bubble of bubbles) { const { x, z, beat } = bubble.userData, rise = (time * .5 + beat) % 1; bubble.visible = level > .05 && stands('table'); bubble.material.color.setScalar(.3 + level * .7 * (1 - rise)); bubble.position.set(x + (beat * 7 % 1 - .5), 12 + rise * 7 * (.4 + level * .6), z); } } });
   thing('chairs', [15, 19, 30], { glow:glowingUpon(['back', 'front', ''].map((part, i) => [part, s => { const [x, z] = CHAIRS_AT[i]; s.fill(x, x + 2, 17, 17, z, z + 11, '#ffd27a', true).fill(x + 3, x + 10, 10, 10, z, z + 1, '#ffd27a', true).fill(x + 3, x + 10, 10, 10, z + 10, z + 11, '#ffd27a', true); }])), lights:[lamp('#ffc98a', 24, 15, 31, 300, 60), lamp('#ffc98a', 54, 16, 50, 180, 50)], dim:.3, seat:[26, 0, 30] });
@@ -365,7 +367,7 @@ export function createHouse(canvas) {
   }
   // Around the garden lies a ring of cloud. As the reader goes out it drifts apart, and the town is there as far as it has gone; once they are home it closes again.
   // The town never moves: whatever is beyond the ring is cut off by planes that follow it.
-  const REACH = 6.4, rim = Array.from({ length:16 }, (_, i) => { const t = i / 16 * Math.PI * 2, x = Math.cos(t) / 104, z = Math.sin(t) / 74, long = Math.hypot(x, z); return { normal:new THREE.Vector3(-x / long, 0, -z / long), constant:0, far:1 / long, mid:(x * 56 + z * 42) / long }; });
+  const REACH = 6.4, rim = Array.from({ length:16 }, (_, i) => { const t = i / 16 * Math.PI * 2, x = Math.cos(t) / GARDEN.rx, z = Math.sin(t) / GARDEN.rz, long = Math.hypot(x, z); return { normal:new THREE.Vector3(-x / long, 0, -z / long), constant:0, far:1 / long, mid:(x * GARDEN.x + z * GARDEN.z) / long }; });
   function hem(group) { group.traverse(one => { for (const material of [one.material].flat()) if (material) material.clippingPlanes = rim; }); }
   function part() {
     const wide = .97 + REACH * abroad ** 1.7; for (const plane of rim) plane.constant = abroad === 1 ? 1e6 : plane.far * wide + plane.mid;
@@ -373,7 +375,8 @@ export function createHouse(canvas) {
   }
   let abroad = 0, hearth = true;
   // On foot one is still at home in the rooms and the garden. The edge is a little further out than in, so nothing flickers there.
-  const homelike = (x, z, edge = .8) => x > -4 && x < 114 && z > -4 && z < 68 || garden(x, z) < edge;
+  // It is squarer than the oval of the grass, so that the front of a wide house belongs to it from one end to the other, but never beyond the grass.
+  const homelike = (x, z, edge = .8) => x > HOUSE[0] - 1 && x < HOUSE[1] + 1 && z > HOUSE[2] - 1 && z < HOUSE[3] + 3 || ((x - GARDEN.x) / GARDEN.rx) ** 4 + ((z - 42) / 74) ** 2 < edge && garden(x, z) < edge / 2 + .48;
   function rise(dt, instant) {
     if (spot === 'town' && roam) hearth = homelike(roam.x, roam.z, hearth ? .8 : .66);
     const to = walking || GROUNDS[spot] || spot === 'map' || spot === 'town' && !hearth ? 1 : 0; if (abroad === to || !to && glide && glide.t < .75) return;
@@ -386,10 +389,10 @@ export function createHouse(canvas) {
     if (still?.matches) draw(0, true);
   }
 
-  const travel = new THREE.Group(), basket = balloon(); travel.add(basket); travel.position.set(120, 4, -75); scene.add(travel);
+  const travel = new THREE.Group(), basket = balloon(); travel.add(basket); travel.position.set(BERTH[0], 4, BERTH[1]); scene.add(travel);
   // Tied up it only bobs. With the map open it stands ready above the house with the reader in it, and after a flight it finds its own way back.
   // An upright window has no room beside the house, so there it waits above the roof.
-  const MOORED = [120, -75, 4], ABOVE = [30, -56, 50], berth = () => spot === 'home' && canvas.clientHeight > canvas.clientWidth ? ABOVE : MOORED;
+  const MOORED = [...BERTH, 4], ABOVE = [84, -56, 46], berth = () => spot === 'home' && canvas.clientHeight > canvas.clientWidth ? ABOVE : MOORED;
   function float(dt, instant) {
     const at = travel.position; if (walking?.fly) return;
     const [bx, bz, low] = berth(), dx = bx - at.x, dz = bz - at.z, far = Math.hypot(dx, dz), go = instant || still?.matches ? far : Math.min(far, dt * Math.max(40, Math.min(170, at.y * 3))); if (far > .01) { at.x += dx / far * go; at.z += dz / far * go; }
@@ -401,16 +404,20 @@ export function createHouse(canvas) {
   const town = buildTown(AWAY, shore), TOWN = 2 + Object.keys(GROUNDS).length, LAND = TOWN + 1, clouds = buildClouds(), mist = buildMist(); scene.add(town, clouds, mist); hem(town); hem(clouds); hem(land);
   town.homes.forEach(({ box:[x0, x1, z0, z1], high }, i) => { WAYS[`cottage:${i}`] = [[x0, -4, z0], [x1, high + 12, z1]]; });
   const weather = createWeather(right, up, dir); let sky3 = 'clear'; climate.dry(Object.keys(GROUNDS).map(shelterOf).filter(Boolean));
+  const INDOORS = [HOUSE[0], HOUSE[1], HOUSE[2], HOUSE[3] + 2, 62];
   function cloud() {
     const ground = GROUNDS[spot], [x, z] = ground?.at || [30, 20], under = name => { const box = GROUNDS[name] && shelterOf(name); return box ? [...box, 60] : null; };
     // From far off only the ground tells what the weather is.
     if (spot === 'map') return weather.set(sky3, null);
-    if (spot === 'town') return weather.set(sky3, { x:roam.x, z:roam.z, wide:170, deep:120, inside:under(lit) || (lit === 'library' ? [-142, -86, -48, -8, 40] : [-3, 113, -3, 67, 62]) });
-    weather.set(sky3, ground ? { x, z, wide:aside ? 82 : 190, deep:aside ? 66 : 130, inside:under(spot) ? under(spot) : spot === 'library' ? [-142, -86, -48, -8, 40] : null } : { x:aside ? 56 : x, z:z + 14, wide:aside ? 90 : 230, deep:aside ? 70 : 150, inside:[-3, 113, -3, 67, 62] });
+    if (spot === 'town') return weather.set(sky3, { x:roam.x, z:roam.z, wide:170, deep:120, inside:under(lit) || (lit === 'library' ? [-142, -86, -48, -8, 40] : INDOORS) });
+    weather.set(sky3, ground ? { x, z, wide:aside ? 82 : 190, deep:aside ? 66 : 130, inside:under(spot) ? under(spot) : spot === 'library' ? [-142, -86, -48, -8, 40] : null } : { x:aside ? 56 : x, z:z + 14, wide:aside ? 90 : 230, deep:aside ? 70 : 150, inside:INDOORS });
   }
   // The reader's figure: on the log by the house, on the road, or just inside a place until it sits down.
   // At home it sits on the log, and goes in to the armchair when a book is opened.
-  const own = () => aside ? [46, 6, 52, Math.PI / 2] : spot === 'room' ? [74, 0, 48, .3] : [31, 1, 90, 0];
+  // Whoever has gone to lie down, or to sit at the desk or the table, stays there until something else is done. At the desk one can read as well.
+  let rest = null, bound = '', trek = [];
+  const tilt = lying => { figure.rotation.x = lying ? -Math.PI / 2 : 0; };
+  const own = () => rest && (!aside || rest.reads) ? [...rest.at, rest.turn] : aside ? [46, 6, 52, Math.PI / 2] : spot === 'room' ? [74, 0, 48, .3] : [31, 1, 90, 0];
   // ---- out walking: anywhere there is ground, by the arrow keys or to a point
   let roam = null, footing = null, lit;
   const keys = [0, 0], LEASH = 3, PACE = 58, others = new Map();
@@ -435,7 +442,7 @@ export function createHouse(canvas) {
     group.position.y = heightAt(group.position.x, group.position.z) - .5 + (go > .05 ? Math.abs(Math.sin(time * 13)) * 1.6 : 0);
   }
   function wander(dt) {
-    const w = ways(), [kx, ky] = keys, by = kx || ky; let moved = false;
+    const w = ways(), [kx, ky] = keys, by = kx || ky; let moved = false; if (by || roam.way.length) rest = null;
     if (by) {
       roam.way = []; const long = Math.hypot(kx, ky), go = PACE * (roam.run ? 1.75 : 1) * dt / long, dx = (right[0] * kx - Math.sin(yaw) * ky) * go, dz = (right[2] * kx - Math.cos(yaw) * ky) * go;
       const [x, z] = w.step(roam.x, roam.z, dx, dz); moved = x !== roam.x || z !== roam.z; roam.x = x; roam.z = z; roam.turn = Math.atan2(dx, dz);
@@ -448,7 +455,8 @@ export function createHouse(canvas) {
   // Puts the figure, the pet and the view where the reader is.
   function stay(dt = 0) {
     SPOTS.town.at = [roam.x, 10, roam.z]; if (!figure) return;
-    figure.visible = true; figure.position.set(roam.x, heightAt(roam.x, roam.z) + (FIGURE - 1) * -.5, roam.z); turnTo(figure, roam.turn, dt ? Math.min(1, dt * 12) : 1); figure.animate(roam.moving ? 'walk' : roam.doing || 'stand', time);
+    figure.visible = true; tilt(rest?.doing === 'lie'); if (rest) { figure.position.set(...rest.at); figure.rotation.y = rest.turn; figure.animate(rest.doing, time); }
+    else { figure.position.set(roam.x, heightAt(roam.x, roam.z) + (FIGURE - 1) * -.5, roam.z); turnTo(figure, roam.turn, dt ? Math.min(1, dt * 12) : 1); figure.animate(roam.moving ? 'walk' : roam.doing || 'stand', time); }
     heel(cat, byside(roam), dt); catState.from = catState.to = [cat.position.x, cat.position.y, cat.position.z]; catState.t = 1;
   }
   // Others are heard of about once a second, and walk on evenly between.
@@ -460,8 +468,8 @@ export function createHouse(canvas) {
   const gather = name => roomFor(name, (x, z) => ways().near(x, z), [...others.values()]);
   function forget(id) { const one = others.get(id); others.delete(id); clean(one.group); if (one.pet) clean(one.pet.group); }
   function stand3() {
-    if (!figure) return; if (spot === 'town' && roam && !walking) return stay(); figure.visible = !(seated && here === spot) || Boolean(walking); if (walking) return;
-    if (here === 'home') { if (!figure.placed || still?.matches) { const [x, y, z, turn] = own(); figure.position.set(x, y, z); figure.rotation.y = turn; } figure.placed = true; figure.doing = pose || (spot === 'room' && !aside ? 'stand' : 'book'); } else { figure.placed = false; const [x, z] = arrival(here); figure.position.set(x, -3.5, z); figure.rotation.y = 0; figure.doing = 'stand'; }
+    if (!figure) return; if (spot === 'town' && roam && !walking) return stay(); figure.visible = !(seated && here === spot) || Boolean(walking); tilt(false); if (walking) return;
+    if (here === 'home') { if (!figure.placed || still?.matches) { const [x, y, z, turn] = own(); figure.position.set(x, y, z); figure.rotation.y = turn; tilt(rest?.doing === 'lie' && !aside); } figure.placed = true; figure.doing = pose || (rest && !aside ? rest.doing : spot === 'room' && !aside ? 'stand' : 'book'); } else { figure.placed = false; const [x, z] = arrival(here); figure.position.set(x, -3.5, z); figure.rotation.y = 0; figure.doing = 'stand'; }
   }
 
   // Things that can be gone up to have a small gem over them; the one pointed at is framed and lit.
@@ -480,7 +488,7 @@ export function createHouse(canvas) {
   const mine = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color:'#7fe0c0', fog:false, depthTest:false, transparent:true })); mine.renderOrder = 9; mine.visible = false; mine.quaternion.copy(turn); scene.add(mine);
   let marked = [], bare = new Set(), low = new Set(), pointed = null;
   const about = ({ position:{ x, y, z } }) => [[x - 4, y, z - 3], [x + 4, y + 18, z + 4]];
-  const boxOf = id => id.startsWith('folk:') ? about(town.folk[id.slice(5)]) : id === 'cat' || id === 'friend' ? (({ x, y, z }) => [[x - 4, y, z - 3], [x + 5, y + 13, z + 5]])((id === 'cat' ? cat : friend.group).position) : id === 'self' && figure ? about(figure) : others.has(id.slice(7)) && id.startsWith('walker:') ? about(others.get(id.slice(7)).group) : id === 'balloon' ? (({ x, y, z }) => [[x - 16, y + 4, z - 16], [x + 16, y + 65, z + 16]])(travel.position) : WAYS[id] || WAYS.chair;
+  const boxOf = id => id === 'me' && rest && figure ? about(figure) : id.startsWith('folk:') ? about(town.folk[id.slice(5)]) : id === 'cat' || id === 'friend' ? (({ x, y, z }) => [[x - 4, y, z - 3], [x + 5, y + 13, z + 5]])((id === 'cat' ? cat : friend.group).position) : id === 'self' && figure ? about(figure) : others.has(id.slice(7)) && id.startsWith('walker:') ? about(others.get(id.slice(7)).group) : id === 'balloon' ? (({ x, y, z }) => [[x - 16, y + 4, z - 16], [x + 16, y + 65, z + 16]])(travel.position) : WAYS[id] || WAYS.chair;
   function signs() {
     const unit = Math.max(1.6, view.across / 150) * Math.min(1, eye.scale * 1.4); gems.count = 0;
     marked.forEach((id, i) => {
@@ -488,7 +496,7 @@ export function createHouse(canvas) {
       const [a, b] = boxOf(id); at3.set((a[0] + b[0]) / 2, b[1] + unit * 2.2 + Math.round(Math.sin(time * 2.4 + i) * 2) * unit * .3, (a[2] + b[2]) / 2);
       gems.setMatrixAt(gems.count++, spare.compose(at3, turn, size3.setScalar(unit)));
     });
-    mine.visible = shape.visible = spot === 'town' && !walking; if (mine.visible) { mine.position.set(roam.x, heightAt(roam.x, roam.z) + 23 + Math.round(Math.sin(time * 2.4) * 2) * .5, roam.z); mine.scale.setScalar(unit * 1.1); }
+    mine.visible = shape.visible = spot === 'town' && !walking; if (mine.visible) { const { x, z } = rest ? figure.position : roam; mine.position.set(x, heightAt(x, z) + 23 + Math.round(Math.sin(time * 2.4) * 2) * .5, z); mine.scale.setScalar(unit * 1.1); }
     gems.instanceMatrix.needsUpdate = true; frames.visible = Boolean(pointed);
     if (!pointed) return;
     const [a, b] = boxOf(pointed), thick = Math.max(.7, view.across / 330), long = b.map((value, i) => Math.min((value - a[i]) * .28, thick * 9)); let n = 0;
@@ -560,7 +568,14 @@ export function createHouse(canvas) {
   function settleIn(dt) {
     if (walking || here !== 'home') return figure.animate(walking ? 'walk' : figure.doing, time);
     const [x, y, z, turn] = own(), dx = x - figure.position.x, dz = z - figure.position.z, far = Math.hypot(dx, dz);
-    if (far < .5) { figure.position.set(x, y, z); turnTo(figure, turn, Math.min(1, dt * 6)); return figure.animate(figure.doing, time); }
+    // Across the house one goes round what is in the way; a few steps are taken straight.
+    const goal = `${x},${z}`; if (bound !== goal) { bound = goal; trek = far > 60 ? ways().path([figure.position.x, figure.position.z], [x, z]) : []; }
+    if (far < .5) { trek = []; const lying = figure.doing === 'lie'; figure.position.set(x, y, z); if (lying) figure.rotation.y = turn; else turnTo(figure, turn, Math.min(1, dt * 6)); tilt(lying); return figure.animate(figure.doing, time); }
+    tilt(false);
+    if (trek.length) {
+      const [a, b] = trek[0], ax = a - figure.position.x, az = b - figure.position.z, long = Math.hypot(ax, az), pace = Math.min(long, dt * 84); if (long > .01) { figure.position.x += ax / long * pace; figure.position.z += az / long * pace; turnTo(figure, Math.atan2(ax, az), Math.min(1, dt * 12)); }
+      figure.position.y = heightAt(figure.position.x, figure.position.z); if (long - pace < .01) trek.shift(); return figure.animate('walk', time);
+    }
     const go = Math.min(far, dt * 46); figure.position.set(figure.position.x + dx / far * go, figure.position.z > 68 ? -3.5 : 0, figure.position.z + dz / far * go); turnTo(figure, Math.atan2(dx, dz), Math.min(1, dt * 12)); figure.animate('walk', time);
   }
   function stride(dt) {
@@ -597,14 +612,14 @@ export function createHouse(canvas) {
   scene.add(weather.mesh);
   for (const child of scene.children) if (![...sky, gems, frames, cat, weather.mesh].includes(child)) onLayer(child, child === land ? LAND : child === town || child === clouds ? TOWN : 1);
 
-  let inside = null, done = '', wanted = null, set = '';
-  function stands(part) { return !set || fixed(set, part) > 0; }
+  let inside = null, done = '', wanted = null, set = '', den = '';
+  function stands(part) { return part === 'lantern' ? !den || extra(den, part) > 0 : !set || fixed(set, part) > 0; }
   function clean(group) { scene.remove(group); group.traverse(one => { if (one.isMesh) { one.dispose?.(); if (one.material !== shape) one.material.dispose(); } }); }
   function furnish(value) {
-    wanted = value; const style = roomOf(value); if (peopled) style.set = forGuests(style.set);
-    const key = Object.values(style).join(); if (key === done) return; done = key; set = style.set;
+    wanted = value; const style = roomOf(value); if (peopled) { style.set = forGuests(style.set); style.den = putExtra(style.den, 'lantern', 1); }
+    const key = Object.values(style).join(); if (key === done) return; done = key; set = style.set; if (den.slice(0, LARGE_SPOTS.length) !== style.den.slice(0, LARGE_SPOTS.length)) rest = null; den = style.den;
     for (const [part, meshes] of upon) for (const mesh of meshes) mesh.visible = stands(part);
-    things.lamps.lights[2][0].userData.off = !stands('lamp'); things.bubbles.lights[0][0].userData.off = !stands('table');
+    things.lamps.lights[2][0].userData.off = !stands('lamp'); things.bubbles.lights[0][0].userData.off = !stands('table'); things.lantern.lights[0][0].userData.off = !stands('lantern');
     if (inside) clean(inside);
     inside = room(style); footing = null; onLayer(inside, 1); scene.add(inside); if (still?.matches && view) draw(0, true);
   }
@@ -623,7 +638,7 @@ export function createHouse(canvas) {
     show(value) { if (shown === value) return; shown = value; run(); },
     // Goes to a part of the world; aside leaves room for a text.
     go(name) {
-      if (!SPOTS[name] || name === 'town' && !roam) return; open(name); const was = spot; spot = name; if (was !== name && (name === 'map' || was === 'map' && !walking || name === 'home' && abroad)) smoothly(1.5); if (was === 'map' && name === 'home' && figure && !walking) { const [x, y, z, turn] = own(); figure.position.set(x, y, z); figure.rotation.y = turn; } if (was !== name) look3(1, 0, 0);
+      if (!SPOTS[name] || name === 'town' && !roam) return; open(name); const was = spot; spot = name; if (was !== name && name !== 'home') rest = null; if (was !== name && (name === 'map' || was === 'map' && !walking || name === 'home' && abroad)) smoothly(1.5); if (was === 'map' && name === 'home' && figure && !walking) { const [x, y, z, turn] = own(); figure.position.set(x, y, z); figure.rotation.y = turn; } if (was !== name) look3(1, 0, 0);
       const place = GROUNDS[name] || name === 'town' ? name : name === 'map' ? here : 'home';
       if (!walking && (here !== place || was === 'map')) { here = place; seated = false; if (name === 'town') figure && (figure.placed = false); else if (name !== 'map' && !(GROUNDS[name] && was === 'town')) { catState.from = catState.to = this.beside(null); catState.t = 1; momo.face(0); } }
       stand3(); cloud(); settle();
@@ -653,7 +668,7 @@ export function createHouse(canvas) {
     // Walks to a point of the window, or beside a thing. The way there leads round whatever is in between.
     stroll(to, run = false) {
       if (!roam) return; const point = Array.isArray(to) ? to : (([a, b]) => [(a[0] + b[0]) / 2, b[2] + 4])(boxOf(to));
-      roam.way = ways().path([roam.x, roam.z], point); roam.run = run; look3(eyeGoal.scale, 0, 0); if (still?.matches && roam.way.length) { [roam.x, roam.z] = roam.way.at(-1); roam.way = []; surroundings(); draw(0, true); }
+      rest = null; roam.way = ways().path([roam.x, roam.z], point); roam.run = run; look3(eyeGoal.scale, 0, 0); if (still?.matches && roam.way.length) { [roam.x, roam.z] = roam.way.at(-1); roam.way = []; surroundings(); draw(0, true); }
     },
     // The ground under a point of the window.
     ground(x, y) {
@@ -665,11 +680,13 @@ export function createHouse(canvas) {
     // The same, whatever is looked at meanwhile, such as the chair beside a text.
     get hearth() { return hearth; },
     at() { return roam && { x:Math.round(roam.x * 10) / 10, z:Math.round(roam.z * 10) / 10, turn:Math.round(roam.turn * 100) / 100, moving:roam.moving }; },
+    // To the bed, the desk or the table, or up again with null.
+    rest(i) { rest = i === null ? null : restOf(den, i); if (roam && spot === 'town') { roam.way = []; roam.moving = false; } stand3(); if (still?.matches) draw(0, true); }, get resting() { return rest ? rest.i : null; },
     act(status) { if (roam) roam.doing = status === 'book' ? '' : status; },
     // How far the reader is from the edge of a thing.
     far(id, at = roam) { if (!at) return Infinity; const [a, b] = boxOf(id); return Math.hypot(Math.max(a[0] - at.x, 0, at.x - b[0]), Math.max(a[2] - at.z, 0, at.z - b[2])); },
     // Goes to a place by itself, by the road and over the bridges.
-    lead(name) { if (!roam) return; roam.way = ways().path([roam.x, roam.z], gather(name)); roam.run = true; look3(eyeGoal.scale, 0, 0); if (still?.matches && roam.way.length) { [roam.x, roam.z] = roam.way.at(-1); roam.way = []; surroundings(); draw(0, true); } },
+    lead(name) { if (!roam) return; rest = null; roam.way = ways().path([roam.x, roam.z], gather(name)); roam.run = true; look3(eyeGoal.scale, 0, 0); if (still?.matches && roam.way.length) { [roam.x, roam.z] = roam.way.at(-1); roam.way = []; surroundings(); draw(0, true); } },
     seatAt(name, seat) { const [x, , z] = seatAt(name, seat); return { x, z, turn:seatTurn(name, seat) }; },
     // Everyone else who is on foot, with whoever goes along with them.
     walkers(list) {
@@ -711,7 +728,7 @@ export function createHouse(canvas) {
     },
     away:() => Boolean(GROUNDS[spot]), cottages:town.homes.map((_, i) => `cottage:${i}`),
     // The reader's own figure, on the log by the house.
-    me(look, title) { const key = `${look}${title}`; if (key === dressed) return; const old = figure; if (old) clean(old); dressed = key; figure = buildReader(look, bookColor(title) || '#d9604f', AWAY); shade(figure); if (old) { figure.position.copy(old.position); figure.rotation.y = old.rotation.y; figure.placed = old.placed; } onLayer(figure, 1); scene.add(figure); stand3(); if (still?.matches) draw(0, true); },
+    me(look, title) { const key = `${look}${title}`; if (key === dressed) return; const old = figure; if (old) clean(old); dressed = key; figure = buildReader(look, bookColor(title) || '#d9604f', AWAY); shade(figure); figure.rotation.order = 'YXZ'; if (old) { figure.position.copy(old.position); figure.rotation.y = old.rotation.y; figure.placed = old.placed; } onLayer(figure, 1); scene.add(figure); stand3(); if (still?.matches) draw(0, true); },
     mark(ids, plain = [], empty = []) { marked = ids; bare = new Set(plain); low = new Set(empty); if (!ids.includes(pointed)) this.hover(null); },
     hover(id) {
       if ((id || null) === pointed) return; pointed = id || null;

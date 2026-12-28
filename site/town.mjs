@@ -1,5 +1,6 @@
 // The town round the house: one piece of ground, paved streets, lit cottages, a square with a fountain, bridges to the other islands,
 // and a few townsfolk out for a walk.
+import { BERTH, GARDEN } from './decor.mjs';
 import * as THREE from './vendor/three/three.mjs';
 import { cube, scatter, stack as blocks, weathered } from './cubes.mjs';
 import { GROUNDS, STREETS, onRing, streetAt } from './grounds.mjs';
@@ -20,7 +21,7 @@ const STYLES = [
 const ring = (x, side) => MZ + side * RZ * Math.sqrt(Math.max(0, 1 - ((x - MX) / RX) ** 2));
 export function plots(shore) {
   const list = [], clear = ([x0, x1, z0, z1]) => {
-    for (let x = x0; x <= x1; x += 4) for (let z = z0; z <= z1; z += 4) if (streetAt(x, z) < HALF + 3 || shore(x, z) < 1.02 || Math.hypot(x - PLAZA[0], z - PLAZA[1]) < PLAZA[2] + 3 || Math.hypot(x - 120, z + 75) < 20) return false;
+    for (let x = x0; x <= x1; x += 4) for (let z = z0; z <= z1; z += 4) if (streetAt(x, z) < HALF + 3 || shore(x, z) < 1.02 || Math.hypot(x - PLAZA[0], z - PLAZA[1]) < PLAZA[2] + 3 || Math.hypot(x - BERTH[0], z - BERTH[1]) < 20) return false;
     return !list.some(({ box:[a0, a1, b0, b1] }) => x0 < a1 + 5 && x1 > a0 - 5 && z0 < b1 + 5 && z1 > b0 - 5);
   };
   const add = (x, z, turned) => { const wide = 30 + list.length * 7 % 9, half = wide / 2, deep = 22, box = turned ? [x - deep, x, z - half, z + half] : [x - half, x + half, z - deep, z]; if (clear(box.map(round))) list.push({ x:round(x), z:round(z), wide:round(half) * 2, deep, turned, box:box.map(round), style:STYLES[list.length % STYLES.length], high:24 + list.length * 5 % 7 }); };
@@ -70,10 +71,10 @@ export function buildMist() {
     for (let x = -r; x <= r; x += 4) for (let z = -r; z <= r; z += 4) { const far = Math.hypot(x, z) / r; if (far <= 1) cells.push([x, z, 4 + Math.round(Math.sqrt(1 - far * far) * r * .16) * 4]); }
     const puff = new THREE.InstancedMesh(cube, new THREE.MeshLambertMaterial({ emissive:'#343a6b' }), cells.length);
     cells.forEach(([x, z, tall], n) => { puff.setMatrixAt(n, matrix.makeScale(4, tall, 4).setPosition(x, tall / 2, z)); puff.setColorAt(n, color.copy(low).lerp(high, Math.min(1, tall / 22))); });
-    puff.userData = { x:Math.cos(turn) * 104 * out, z:Math.sin(turn) * 74 * out, y:-27 - chance() * 5, beat:chance() * 9 }; mesh.add(puff); puffs.push(puff);
+    puff.userData = { x:Math.cos(turn) * GARDEN.rx * out, z:Math.sin(turn) * GARDEN.rz * out, y:-27 - chance() * 5, beat:chance() * 9 }; mesh.add(puff); puffs.push(puff);
   }
   let wide = 1, open = 0;
-  function place(time) { for (const puff of puffs) { const { x, z, y, beat } = puff.userData; puff.position.set(56 + x * wide + Math.sin(time * .3 + beat) * 2, y + Math.sin(open * Math.PI) * 24 + Math.sin(time * .5 + beat) - Math.max(0, open - .75) * 160, 42 + z * wide); } }
+  function place(time) { for (const puff of puffs) { const { x, z, y, beat } = puff.userData; puff.position.set(GARDEN.x + x * wide + Math.sin(time * .3 + beat) * 2, y + Math.sin(open * Math.PI) * 24 + Math.sin(time * .5 + beat) - Math.max(0, open - .75) * 160, GARDEN.z + z * wide); } }
   let last = 0;
   place(0);
   return Object.assign(mesh, {
@@ -95,6 +96,8 @@ export function buildClouds() {
   return Object.assign(root, { shine:shining(root.children), animate(time) { root.children.forEach((mesh, i) => mesh.position.set(Math.sin(time * (i ? .05 : .035) + i * 2) * 7, Math.sin(time * .3 + i * 2) * .8, Math.cos(time * .04 + i) * 3)); } });
 }
 
+// Straight on from the front of the house nothing stands in the way as far as the road.
+export const doorway = (x, z) => z > 90 && z < 165 && Math.abs(x - 31 - (z - 98) * Math.tan(.52)) < 13;
 export function buildTown(away, shore) {
   const root = new THREE.Group(), s = blocks(chance), homes = plots(shore), lights = [], color = new THREE.Color(), matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
   const [px, pz, pr] = PLAZA, inTown = (x, z) => Math.hypot((x - MX) / (RX + 42), (z - MZ) / (RZ + 42)), taken = (x, z, room) => homes.some(({ box:[x0, x1, z0, z1] }) => x > x0 - room && x < x1 + room && z > z0 - room && z < z1 + room);
@@ -109,12 +112,12 @@ export function buildTown(away, shore) {
   const [cx, cz] = [px + 17, pz + 9]; s.fill(cx - 6, cx + 6, 0, 3, cz - 3, cz + 3, OAK).fill(cx - 5, cx - 3, -4, -1, cz + 4, cz + 4, IRON).fill(cx + 3, cx + 5, -4, -1, cz + 4, cz + 4, IRON); for (let x = -6; x <= 6; x++) for (let z = -3; z <= 3; z++) s.fill(cx + x, cx + x, 4, 4 + Math.floor(chance() * 3), cz + z, cz + z, chance() > .5 ? pick(PETALS) : pick(LEAVES));
   lights.push([px, pz, 1.1]);
   // Where the balloon is tied up: a round of boards, pegs, and a small sign.
-  s.fill(107, 133, -4, -4, -88, -62, (x, y, z) => Math.hypot(x - 120, z + 75) > 13 ? null : Math.floor(z / 3) % 2 ? OAK : '#8f5a38'); for (const [x, z] of [[108, -75], [132, -75], [120, -63], [120, -87]]) s.fill(x, x, -3, 1, z, z, WOOD); lights.push([120, -70, .8]);
+  const [bx, bz] = BERTH; s.fill(bx - 13, bx + 13, -4, -4, bz - 13, bz + 13, (x, y, z) => Math.hypot(x - bx, z - bz) > 13 ? null : Math.floor(z / 3) % 2 ? OAK : '#8f5a38'); for (const [x, z] of [[bx - 12, bz], [bx + 12, bz], [bx, bz + 12], [bx, bz - 12]]) s.fill(x, x, -3, 1, z, z, WOOD); lights.push([bx, bz + 5, .8]);
 
   // Trees and bushes where nothing else stands, low ones on the near side so they hide nothing.
   const rooted = [];
   for (let i = 0; i < 900 && rooted.length < 60; i++) {
-    const x = round((chance() * 2 - 1) * (RX + 38)), z = round(MZ + (chance() * 2 - 1) * (RZ + 38)), low = z > 70 && x > -60 || Math.hypot(x - 120, z + 75) < 45; if (inTown(x, z) > .95 || streetAt(x, z) < HALF + (low ? 5 : 10) || shore(x, z) < (low ? 1.04 : 1.12) || taken(x, z, 8) || Math.hypot(x - px, z - pz) < pr + 6 || Math.hypot(x - 120, z + 75) < 20 || lights.some(([a, b]) => Math.hypot(x - a, z - b) < 7) || rooted.some(([a, b]) => Math.hypot(x - a, z - b) < (low ? 15 : 17))) continue;
+    const x = round((chance() * 2 - 1) * (RX + 38)), z = round(MZ + (chance() * 2 - 1) * (RZ + 38)), low = z > 70 && x > -60 || Math.hypot(x - BERTH[0], z - BERTH[1]) < 45; if (inTown(x, z) > .95 || streetAt(x, z) < HALF + (low ? 5 : 10) || shore(x, z) < (low ? 1.04 : 1.12) || taken(x, z, 8) || Math.hypot(x - px, z - pz) < pr + 6 || Math.hypot(x - BERTH[0], z - BERTH[1]) < 20 || doorway(x, z) || lights.some(([a, b]) => Math.hypot(x - a, z - b) < 7) || rooted.some(([a, b]) => Math.hypot(x - a, z - b) < (low ? 15 : 17))) continue;
     rooted.push([x, z]); if (low) { ball(s, x, -2, z, 3 + i % 2, LEAVES); for (let k = 0; k < 4; k++) s.set(x + round(chance() * 5) - 2, 1, z + round(chance() * 5) - 2, pick(PETALS)); } else tree(s, x, z, 13 + i % 8, i % 5 === 0 ? BLOOM : i % 4 === 0 ? AUTUMN : LEAVES);
   }
   for (let i = 0; i < 420; i++) { const x = round((chance() * 2 - 1) * (RX + 36)), z = round(MZ + (chance() * 2 - 1) * (RZ + 36)); if (inTown(x, z) > .97 || streetAt(x, z) < HALF + 3 || shore(x, z) < 1 || taken(x, z, 2) || Math.hypot(x - px, z - pz) < pr) continue; s.fill(x, x, -4, -3 + (i & 1), z, z, '#5aa172'); if (i % 3 === 0) s.set(x, -1, z, pick(PETALS)); }

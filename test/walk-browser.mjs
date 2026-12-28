@@ -14,7 +14,8 @@ try {
   // In the house and the garden whoever is there is seen, and nothing of the town; a few steps on the road and its places are.
   const abroad = who => who.things().then(all => all.filter(name => /^(ground:|cottage|seat:|library)/.test(name))); assert.deepEqual([await abroad(ann), await abroad(ben)], [[], []], 'at home, on foot too');
   await ann.wait(() => /Ben/.test(document.getElementById('world-things').innerText), 'sees Ben in the garden'); await ann.shot('0-home');
-  await Promise.all([ann.hold('KeyS', 700), ben.hold('KeyS', 700)]); await Promise.all([ann, ben].map(who => who.wait(() => document.querySelector('[data-thing^="ground:"]'), 'the road and the places round it'))); await pause(1300);
+  // With few pictures a second a key takes one less far, so each goes on until well past the garden.
+  await Promise.all([ann, ben].map(async who => { for (let i = 0; i < 15 && !((await find(who.name))?.z > 140); i++) { await who.hold('KeyS', 400); await pause(1200); } })); await Promise.all([ann, ben].map(who => who.wait(() => document.querySelector('[data-thing^="ground:"]'), 'the road and the places round it'))); await pause(1300);
   const start = await find('Ann'); assert.ok(start, 'Ann is out'); assert.deepEqual([start.place, start.seat, start.pet], ['town', null, 'shiba']);
   await ann.hold('KeyD', 900); await pause(1300); const moved = await find('Ann'); assert.ok(Math.hypot(moved.x - start.x, moved.z - start.z) > 25, `she walked: ${JSON.stringify([start.x, start.z, moved.x, moved.z])}`);
   // On a busy computer a key is held for longer and they drift apart, so Ben goes after her until he is near.
@@ -60,7 +61,8 @@ try {
   const there = () => ben.page.eval(() => Boolean(document.querySelector('.thing.seat[data-thing^="seat:library"]')));
   for (let i = 0; i < 12 && !await there(); i++) {
     const from = await find('Ben'), taken = await ben.page.eval(() => { const own = document.querySelector('[data-thing="ground:library"]'), lead = document.getElementById('lead'), it = own || (!lead.hidden && /公共圖書館/.test(lead.innerText) ? lead : null); it?.click(); return it && (own ? 'the name of the library' : 'the lead'); });
-    if (!taken) { await pause(1000); continue; }
+    // From his own garden the library is not in sight, so he goes on down to the road.
+    if (!taken) { await ben.hold('KeyS', 400); await pause(1000); continue; }
     let to = from; for (let n = 0; n < 20 && Math.hypot(to.x - from.x, to.z - from.z) < 1 && !await there(); n++) { await pause(500); to = await find('Ben'); }
     assert.ok(Math.hypot(to.x - from.x, to.z - from.z) >= 1 || await there(), `Ben: ${taken} sets him walking`);
     // He is left to walk until he stands still.

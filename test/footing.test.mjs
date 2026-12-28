@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { GROUNDS, PLACES, SEATS, buildDoor, buildGround, seatAt } from '../site/grounds.mjs';
 import { buildTown } from '../site/town.mjs';
 import { shore, solidHill, solidRoom } from '../site/house.mjs';
-import { HOUSE_SPOTS, furniture, roomOf } from '../site/decor.mjs';
+import { HOUSE_SPOTS, LARGE, LARGE_SPOTS, furniture, largeThings, restOf, roomOf } from '../site/decor.mjs';
 import { scatter, stack } from '../site/cubes.mjs';
 import { HOME, clearOf, createFooting, front, heightAt, placeAt, roomFor } from '../site/footing.mjs';
 
@@ -45,9 +45,19 @@ test('whoever stands where furniture is put afterwards is moved beside it and ca
   // Something bought for the house, wherever it is put.
   for (let spot = 0; spot < 6; spot++) {
     const s = stack(scatter(1)); furniture(s, [...'000000'].map((code, i) => i === spot ? 'b' : code).join(''), HOUSE_SPOTS); const filled = createFooting([...solids, ...s.solid(1, 4)], shore); let shut = 0;
-    for (let x = 0; x < 112; x += 4) for (let z = 0; z < 64; z += 4) if (footing.free(x, z) && !filled.free(x, z)) { shut++; const one = { x, z, way:[] }; clearOf(filled, one); assert.ok(moves(filled, one.x, one.z) > 0, `spot ${spot} at ${x},${z}`); assert.ok(one.x > 0 && one.x < 112 && one.z > 0 && one.z < 66, `still indoors: ${one.x},${one.z}`); }
+    for (let x = 0; x < 160; x += 4) for (let z = 0; z < 64; z += 4) if (footing.free(x, z) && !filled.free(x, z)) { shut++; const one = { x, z, way:[] }; clearOf(filled, one); assert.ok(moves(filled, one.x, one.z) > 0, `spot ${spot} at ${x},${z}`); assert.ok(one.x > 0 && one.x < 160 && one.z > 0 && one.z < 66, `still indoors: ${one.x},${one.z}`); }
     assert.ok(shut, `something stands at spot ${spot}`);
   }
+});
+test('every large thing can be gone up to, whatever stands in the other two places', () => {
+  const bare = [...solidHill(), ...solidRoom('00011'), ...buildTown(AWAY, shore).userData.solid];
+  LARGE.forEach((_, kind) => {
+    const s = stack(scatter(1)), den = `${String((kind * 3 + 1).toString(16)).repeat(3)}11`; largeThings(s, den); const ground = createFooting([...bare, ...s.solid(1, 6)], shore);
+    LARGE_SPOTS.forEach(([x, z], i) => {
+      const goal = [x, z + 13], way = ground.path(HOME, goal), [ex, ez] = way.at(-1) || HOME; assert.ok(way.length && Math.hypot(Math.max(0, Math.abs(ex - x) - 13), Math.max(0, Math.abs(ez - z) - 9)) < 12, `${LARGE[kind]} at ${i}: ${ex},${ez}`);
+      const rest = restOf(den, i); if (rest) { const [ux, uz] = ground.beside(rest.at[0], rest.at[2]); assert.ok(ux > 0 && ux < 160 && uz > 0 && uz < 66, 'up again indoors'); }
+    });
+  });
 });
 test('the door of the living room lights the room only while it is ajar, and whoever it opens on steps aside', () => {
   const [open, shut] = [true, false].map(ajar => buildDoor(ajar, AWAY)), lit = group => group.children.some(one => one.material.isMeshBasicMaterial && !one.userData.away), room = [...solids.filter(([x, z]) => !shut.userData.solid.some(([a, b]) => a === x && b === z))];
@@ -57,4 +67,8 @@ test('the door of the living room lights the room only while it is ajar, and who
   for (const ground of [before, after]) assert.equal(ground.free(x0 - 60, z0 + 14), false);
   for (let x = x0 - 59; x < x0 - 40; x++) for (let z = z0; z < z0 + 26; z++) if (before.free(x, z) && !after.free(x, z)) { met++; const one = { x, z, way:[] }; clearOf(after, one); assert.ok(after.free(one.x, one.z) && one.x > x0 - 60 && Math.hypot(one.x - x, one.z - z) < 12, `${x},${z}`); }
   assert.ok(met, 'the leaf stands where one could stand before');
+});
+
+test('whoever walks straight on from the house reaches the road', () => {
+  for (const from of [-6, 0, 6]) { let [x, z] = footing.near(31 + from, 98); for (let i = 0; i < 60; i++) [x, z] = footing.step(x, z, Math.sin(.52), Math.cos(.52)); assert.ok(z > 146, `from ${31 + from} one gets to ${x},${z}`); }
 });
